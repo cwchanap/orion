@@ -390,6 +390,14 @@ final class _CountingFeedback implements GameFeedback {
   void towerSold() {}
   @override
   void missionVictory() {}
+  @override
+  void flareLaunched() {}
+  @override
+  void recruitRevealed({required bool rare}) {}
+  @override
+  void characterLeveledUp() {}
+  @override
+  void scripGained() {}
 }
 
 /// Taps a board cell through the real canvas-tap path — selecting an

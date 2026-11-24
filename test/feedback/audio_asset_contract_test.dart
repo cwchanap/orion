@@ -17,11 +17,23 @@ final List<String> _combatWavs = [
   towerSoldSound,
 ];
 
-/// Every WAV the platform feedback can request: the 17 combat clips plus
-/// the four pre-existing stingers warm-up loads at construction.
+/// The five HPA-926 transaction UI cues: rare one-shots outside the
+/// limiter, with their own ≤ 1.5 s duration contract.
+final List<String> _uiTransactionWavs = [
+  flareLaunchSound,
+  recruitRevealSound,
+  recruitRevealRareSound,
+  levelUpSound,
+  scripGainSound,
+];
+
+/// Every WAV the platform feedback can request: the 17 combat clips, the
+/// four pre-existing stingers warm-up loads at construction, and the five
+/// HPA-926 transaction UI cues.
 final List<String> _allAdvertisedWavs = [
   ..._combatWavs,
   ...PlatformGameFeedback.sounds,
+  ..._uiTransactionWavs,
 ];
 
 /// The four music files owned by the separate HPA-168 asset PR.
@@ -158,6 +170,20 @@ void main() {
       );
     }
   }, skip: _hpa385SkipReason);
+
+  test('all 5 HPA-926 transaction UI WAVs satisfy the ≤ 1.5 s duration '
+      'contract', () {
+    for (final name in _uiTransactionWavs) {
+      final bytes = File('assets/audio/$name').readAsBytesSync();
+      expect(
+        _wavInfo(bytes).durationMs,
+        lessThanOrEqualTo(1500),
+        reason:
+            'assets/audio/$name must be ≤ 1.5 s (got '
+            '${_wavInfo(bytes).durationMs} ms)',
+      );
+    }
+  });
 
   test(
     'four HPA-168 music WAVs are mono PCM, 15–25 s, registered, and ≤5 MB',

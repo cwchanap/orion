@@ -56,6 +56,10 @@ enum _RecordedFeedbackCall {
   towerSold,
   missionVictory,
   baseDefeated,
+  flareLaunched,
+  recruitRevealed,
+  characterLeveledUp,
+  scripGained,
 }
 
 final class _RecordingGameFeedback implements GameFeedback {
@@ -98,6 +102,16 @@ final class _RecordingGameFeedback implements GameFeedback {
   void missionVictory() => calls.add(_RecordedFeedbackCall.missionVictory);
   @override
   void baseDefeated() => calls.add(_RecordedFeedbackCall.baseDefeated);
+  @override
+  void flareLaunched() => calls.add(_RecordedFeedbackCall.flareLaunched);
+  @override
+  void recruitRevealed({required bool rare}) =>
+      calls.add(_RecordedFeedbackCall.recruitRevealed);
+  @override
+  void characterLeveledUp() =>
+      calls.add(_RecordedFeedbackCall.characterLeveledUp);
+  @override
+  void scripGained() => calls.add(_RecordedFeedbackCall.scripGained);
 }
 
 final class _FixedModuleOfferPicker implements ModuleOfferPicker {

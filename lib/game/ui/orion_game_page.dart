@@ -1574,6 +1574,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       buildSave: (committed) =>
           committed.withLevelUp(character, expectedLevel: displayedLevel),
       onCommitted: (_) {
+        _emitFeedbackBestEffort(_gameFeedback.characterLeveledUp);
         if (_isPurchaseFeedbackMessage(_shellFeedback)) {
           _shellFeedback = null;
         }
@@ -1652,7 +1653,13 @@ class _OrionGamePageState extends State<OrionGamePage> {
           count,
           _flareRandom,
         );
-        return committed.withFlareBatch(batch!);
+        final payload = committed.withFlareBatch(batch!);
+        // The payload validated → accepted attempt cue. Emitted after
+        // withFlareBatch so an invalid roll never launches; a store
+        // failure from here on may leave the launch played with no
+        // reveal — accepted layering, never the reverse.
+        _emitFeedbackBestEffort(_gameFeedback.flareLaunched);
+        return payload;
       },
       onCommitted: (_) {
         if (!mounted) {
@@ -1664,6 +1671,16 @@ class _OrionGamePageState extends State<OrionGamePage> {
             _shellFeedback = null;
           }
         });
+        // Exactly one reveal per commit — duplicate-only batches reveal
+        // too, and any A/S draw flips it to the rare variant. No
+        // per-tile cues, and the duplicate refund stays silent.
+        final rare = batch!.draws.any(
+          (draw) =>
+              draw.rank == CharacterRank.a || draw.rank == CharacterRank.s,
+        );
+        _emitFeedbackBestEffort(
+          () => _gameFeedback.recruitRevealed(rare: rare),
+        );
       },
       onRejected: (_) {
         if (!mounted) return;
@@ -1966,6 +1983,21 @@ class _OrionGamePageState extends State<OrionGamePage> {
     return committed;
   }
 
+  /// Best-effort wrapper for the four HPA-926 transaction cue calls: an
+  /// injected [GameFeedback] (or its preference callbacks) can throw
+  /// synchronously, and `_persistSave` treats a buildSave throw as a
+  /// rejection and an onCommitted throw as a persistence failure even
+  /// after the write reached disk — so only these cue calls, never the
+  /// save or the state publication, run under this narrow guard.
+  void _emitFeedbackBestEffort(VoidCallback emit) {
+    if (!mounted) return;
+    try {
+      emit();
+    } catch (error) {
+      debugPrint('OrionGamePage: feedback cue failed: $error');
+    }
+  }
+
   void _handleStageWon(StageCompletion completion) {
     if (_isResetting ||
         _missionVictoryResult != null ||
@@ -2011,7 +2043,16 @@ class _OrionGamePageState extends State<OrionGamePage> {
       // amount — never a recomputation.
       buildSave: (committed) =>
           committed.withMissionWin(stageId, result, scripAward),
-      onCommitted: (_) => _setMissionSaveState(MissionSaveState.saved),
+      onCommitted: (_) {
+        _setMissionSaveState(MissionSaveState.saved);
+        // Only a positive award is a gain: refunds, debits, zero awards
+        // and the endless/defeat paths stay silent. The captured award
+        // replays verbatim on retries, so the cue fires exactly once
+        // per committed payout.
+        if (scripAward > 0) {
+          _emitFeedbackBestEffort(_gameFeedback.scripGained);
+        }
+      },
       onFailed: () => _setMissionSaveState(MissionSaveState.failed),
     );
   }
