@@ -428,21 +428,17 @@ void main() {
       expect(find.byTooltip('Start Wave'), findsOneWidget);
 
       // The rail's cards render an empty box until their card art resolves,
-      // so capturing straight away photographs text-only cards. Give the
-      // decodes real time, then require the art: dock cards load their face
-      // thumbnails through the bounded image cache, and that Image only
-      // paints a RawImage once the decode completes.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-      expect(
+      // so capturing straight away photographs text-only cards. Dock cards
+      // load their face thumbnails through the bounded image cache: the
+      // Image builds a RawImage with a null image before the decode
+      // completes, so require the decoded images themselves.
+      await pumpUntilDecoded(
+        tester,
         find.descendant(
           of: find.byKey(const ValueKey('command-dock-persistent-rail')),
           matching: find.byType(RawImage),
         ),
-        findsWidgets,
-        reason: 'the tower rail captured before its card art resolved',
+        'the tower rail captured before its card art resolved',
       );
 
       final dockRect = tester.getRect(find.byType(MissionCommandDock));
@@ -513,13 +509,13 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      expect(
+      await pumpUntilDecoded(
+        tester,
         find.descendant(
           of: find.byKey(const ValueKey('tower-inspector-hero')),
           matching: find.byType(RawImage),
         ),
-        findsWidgets,
-        reason: 'The inspector artwork must load before the capture.',
+        'The inspector artwork must load before the capture.',
       );
       await tester.runAsync(
         () =>
@@ -10341,6 +10337,30 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() condition) async {
   }
 
   fail('Condition was not met before pump limit.');
+}
+
+/// Bounded decode wait for fixture captures. Flutter's [Image] builds a
+/// [RawImage] with a null image before its decode completes, so "the widget
+/// exists" proves nothing — require every matching RawImage to carry its
+/// decoded image before the capture. Pump-safe for running tickers (no
+/// pumpAndSettle): each attempt gives the decode 50 ms of real time.
+Future<void> pumpUntilDecoded(
+  WidgetTester tester,
+  Finder finder,
+  String reason,
+) async {
+  for (var attempt = 0; attempt < 40; attempt += 1) {
+    final images = tester.widgetList<RawImage>(finder);
+    if (images.isNotEmpty && images.every((image) => image.image != null)) {
+      return;
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+  }
+
+  fail('$reason (RawImage.image stayed null after the decode wait)');
 }
 
 Future<void> publishVictory(

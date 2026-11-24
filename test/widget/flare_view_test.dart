@@ -324,6 +324,69 @@ void main() {
       findsNothing,
       reason: 'new recruits must not carry the locked-portrait tint',
     );
+
+    // Geometry and fit: the result tile keeps its 0.64 portrait aspect and
+    // the portrait decodes contain — a square face, a cover crop or a
+    // stretch fit would distort or letterbox these portrait tiles.
+    double tileAspect(int index) {
+      final tileRect = tester.getRect(
+        find.byKey(ValueKey('flare-draw-$index')),
+      );
+      return tileRect.width / tileRect.height;
+    }
+
+    BoxFit? tileFit(int index) => tester
+        .widget<Image>(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('flare-draw-$index')),
+                matching: find.byType(Image),
+              )
+              .first,
+        )
+        .fit;
+
+    expect(
+      tileAspect(0),
+      closeTo(0.64, 0.01),
+      reason: 'the duplicate tile keeps the 0.64 portrait aspect',
+    );
+    expect(
+      tileAspect(1),
+      closeTo(0.64, 0.01),
+      reason: 'the new-recruit tile keeps the 0.64 portrait aspect',
+    );
+    expect(
+      tileFit(0),
+      BoxFit.contain,
+      reason: 'the duplicate portrait must letterbox, never crop or stretch',
+    );
+    expect(
+      tileFit(1),
+      BoxFit.contain,
+      reason: 'the recruit portrait must letterbox, never crop or stretch',
+    );
+
+    // The exact locked-portrait tint, not just "a filter exists": swapping
+    // the shared luminance-crush filter (or re-deriving it) must fail here.
+    final duplicateFilter = tester
+        .widget<ColorFiltered>(
+          find.descendant(
+            of: find.byKey(const ValueKey('flare-draw-0')),
+            matching: find.byType(ColorFiltered),
+          ),
+        )
+        .colorFilter;
+    expect(
+      duplicateFilter,
+      const ColorFilter.matrix(<double>[
+        .17008, .57216, .05776, 0, -64, //
+        .17008, .57216, .05776, 0, -64,
+        .17008, .57216, .05776, 0, -64,
+        0, 0, 0, 1, 0,
+      ]),
+      reason: 'duplicates keep the locked-portrait luminance-crush tint',
+    );
   });
 
   testWidgets('a single-pull duplicate fits the same result layout', (
@@ -556,7 +619,7 @@ void main() {
     await expectBackdropCoversViewport(
       tester,
       backdropKey: const ValueKey('flare-backdrop-art'),
-      asset: 'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
+      art: OrionArt.scene(OrionSceneArt.camp),
       viewports: const [Size(320, 568), Size(390, 844)],
       pump: (viewport) => _pumpFlare(tester, viewport: viewport),
     );
