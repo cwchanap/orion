@@ -18,8 +18,8 @@ import '../support/image_contract_helpers.dart';
 /// crops, a parallel path table, or a second image cache.
 ///
 /// * `portrait.png`: 1024x1536 full-size card art, un-cropped.
-/// * `face.png`: 512x512 fully opaque square face thumbnail. It has no runtime
-///   `OrionArt` descriptor yet; HPA-926 wires it up.
+/// * `face.png`: 512x512 fully opaque square face thumbnail, addressable as
+///   the square-identity descriptor (HPA-926).
 /// * `chibi.png`: 512x512 RGBA full-body battle sprite with a fully
 ///   transparent 1px frame.
 ///
@@ -34,7 +34,7 @@ void main() {
       expect(Character.values, hasLength(12));
     });
 
-    test('every member resolves portrait and chibi descriptors at its '
+    test('every member resolves portrait, face and chibi descriptors at its '
         'canonical per-ID paths', () {
       for (final character in Character.values) {
         final portrait = OrionArt.characterPortrait(character);
@@ -45,6 +45,18 @@ void main() {
         );
         expect(
           portrait.semanticLabel,
+          contains(character.displayName),
+          reason: character.name,
+        );
+
+        final face = OrionArt.characterFace(character);
+        expect(
+          face.fileName,
+          'characters/${character.name}/face.png',
+          reason: character.name,
+        );
+        expect(
+          face.semanticLabel,
           contains(character.displayName),
           reason: character.name,
         );
@@ -67,6 +79,7 @@ void main() {
       for (final character in Character.values) {
         for (final art in [
           OrionArt.characterPortrait(character),
+          OrionArt.characterFace(character),
           OrionArt.characterChibi(character),
         ]) {
           final rect = art.sourceRectFor(imageWidth: 640, imageHeight: 960);
@@ -377,6 +390,14 @@ void main() {
           identical(
             OrionArt.characterPortrait(character),
             OrionArt.characterPortrait(character),
+          ),
+          isTrue,
+          reason: character.name,
+        );
+        expect(
+          identical(
+            OrionArt.characterFace(character),
+            OrionArt.characterFace(character),
           ),
           isTrue,
           reason: character.name,

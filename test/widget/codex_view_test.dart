@@ -1,7 +1,6 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flame/flame.dart';
-import 'package:flame/widgets.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -125,17 +124,62 @@ void main() {
     );
     await tester.pumpAndSettle();
     final detail = find.byKey(const ValueKey('codex-detail'));
-    final portrait = find
-        .descendant(of: detail, matching: find.byType(OrionAtlasSprite))
-        .first;
+    final header = find.descendant(
+      of: detail,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is OrionAtlasSprite &&
+            identical(widget.art, OrionArt.characterChibi(Character.hikari)) &&
+            widget.size == const Size.square(56),
+      ),
+    );
+    expect(header, findsOneWidget);
     final heading = find.descendant(of: detail, matching: find.text('HIKARI'));
     expect(
       tester.getRect(heading).left,
-      greaterThanOrEqualTo(tester.getRect(portrait).right),
+      greaterThanOrEqualTo(tester.getRect(header).right),
     );
     expect(
       tester.getRect(heading).top,
-      lessThan(tester.getRect(portrait).bottom),
+      lessThan(tester.getRect(header).bottom),
+    );
+  });
+
+  testWidgets('signature cards carry their owner face icon, not a chibi', (
+    tester,
+  ) async {
+    // Tall surface so the lazily-built "All signatures" cards come online.
+    tester.view.physicalSize = const Size(800, 10000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(home: CodexView(progress: CampaignProgress())),
+    );
+    await tester.pumpAndSettle();
+
+    // The default detail is Hikari, so the "All signatures" index lists the
+    // eleven other members — each card pins its owner's face at the
+    // unchanged 34x34 geometry (Jin's icon appears exactly once; the grid
+    // tile uses the 46x46 face and the detail header the 56x56 chibi).
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is OrionAtlasSprite &&
+            identical(widget.art, OrionArt.characterFace(Character.jin)) &&
+            widget.size == const Size.square(34),
+      ),
+      findsOneWidget,
+      reason: 'the signature index must show the owner face icon at 34x34',
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is OrionAtlasSprite &&
+            identical(widget.art, OrionArt.characterChibi(Character.jin)) &&
+            widget.size == const Size.square(34),
+      ),
+      findsNothing,
+      reason: 'signature owner icons must not fall back to chibis',
     );
   });
 
@@ -1298,7 +1342,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('member entries render as chibi tiles in a grid', (
+    testWidgets('member entries render as face tiles in a grid', (
       tester,
     ) async {
       await pumpCodex(tester, size: const Size(390, 844));
@@ -1306,10 +1350,20 @@ void main() {
       for (final member in Character.values) {
         final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
         expect(tile, findsOneWidget, reason: '${member.name} tile missing');
+        // The square grid tile resolves the member's own face descriptor at
+        // its unchanged 46x46 geometry.
         expect(
-          find.descendant(of: tile, matching: find.byType(OrionAtlasSprite)),
-          findsWidgets,
-          reason: '${member.name} tile must show the chibi sprite',
+          find.descendant(
+            of: tile,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is OrionAtlasSprite &&
+                  identical(widget.art, OrionArt.characterFace(member)) &&
+                  widget.size == const Size.square(46),
+            ),
+          ),
+          findsOneWidget,
+          reason: '${member.name} tile must show its face sprite at 46x46',
         );
       }
 
@@ -2490,14 +2544,26 @@ void main() {
     await pumpScene(const Size(390, 844));
     await tapTile(const ValueKey('codex-tile-hikari'));
     expect(find.byKey(const ValueKey('codex-detail')), findsOneWidget);
+    // Grid tiles decode through the bounded cacheWidth path, so there is no
+    // SpriteWidget to await — prime each tile's own Image provider, then
+    // confirm the tile renders its Image before the capture.
+    final codexContext = tester.element(find.byType(CodexView));
+    for (final member in Character.values) {
+      final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
+      final image = tester.widget<Image>(
+        find.descendant(of: tile, matching: find.byType(Image)),
+      );
+      await tester.runAsync(() => precacheImage(image.image, codexContext));
+    }
+    await tester.pumpAndSettle();
     for (final member in Character.values) {
       expect(
         find.descendant(
           of: find.byKey(ValueKey('codex-tile-${member.name}')),
-          matching: find.byType(SpriteWidget),
+          matching: find.byType(Image),
         ),
         findsOneWidget,
-        reason: '${member.displayName} artwork must load before the capture.',
+        reason: '${member.displayName} face must load before the capture.',
       );
     }
     await tester.runAsync(

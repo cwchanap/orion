@@ -1217,8 +1217,9 @@ class _TowerBuildCard extends StatelessWidget {
     final textScaler = requestedScaler;
     final scaleFactor = textScaler.scale(1);
     final sprite = OrionAtlasSprite(
-      art: OrionArt.characterChibi(character),
+      art: OrionArt.characterFace(character),
       size: const Size(58, 58),
+      cacheWidth: 112,
     );
     final nameStyle = OrionTypography.microLabel(
       size: 10,

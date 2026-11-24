@@ -26,6 +26,18 @@ const MethodChannel _audioChannel = MethodChannel('xyz.luan/audioplayers');
 
 Future<void> testExecutable(Future<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // Swallow the engine's 'flutter/system' broadcasts (fontsChange,
+  // memoryPressure). Since Flutter 3.50, every `FontLoader.load` — i.e. the
+  // real-font loading in `test/support/real_fonts.dart` — makes the engine
+  // broadcast a fontsChange; when the binding handles it on a live widget
+  // tree it schedules a font-relayout frame callback that outlives the test
+  // and fails teardown with "An animation is still running even after the
+  // widget tree was disposed". No test relies on mid-run system-message
+  // delivery, so the channels fail promptly (dropped) instead.
+  TestWidgetsFlutterBinding.instance.defaultBinaryMessenger.setMessageHandler(
+    SystemChannels.system.name,
+    (ByteData? message) async => null,
+  );
   final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(
     _globalAudioChannel,
