@@ -2556,14 +2556,34 @@ void main() {
       await tester.runAsync(() => precacheImage(image.image, codexContext));
     }
     await tester.pumpAndSettle();
+    // Flutter builds each tile Image's RawImage with a null image before the
+    // decode completes — the Image widget existing proves nothing; require
+    // every tile's decoded face image before the capture.
     for (final member in Character.values) {
+      final tileFaces = find.descendant(
+        of: find.byKey(ValueKey('codex-tile-${member.name}')),
+        matching: find.byType(RawImage),
+      );
+      for (var attempt = 0; attempt < 20; attempt += 1) {
+        final faces = tester.widgetList<RawImage>(tileFaces);
+        if (faces.isNotEmpty && faces.every((face) => face.image != null)) {
+          break;
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+      }
+      final faces = tester.widgetList<RawImage>(tileFaces);
       expect(
-        find.descendant(
-          of: find.byKey(ValueKey('codex-tile-${member.name}')),
-          matching: find.byType(Image),
-        ),
-        findsOneWidget,
-        reason: '${member.displayName} face must load before the capture.',
+        faces,
+        isNotEmpty,
+        reason: '${member.displayName} face must render before the capture.',
+      );
+      expect(
+        faces.every((face) => face.image != null),
+        isTrue,
+        reason: '${member.displayName} face must decode before the capture.',
       );
     }
     await tester.runAsync(
