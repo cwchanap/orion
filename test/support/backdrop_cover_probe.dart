@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart' show Sprite;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
@@ -12,19 +13,23 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 /// fill a tall viewport paints a narrow strip, and the surrounding
 /// `FittedBox.cover` then covers the viewport with that strip's square —
 /// leaving side bands. This probe reads the mounted tree instead of
-/// re-modeling the layout: the resolved sprite's true source size (the same
-/// [Sprite] instance the `FutureBuilder` hands to Flame's `SpriteWidget`)
-/// and the paint child's real render transform (`getTransformTo(null)`,
-/// which includes the `FittedBox` cover transform). It rebuilds the
-/// painted-art rect from those and requires it to cover the whole viewport
-/// at every given size. A mere aspect-ratio or outer-box check cannot catch
-/// the old square-size bug; the painted rect can — and neither a changed
-/// sprite source size nor a cover→contain switch can slip past it.
+/// re-modeling the layout or trusting the caller: the painted source size
+/// comes from the mounted `CustomPaint`'s render object (`preferredSize`,
+/// which Flame's `InternalSpriteWidget` sets to `sprite.srcSize` — the
+/// descriptor's *resolved* source, cropped `sourceRectFor` included), and
+/// the paint child's real render transform (`getTransformTo(null)`, which
+/// includes the `FittedBox` cover transform) carries the actual cover scale
+/// and offset. It rebuilds the painted-art rect from those and requires it
+/// to cover the whole viewport at every given size. Because the source size
+/// never comes from the caller's [art] descriptor, a backdrop switched to a
+/// different descriptor — say a square crop with the same child size — is
+/// caught: the probe fails exactly where the mounted sprite fails to cover.
 ///
 /// [pump] must pump the scene for the given viewport (setting the tester's
 /// physical size itself); [backdropKey] is the `FittedBox` wrapping the
-/// backdrop `OrionAtlasSprite`; [art] is the same descriptor that sprite
-/// resolves.
+/// backdrop `OrionAtlasSprite`; [art] is only the decode warm-up (the
+/// mounted sprite and [art] load the same file), never a source of paint
+/// geometry.
 Future<void> expectBackdropCoversViewport(
   WidgetTester tester, {
   required Key backdropKey,
@@ -39,40 +44,38 @@ Future<void> expectBackdropCoversViewport(
     // forever (see OrionArtDescriptor.resetSpriteCache).
     OrionArtDescriptor.resetSpriteCache();
     await pump(viewport);
-    await tester.pumpAndSettle();
-    // Warm the real decode and read the mounted sprite's true source size —
-    // never an assumed constant. (runAsync's type is nullable; a null result
-    // means the decode never resolved, which the finder below would also
-    // reject.)
+    // Warm the real decode so the mounted FutureBuilder resolves. (runAsync's
+    // type is nullable; a null result means the decode never resolved, which
+    // the mounted-tree finder below would also reject.)
     final sprite = await tester.runAsync<Sprite>(() => art.sprite);
     if (sprite == null) {
       fail('the backdrop sprite never resolved');
     }
     await tester.pumpAndSettle();
 
-    final painterBox = tester.renderObject<RenderBox>(
-      find.descendant(
-        of: find.byKey(backdropKey),
-        matching: find.byWidgetPredicate((widget) => widget is CustomPaint),
-      ),
+    final paintFinder = find.descendant(
+      of: find.byKey(backdropKey),
+      matching: find.byWidgetPredicate((widget) => widget is CustomPaint),
     );
+    expect(
+      paintFinder,
+      findsOneWidget,
+      reason: 'the backdrop sprite never resolved into a painted CustomPaint',
+    );
+    final painterBox = tester.renderObject<RenderCustomPaint>(paintFinder);
 
     // SpritePainter: contain inside the child box, top-left anchored, from
-    // the real source size; the render box's global transform carries the
-    // FittedBox's actual (cover) scale and offset.
+    // the painter's own resolved source size — Flame builds the CustomPaint
+    // with `size: sprite.srcSize`, and RenderCustomPaint exposes that as
+    // preferredSize (a cropped descriptor's crop included). The render box's
+    // global transform carries the FittedBox's actual (cover) scale and
+    // offset.
     final box = painterBox.size;
-    final contain = math.min(
-      box.width / sprite.srcSize.x,
-      box.height / sprite.srcSize.y,
-    );
+    final src = painterBox.preferredSize;
+    final contain = math.min(box.width / src.width, box.height / src.height);
     final paintedRect = MatrixUtils.transformRect(
       painterBox.getTransformTo(null),
-      Rect.fromLTWH(
-        0,
-        0,
-        sprite.srcSize.x * contain,
-        sprite.srcSize.y * contain,
-      ),
+      Rect.fromLTWH(0, 0, src.width * contain, src.height * contain),
     );
 
     expect(
