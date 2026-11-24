@@ -427,10 +427,11 @@ void main() {
       expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
       expect(find.byTooltip('Start Wave'), findsOneWidget);
 
-      // The rail's cards render an empty SizedBox until their sprite futures
-      // resolve, so capturing straight away photographs text-only cards. Give
-      // the futures real time, then require the art: an OrionAtlasSprite only
-      // becomes a SpriteWidget once it has a sprite.
+      // The rail's cards render an empty box until their card art resolves,
+      // so capturing straight away photographs text-only cards. Give the
+      // decodes real time, then require the art: dock cards load their face
+      // thumbnails through the bounded image cache, and that Image only
+      // paints a RawImage once the decode completes.
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
@@ -438,7 +439,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('command-dock-persistent-rail')),
-          matching: find.byType(SpriteWidget),
+          matching: find.byType(RawImage),
         ),
         findsWidgets,
         reason: 'the tower rail captured before its card art resolved',
@@ -515,7 +516,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('tower-inspector-hero')),
-          matching: find.byType(InternalSpriteWidget),
+          matching: find.byType(RawImage),
         ),
         findsWidgets,
         reason: 'The inspector artwork must load before the capture.',

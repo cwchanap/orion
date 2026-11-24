@@ -86,8 +86,9 @@ class TowerInspector extends StatelessWidget {
                           ),
                         ),
                         child: OrionAtlasSprite(
-                          art: OrionArt.characterChibi(tower.character),
+                          art: OrionArt.characterFace(tower.character),
                           size: const Size(56, 56),
+                          cacheWidth: 112,
                         ),
                       ),
                       const SizedBox(width: 10),

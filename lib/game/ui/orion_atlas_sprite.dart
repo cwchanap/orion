@@ -186,6 +186,21 @@ abstract final class OrionArt {
           ),
       });
 
+  /// 512x512 opaque square face thumbnails under
+  /// `characters/{character.name}/face.png` — the square-identity art for
+  /// dock cards, squad tokens, inspector avatar, scanner and Codex tiles.
+  static final Map<Character, OrionArtDescriptor> _characterFaces =
+      Map.unmodifiable({
+        for (final character in Character.values)
+          character: OrionArtDescriptor(
+            fileName: 'characters/${character.name}/face.png',
+            sourceRectFor: _fullRectFor,
+            semanticLabel: '${character.displayName} face',
+            fallbackIcon: Icons.face_outlined,
+            filterQuality: FilterQuality.medium,
+          ),
+      });
+
   static final OrionArtDescriptor _basicDrone = OrionArtDescriptor(
     fileName: GameSpriteSheet.fileName,
     sourceRectFor: ({required imageWidth, required imageHeight}) =>
@@ -231,6 +246,11 @@ abstract final class OrionArt {
   /// Aspect of the briefingWide hero crop; drives both the sprite crop and
   /// the briefing sheet's full-bleed AspectRatio band.
   static const double briefingHeroAspect = 1.6;
+
+  /// True pixel size of the 512x1110 camp/flare backdrop art. Feeding the
+  /// square 640 box instead letterboxes [Flame]'s contain-scaled
+  /// [SpriteWidget] inside the FittedBox.cover child and leaves side bands.
+  static const Size campBackdropSize = Size(512, 1110);
 
   static final Map<(String, OrionStageArtCrop), OrionArtDescriptor> _stageArt =
       Map.unmodifiable({
@@ -317,6 +337,9 @@ abstract final class OrionArt {
 
   static OrionArtDescriptor characterChibi(Character character) =>
       _characterChibis[character]!;
+
+  static OrionArtDescriptor characterFace(Character character) =>
+      _characterFaces[character]!;
 
   static OrionArtDescriptor boss(BossSprite sprite) => _bosses[sprite]!;
 

@@ -342,6 +342,20 @@ void main() {
           .first,
     );
     expect(heroArt.shortestSide, greaterThanOrEqualTo(56));
+    // The avatar resolves the member's face at its unchanged 56x56 slot.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('tower-inspector-hero')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is OrionAtlasSprite &&
+              identical(widget.art, OrionArt.characterFace(tower.character)) &&
+              widget.size == const Size(56, 56),
+        ),
+      ),
+      findsOneWidget,
+      reason: 'the inspector avatar must show the member face at 56x56',
+    );
 
     // The fixed signature surfaces under its own section label — there is
     // no free choice, only the member's signature applied at tier 3.

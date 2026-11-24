@@ -477,7 +477,7 @@ void main() {
       }
     });
 
-    testWidgets('each card shows the member chibi, never the style icon', (
+    testWidgets('each card shows the member face, never the style icon', (
       tester,
     ) async {
       await tester.pumpWidget(railHost(squad: orderedSquad()));
@@ -490,10 +490,10 @@ void main() {
         expect(sprites, isNotEmpty, reason: member.name);
         expect(
           sprites.map((sprite) => sprite.art),
-          contains(OrionArt.characterChibi(member)),
+          contains(OrionArt.characterFace(member)),
           reason:
-              '${member.name} must paint its own chibi descriptor '
-              '(characters/${member.name}/chibi.png)',
+              '${member.name} must paint its own face descriptor '
+              '(characters/${member.name}/face.png)',
         );
         expect(
           sprites.map((sprite) => sprite.art),
@@ -508,7 +508,7 @@ void main() {
     ) async {
       // Haruto and Hikari are both Laser style: the shared 512x512 check
       // alone cannot tell their art apart — the cards must resolve the
-      // members' own per-ID chibi descriptors.
+      // members' own per-ID face descriptors.
       expect(Character.haruto.style, Character.hikari.style);
       await tester.pumpWidget(
         railHost(squad: const [Character.haruto, Character.hikari]),
@@ -523,14 +523,14 @@ void main() {
         const ValueKey('tower-card-hikari'),
       ).map((sprite) => sprite.art);
       expect(
-        OrionArt.characterChibi(Character.haruto),
-        isNot(same(OrionArt.characterChibi(Character.hikari))),
+        OrionArt.characterFace(Character.haruto),
+        isNot(same(OrionArt.characterFace(Character.hikari))),
       );
-      expect(harutoArt, contains(OrionArt.characterChibi(Character.haruto)));
-      expect(hikariArt, contains(OrionArt.characterChibi(Character.hikari)));
+      expect(harutoArt, contains(OrionArt.characterFace(Character.haruto)));
+      expect(hikariArt, contains(OrionArt.characterFace(Character.hikari)));
       expect(
         harutoArt,
-        isNot(contains(OrionArt.characterChibi(Character.hikari))),
+        isNot(contains(OrionArt.characterFace(Character.hikari))),
       );
     });
 

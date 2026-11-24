@@ -804,8 +804,9 @@ class _CodexViewState extends State<CodexView> {
     final uiTheme = OrionUiTheme.of(context);
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final art = OrionAtlasSprite(
-      art: OrionArt.characterChibi(t.character),
+      art: OrionArt.characterFace(t.character),
       size: const Size.square(34),
+      cacheWidth: 112,
     );
     final cost = Text(
       '${t.signatureCost}g',
@@ -1422,8 +1423,9 @@ class _CodexTile extends StatelessWidget {
           const SizedBox(height: 4),
           Center(
             child: OrionAtlasSprite(
-              art: OrionArt.characterChibi(entry.character),
+              art: OrionArt.characterFace(entry.character),
               size: const Size.square(46),
+              cacheWidth: 112,
             ),
           ),
           const SizedBox(height: 4),

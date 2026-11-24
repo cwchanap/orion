@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/flare_rules.dart';
 import 'package:orion/game/ui/flare_view.dart';
+import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/util/format.dart';
 
 import '../support/orion_finders.dart';
+import '../support/backdrop_cover_probe.dart';
 import '../support/real_fonts.dart';
 
 const _productViewport = Size(390, 844);
@@ -274,6 +276,56 @@ void main() {
     );
   });
 
+  testWidgets('new and duplicate draw tiles keep their portrait art and '
+      'tint', (tester) async {
+    await _pumpFlare(tester, scrip: 335, result: _tenDrawBatch());
+
+    // Tile 0 is Haruto's duplicate: the locked-portrait filter over the
+    // full portrait. Tile 1 is Kaito's new recruit: the same portrait
+    // descriptor untinted. Both keep the 0.64-aspect tile and cacheWidth —
+    // square faces would letterbox these portrait tiles.
+    OrionAtlasSprite tileSprite(int index) => tester.widget<OrionAtlasSprite>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey('flare-draw-$index')),
+            matching: find.byType(OrionAtlasSprite),
+          )
+          .first,
+    );
+
+    final duplicate = tileSprite(0);
+    expect(
+      identical(duplicate.art, OrionArt.characterPortrait(Character.haruto)),
+      isTrue,
+      reason: 'duplicate tiles must keep the full portrait descriptor',
+    );
+    expect(duplicate.cacheWidth, 140);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-draw-0')),
+        matching: find.byType(ColorFiltered),
+      ),
+      findsOneWidget,
+      reason: 'duplicates keep the locked-portrait tint',
+    );
+
+    final recruit = tileSprite(1);
+    expect(
+      identical(recruit.art, OrionArt.characterPortrait(Character.kaito)),
+      isTrue,
+      reason: 'new-recruit tiles must keep the full portrait descriptor',
+    );
+    expect(recruit.cacheWidth, 140);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-draw-1')),
+        matching: find.byType(ColorFiltered),
+      ),
+      findsNothing,
+      reason: 'new recruits must not carry the locked-portrait tint',
+    );
+  });
+
   testWidgets('a single-pull duplicate fits the same result layout', (
     tester,
   ) async {
@@ -497,5 +549,16 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('flare backdrop painted art covers the full viewport, no '
+      'letterbox bands', (tester) async {
+    await expectBackdropCoversViewport(
+      tester,
+      backdropKey: const ValueKey('flare-backdrop-art'),
+      asset: 'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
+      viewports: const [Size(320, 568), Size(390, 844)],
+      pump: (viewport) => _pumpFlare(tester, viewport: viewport),
+    );
   });
 }

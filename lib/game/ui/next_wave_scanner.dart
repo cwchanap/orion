@@ -516,10 +516,9 @@ class WaveScannerScene extends StatelessWidget {
                                             ),
                                           ),
                                           OrionAtlasSprite(
-                                            art: OrionArt.characterChibi(
-                                              member,
-                                            ),
+                                            art: OrionArt.characterFace(member),
                                             size: const Size.square(56),
+                                            cacheWidth: 112,
                                           ),
                                           OrionText.micro(
                                             member.displayName,

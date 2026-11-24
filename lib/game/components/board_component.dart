@@ -70,46 +70,6 @@ class BoardComponent extends PositionComponent {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1;
   final Paint _pathPaint = Paint()..color = const Color(0xFF56616B);
-  // systemCyan. The lane is the one board element the artboard draws in the
-  // accent, and it is drawn rather than tiled: the path tile art is a
-  // full-cell panel with the channel baked in, so on any board skin the
-  // route reads as grey-on-grey and the player cannot see where enemies go.
-  //
-  // The artboard draws it as two polylines, and the split matters -- a single
-  // fat dashed stroke reads as a pipe, not a route:
-  //
-  //   bed   stroke rgba(70,230,255,.14)  width 28    (no dash)
-  //   core  stroke #46E6FF               width 3.4   dasharray 16 16
-  //         plus drop-shadow(0 0 4px #46E6FF)
-  //
-  // Against the artboard's 49.125px cell those are the _lane* fractions
-  // below. The bed is continuous: it is the channel the dashes travel down.
-  // systemCyan @ 14%
-  final Paint _laneGlowPaint = Paint()
-    ..color = const Color(0x3846E6FF)
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
-  final Paint _laneRimPaint = Paint()
-    ..color = const Color(0xFF2C6F86)
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
-  final Paint _laneChannelPaint = Paint()
-    ..color = const Color(0xFF08121B)
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
-  final Paint _laneCorePaint = Paint()
-    ..color = const Color(0xFF0E2230)
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
-  final Paint _laneChevronPaint = Paint()
-    ..color = const Color(0xBF46E6FF)
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
   // The 1e artboard's placement palette, in tokens: naniteGreen for an
   // allowed cell, dangerRed for a blocked one, each a light wash under a
   // full-strength stroke. The previous fills were #3DDC84 and #E35D6A --
@@ -172,7 +132,7 @@ class BoardComponent extends PositionComponent {
 
     final pathTiles = this.pathTiles;
     for (final pathCell in pathCells) {
-      final rect = cellRect(pathCell).deflate(1);
+      final rect = cellRect(pathCell);
       if (pathTiles == null) {
         canvas.drawRect(rect, _pathPaint);
       } else {
@@ -193,10 +153,6 @@ class BoardComponent extends PositionComponent {
         canvas.drawRect(cellRect(cell).deflate(1), _gridPaint);
       }
     }
-
-    // After the danger wash: the lane is the board's primary legibility
-    // element and must not be tinted by a transient preview overlay.
-    _renderLane(canvas);
 
     final candidate = previewCandidate;
     if (previewActive && candidate != null) {
@@ -236,63 +192,8 @@ class BoardComponent extends PositionComponent {
   }
 
   static const double _kitCellSize = 46.75;
-
-  /// The artboard's lane fractions, against its 49.125px cell.
-  static const double _laneRimWidthFactor = 0.8;
-  static const double _laneChannelWidthFactor = 0.72; // 0.570
-  static const double _laneCoreWidthFactor = 0.5; // 0.069
   static const double _spawnMarkerFactor = 1.35 / 2;
   static const double _coreMarkerFactor = 1.45 / 2;
-
-  /// The artboard's lane: a wide, faint, continuous channel with a thin
-  /// bright dashed core running down it. Every dimension scales with
-  /// [cellSize] so the rhythm holds on any board size.
-  void _renderLane(Canvas canvas) {
-    if (pathCells.length < 2) {
-      return;
-    }
-
-    final first = cellCenter(pathCells.first);
-    final centreLine = Path()
-      ..moveTo(-cellSize * 0.2, first.dy)
-      ..lineTo(first.dx, first.dy);
-    for (final cell in pathCells.skip(1)) {
-      final centre = cellCenter(cell);
-      centreLine.lineTo(centre.dx, centre.dy);
-    }
-
-    if (cellSize > 0) {
-      final halo = _laneHaloImage ??= _rasterizeLaneHalo(centreLine);
-      canvas.drawImage(halo, Offset.zero, Paint());
-    }
-    _laneRimPaint.strokeWidth = cellSize * _laneRimWidthFactor;
-    _laneChannelPaint.strokeWidth = cellSize * _laneChannelWidthFactor;
-    _laneCorePaint.strokeWidth = cellSize * _laneCoreWidthFactor;
-    canvas
-      ..drawPath(centreLine, _laneRimPaint)
-      ..drawPath(centreLine, _laneChannelPaint)
-      ..drawPath(centreLine, _laneCorePaint);
-    _renderFlowChevrons(canvas);
-  }
-
-  Image? _laneHaloImage;
-
-  Image _rasterizeLaneHalo(Path centreLine) {
-    final kit = cellSize / _kitCellSize;
-    _laneGlowPaint
-      ..strokeWidth = cellSize * 0.92
-      ..color = const Color(0x3846E6FF)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 * kit);
-    final recorder = PictureRecorder();
-    Canvas(recorder).drawPath(centreLine, _laneGlowPaint);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(
-      (BoardLayout.columns * cellSize).ceil(),
-      (BoardLayout.rows * cellSize).ceil(),
-    );
-    picture.dispose();
-    return image;
-  }
 
   final Map<GameSprite, (Image, Offset)> _markerShadowCache = {};
   final Map<GameSprite, int> _markerRenderFailures = {};
@@ -391,48 +292,6 @@ class BoardComponent extends PositionComponent {
       shadowSigma: 16,
     ),
   ];
-
-  void _renderFlowChevrons(Canvas canvas) {
-    final kit = cellSize / _kitCellSize;
-    _laneChevronPaint
-      ..color = previewActive
-          ? const Color(0x5946E6FF)
-          : const Color(0xBF46E6FF)
-      // A hairline core would disappear on a small board, so hold a floor.
-      ..strokeWidth = math.max(2.6 * kit, 1.5);
-    final lead = 4 * kit;
-    final back = 5 * kit;
-    final arm = 7 * kit;
-    for (var i = 0; i + 1 < pathCells.length; i += 1) {
-      final a = cellCenter(pathCells[i]);
-      final b = cellCenter(pathCells[i + 1]);
-      final length = (b - a).distance;
-      if (length <= 0) {
-        continue;
-      }
-      final count = math.max(1, (length / cellSize).round()); // 0.326
-      final angle = math.atan2(b.dy - a.dy, b.dx - a.dx);
-      final cos = math.cos(angle);
-      final sin = math.sin(angle);
-      for (var k = 0; k < count; k += 1) {
-        final t = (k + 0.5) / count;
-        final x = a.dx + (b.dx - a.dx) * t;
-        final y = a.dy + (b.dy - a.dy) * t;
-        final tip = Offset(x + lead * cos, y + lead * sin);
-        final armA = Offset(
-          x - back * cos + arm * sin,
-          y - back * sin - arm * cos,
-        );
-        final armB = Offset(
-          x - back * cos - arm * sin,
-          y - back * sin + arm * cos,
-        );
-        canvas
-          ..drawLine(tip, armA, _laneChevronPaint)
-          ..drawLine(tip, armB, _laneChevronPaint);
-      }
-    }
-  }
 
   /// [source] cut into [dash]-long segments separated by [gap].
   ///
@@ -717,8 +576,6 @@ class BoardComponent extends PositionComponent {
     _markerShadowsRemoved = true;
     _markerShadowEpoch += 1;
     _markerShadowBake = null;
-    _laneHaloImage?.dispose();
-    _laneHaloImage = null;
     for (final (image, _) in _markerShadowCache.values) {
       image.dispose();
     }

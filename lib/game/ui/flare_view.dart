@@ -1065,7 +1065,7 @@ class _FlareBackdrop extends StatelessWidget {
           clipBehavior: Clip.hardEdge,
           child: OrionAtlasSprite(
             art: OrionArt.scene(OrionSceneArt.camp),
-            size: const Size.square(640),
+            size: OrionArt.campBackdropSize,
           ),
         ),
         const DecoratedBox(

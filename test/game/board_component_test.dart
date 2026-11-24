@@ -125,67 +125,66 @@ void main() {
     },
   );
 
-  testWidgets(
-    'remounting a removed board rebuilds lane halo and marker shadows',
-    (tester) async {
-      final image = await tester.runAsync(
-        () => Flame.images.load(GameSpriteSheet.fileName),
+  testWidgets('remounting a removed board rebuilds marker shadows', (
+    tester,
+  ) async {
+    final image = await tester.runAsync(
+      () => Flame.images.load(GameSpriteSheet.fileName),
+    );
+    final sheet = _MarkerSheetProbe(GameSpriteSheet.fromImage(image!));
+    final game = FlameGame();
+    await tester.pumpWidget(GameWidget(game: game));
+    await tester.pump();
+
+    final created = <Image>[];
+    final previousOnCreate = Image.onCreate;
+    Image.onCreate = (img) {
+      previousOnCreate?.call(img);
+      created.add(img);
+    };
+    addTearDown(() {
+      Image.onCreate = previousOnCreate;
+      for (final img in created) {
+        if (!img.debugDisposed) img.dispose();
+      }
+    });
+
+    await tester.runAsync(() async {
+      final board = BoardComponent(
+        cellSize: 20,
+        pathCells: BoardLayout.pathCells,
+        spriteSheet: sheet,
       );
-      final sheet = _MarkerSheetProbe(GameSpriteSheet.fromImage(image!));
-      final game = FlameGame();
-      await tester.pumpWidget(GameWidget(game: game));
-      await tester.pump();
+      game.add(board);
+      game.processLifecycleEvents();
+      await board.ensureMarkerShadows();
+      final firstRender = PictureRecorder();
+      board.render(Canvas(firstRender));
+      firstRender.endRecording().dispose();
 
-      final created = <Image>[];
-      final previousOnCreate = Image.onCreate;
-      Image.onCreate = (img) {
-        previousOnCreate?.call(img);
-        created.add(img);
-      };
-      addTearDown(() {
-        Image.onCreate = previousOnCreate;
-        for (final img in created) {
-          if (!img.debugDisposed) img.dispose();
-        }
-      });
+      final firstBatch = created.where((img) => !img.debugDisposed).toList();
+      expect(firstBatch, hasLength(2));
 
-      await tester.runAsync(() async {
-        final board = BoardComponent(
-          cellSize: 20,
-          pathCells: BoardLayout.pathCells,
-          spriteSheet: sheet,
-        );
-        game.add(board);
-        game.processLifecycleEvents();
-        await board.ensureMarkerShadows();
-        final firstRender = PictureRecorder();
-        board.render(Canvas(firstRender));
-        firstRender.endRecording().dispose();
+      board.removeFromParent();
+      game.processLifecycleEvents();
+      expect(firstBatch.every((img) => img.debugDisposed), isTrue);
 
-        final firstBatch = created.where((img) => !img.debugDisposed).toList();
-        expect(firstBatch, hasLength(3));
+      created.clear();
+      game.add(board);
+      game.processLifecycleEvents();
+      expect(board.isMounted, isTrue);
+      await board.ensureMarkerShadows();
+      final secondRender = PictureRecorder();
+      board.render(Canvas(secondRender));
+      secondRender.endRecording().dispose();
 
-        board.removeFromParent();
-        game.processLifecycleEvents();
-        expect(firstBatch.every((img) => img.debugDisposed), isTrue);
-
-        created.clear();
-        game.add(board);
-        game.processLifecycleEvents();
-        expect(board.isMounted, isTrue);
-        await board.ensureMarkerShadows();
-        final secondRender = PictureRecorder();
-        board.render(Canvas(secondRender));
-        secondRender.endRecording().dispose();
-
-        final secondBatch = created.where((img) => !img.debugDisposed).toList();
-        expect(secondBatch, hasLength(3));
-        board.removeFromParent();
-        game.processLifecycleEvents();
-        expect(created.every((img) => img.debugDisposed), isTrue);
-      });
-    },
-  );
+      final secondBatch = created.where((img) => !img.debugDisposed).toList();
+      expect(secondBatch, hasLength(2));
+      board.removeFromParent();
+      game.processLifecycleEvents();
+      expect(created.every((img) => img.debugDisposed), isTrue);
+    });
+  });
 
   for (final checkDisposal in [false, true]) {
     testWidgets(
@@ -382,7 +381,7 @@ void main() {
     });
   });
 
-  group('BoardComponent lane rendering', () {
+  group('BoardComponent path rendering', () {
     void renderTo(BoardComponent board) {
       final recorder = PictureRecorder();
       board.render(Canvas(recorder));
@@ -402,7 +401,7 @@ void main() {
       expect(() => renderTo(board), returnsNormally);
     });
 
-    test('renders a single-cell path, which has no lane to draw', () {
+    test('renders a single-cell path', () {
       final board = BoardComponent(
         cellSize: 32,
         pathCells: const [GridPosition(0, 0)],
@@ -529,56 +528,6 @@ void main() {
       board().render,
     );
 
-    test('the lane corridor paints a dark channel inside the rim', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(
-        image,
-        (2.5 * cell).round(),
-        (1.82 * cell).round(),
-      );
-      expect(pixel[0], lessThan(0x30));
-      expect(pixel[1], lessThan(0x45));
-      expect(pixel[2], lessThan(0x50));
-    });
-
-    test('the lane keeps a steel-cyan rim around the channel', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(
-        image,
-        (2.5 * cell).round(),
-        (1.88 * cell).round(),
-      );
-      expect(pixel[0], lessThan(0x45));
-      expect(pixel[2], greaterThan(pixel[0]));
-    });
-
-    test('the centre line carries chevrons, not a cyan stripe', () async {
-      final image = await renderBoard();
-      final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-      final y = (1.5 * cell).round();
-      var cyanish = 0;
-      var samples = 0;
-      for (var x = (0.6 * cell).round(); x < (3.4 * cell).round(); x++) {
-        final index = (y * image.width + x) * 4;
-        final r = data!.getUint8(index);
-        final g = data.getUint8(index + 1);
-        final b = data.getUint8(index + 2);
-        final a = data.getUint8(index + 3);
-        if (a > 0) {
-          samples += 1;
-          if (g > 150 && b > 150 && r < 100) cyanish += 1;
-        }
-      }
-      expect(samples, greaterThan(0));
-      expect(
-        cyanish / samples,
-        lessThan(0.4),
-        reason:
-            'flow chevrons are sparse glyphs, so most of the centre line '
-            'stays the dark channel',
-      );
-    });
-
     test('a faint always-on grid borders every cell', () async {
       final image = await renderBoard();
       final pixel = await _rgbaAt(image, cell.round(), (8.5 * cell).round());
@@ -624,67 +573,6 @@ void main() {
       }
     });
 
-    test('the lane rim is the kit steel-cyan at the kit band', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(
-        image,
-        (2.5 * cell).round(),
-        (1.88 * cell).round(),
-      );
-      expect(
-        pixel[0],
-        closeTo(0x2C, 4),
-        reason: 'board.js strokes the rim #2C6F86, not a fabricated hue',
-      );
-      expect(pixel[1], closeTo(0x6F, 4));
-      expect(pixel[2], closeTo(0x86, 4));
-    });
-
-    test('the lane channel is the kit dark blue at the kit band', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(
-        image,
-        (2.5 * cell).round(),
-        (1.80 * cell).round(),
-      );
-      expect(pixel[0], closeTo(0x08, 3));
-      expect(pixel[1], closeTo(0x12, 3));
-      expect(pixel[2], closeTo(0x1B, 3));
-    });
-
-    test(
-      'the lane centre carries the kit core line between chevrons',
-      () async {
-        final image = await renderBoard();
-        final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-        final y = (1.5 * cell).round();
-        var matching = 0;
-        var samples = 0;
-        for (var x = (1.0 * cell).round(); x < (3.0 * cell).round(); x++) {
-          final index = (y * image.width + x) * 4;
-          final r = data!.getUint8(index);
-          final g = data.getUint8(index + 1);
-          final b = data.getUint8(index + 2);
-          final a = data.getUint8(index + 3);
-          if (a == 0 || (g > 150 && b > 150 && r < 100)) continue;
-          samples += 1;
-          if ((r - 0x0E).abs() <= 4 &&
-              (g - 0x22).abs() <= 4 &&
-              (b - 0x30).abs() <= 4) {
-            matching += 1;
-          }
-        }
-        expect(samples, greaterThan(10));
-        expect(
-          matching / samples,
-          greaterThan(0.8),
-          reason:
-              'board.js runs a #0E2230 lane core at C*.5 under the chevrons; '
-              'the bare centreline must read that value, not the channel',
-        );
-      },
-    );
-
     test(
       'the field grid is the kit cyan at seven percent, not opaque',
       () async {
@@ -701,42 +589,6 @@ void main() {
         expect(pixel[1], greaterThan(pixel[0]));
       },
     );
-
-    test('flow chevrons land one per cell along a straight run', () async {
-      final image = await renderBoard();
-      final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-      final y = (1.5 * cell).round();
-      final runs = <int>[];
-      var inRun = false;
-      for (var x = (0.6 * cell).round(); x < (3.4 * cell).round(); x++) {
-        final index = (y * image.width + x) * 4;
-        final r = data!.getUint8(index);
-        final g = data.getUint8(index + 1);
-        final b = data.getUint8(index + 2);
-        final a = data.getUint8(index + 3);
-        final cyanish = a > 0 && g > 150 && b > 150 && r < 100;
-        if (cyanish && !inRun) {
-          runs.add(x);
-          inRun = true;
-        } else if (!cyanish) {
-          inRun = false;
-        }
-      }
-      expect(
-        runs.length,
-        3,
-        reason:
-            'board.js places one chevron per cell of segment length; '
-            '${runs.length} clusters on a 3-cell run is off-kit',
-      );
-      for (var i = 1; i < runs.length; i++) {
-        expect(
-          runs[i] - runs[i - 1],
-          closeTo(cell.round(), (0.3 * cell).round()),
-          reason: 'chevron pitch must be ~one cell, not a fabricated rhythm',
-        );
-      }
-    });
 
     test('the spawn marker fills the kit 1.35C disc and no more', () async {
       final image = await renderBoard();
@@ -799,8 +651,8 @@ void main() {
     });
   });
 
-  group('BoardComponent board.js acceptance — gaussian lane halo and sprite '
-      'marker drop-shadows (fix round 2)', () {
+  group('BoardComponent board.js acceptance — sprite marker drop-shadows '
+      '(fix round 2)', () {
     const cell = 46.75;
 
     Future<Image> renderKitBoard({
@@ -822,47 +674,6 @@ void main() {
         },
       );
     }
-
-    test('the lane halo is a gaussian falloff past the .92C band, not four '
-        'hard-edged strokes that end at 0.65C', () async {
-      final image = await renderKitBoard();
-      final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-      int alphaAt(int x, int y) =>
-          data!.getUint8((y * image.width + x) * 4 + 3);
-
-      final x = (1.25 * cell).round();
-
-      var tail = 0;
-      for (var y = (0.62 * cell).ceil(); y <= (0.79 * cell).floor(); y++) {
-        tail += alphaAt(x, y);
-      }
-      expect(
-        tail,
-        greaterThan(0),
-        reason:
-            'the kit halo is a σ=6 gaussian of the .92C stroke — a '
-            'faint cyan tail must still emit between 0.66C and 0.85C '
-            'from the centreline; four stair-stepped strokes end '
-            'hard at 0.65C',
-      );
-
-      final near = alphaAt(x, (0.90 * cell).round());
-      final far = alphaAt(x, (0.66 * cell).round());
-      expect(
-        near,
-        greaterThanOrEqualTo(5),
-        reason:
-            'the σ6 halo emits a few percent at 0.60C from the '
-            'centreline; a hard band emits nothing past its last stroke',
-      );
-      expect(
-        near,
-        greaterThan(far),
-        reason:
-            'the Gaussian falls off with distance (≈8/255 at 0.60C → 0 at '
-            '0.84C); any uniform-width stroke would read flat across both',
-      );
-    });
 
     test('the spawn sprite casts the kit cyan drop-shadow beyond its art '
         'rect', () async {

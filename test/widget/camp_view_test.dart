@@ -16,6 +16,7 @@ import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/ui/tower_stat_scale.dart';
 
 import '../support/orion_finders.dart';
+import '../support/backdrop_cover_probe.dart';
 import '../support/real_fonts.dart';
 
 const _productViewport = Size(390, 844);
@@ -1218,5 +1219,16 @@ void main() {
     final resized = hikariImage.image as ResizeImage;
     expect(resized.width, isNotNull);
     expect(resized.width!, lessThan(400));
+  });
+
+  testWidgets('camp backdrop painted art covers the full viewport, no '
+      'letterbox bands', (tester) async {
+    await expectBackdropCoversViewport(
+      tester,
+      backdropKey: const ValueKey('camp-backdrop-art'),
+      asset: 'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
+      viewports: const [Size(320, 568), Size(390, 844)],
+      pump: (viewport) => _pumpCamp(tester, viewport: viewport),
+    );
   });
 }
