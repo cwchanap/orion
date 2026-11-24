@@ -7,6 +7,15 @@ const String bossArrivalSound = 'boss_arrival.wav';
 const String bossDefeatedSound = 'boss_defeated.wav';
 const String towerSoldSound = 'tower_sold.wav';
 
+/// Filenames for the five HPA-926 transaction UI cues (flare launch,
+/// recruit reveal normal/rare, level-up, Scrip gain). Rare one-shots like
+/// the transition cues above — never part of [CombatSoundLimiter].
+const String flareLaunchSound = 'flare_launch.wav';
+const String recruitRevealSound = 'recruit_reveal.wav';
+const String recruitRevealRareSound = 'recruit_reveal_rare.wav';
+const String levelUpSound = 'level_up.wav';
+const String scripGainSound = 'scrip_gain.wav';
+
 /// The 13 high-frequency combat cues that pass through
 /// [CombatSoundLimiter]: eight tower-family fire cues, three impact kinds,
 /// ordinary enemy destruction, and nonlethal core hits.

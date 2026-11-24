@@ -30,6 +30,12 @@ abstract interface class GameFeedback {
   void towerSold();
   void missionVictory();
   void baseDefeated();
+
+  /// HPA-926 transaction cues: fired by the page's committed-save seams.
+  void flareLaunched();
+  void recruitRevealed({required bool rare});
+  void characterLeveledUp();
+  void scripGained();
 }
 
 final class NoOpGameFeedback implements GameFeedback {
@@ -65,6 +71,15 @@ final class NoOpGameFeedback implements GameFeedback {
   void missionVictory() {}
   @override
   void baseDefeated() {}
+
+  @override
+  void flareLaunched() {}
+  @override
+  void recruitRevealed({required bool rare}) {}
+  @override
+  void characterLeveledUp() {}
+  @override
+  void scripGained() {}
 }
 
 final class PlatformGameFeedback implements GameFeedback {
@@ -200,6 +215,20 @@ final class PlatformGameFeedback implements GameFeedback {
   @override
   void baseDefeated() =>
       _emit(sound: 'defeat.wav', haptic: HapticFeedback.heavyImpact);
+
+  // HPA-926 transaction UI cues: rare one-shots, deliberately no haptics.
+  @override
+  void flareLaunched() => _emit(sound: flareLaunchSound);
+
+  @override
+  void recruitRevealed({required bool rare}) =>
+      _emit(sound: rare ? recruitRevealRareSound : recruitRevealSound);
+
+  @override
+  void characterLeveledUp() => _emit(sound: levelUpSound);
+
+  @override
+  void scripGained() => _emit(sound: scripGainSound);
 
   /// Eagerly creates the 13 combat AudioPools, one per cue, sequentially
   /// and best-effort: a missing/failed WAV (HPA-385 not merged, corrupted

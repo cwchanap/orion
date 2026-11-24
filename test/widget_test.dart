@@ -2309,6 +2309,124 @@ void main() {
     );
   });
 
+  testWidgets('the committed stage payout cues Scrip gain exactly once', (
+    tester,
+  ) async {
+    final store = _TestCampaignProgressStore(
+      progress: _progressWithResults({'outpost-alpha'}),
+      delaySaves: true,
+    );
+    final feedback = _CueCountingFeedback();
+    OrionDefenseGame? game;
+
+    await tester.pumpWidget(
+      testGamePage(
+        progressStore: store,
+        onGameCreated: (created) => game = created,
+        gameFeedback: feedback,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+
+    await publishVictory(
+      tester,
+      game!,
+      result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+    );
+    await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+    await tester.pump();
+
+    // In flight: the award is not on disk yet, so no cue. Replay gold on
+    // Alpha pays a positive 150.
+    expect(feedback.scripGainedCalls, 0);
+
+    store.saveCompletions[0].complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved.'), findsOneWidget);
+    expect(store.scrip, 150);
+    expect(feedback.scripGainedCalls, 1);
+
+    // Rebuilds add no further cue.
+    await tester.pump();
+    await tester.pump();
+    expect(feedback.scripGainedCalls, 1);
+  });
+
+  testWidgets('the Scrip gain cue waits for the successful retry', (
+    tester,
+  ) async {
+    final store = _TestCampaignProgressStore(
+      progress: _progressWithResults({'outpost-alpha'}),
+      delaySaves: true,
+      failOnSaveIndices: {0},
+    );
+    final feedback = _CueCountingFeedback();
+    OrionDefenseGame? game;
+
+    await tester.pumpWidget(
+      testGamePage(
+        progressStore: store,
+        onGameCreated: (created) => game = created,
+        gameFeedback: feedback,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+
+    await publishVictory(
+      tester,
+      game!,
+      result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+    );
+    await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+    store.saveCompletions[0].complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Retry Save'), findsOneWidget);
+    expect(store.scrip, 0);
+    expect(feedback.scripGainedCalls, 0);
+
+    store.failOnSaveIndices.clear();
+    await tester.tap(find.byTooltip('Retry Save'));
+    await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+    store.saveCompletions[1].complete();
+    await tester.pumpAndSettle();
+
+    expect(store.saveCalls, 2);
+    expect(find.text('Saved.'), findsOneWidget);
+    expect(store.scrip, 150);
+    expect(feedback.scripGainedCalls, 1);
+  });
+
+  testWidgets('a defeat never queues a payout or a Scrip cue', (tester) async {
+    final store = _TestCampaignProgressStore(
+      progress: _progressWithResults({'outpost-alpha'}),
+    );
+    final feedback = _CueCountingFeedback();
+    OrionDefenseGame? game;
+
+    await tester.pumpWidget(
+      testGamePage(
+        progressStore: store,
+        onGameCreated: (created) => game = created,
+        gameFeedback: feedback,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+    final savesAfterLaunch = store.saveCalls;
+
+    await publishLoss(tester, game!);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('MISSION FAILED'), findsOneWidget);
+    expect(store.saveCalls, savesAfterLaunch);
+    expect(feedback.scripGainedCalls, 0);
+  });
+
   testWidgets('Mission Retry Save is single-flight on rapid taps', (
     tester,
   ) async {
@@ -2888,6 +3006,31 @@ void main() {
     await tester.tap(find.text('MISSION DETAILS'));
     await tester.pump();
     expect(find.text('Survived 3 waves'), findsOneWidget);
+  });
+
+  testWidgets('endless best saves play no Scrip gain cue', (tester) async {
+    final store = _TestCampaignProgressStore(
+      progress: _progressWithAlphaCleared(),
+    );
+    final feedback = _CueCountingFeedback();
+    OrionDefenseGame? game;
+
+    await tester.pumpWidget(
+      testGamePage(
+        progressStore: store,
+        onGameCreated: (created) => game = created,
+        gameFeedback: feedback,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await startStageFromBriefing(tester, actionLabel: 'Endless');
+
+    await publishEndlessWaveClear(tester, game!, 4);
+    await tester.pumpAndSettle();
+
+    expect(store.progress.endlessBestFor('outpost-alpha'), 4);
+    expect(feedback.scripGainedCalls, 0);
+    expect(feedback.characterLeveledUpCalls, 0);
   });
 
   testWidgets('Endless run never shows the first-mission guide', (
@@ -5859,7 +6002,10 @@ void main() {
         scrip: 500,
         delaySaves: true,
       );
-      await tester.pumpWidget(testGamePage(progressStore: store));
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(progressStore: store, gameFeedback: feedback),
+      );
       await tester.pumpAndSettle();
       await openSheet(tester, Character.haruto);
 
@@ -5896,6 +6042,8 @@ void main() {
       await tester.tap(levelUp);
       await tester.pump();
       expect(store.saveCalls, 1);
+      // The busy press queued no second write, so no second cue.
+      expect(feedback.characterLeveledUpCalls, 0);
 
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
@@ -5903,6 +6051,87 @@ void main() {
       expect(store.ownedLevels[Character.haruto], 5);
       expect(store.scrip, 320);
       expect(find.text('LV 5 / 40'), findsOneWidget);
+      expect(feedback.characterLeveledUpCalls, 1);
+    });
+
+    testWidgets('the level cue plays once, only after the write commits', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(
+        ownedLevels: const {Character.haruto: 4, Character.mio: 1},
+        squad: const [Character.haruto, Character.mio],
+        scrip: 500,
+        delaySaves: true,
+      );
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(progressStore: store, gameFeedback: feedback),
+      );
+      await tester.pumpAndSettle();
+      await openSheet(tester, Character.haruto);
+
+      await tester.tap(find.byKey(const ValueKey('level-up-button')));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      await tester.pump();
+
+      // In flight: the level is not committed yet, so no cue.
+      expect(feedback.characterLeveledUpCalls, 0);
+
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+
+      expect(store.ownedLevels[Character.haruto], 5);
+      expect(store.scrip, 320);
+      expect(find.text('LV 5 / 40'), findsOneWidget);
+      expect(feedback.characterLeveledUpCalls, 1);
+
+      // Repaints add no further cue.
+      await tester.pump();
+      await tester.pump();
+      expect(feedback.characterLeveledUpCalls, 1);
+    });
+
+    testWidgets('a failed level write cues nothing until the retry commits', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(
+        ownedLevels: const {Character.haruto: 4, Character.mio: 1},
+        squad: const [Character.haruto, Character.mio],
+        scrip: 500,
+        delaySaves: true,
+        failOnSaveIndices: {0},
+      );
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(progressStore: store, gameFeedback: feedback),
+      );
+      await tester.pumpAndSettle();
+      await openSheet(tester, Character.haruto);
+
+      await tester.tap(find.byKey(const ValueKey('level-up-button')));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+
+      // The write failed: wallet and level untouched, failure breadcrumb,
+      // no success cue.
+      expect(find.text('Could not save campaign progress.'), findsOneWidget);
+      expect(store.saveCalls, 1);
+      expect(store.ownedLevels[Character.haruto], 4);
+      expect(store.scrip, 500);
+      expect(feedback.characterLeveledUpCalls, 0);
+
+      store.failOnSaveIndices.clear();
+      await tester.tap(find.byKey(const ValueKey('level-up-button')));
+      await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+      store.saveCompletions[1].complete();
+      await tester.pumpAndSettle();
+
+      expect(store.saveCalls, 2);
+      expect(store.ownedLevels[Character.haruto], 5);
+      expect(store.scrip, 320);
+      expect(find.text('LV 5 / 40'), findsOneWidget);
+      expect(feedback.characterLeveledUpCalls, 1);
     });
 
     testWidgets(
@@ -5918,7 +6147,10 @@ void main() {
           squad: const [Character.haruto, Character.mio],
           scrip: 500,
         );
-        await tester.pumpWidget(testGamePage(progressStore: store));
+        final feedback = _CueCountingFeedback();
+        await tester.pumpWidget(
+          testGamePage(progressStore: store, gameFeedback: feedback),
+        );
         await tester.pumpAndSettle();
         await openSheet(tester, Character.haruto);
 
@@ -5937,6 +6169,8 @@ void main() {
         expect(find.text('Could not complete level up.'), findsNothing);
         expect(find.text('Could not save campaign progress.'), findsNothing);
         expect(find.text('LV 5 / 40'), findsOneWidget);
+        // The rejected stale press added no cue over the committed one.
+        expect(feedback.characterLeveledUpCalls, 1);
 
         // The republished price is live: a new press buys 5→6 for 220.
         expect(
@@ -5949,6 +6183,7 @@ void main() {
         expect(store.ownedLevels[Character.haruto], 6);
         expect(store.scrip, 100);
         expect(find.text('LV 6 / 40'), findsOneWidget);
+        expect(feedback.characterLeveledUpCalls, 2);
       },
     );
 
@@ -6393,6 +6628,231 @@ void main() {
       // breadcrumb from an exhausted or refused second roll.
       expect(find.text('Could not save campaign progress.'), findsNothing);
       expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
+    });
+
+    testWidgets(
+      'an accepted pack cues the launch on validation and the reveal once '
+      'on commit',
+      (tester) async {
+        final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+        final feedback = _CueCountingFeedback();
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            // 6740 → D rank, pick 0 → sayo, new to the roster.
+            flareRandom: _ScriptedRandom([6740, 0]),
+            gameFeedback: feedback,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await openFlare(tester);
+
+        await tester.tap(fireButton(1));
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+        await tester.pump();
+
+        // The launch is an attempt cue: played inside the queued buildSave
+        // once the payload validated, while the write is still in flight.
+        // The reveal waits for the commit.
+        expect(store.scrip, 1240);
+        expect(feedback.flareLaunchedCalls, 1);
+        expect(feedback.recruitRevealedCalls, 0);
+        expect(find.text('1 FLARE FIRED'), findsNothing);
+
+        store.saveCompletions[0].complete();
+        await tester.pumpAndSettle();
+
+        expect(store.scrip, 1140);
+        expect(find.text('1 FLARE FIRED'), findsOneWidget);
+        expect(feedback.flareLaunchedCalls, 1);
+        expect(feedback.recruitRevealedNormalCalls, 1);
+        expect(feedback.recruitRevealedRareCalls, 0);
+
+        // Navigating on adds no reveal: the cue belongs to the one commit,
+        // not to the results screen's lifetime.
+        await tester.tap(find.byKey(const ValueKey('flare-again')));
+        await tester.pumpAndSettle();
+        expect(find.text('WHO ANSWERS'), findsOneWidget);
+        expect(feedback.recruitRevealedCalls, 1);
+      },
+    );
+
+    testWidgets('an A/S draw flips the committed reveal to the rare variant', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(scrip: 1240);
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // 9990 → S rank, pick 0 → hikari, new to the roster.
+          flareRandom: _ScriptedRandom([9990, 0]),
+          gameFeedback: feedback,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      await tester.tap(fireButton(1));
+      await tester.pumpAndSettle();
+
+      expect(store.ownedLevels[Character.hikari], 1);
+      expect(store.scrip, 1140);
+      expect(find.text('1 FLARE FIRED'), findsOneWidget);
+      expect(feedback.flareLaunchedCalls, 1);
+      expect(feedback.recruitRevealedRareCalls, 1);
+      expect(feedback.recruitRevealedNormalCalls, 0);
+    });
+
+    testWidgets('a mixed ten-pull reveals rare exactly once', (tester) async {
+      final store = _TestCampaignProgressStore(scrip: 1240);
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // Same script as the ordered-draw test: five recruits including
+          // the S-rank hikari among five duplicate refunds.
+          flareRandom: _ScriptedRandom([
+            6740,
+            0,
+            0,
+            0,
+            6740,
+            1,
+            0,
+            1,
+            9990,
+            0,
+            6740,
+            0,
+            0,
+            0,
+            8740,
+            1,
+            0,
+            1,
+            9740,
+            0,
+          ]),
+          gameFeedback: feedback,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      await tester.tap(fireButton(10));
+      await tester.pumpAndSettle();
+
+      expect(store.scrip, 305);
+      expect(find.text('10 FLARES FIRED'), findsOneWidget);
+      expect(feedback.flareLaunchedCalls, 1);
+      expect(feedback.recruitRevealedRareCalls, 1);
+      expect(feedback.recruitRevealedNormalCalls, 0);
+      expect(feedback.scripGainedCalls, 0);
+    });
+
+    testWidgets(
+      'a duplicate-only batch still reveals once and pays no gain cue',
+      (tester) async {
+        final store = _TestCampaignProgressStore(scrip: 1240);
+        final feedback = _CueCountingFeedback();
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            // 0 → E rank, pick 0 → haruto, owned by the starter profile.
+            flareRandom: _ScriptedRandom([0, 0]),
+            gameFeedback: feedback,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await openFlare(tester);
+
+        await tester.tap(fireButton(1));
+        await tester.pumpAndSettle();
+
+        expect(store.saveCalls, 1);
+        // 1240 − 100 pack + 10 duplicate refund.
+        expect(store.scrip, 1150);
+        expect(find.text('1 FLARE FIRED'), findsOneWidget);
+        expect(feedback.recruitRevealedNormalCalls, 1);
+        expect(feedback.recruitRevealedRareCalls, 0);
+        // A refund is shown on the reveal, never announced as a gain.
+        expect(feedback.scripGainedCalls, 0);
+      },
+    );
+
+    testWidgets('an insufficient-Scrip press never launches', (tester) async {
+      final store = _TestCampaignProgressStore(scrip: 30);
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(progressStore: store, gameFeedback: feedback),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      // The packs render disabled on 30 Scrip, so the rejection arrives
+      // through the view callback: withFlareBatch re-validates affordability
+      // inside the queue and rejects before any cue could fire.
+      final flareView = tester.widget<FlareView>(find.byType(FlareView));
+      expect(fireButton(1), findsOneWidget);
+      expect(
+        tester.widget<OrionPrimaryButton>(fireButton(1)).onPressed,
+        isNull,
+      );
+      flareView.onFire!(1);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not enough Scrip.'), findsOneWidget);
+      expect(store.saveCalls, 0);
+      expect(feedback.flareLaunchedCalls, 0);
+      expect(feedback.recruitRevealedCalls, 0);
+    });
+
+    testWidgets('a failed store allows the launch but never the reveal', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(
+        scrip: 1240,
+        delaySaves: true,
+        failOnSaveIndices: {0},
+      );
+      final feedback = _CueCountingFeedback();
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // First roll recruits sayo (write fails); the retry's fresh roll
+          // recruits tetsuo.
+          flareRandom: _ScriptedRandom([6740, 0, 6740, 1]),
+          gameFeedback: feedback,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      await tester.tap(fireButton(1));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not save campaign progress.'), findsOneWidget);
+      expect(find.text('1 FLARE FIRED'), findsNothing);
+      expect(store.scrip, 1240);
+      // The payload validated, so the attempt cue played; the reveal has
+      // nothing committed to announce.
+      expect(feedback.flareLaunchedCalls, 1);
+      expect(feedback.recruitRevealedCalls, 0);
+
+      store.failOnSaveIndices.clear();
+      await tester.tap(fireButton(1));
+      await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+      store.saveCompletions[1].complete();
+      await tester.pumpAndSettle();
+
+      expect(store.saveCalls, 2);
+      expect(store.scrip, 1140);
+      expect(find.byKey(const ValueKey('flare-hero-tetsuo')), findsOneWidget);
+      expect(feedback.flareLaunchedCalls, 2);
+      expect(feedback.recruitRevealedNormalCalls, 1);
     });
 
     testWidgets('a committed result awaiting its frame rejects a second '
@@ -10186,6 +10646,177 @@ void main() {
         ]);
       },
     );
+
+    group('transaction cues are best effort (HPA-926)', () {
+      // The guard's debugPrint is expected behavior in these tests; silence
+      // it so the output stays clean and only the assertions speak.
+      void silenceCueDebugPrint() {
+        final original = debugPrint;
+        debugPrint = (String? message, {int? wrapWidth}) {};
+        addTearDown(() => debugPrint = original);
+      }
+
+      // Local copies of the group-local flare/camp helpers above, which are
+      // out of scope here.
+      Future<void> openFlareScreen(WidgetTester tester) async {
+        await tester.tap(find.byTooltip('Flare'));
+        await tester.pumpAndSettle();
+        expect(findOrionTitle('Signal Flare'), findsOneWidget);
+      }
+
+      Finder firePackButton(int count) =>
+          find.byKey(ValueKey('flare-fire-$count'));
+
+      Future<void> openCampSheet(
+        WidgetTester tester,
+        Character character,
+      ) async {
+        await tester.tap(find.byTooltip('Camp'));
+        await tester.pumpAndSettle();
+        final card = find.byKey(ValueKey('camp-card-${character.name}'));
+        await tester.scrollUntilVisible(
+          card,
+          250,
+          scrollable: find.descendant(
+            of: find.byType(GridView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+      }
+
+      testWidgets('a throwing launch cue still commits and reveals the pack', (
+        tester,
+      ) async {
+        silenceCueDebugPrint();
+        final store = _TestCampaignProgressStore(scrip: 1240);
+        final feedback = _CueCountingFeedback(throwOn: 'flareLaunched');
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            flareRandom: _ScriptedRandom([6740, 0]),
+            gameFeedback: feedback,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await openFlareScreen(tester);
+
+        await tester.tap(firePackButton(1));
+        await tester.pumpAndSettle();
+
+        // The throw happened after the payload validated (attempt counted);
+        // the purchase still charged, saved and revealed — not rejected.
+        expect(feedback.flareLaunchedCalls, 1);
+        expect(store.saveCalls, 1);
+        expect(store.scrip, 1140);
+        expect(store.ownedLevels[Character.sayo], 1);
+        expect(find.text('1 FLARE FIRED'), findsOneWidget);
+        expect(feedback.recruitRevealedNormalCalls, 1);
+        expect(find.text('Could not fire flare.'), findsNothing);
+        expect(find.text('Could not save campaign progress.'), findsNothing);
+      });
+
+      testWidgets('a throwing reveal cue cannot turn a commit into a failure', (
+        tester,
+      ) async {
+        silenceCueDebugPrint();
+        final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+        final feedback = _CueCountingFeedback(throwOn: 'recruitRevealed');
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            flareRandom: _ScriptedRandom([6740, 0]),
+            gameFeedback: feedback,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await openFlareScreen(tester);
+
+        await tester.tap(firePackButton(1));
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+        store.saveCompletions[0].complete();
+        await tester.pumpAndSettle();
+
+        // The commit already reached disk and published its result: the
+        // synchronous throw from the cue must not report a persistence
+        // failure or un-charge the pack.
+        expect(feedback.recruitRevealedCalls, 1);
+        expect(store.saveCalls, 1);
+        expect(store.scrip, 1140);
+        expect(store.ownedLevels[Character.sayo], 1);
+        expect(find.text('1 FLARE FIRED'), findsOneWidget);
+        expect(find.text('Could not save campaign progress.'), findsNothing);
+      });
+
+      testWidgets('a throwing level cue leaves the purchase committed', (
+        tester,
+      ) async {
+        silenceCueDebugPrint();
+        final store = _TestCampaignProgressStore(
+          ownedLevels: const {Character.haruto: 4, Character.mio: 1},
+          squad: const [Character.haruto, Character.mio],
+          scrip: 500,
+        );
+        final feedback = _CueCountingFeedback(throwOn: 'characterLeveledUp');
+        await tester.pumpWidget(
+          testGamePage(progressStore: store, gameFeedback: feedback),
+        );
+        await tester.pumpAndSettle();
+        await openCampSheet(tester, Character.haruto);
+
+        await tester.tap(find.byKey(const ValueKey('level-up-button')));
+        await tester.pumpAndSettle();
+
+        expect(feedback.characterLeveledUpCalls, 1);
+        expect(store.saveCalls, 1);
+        expect(store.ownedLevels[Character.haruto], 5);
+        expect(store.scrip, 320);
+        expect(find.text('LV 5 / 40'), findsOneWidget);
+        expect(find.text('Could not save campaign progress.'), findsNothing);
+      });
+
+      testWidgets('a throwing award cue keeps the committed payout', (
+        tester,
+      ) async {
+        silenceCueDebugPrint();
+        final store = _TestCampaignProgressStore(
+          progress: _progressWithResults({'outpost-alpha'}),
+          scrip: 300,
+        );
+        final feedback = _CueCountingFeedback(throwOn: 'scripGained');
+        OrionDefenseGame? game;
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            onGameCreated: (created) => game = created,
+            gameFeedback: feedback,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+        );
+        await tester.pumpAndSettle();
+
+        // The win write committed and credited the 150 replay award; the
+        // cue throw must not flip the report into a save failure.
+        // (The unchanged starter squad queues no launch write.)
+        expect(feedback.scripGainedCalls, 1);
+        expect(store.saveCalls, 1);
+        expect(store.scrip, 450);
+        expect(find.text('Saved.'), findsOneWidget);
+        expect(find.text('Save failed — progress unchanged.'), findsNothing);
+        expect(find.byTooltip('Retry Save'), findsNothing);
+      });
+    });
   });
 }
 
@@ -10554,6 +11185,91 @@ CampaignProgress _progressWithAlphaCleared({int? endlessBest}) {
     },
     endlessBestByStageId: {'outpost-alpha': ?endlessBest},
   );
+}
+
+/// Counts the four HPA-926 transaction cues the page dispatches through
+/// its committed-save seams, splitting the recruit reveal into normal and
+/// rare buckets. When [throwOn] names a cue, that cue still counts its
+/// attempt and then throws synchronously — the page's best-effort guard
+/// must contain the throw so the save still commits and publishes.
+class _CueCountingFeedback implements GameFeedback {
+  _CueCountingFeedback({this.throwOn});
+
+  final String? throwOn;
+
+  int flareLaunchedCalls = 0;
+  int recruitRevealedNormalCalls = 0;
+  int recruitRevealedRareCalls = 0;
+  int characterLeveledUpCalls = 0;
+  int scripGainedCalls = 0;
+
+  int get recruitRevealedCalls =>
+      recruitRevealedNormalCalls + recruitRevealedRareCalls;
+
+  @override
+  void flareLaunched() {
+    flareLaunchedCalls += 1;
+    _maybeThrow('flareLaunched');
+  }
+
+  @override
+  void recruitRevealed({required bool rare}) {
+    if (rare) {
+      recruitRevealedRareCalls += 1;
+    } else {
+      recruitRevealedNormalCalls += 1;
+    }
+    _maybeThrow('recruitRevealed');
+  }
+
+  @override
+  void characterLeveledUp() {
+    characterLeveledUpCalls += 1;
+    _maybeThrow('characterLeveledUp');
+  }
+
+  @override
+  void scripGained() {
+    scripGainedCalls += 1;
+    _maybeThrow('scripGained');
+  }
+
+  void _maybeThrow(String cue) {
+    if (throwOn == cue) {
+      throw StateError('$cue feedback cue failed');
+    }
+  }
+
+  @override
+  void towerConfirmed() {}
+  @override
+  void waveCleared() {}
+  @override
+  void moduleSelected() {}
+  @override
+  void towerFired(TowerType type) {}
+  @override
+  void splashImpact() {}
+  @override
+  void chainImpact() {}
+  @override
+  void pierceImpact() {}
+  @override
+  void enemyDestroyed() {}
+  @override
+  void coreHit() {}
+  @override
+  void waveStarted() {}
+  @override
+  void bossArrived() {}
+  @override
+  void bossDefeated() {}
+  @override
+  void towerSold() {}
+  @override
+  void missionVictory() {}
+  @override
+  void baseDefeated() {}
 }
 
 class _TestCampaignProgressStore implements CampaignProgressStore {

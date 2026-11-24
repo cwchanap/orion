@@ -401,10 +401,29 @@ void main() {
         await fireOneShot(tester, feedback.baseDefeated);
         expectPlayedSound('defeat.wav');
 
+        // The five HPA-926 transaction cues are rare one-shots with no
+        // haptics: the haptic count below stays at the six pre-existing
+        // events even though these fire while haptics are enabled.
+        await fireOneShot(tester, feedback.flareLaunched);
+        expectPlayedSound('flare_launch.wav');
+
+        await fireOneShot(tester, () => feedback.recruitRevealed(rare: false));
+        expectPlayedSound('recruit_reveal.wav');
+
+        await fireOneShot(tester, () => feedback.recruitRevealed(rare: true));
+        expectPlayedSound('recruit_reveal_rare.wav');
+
+        await fireOneShot(tester, feedback.characterLeveledUp);
+        expectPlayedSound('level_up.wav');
+
+        await fireOneShot(tester, feedback.scripGained);
+        expectPlayedSound('scrip_gain.wav');
+
         // The cache warms exactly once with the full sound list (at
-        // construction), even though five events emit sounds.
+        // construction), even though eleven events emit sounds.
         expect(recordingCache.loadedSounds, PlatformGameFeedback.sounds);
-        // Every event carries a haptic.
+        // Every pre-existing event carries a haptic; the five new cues
+        // carry none.
         expect(hapticCalls, hasLength(6));
         expect(tester.takeException(), isNull);
       },
@@ -496,6 +515,63 @@ void main() {
         // generic death sound) and keeps the pre-existing medium haptic.
         expect(recordingCache.playedSounds, ['boss_defeated.wav']);
         expect(hapticCalls, ['HapticFeedbackType.mediumImpact']);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'the recruit reveal plays exactly one variant, and the five HPA-926 '
+      'transaction cues stay silent when sound effects are disabled',
+      (tester) async {
+        final hapticCalls = <Object?>[];
+        TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (
+              MethodCall call,
+            ) async {
+              if (call.method == 'HapticFeedback.vibrate') {
+                hapticCalls.add(call.arguments);
+              }
+              return null;
+            });
+
+        allowOneShotSetupChain();
+
+        final feedback = PlatformGameFeedback(
+          soundEffectsEnabled: () => true,
+          hapticsEnabled: () => true,
+          startCombatSound: (file) async {},
+          nowMs: () => clockMs,
+        );
+
+        // Rare and normal are mutually exclusive: exactly one variant per
+        // call, selected by the committed batch alone.
+        await fireOneShot(tester, () => feedback.recruitRevealed(rare: true));
+        expect(recordingCache.playedSounds, ['recruit_reveal_rare.wav']);
+        recordingCache.playedSounds.clear();
+
+        await fireOneShot(tester, () => feedback.recruitRevealed(rare: false));
+        expect(recordingCache.playedSounds, ['recruit_reveal.wav']);
+        recordingCache.playedSounds.clear();
+
+        // Muted: the shared sound-effects gate drops every one of the five
+        // cues, and none of them carries a haptic to fall back to.
+        var soundOn = true;
+        final muted = PlatformGameFeedback(
+          soundEffectsEnabled: () => soundOn,
+          hapticsEnabled: () => true,
+          startCombatSound: (file) async {},
+          nowMs: () => clockMs,
+        );
+        soundOn = false;
+        muted.flareLaunched();
+        muted.recruitRevealed(rare: true);
+        muted.recruitRevealed(rare: false);
+        muted.characterLeveledUp();
+        muted.scripGained();
+        await flush(tester);
+
+        expect(recordingCache.playedSounds, isEmpty);
+        expect(hapticCalls, isEmpty);
         expect(tester.takeException(), isNull);
       },
     );
