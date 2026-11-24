@@ -431,14 +431,37 @@ void main() {
       // so capturing straight away photographs text-only cards. Dock cards
       // load their face thumbnails through the bounded image cache: the
       // Image builds a RawImage with a null image before the decode
-      // completes, so require the decoded images themselves.
-      await pumpUntilDecoded(
-        tester,
+      // completes. Require EACH squad member's own card to carry its decoded
+      // avatar — counting only the RawImages that happen to exist would let
+      // one decoded avatar mask a sibling that fell back to an icon — and
+      // require the rail's decoded avatar count to equal the squad size.
+      final squad = game!.stateNotifier.value.squad;
+      for (final member in squad) {
+        await pumpUntilDecoded(
+          tester,
+          find.descendant(
+            of: find.byKey(ValueKey('tower-card-${member.name}')),
+            matching: find.byType(RawImage),
+          ),
+          'the tower rail captured before ${member.displayName}\'s avatar '
+          'resolved',
+        );
+      }
+      final railAvatars = tester.widgetList<RawImage>(
         find.descendant(
           of: find.byKey(const ValueKey('command-dock-persistent-rail')),
           matching: find.byType(RawImage),
         ),
-        'the tower rail captured before its card art resolved',
+      );
+      expect(
+        railAvatars.length,
+        squad.length,
+        reason: 'the rail must render exactly one avatar per squad member',
+      );
+      expect(
+        railAvatars.where((image) => image.image != null).length,
+        squad.length,
+        reason: 'every squad member\'s rail avatar must be decoded',
       );
 
       final dockRect = tester.getRect(find.byType(MissionCommandDock));
@@ -10349,9 +10372,13 @@ Future<void> pumpUntilDecoded(
   Finder finder,
   String reason,
 ) async {
-  for (var attempt = 0; attempt < 40; attempt += 1) {
+  bool decoded() {
     final images = tester.widgetList<RawImage>(finder);
-    if (images.isNotEmpty && images.every((image) => image.image != null)) {
+    return images.isNotEmpty && images.every((image) => image.image != null);
+  }
+
+  for (var attempt = 0; attempt < 40; attempt += 1) {
+    if (decoded()) {
       return;
     }
     await tester.runAsync(
@@ -10359,8 +10386,11 @@ Future<void> pumpUntilDecoded(
     );
     await tester.pump();
   }
-
-  fail('$reason (RawImage.image stayed null after the decode wait)');
+  // The final pump may itself be the one that completed the decode, so
+  // re-check after the loop before reporting failure.
+  if (!decoded()) {
+    fail('$reason (RawImage.image stayed null after the decode wait)');
+  }
 }
 
 Future<void> publishVictory(
