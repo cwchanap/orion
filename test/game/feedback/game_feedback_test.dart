@@ -22,6 +22,11 @@ void main() {
       feedback.towerSold();
       feedback.missionVictory();
       feedback.baseDefeated();
+      feedback.flareLaunched();
+      feedback.recruitRevealed(rare: true);
+      feedback.recruitRevealed(rare: false);
+      feedback.characterLeveledUp();
+      feedback.scripGained();
     });
   });
 }
