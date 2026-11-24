@@ -1915,8 +1915,9 @@ class _BriefingSquadToken extends StatelessWidget {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: OrionAtlasSprite(
-                            art: OrionArt.characterChibi(member),
+                            art: OrionArt.characterFace(member),
                             size: const Size.square(30),
+                            cacheWidth: 112,
                           ),
                         ),
                       ),
@@ -2030,8 +2031,9 @@ class _BriefingSquadPick extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: OrionAtlasSprite(
-                        art: OrionArt.characterChibi(member),
+                        art: OrionArt.characterFace(member),
                         size: const Size.square(30),
+                        cacheWidth: 112,
                       ),
                     ),
                   ),

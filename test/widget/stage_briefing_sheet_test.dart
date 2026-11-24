@@ -228,6 +228,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('squad tokens and member picker show face identity squares', (
+    tester,
+  ) async {
+    await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
+
+    // Closed squad draft: each starter member shows its face once, as the
+    // 30x30 ordered token.
+    for (final member in CampaignSave.starterSquad) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is OrionAtlasSprite &&
+              identical(widget.art, OrionArt.characterFace(member)) &&
+              widget.size == const Size.square(30),
+        ),
+        findsOneWidget,
+        reason: '${member.name} token must show its face at 30x30',
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is OrionAtlasSprite &&
+              identical(widget.art, OrionArt.characterChibi(member)) &&
+              widget.size == const Size.square(30),
+        ),
+        findsNothing,
+        reason: '${member.name} identity squares must not use the chibi',
+      );
+    }
+
+    // Opening the owned-member picker adds the same 30x30 face per member.
+    await _openSquadPicker(tester);
+    for (final member in CampaignSave.starterSquad) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is OrionAtlasSprite &&
+              identical(widget.art, OrionArt.characterFace(member)) &&
+              widget.size == const Size.square(30),
+        ),
+        findsNWidgets(2),
+        reason: '${member.name} token + pick must show its face at 30x30',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stage name and main/optional identity are shown', (
     tester,
   ) async {

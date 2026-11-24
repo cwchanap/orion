@@ -509,8 +509,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Standard Conditions'), findsOneWidget);
-      expect(find.bySemanticsLabel('Haruto chibi'), findsOneWidget);
-      expect(find.bySemanticsLabel('Mio chibi'), findsOneWidget);
+      expect(find.bySemanticsLabel('Haruto face'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mio face'), findsOneWidget);
     } finally {
       handle.dispose();
     }
@@ -582,6 +582,23 @@ void main() {
             .first,
       );
       expect(counterArt.shortestSide, greaterThanOrEqualTo(24));
+      // Each recommended member card resolves its own face descriptor at
+      // the unchanged 56x56 slot.
+      for (final member in [Character.rin, Character.elena]) {
+        expect(
+          find.descendant(
+            of: counters,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is OrionAtlasSprite &&
+                  identical(widget.art, OrionArt.characterFace(member)) &&
+                  widget.size == const Size.square(56),
+            ),
+          ),
+          findsOneWidget,
+          reason: '${member.name} must show its face at 56x56',
+        );
+      }
       expect(
         find.descendant(of: counters, matching: find.byIcon(Icons.check)),
         findsNWidgets(2),
