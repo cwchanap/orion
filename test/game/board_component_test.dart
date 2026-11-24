@@ -627,6 +627,62 @@ void main() {
         reason: 'a cyan-only lane color (r=0x46) must not cover the road',
       );
     });
+
+    test(
+      'no pixel of a straight cell reads as the removed chevron cyan',
+      () async {
+        const pathCells = [
+          GridPosition(0, 1),
+          GridPosition(1, 1),
+          GridPosition(2, 1),
+          GridPosition(3, 1),
+        ];
+        // One marker-free straight cell; the endpoint markers cover only the
+        // cap cells at this cell size.
+        final cellImage = await renderBoardRegion(
+          pathCells,
+          Rect.fromLTWH(2 * cell, cell, cell, cell),
+        );
+        final data = await cellImage.toByteData(
+          format: ImageByteFormat.rawRgba,
+        );
+
+        // The deleted lane's chevron paint: 0xBF46E6FF (0x59 while a placement
+        // preview is active), round caps/joins. Every color it can produce —
+        // composited over road or snow, doubled where the V's lines overlap,
+        // or anti-aliased halfway to its background — is strongly
+        // cyan-dominant (green and blue far above red); the shipped snow-road
+        // tile never exceeds g−r = 33 anywhere (its road is blue-gray, its
+        // snow near-white), so a dominance threshold separates art from
+        // chevron paint on both sides.
+        bool readsAsChevron(int r, int g, int b) =>
+            b - r >= 55 && g - r >= 45 && b >= g - 8;
+
+        // Scan the whole cell on a 2px grid — a thin diagonal stroke slips
+        // between single-point samples, not between these. The 1px tile seam
+        // on either cell edge is excluded.
+        final hits = <Offset>[];
+        for (var y = 0; y < cell; y += 2) {
+          for (var x = 1; x < cell - 1; x += 2) {
+            final index = (y * cellImage.width + x) * 4;
+            if (readsAsChevron(
+              data!.getUint8(index),
+              data.getUint8(index + 1),
+              data.getUint8(index + 2),
+            )) {
+              hits.add(Offset(x.toDouble(), y.toDouble()));
+            }
+          }
+        }
+        expect(
+          hits,
+          isEmpty,
+          reason:
+              'the old flow-chevron cyan must stay off the path tiles; '
+              'near-cyan pixels at ${hits.take(5)}',
+        );
+      },
+    );
   });
 
   group('BoardComponent range ring', () {
