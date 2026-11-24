@@ -6,6 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/assets/game_path_tiles.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
 import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -417,6 +418,214 @@ void main() {
       );
 
       expect(() => renderTo(board), returnsNormally);
+    });
+  });
+
+  group('BoardComponent path tile render fixtures', () {
+    // The real snow-road sheet is a 4x2 atlas of 444x444 tiles. Rendering
+    // the board at that native cell size maps every rendered pixel 1:1 onto
+    // a sheet pixel, so the painted output can be compared against the tile
+    // art exactly: a deflated tile draw, a swapped tile, or a lane paint
+    // over the road all break the equality.
+    const cell = 444.0;
+
+    Future<Image> renderBoardRegion(
+      List<GridPosition> pathCells,
+      Rect region,
+    ) async {
+      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
+      final board = BoardComponent(
+        cellSize: cell,
+        pathCells: pathCells,
+        pathTiles: GamePathTiles.fromImage(tileSheet),
+      );
+      return _rasterize(region.width.round(), region.height.round(), (canvas) {
+        canvas.translate(-region.left, -region.top);
+        board.render(canvas);
+      });
+    }
+
+    /// The sheet pixel the rendered board pixel at [boardPoint] must equal:
+    /// the tile drawn for [pathCell], sampled at the same cell-local spot.
+    Future<List<int>> expectedTilePixel(
+      Image tileSheet,
+      GridPosition pathCell,
+      Offset boardPoint,
+      List<GridPosition> pathCells,
+    ) async {
+      final src = GamePathTiles.sourceRectFor(
+        GamePathTiles.tileForCell(pathCell, pathCells),
+        imageWidth: tileSheet.width.toDouble(),
+        imageHeight: tileSheet.height.toDouble(),
+      );
+      final local =
+          boardPoint - Offset(pathCell.column * cell, pathCell.row * cell);
+      return _rgbaAt(
+        tileSheet,
+        (src.left + local.dx).round(),
+        (src.top + local.dy).round(),
+      );
+    }
+
+    test('adjacent straight cells join seamlessly and the road keeps its '
+        'own color, not lane paint', () async {
+      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
+      const pathCells = [
+        GridPosition(0, 1),
+        GridPosition(1, 1),
+        GridPosition(2, 1),
+        GridPosition(3, 1),
+      ];
+      final row = await renderBoardRegion(
+        pathCells,
+        Rect.fromLTWH(0, cell, 4 * cell, cell),
+      );
+      Future<List<int>> renderedAt(Offset boardPoint) =>
+          _rgbaAt(row, boardPoint.dx.round(), (boardPoint.dy - cell).round());
+      Future<List<int>> expectedAt(GridPosition pathCell, Offset boardPoint) =>
+          expectedTilePixel(tileSheet, pathCell, boardPoint, pathCells);
+
+      // (a) The seam between the two straight cells: both edge pixels carry
+      // the tile's connector color, so neither cell is deflated away from
+      // the join (a 1px deflation leaves background on the seam).
+      const seamLeft = Offset(2 * cell - 1, 1.5 * cell);
+      const seamRight = Offset(2 * cell, 1.5 * cell);
+      expect(
+        await renderedAt(seamLeft),
+        await expectedAt(pathCells[1], seamLeft),
+        reason:
+            'the straight cell left of the seam must paint its road to '
+            'the cell edge',
+      );
+      expect(
+        await renderedAt(seamRight),
+        await expectedAt(pathCells[2], seamRight),
+        reason:
+            'the straight cell right of the seam must paint its road to '
+            'the cell edge',
+      );
+
+      // (d) The road reads as the snow-road tile at the cell center —
+      // exactly where the removed cyan lane core/chevron paint would have
+      // landed.
+      const roadCenter = Offset(2.5 * cell, 1.5 * cell);
+      final road = await renderedAt(roadCenter);
+      expect(
+        road,
+        await expectedAt(pathCells[2], roadCenter),
+        reason: 'the road center must be the tile art, untouched',
+      );
+      expect(
+        road[0],
+        greaterThan(120),
+        reason: 'a cyan-only lane color (r=0x46) must not cover the road',
+      );
+
+      // (c) The cap keeps snow on its non-connecting edge. Sampled at the
+      // closed edge's far corners — the only cap pixels the spawn marker
+      // (radius 0.675·cell) leaves uncovered. (The end cap's cell is fully
+      // covered by its base marker, radius 0.725·cell, so it has no
+      // sampleable closed-edge pixel in a bare board.)
+      for (final point in [
+        const Offset(2, cell + 2),
+        const Offset(2, 2 * cell - 3),
+      ]) {
+        expect(
+          await renderedAt(point),
+          await expectedAt(pathCells.first, point),
+          reason: 'the start cap must keep the tile art on its closed edge',
+        );
+        expect(
+          (await renderedAt(point))[0],
+          greaterThan(200),
+          reason:
+              'the start cap closed edge must stay snow, not road or '
+              'lane paint',
+        );
+      }
+    });
+
+    test('a corner tile paints both joining edges and keeps its outer '
+        'corner snow', () async {
+      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
+      const pathCells = [
+        GridPosition(3, 2),
+        GridPosition(2, 2),
+        GridPosition(2, 1),
+        GridPosition(1, 1),
+        GridPosition(1, 0),
+        GridPosition(0, 0),
+      ];
+      const cornerCell = GridPosition(1, 1);
+      expect(
+        GamePathTiles.tileForCell(cornerCell, pathCells),
+        GamePathTile.cornerNorthEast,
+      );
+      // The corner sits two cells from either cap, so the endpoint markers
+      // cannot cover any probed pixel of its cell.
+      final crop = await renderBoardRegion(
+        pathCells,
+        Rect.fromLTWH(cell, cell, 2 * cell, 2 * cell),
+      );
+      Future<List<int>> renderedAt(Offset boardPoint) => _rgbaAt(
+        crop,
+        (boardPoint.dx - cell).round(),
+        (boardPoint.dy - cell).round(),
+      );
+      Future<List<int>> expectedAt(Offset boardPoint) =>
+          expectedTilePixel(tileSheet, cornerCell, boardPoint, pathCells);
+
+      // (b) Both joining edges carry the connector color out to the cell
+      // edge — a deflated tile draw would leave background here.
+      const northEdge = Offset(1.5 * cell, cell + 2);
+      const eastEdge = Offset(2 * cell - 1, 1.5 * cell);
+      for (final edge in [northEdge, eastEdge]) {
+        final pixel = await renderedAt(edge);
+        expect(
+          pixel,
+          await expectedAt(edge),
+          reason:
+              'the corner tile must paint its connector to the cell '
+              'edge',
+        );
+        expect(
+          pixel[0],
+          lessThan(200),
+          reason: 'the corner joining edge must read as road, not snow',
+        );
+      }
+
+      // The outer corner turns away: south-west stays snow — the road does
+      // not fill the whole cell (no lane-paint rectangle over the cell).
+      const outerCorner = Offset(cell + 3, 2 * cell - 6);
+      final outer = await renderedAt(outerCorner);
+      expect(
+        outer,
+        await expectedAt(outerCorner),
+        reason: 'the corner outer corner must stay tile art',
+      );
+      expect(
+        outer[0],
+        greaterThan(200),
+        reason:
+            'the corner outer corner must stay snow, not road or lane '
+            'paint',
+      );
+
+      // The road through the corner keeps the tile's own color at the
+      // center — no cyan lane paint over it.
+      const center = Offset(1.5 * cell, 1.5 * cell);
+      final road = await renderedAt(center);
+      expect(
+        road,
+        await expectedAt(center),
+        reason: 'the corner road center must be the tile art, untouched',
+      );
+      expect(
+        road[0],
+        greaterThan(120),
+        reason: 'a cyan-only lane color (r=0x46) must not cover the road',
+      );
     });
   });
 

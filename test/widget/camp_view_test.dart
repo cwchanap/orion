@@ -1226,7 +1226,7 @@ void main() {
     await expectBackdropCoversViewport(
       tester,
       backdropKey: const ValueKey('camp-backdrop-art'),
-      asset: 'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
+      art: OrionArt.scene(OrionSceneArt.camp),
       viewports: const [Size(320, 568), Size(390, 844)],
       pump: (viewport) => _pumpCamp(tester, viewport: viewport),
     );

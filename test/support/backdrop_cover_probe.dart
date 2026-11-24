@@ -1,7 +1,6 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
-import 'package:flame/flame.dart';
+import 'package:flame/components.dart' show Sprite;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
@@ -9,22 +8,27 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 /// HPA-926 backdrop letterbox regression probe.
 ///
 /// Flame's `SpritePainter` *contains* the sprite inside its child box
-/// (scale = min of both axes, top-left anchored), so a 512x1110 art asked to
-/// fill a square box paints a narrow strip, and the surrounding
+/// (scale = min of both axes, top-left anchored), so a square child asked to
+/// fill a tall viewport paints a narrow strip, and the surrounding
 /// `FittedBox.cover` then covers the viewport with that strip's square —
-/// leaving side bands. This probe rebuilds the exact painted-art rect from
-/// the loaded sprite's real source size, the laid-out child box and the
-/// cover transform, and requires it to cover the whole viewport at every
-/// given size. A mere aspect-ratio or outer-box check cannot catch the old
-/// square-size bug; the painted rect can.
+/// leaving side bands. This probe reads the mounted tree instead of
+/// re-modeling the layout: the resolved sprite's true source size (the same
+/// [Sprite] instance the `FutureBuilder` hands to Flame's `SpriteWidget`)
+/// and the paint child's real render transform (`getTransformTo(null)`,
+/// which includes the `FittedBox` cover transform). It rebuilds the
+/// painted-art rect from those and requires it to cover the whole viewport
+/// at every given size. A mere aspect-ratio or outer-box check cannot catch
+/// the old square-size bug; the painted rect can — and neither a changed
+/// sprite source size nor a cover→contain switch can slip past it.
 ///
 /// [pump] must pump the scene for the given viewport (setting the tester's
 /// physical size itself); [backdropKey] is the `FittedBox` wrapping the
-/// backdrop `OrionAtlasSprite`.
+/// backdrop `OrionAtlasSprite`; [art] is the same descriptor that sprite
+/// resolves.
 Future<void> expectBackdropCoversViewport(
   WidgetTester tester, {
   required Key backdropKey,
-  required String asset,
+  required OrionArtDescriptor art,
   required List<Size> viewports,
   required Future<void> Function(Size viewport) pump,
 }) async {
@@ -36,65 +40,68 @@ Future<void> expectBackdropCoversViewport(
     OrionArtDescriptor.resetSpriteCache();
     await pump(viewport);
     await tester.pumpAndSettle();
-    // Warm the real decode so the FutureBuilder resolves, and read the art's
-    // true source size — never an assumed constant.
-    late final ui.Image art;
-    await tester.runAsync(() async {
-      art = await Flame.images.load(asset);
-    });
+    // Warm the real decode and read the mounted sprite's true source size —
+    // never an assumed constant. (runAsync's type is nullable; a null result
+    // means the decode never resolved, which the finder below would also
+    // reject.)
+    final sprite = await tester.runAsync<Sprite>(() => art.sprite);
+    if (sprite == null) {
+      fail('the backdrop sprite never resolved');
+    }
     await tester.pumpAndSettle();
 
-    final fitted = tester.getRect(find.byKey(backdropKey));
-    final childBox = tester.getSize(
+    final painterBox = tester.renderObject<RenderBox>(
       find.descendant(
         of: find.byKey(backdropKey),
         matching: find.byWidgetPredicate((widget) => widget is CustomPaint),
       ),
     );
 
-    // SpritePainter: contain inside the child box, top-left anchored.
+    // SpritePainter: contain inside the child box, top-left anchored, from
+    // the real source size; the render box's global transform carries the
+    // FittedBox's actual (cover) scale and offset.
+    final box = painterBox.size;
     final contain = math.min(
-      childBox.width / art.width,
-      childBox.height / art.height,
+      box.width / sprite.srcSize.x,
+      box.height / sprite.srcSize.y,
     );
-    final artSize = Size(art.width * contain, art.height * contain);
-    // FittedBox.cover: scale the child over the box, centered.
-    final cover = math.max(
-      fitted.width / childBox.width,
-      fitted.height / childBox.height,
+    final paintedRect = MatrixUtils.transformRect(
+      painterBox.getTransformTo(null),
+      Rect.fromLTWH(
+        0,
+        0,
+        sprite.srcSize.x * contain,
+        sprite.srcSize.y * contain,
+      ),
     );
-    final scaledChild = childBox * cover;
-    final artRect =
-        (fitted.center - Offset(scaledChild.width, scaledChild.height) / 2) &
-        (artSize * cover);
 
     expect(
-      artRect.left,
+      paintedRect.left,
       lessThanOrEqualTo(0),
       reason:
           '$viewport: the painted backdrop art is letterboxed on the left '
-          '(art left edge ${artRect.left})',
+          '(art left edge ${paintedRect.left})',
     );
     expect(
-      artRect.top,
+      paintedRect.top,
       lessThanOrEqualTo(0),
       reason:
           '$viewport: the painted backdrop art is letterboxed on the top '
-          '(art top edge ${artRect.top})',
+          '(art top edge ${paintedRect.top})',
     );
     expect(
-      artRect.right,
+      paintedRect.right,
       greaterThanOrEqualTo(viewport.width),
       reason:
           '$viewport: the painted backdrop art leaves a band on the right '
-          '(art right edge ${artRect.right})',
+          '(art right edge ${paintedRect.right})',
     );
     expect(
-      artRect.bottom,
+      paintedRect.bottom,
       greaterThanOrEqualTo(viewport.height),
       reason:
           '$viewport: the painted backdrop art leaves a band at the bottom '
-          '(art bottom edge ${artRect.bottom})',
+          '(art bottom edge ${paintedRect.bottom})',
     );
   }
 }
