@@ -109,6 +109,123 @@ void main() {
     expect(sells, 0);
   });
 
+  testWidgets('a below-slop viewport move under the pointer cancels the hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(height: 24),
+                HoldToSalvage(refund: 35, onSell: () => sells++),
+                const SizedBox(height: 800),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final holdTop = tester.getTopLeft(target);
+    final drag = await tester.startGesture(tester.getCenter(target));
+    // Let the arena settle: the viewport's vertical drag recognizer is the
+    // only arena member, so the arena awards it at pointer-down and Android
+    // then scrolls every incoming delta without needing to reach hit slop.
+    await tester.pump(const Duration(milliseconds: 100));
+    // 10px total — below the 18px touch hit slop the old guard mirrored.
+    await drag.moveBy(const Offset(0, -10));
+    await tester.pump(const Duration(milliseconds: 60));
+    // The hold's ticker starts on the first pumped frame, so these pumps
+    // give it ~960ms — well past the 800ms completion.
+    await tester.pump(const Duration(milliseconds: 900));
+    final scrollOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    expect(
+      scrollOffset,
+      greaterThan(0),
+      reason: 'the viewport must truly scroll below the touch hit slop',
+    );
+    expect(
+      tester.getTopLeft(target).dy,
+      lessThan(holdTop.dy),
+      reason:
+          'the control rides the viewport away beneath the stationary pointer',
+    );
+    expect(
+      sells,
+      0,
+      reason: 'a viewport move under the holding pointer must cancel the hold',
+    );
+    await drag.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
+
+  testWidgets('another finger scrolling the viewport away cancels the hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(height: 24),
+                HoldToSalvage(refund: 35, onSell: () => sells++),
+                const SizedBox(height: 800),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final holder = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 100));
+    final holdTop = tester.getTopLeft(target);
+    // Finger B lands on non-interactive scroll content above the control and
+    // drags the viewport until the control moves out from under the
+    // stationary finger A; no pointer event ever reaches A.
+    final scroller = await tester.startGesture(
+      Offset(tester.getCenter(target).dx, holdTop.dy - 12),
+    );
+    for (var step = 0; step < 3; step++) {
+      await scroller.moveBy(const Offset(0, -60));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.pump(const Duration(milliseconds: 900));
+    final scrollOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    expect(
+      scrollOffset,
+      greaterThan(0),
+      reason: 'finger B must truly scroll the viewport',
+    );
+    expect(
+      tester.getTopLeft(target).dy,
+      lessThan(holdTop.dy),
+      reason: 'the control must move away from the stationary holding finger',
+    );
+    expect(
+      sells,
+      0,
+      reason: 'a viewport moved by another finger must cancel the hold',
+    );
+    await holder.up();
+    await tester.pump();
+    await scroller.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
+
   testWidgets('small natural motion within touch slop still sells', (
     tester,
   ) async {
