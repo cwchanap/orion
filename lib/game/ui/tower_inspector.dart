@@ -46,6 +46,86 @@ class TowerInspector extends StatelessWidget {
     );
     final uiTheme = OrionUiTheme.of(context);
     final canMutate = snapshot.phase == GamePhase.build;
+    // Past 2x text the fixed header/footer chrome alone outgrows the
+    // screen-capped band and would squeeze the scrolling body to a sliver
+    // (or overflow). There the chrome joins the body scroll so every
+    // action stays reachable; normal scales keep it pinned.
+    final chromeScrolls = MediaQuery.textScalerOf(context).scale(1) > 2;
+    final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          key: const ValueKey('tower-inspector-hero'),
+          width: 70,
+          height: 70,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: uiTheme.panelRaised,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: uiTheme.systemCyanStrong.withValues(alpha: 0.45),
+              width: 1.5,
+            ),
+          ),
+          child: OrionAtlasSprite(
+            art: OrionArt.characterFace(tower.character),
+            size: const Size(56, 56),
+            cacheWidth: 112,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OrionTitle(
+                tower.character.displayName,
+                size: 22,
+                color: uiTheme.textPrimary,
+              ),
+              const SizedBox(height: 2),
+              OrionText.micro(
+                tower.specialization == null
+                    ? 'Lv.${tower.characterLevel} • '
+                          'Tier ${tower.level} '
+                          '(${tower.type.label})'
+                    : 'Lv.${tower.characterLevel} • '
+                          'Tier ${tower.level} • '
+                          '${tower.specialization!.label}',
+                color: uiTheme.textMuted,
+                size: 10,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        HoldToSalvage(
+          key: ValueKey('salvage-${tower.id}'),
+          compact: true,
+          refund: sellRefund,
+          onSell: canMutate ? onSell : null,
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          autofocus: true,
+          tooltip: 'Close inspector',
+          onPressed: onClose,
+          icon: const Icon(Icons.close, size: 18),
+        ),
+      ],
+    );
+    final body = _InspectorBody(
+      snapshot: snapshot,
+      tower: tower,
+      onTargetingChanged: onTargetingChanged,
+    );
+    final footer = _ProgressionFooter(
+      snapshot: snapshot,
+      tower: tower,
+      canMutate: canMutate,
+      onUpgrade: onUpgrade,
+    );
     return FocusScope(
       autofocus: true,
       child: Align(
@@ -75,88 +155,27 @@ class TowerInspector extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        key: const ValueKey('tower-inspector-hero'),
-                        width: 70,
-                        height: 70,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: uiTheme.panelRaised,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: uiTheme.systemCyanStrong.withValues(
-                              alpha: 0.45,
-                            ),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: OrionAtlasSprite(
-                          art: OrionArt.characterFace(tower.character),
-                          size: const Size(56, 56),
-                          cacheWidth: 112,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
+                  if (chromeScrolls)
+                    Expanded(
+                      child: _InspectorBodyViewport(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            OrionTitle(
-                              tower.character.displayName,
-                              size: 22,
-                              color: uiTheme.textPrimary,
-                            ),
-                            const SizedBox(height: 2),
-                            OrionText.micro(
-                              tower.specialization == null
-                                  ? 'Lv.${tower.characterLevel} • '
-                                        'Tier ${tower.level} '
-                                        '(${tower.type.label})'
-                                  : 'Lv.${tower.characterLevel} • '
-                                        'Tier ${tower.level} • '
-                                        '${tower.specialization!.label}',
-                              color: uiTheme.textMuted,
-                              size: 10,
-                            ),
+                            header,
+                            const SizedBox(height: 10),
+                            body,
+                            footer,
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      HoldToSalvage(
-                        key: ValueKey('salvage-${tower.id}'),
-                        compact: true,
-                        refund: sellRefund,
-                        onSell: canMutate ? onSell : null,
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        autofocus: true,
-                        tooltip: 'Close inspector',
-                        onPressed: onClose,
-                        icon: const Icon(Icons.close, size: 18),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: _InspectorBodyViewport(
-                      child: _InspectorBody(
-                        snapshot: snapshot,
-                        tower: tower,
-                        onTargetingChanged: onTargetingChanged,
-                      ),
-                    ),
-                  ),
-                  _ProgressionFooter(
-                    snapshot: snapshot,
-                    tower: tower,
-                    canMutate: canMutate,
-                    onUpgrade: onUpgrade,
-                  ),
+                    )
+                  else ...[
+                    header,
+                    const SizedBox(height: 10),
+                    Expanded(child: _InspectorBodyViewport(child: body)),
+                    footer,
+                  ],
                 ],
               ),
             ),
@@ -854,35 +873,34 @@ class _TargetingCell extends StatelessWidget {
                       ]
                     : null,
               ),
-              // The selection badge overlays the cell corner instead of
-              // riding inside the label row: the label keeps its requested
-              // size (wrapping to the cell width at large text scales) and
-              // the cell grows with it instead of shrinking the type.
+              // The selection check occupies its own layout space above the
+              // label instead of overlaying it, so it can never obscure any
+              // part of the label; the label keeps its requested size and
+              // wraps to the cell width at large text scales.
               padding: selected
-                  ? const EdgeInsets.fromLTRB(6, 16, 6, 2)
+                  ? const EdgeInsets.fromLTRB(6, 3, 6, 2)
                   : const EdgeInsets.symmetric(horizontal: 6),
               child: selected
-                  ? Stack(
-                      clipBehavior: Clip.none,
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Center(
-                          child: Text(
-                            mode.label,
-                            style: OrionTypography.microLabel(
-                              size: 11,
-                              color: enabled
-                                  ? uiTheme.systemCyan
-                                  : uiTheme.textDim,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: 4,
+                        Align(
+                          alignment: Alignment.centerRight,
                           child: Icon(
                             Icons.check,
                             size: 12,
                             color: uiTheme.systemCyan,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          mode.label,
+                          textAlign: TextAlign.center,
+                          style: OrionTypography.microLabel(
+                            size: 11,
+                            color: enabled
+                                ? uiTheme.systemCyan
+                                : uiTheme.textDim,
                           ),
                         ),
                       ],
