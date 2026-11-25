@@ -2026,6 +2026,164 @@ void main() {
           await tester.pump();
           expect(sells, 0);
         });
+
+        testWidgets('a DPR change replacing the scroll position mid-hold '
+            'cannot recall the member below hit slop', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+          );
+          var sells = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onSell: () => sells++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final scrollState = tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('tower-inspector-scroll')),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          expect(scrollState.position.pixels, 0);
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final drag = await tester.startGesture(tester.getCenter(sell));
+          await tester.pump(const Duration(milliseconds: 100));
+          final holdTop = tester.getTopLeft(sell);
+          final positionBefore = scrollState.position;
+
+          // Physical size scales with the ratio so the logical viewport and
+          // layout are untouched: only the device-pixel-ratio dependency
+          // changes. ScrollableState recreates its ScrollPosition on that
+          // dependency, transferring the active drag to the new position.
+          tester.view.physicalSize = const Size(960, 1704);
+          tester.view.devicePixelRatio = 3;
+          await tester.pump();
+          expect(
+            identical(scrollState.position, positionBefore),
+            isFalse,
+            reason: 'the DPR change must really replace the scroll position',
+          );
+
+          // The new position must be the one that scrolls: drive it with a
+          // below-hit-slop move of the still-holding pointer and prove the
+          // viewport really moved under the finger before the 800ms hold
+          // expires.
+          await drag.moveBy(const Offset(0, -10));
+          await tester.pump(const Duration(milliseconds: 60));
+          expect(
+            scrollState.position.pixels,
+            greaterThan(0),
+            reason: 'the replaced position must truly scroll below hit slop',
+          );
+          expect(
+            tester.getTopLeft(sell).dy,
+            lessThan(holdTop.dy),
+            reason: 'Recall rides the replaced viewport under the pointer',
+          );
+          // Hold stays armed past the 800ms completion.
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            sells,
+            0,
+            reason:
+                'a hold observing a replaced scroll position must not recall',
+          );
+          await drag.up();
+          await tester.pump();
+          expect(sells, 0);
+        });
+
+        testWidgets('a DPR change replacing the scroll position mid-hold '
+            'cannot recall the member via a second finger', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+          );
+          var sells = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onSell: () => sells++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final scrollState = tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('tower-inspector-scroll')),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          expect(scrollState.position.pixels, 0);
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final holder = await tester.startGesture(tester.getCenter(sell));
+          await tester.pump(const Duration(milliseconds: 100));
+          final holdTop = tester.getTopLeft(sell);
+          final positionBefore = scrollState.position;
+
+          tester.view.physicalSize = const Size(960, 1704);
+          tester.view.devicePixelRatio = 3;
+          await tester.pump();
+          expect(
+            identical(scrollState.position, positionBefore),
+            isFalse,
+            reason: 'the DPR change must really replace the scroll position',
+          );
+
+          // Finger B lands inside the viewport above the header content and
+          // scrolls the replaced position until Recall moves out from under
+          // the stationary finger A; no pointer event ever reaches A.
+          final viewportRect = tester.getRect(
+            find.byKey(const ValueKey('tower-inspector-scroll')),
+          );
+          final scroller = await tester.startGesture(
+            Offset(viewportRect.center.dx, viewportRect.top + 40),
+          );
+          for (var step = 0; step < 3; step++) {
+            await scroller.moveBy(const Offset(0, -60));
+            await tester.pump(const Duration(milliseconds: 60));
+          }
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            scrollState.position.pixels,
+            greaterThan(0),
+            reason: 'finger B must truly scroll the replaced viewport',
+          );
+          expect(
+            tester.getTopLeft(sell).dy,
+            lessThan(holdTop.dy),
+            reason: 'Recall must move away from the stationary holding finger',
+          );
+          expect(
+            sells,
+            0,
+            reason:
+                'a hold observing a replaced scroll position must not recall',
+          );
+          await holder.up();
+          await tester.pump();
+          await scroller.up();
+          await tester.pump();
+          expect(sells, 0);
+        });
       },
     );
 
