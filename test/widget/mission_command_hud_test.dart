@@ -34,10 +34,10 @@ void main() {
 
       expect(find.bySemanticsLabel('Base 8 of 20'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Outpost Alpha. Wave 3 of 8, Build'),
+        find.bySemanticsLabel('Ember Road. Wave 3 of 8, Build'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Credits 150'), findsOneWidget);
+      expect(find.bySemanticsLabel('Gold 150'), findsOneWidget);
     } finally {
       handle.dispose();
     }
@@ -71,7 +71,7 @@ void main() {
       expect(find.textContaining('of 8'), findsNothing);
       expect(find.textContaining('null'), findsNothing);
       expect(
-        find.bySemanticsLabel('Outpost Alpha. Endless. Wave 12, Wave Active'),
+        find.bySemanticsLabel('Ember Road. Endless. Wave 12, Wave Active'),
         findsOneWidget,
       );
     } finally {
@@ -96,7 +96,7 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel('Outpost Alpha. Wave 1 of 8, Paused'),
+        find.bySemanticsLabel('Ember Road. Wave 1 of 8, Paused'),
         findsOneWidget,
       );
 
@@ -109,7 +109,7 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel('Outpost Alpha. Wave 1 of 8, Wave Active'),
+        find.bySemanticsLabel('Ember Road. Wave 1 of 8, Wave Active'),
         findsOneWidget,
       );
     } finally {

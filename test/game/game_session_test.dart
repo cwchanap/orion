@@ -236,7 +236,7 @@ void main() {
         firstPreview.groups.map(
           (group) => '${group.enemyCount} ${group.label}',
         ),
-        ['8 Drones'],
+        ['8 Walkers'],
       );
 
       expect(session.startWave(), isTrue);
@@ -251,7 +251,7 @@ void main() {
         secondPreview.groups.map(
           (group) => '${group.enemyCount} ${group.label}',
         ),
-        ['8 Drones', '2 Armored Drones'],
+        ['8 Walkers', '2 Scrap-plated Walkers'],
       );
       expect(secondPreview.traits.toList(), [EnemyTrait.armored]);
       expect(secondPreview.recommendedTowerTypes, [
@@ -267,11 +267,15 @@ void main() {
         mapLabel: 'Preview',
         description: 'Stage for preview tests',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
-        waves: const [
+        waves: [
           WaveDefinition(
             groups: [
               WaveGroup(
                 enemyCount: 3,
+                // Non-const on purpose: a fresh runtime instance exercises
+                // the custom-stats fallback (identical() catalog probes
+                // canonicalized const instances). Numbers mirror the
+                // regen walker but stay a custom profile.
                 enemyStats: EnemyStats(
                   health: 78,
                   speed: 72,
@@ -303,7 +307,10 @@ void main() {
       expect(preview!.waveNumber, 1);
       expect(preview.missionWaveTotal, 2);
       expect(preview.groups.single.enemyCount, 3);
-      expect(preview.groups.single.label, 'Regen Drones');
+      // Custom (non-catalog) stats fall back to the generic Frostbitten
+      // label — but the regen trait and recommendations stay intact.
+      expect(preview.groups.single.label, 'Frostbitten');
+      expect(preview.groups.single.traits, {EnemyTrait.regen});
       expect(preview.clearBonus, 42);
       expect(preview.recommendedTowerTypes, [TowerType.laser]);
     });
@@ -2175,7 +2182,7 @@ void main() {
             isA<BossDefinition>(),
             reason: 'wave ${index + 1} should be the scripted boss',
           );
-          expect(preview?.groups.single.label, 'Relay Breaker');
+          expect(preview?.groups.single.label, 'Gatebreaker');
         }
         completeWave(session);
         selectPendingModuleIfNeeded(session);
@@ -2233,7 +2240,7 @@ void main() {
 
       final bossPreview = session.snapshot().nextWavePreview;
       expect(bossPreview, isNotNull);
-      expect(bossPreview!.groups.single.label, 'Relay Breaker');
+      expect(bossPreview!.groups.single.label, 'Gatebreaker');
       expect(bossPreview.clearBonus, 50);
 
       completeWave(session);

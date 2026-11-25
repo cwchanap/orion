@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/tower_stats_resolver.dart';
 
@@ -820,7 +821,7 @@ void main() {
       expect(preview.clearBonus, 80);
       expect(
         preview.groups.map((group) => '${group.enemyCount} ${group.label}'),
-        ['20 Swarm Drones', '4 Heavy Drones'],
+        ['20 Crawlers', '4 Brutes'],
       );
       expect(preview.traits.toList(), [EnemyTrait.swarm, EnemyTrait.heavy]);
       expect(preview.recommendedTowerTypes, [
@@ -845,15 +846,15 @@ void main() {
 
     test('labels every approved enemy archetype in wave previews', () {
       const expectedLabels = {
-        EnemyArchetype.basicDrone: 'Drones',
-        EnemyArchetype.basicEliteDrone: 'Elite Drones',
-        EnemyArchetype.armoredDrone: 'Armored Drones',
-        EnemyArchetype.shieldedDrone: 'Shielded Drones',
-        EnemyArchetype.swarmDrone: 'Swarm Drones',
-        EnemyArchetype.regenDrone: 'Regen Drones',
-        EnemyArchetype.heavyDrone: 'Heavy Drones',
-        EnemyArchetype.armoredHeavyDrone: 'Armored Heavy Drones',
-        EnemyArchetype.regenHeavyDrone: 'Regen Heavy Drones',
+        EnemyArchetype.basicDrone: 'Walkers',
+        EnemyArchetype.basicEliteDrone: 'Elite Walkers',
+        EnemyArchetype.armoredDrone: 'Scrap-plated Walkers',
+        EnemyArchetype.shieldedDrone: 'Ice-shelled Walkers',
+        EnemyArchetype.swarmDrone: 'Crawlers',
+        EnemyArchetype.regenDrone: 'Regrowing Walkers',
+        EnemyArchetype.heavyDrone: 'Brutes',
+        EnemyArchetype.armoredHeavyDrone: 'Scrap-plated Brutes',
+        EnemyArchetype.regenHeavyDrone: 'Regrowing Brutes',
       };
 
       for (final entry in expectedLabels.entries) {
@@ -878,43 +879,46 @@ void main() {
       }
     });
 
-    test('uses trait fallback labels for custom enemy stats', () {
-      const wave = WaveDefinition(
-        groups: [
-          WaveGroup(
-            enemyCount: 3,
-            enemyStats: EnemyStats(
-              health: 111,
-              speed: 42,
-              baseDamage: 2,
-              goldReward: 9,
-              traits: {EnemyTrait.shielded, EnemyTrait.armored},
-              shieldHealth: 10,
-              armorReduction: 0.1,
+    test(
+      'falls back to the generic Frostbitten label for custom enemy stats',
+      () {
+        const wave = WaveDefinition(
+          groups: [
+            WaveGroup(
+              enemyCount: 3,
+              enemyStats: EnemyStats(
+                health: 111,
+                speed: 42,
+                baseDamage: 2,
+                goldReward: 9,
+                traits: {EnemyTrait.shielded, EnemyTrait.armored},
+                shieldHealth: 10,
+                armorReduction: 0.1,
+              ),
             ),
-          ),
-        ],
-        clearBonus: 12,
-      );
-      final preview = GameBalance.wavePreview(
-        wave: wave,
-        waveNumber: 1,
-        missionWaveTotal: 1,
-        unlockedTowerTypes: const [],
-        effectiveClearBonus: wave.clearBonus,
-      );
+          ],
+          clearBonus: 12,
+        );
+        final preview = GameBalance.wavePreview(
+          wave: wave,
+          waveNumber: 1,
+          missionWaveTotal: 1,
+          unlockedTowerTypes: const [],
+          effectiveClearBonus: wave.clearBonus,
+        );
 
-      expect(preview.groups.single.label, 'Armored Shielded Drones');
-      expect(preview.groups.single.traits.toList(), [
-        EnemyTrait.armored,
-        EnemyTrait.shielded,
-      ]);
-      expect(preview.traits.toList(), [
-        EnemyTrait.armored,
-        EnemyTrait.shielded,
-      ]);
-      expect(preview.recommendedTowerTypes, isEmpty);
-    });
+        expect(preview.groups.single.label, 'Frostbitten');
+        expect(preview.groups.single.traits.toList(), [
+          EnemyTrait.armored,
+          EnemyTrait.shielded,
+        ]);
+        expect(preview.traits.toList(), [
+          EnemyTrait.armored,
+          EnemyTrait.shielded,
+        ]);
+        expect(preview.recommendedTowerTypes, isEmpty);
+      },
+    );
 
     test('builds an empty wave preview without filler text data', () {
       const wave = WaveDefinition(groups: [], clearBonus: 0);
@@ -944,7 +948,7 @@ void main() {
 
       expect(
         () => preview.groups.add(
-          WavePreviewGroup(enemyCount: 1, label: 'Drones', traits: const {}),
+          WavePreviewGroup(enemyCount: 1, label: 'Walkers', traits: const {}),
         ),
         throwsUnsupportedError,
       );
@@ -1221,12 +1225,12 @@ void main() {
       expect(GameBalance.bosses.map((b) => b.sprite), BossSprite.values);
     });
 
-    test('only Relay Breaker has a summon mechanic', () {
+    test('only the Gatebreaker has a summon mechanic', () {
       final summoners = GameBalance.bosses.where(
         (b) => b.summonMechanic != null,
       );
       expect(summoners, hasLength(1));
-      expect(summoners.single.name, 'Relay Breaker');
+      expect(summoners.single.name, 'Gatebreaker');
     });
 
     test('Relay Breaker pairs shield and armor with their traits', () {
@@ -1271,7 +1275,7 @@ void main() {
       );
     });
 
-    test('wave preview labels a boss by name', () {
+    test('wave preview labels a boss by name and carries its identity', () {
       final wave = WaveDefinition(
         groups: [
           WaveGroup(enemyCount: 1, enemyStats: GameBalance.relayBreaker),
@@ -1285,7 +1289,107 @@ void main() {
         unlockedTowerTypes: const [],
         effectiveClearBonus: wave.clearBonus,
       );
-      expect(preview.groups.last.label, 'Relay Breaker');
+      expect(preview.groups.last.label, 'Gatebreaker');
+      expect(preview.groups.last.boss, same(GameBalance.relayBreaker));
+      expect(preview.bossGroups.map((g) => g.boss), [GameBalance.relayBreaker]);
+    });
+
+    test('every boss preview group carries its own boss identity', () {
+      for (final boss in GameBalance.bosses) {
+        final preview = GameBalance.wavePreview(
+          wave: WaveDefinition(
+            groups: [WaveGroup(enemyCount: 1, enemyStats: boss)],
+            clearBonus: 0,
+          ),
+          waveNumber: 8,
+          missionWaveTotal: 8,
+          unlockedTowerTypes: const [],
+          effectiveClearBonus: 0,
+        );
+        expect(preview.groups.single.boss, same(boss), reason: boss.name);
+        expect(preview.bossGroups.single.label, boss.name, reason: boss.name);
+      }
+    });
+
+    test(
+      'an ordinary group whose label coincides with a boss name is not a boss',
+      () {
+        final group = WavePreviewGroup(
+          enemyCount: 6,
+          label: GameBalance.relayBreaker.name,
+          traits: const {},
+        );
+        final preview = WavePreview(
+          waveNumber: 4,
+          missionWaveTotal: 8,
+          groups: [group],
+          traits: const {},
+          clearBonus: 0,
+          recommendedTowerTypes: const [],
+        );
+        expect(group.boss, isNull);
+        expect(preview.bossGroups, isEmpty);
+      },
+    );
+
+    test('a boss with arbitrary display copy still resolves as a boss', () {
+      final group = WavePreviewGroup(
+        enemyCount: 1,
+        label: 'Something Entirely Different',
+        traits: const {},
+        boss: GameBalance.swarmQueen,
+      );
+      final preview = WavePreview(
+        waveNumber: 8,
+        missionWaveTotal: 8,
+        groups: [group],
+        traits: const {},
+        clearBonus: 0,
+        recommendedTowerTypes: const [],
+      );
+      expect(preview.bossGroups.single, same(group));
+    });
+  });
+
+  group('Shipped campaign catalog labels', () {
+    /// Every preview label a shipped wave may produce: the nine catalog
+    /// archetype labels plus the seven boss names. Anything else — in
+    /// particular the generic Frostbitten fallback — means authored content
+    /// lost its explicit label.
+    final shippedLabels = <String>{
+      for (final a in EnemyArchetype.values) a.label,
+      for (final b in GameBalance.bosses) b.name,
+    };
+
+    test('every shipped wave group previews an exact catalog label', () {
+      final labels = <String>{};
+      for (final stage in OrionCampaign.stages) {
+        for (var w = 0; w < stage.waves.length; w += 1) {
+          final preview = GameBalance.wavePreview(
+            wave: stage.waves[w],
+            waveNumber: w + 1,
+            missionWaveTotal: stage.waves.length,
+            unlockedTowerTypes: const [],
+            effectiveClearBonus: stage.waves[w].clearBonus,
+          );
+          for (final group in preview.groups) {
+            labels.add(group.label);
+            expect(
+              shippedLabels,
+              contains(group.label),
+              reason: '${stage.id} wave ${w + 1}',
+            );
+            expect(
+              group.label,
+              isNot('Frostbitten'),
+              reason: '${stage.id} wave ${w + 1} fell back to the generic',
+            );
+          }
+        }
+      }
+      // The sweep itself must cover the whole vocabulary, not a subset.
+      expect(labels, containsAll(shippedLabels));
+      expect(labels, shippedLabels.toSet());
     });
   });
 

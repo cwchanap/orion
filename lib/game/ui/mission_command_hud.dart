@@ -91,7 +91,7 @@ class MissionStatusHud extends StatelessWidget {
       Semantics(
         container: true,
         excludeSemantics: true,
-        label: 'Credits ${snapshot.gold}',
+        label: 'Gold ${snapshot.gold}',
         child: _CreditsAnchor(
           key: const ValueKey('mission-status-credits'),
           snapshot: snapshot,

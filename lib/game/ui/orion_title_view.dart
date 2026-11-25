@@ -94,10 +94,10 @@ class OrionTitleView extends StatelessWidget {
                                 key: const ValueKey('title-primary-cta'),
                                 label: isContinueAvailable
                                     ? 'Continue'
-                                    : 'Sectors',
+                                    : 'Routes',
                                 icon: isContinueAvailable
                                     ? Icons.play_arrow_rounded
-                                    : Icons.public_rounded,
+                                    : Icons.map_rounded,
                                 height: 64,
                                 labelSize: 16,
                                 onPressed: busy
@@ -176,7 +176,7 @@ class _TitleLockup extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final glow = Shadow(
-      color: uiTheme.systemCyan.withValues(alpha: 0.55),
+      color: uiTheme.creditGold.withValues(alpha: 0.5),
       blurRadius: 18,
     );
     const lip = Shadow(color: orionWordmarkLip, offset: Offset(0, 4));
@@ -186,17 +186,17 @@ class _TitleLockup extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            'SPACE TOWER DEFENSE',
+            'CAMP ORION // THE WATCH',
             maxLines: 1,
             style:
                 OrionTypography.microLabel(
                   size: 12,
-                  color: uiTheme.systemCyan,
+                  color: uiTheme.creditGold,
                 ).copyWith(
                   letterSpacing: 6,
                   shadows: [
                     Shadow(
-                      color: uiTheme.systemCyan.withValues(alpha: 0.7),
+                      color: uiTheme.creditGold.withValues(alpha: 0.7),
                       blurRadius: 10,
                     ),
                   ],
@@ -213,7 +213,7 @@ class _TitleLockup extends StatelessWidget {
               children: [
                 ExcludeSemantics(
                   child: OrionTitle(
-                    'Orion',
+                    'Last Hearth',
                     size: 84,
                     color: Colors.transparent,
                     shadows: [glow, lip],
@@ -223,7 +223,7 @@ class _TitleLockup extends StatelessWidget {
                   blendMode: BlendMode.srcIn,
                   shaderCallback: orionWordmarkFill.createShader,
                   child: OrionTitle(
-                    'Orion',
+                    'Last Hearth',
                     size: 84,
                     color: uiTheme.textPrimary,
                   ),
@@ -244,7 +244,7 @@ class _TitleLockup extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    'HOLD THE SECTOR',
+                    'KEEP THE HEARTH LIT',
                     maxLines: 1,
                     style: OrionTypography.microLabel(
                       size: 13,
@@ -306,7 +306,7 @@ class _CampaignCard extends StatelessWidget {
     final headline = continueAvailable
         ? (stage?.name ?? 'No missions')
         : campaignComplete
-        ? 'All sectors cleared'
+        ? 'All routes cleared'
         : (stage?.name ?? 'No missions');
     final showArt =
         stage != null && MediaQuery.textScalerOf(context).scale(1) <= 1.5;
@@ -395,10 +395,10 @@ class _ShortcutRow extends StatelessWidget {
       children: [
         Expanded(
           child: _GhostAction(
-            icon: Icons.public_rounded,
+            icon: Icons.map_rounded,
             iconColor: uiTheme.systemCyan,
-            label: 'Sectors',
-            tooltip: 'Sectors',
+            label: 'Routes',
+            tooltip: 'Routes',
             onPressed: busy ? null : onOpenSectors,
           ),
         ),

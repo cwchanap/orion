@@ -1089,7 +1089,7 @@ void main() {
     expect(find.byTooltip('Auto-start waves'), findsOneWidget);
     expect(find.byTooltip('Start Wave'), findsOneWidget);
     // World Map left the dock contract; the chrome layer owns it now.
-    expect(find.text('World Map'), findsNothing);
+    expect(find.text('Patrol Map'), findsNothing);
 
     await tester.tap(find.byTooltip('Game speed'));
     await tester.tap(find.byTooltip('Auto-start waves'));
@@ -1184,12 +1184,12 @@ void main() {
     );
 
     await tester.pumpWidget(host(enabled: true));
-    expect(find.byTooltip('World Map'), findsOneWidget);
-    await tester.tap(find.byTooltip('World Map'));
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(mapTaps, 1);
 
     await tester.pumpWidget(host(enabled: false));
-    await tester.tap(find.byTooltip('World Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(mapTaps, 1);
   });
 
@@ -1353,10 +1353,10 @@ void main() {
       await tester.tap(find.byTooltip('Start Wave'));
       expect(startWaveTaps, 1);
 
-      final mapRect = tester.getRect(find.byTooltip('World Map'));
+      final mapRect = tester.getRect(find.byTooltip('Patrol Map'));
       expect(mapRect.width, greaterThanOrEqualTo(48));
       expect(mapRect.height, greaterThanOrEqualTo(48));
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       expect(mapTaps, 1);
     },
   );
@@ -1397,7 +1397,7 @@ void main() {
       );
       expect(startWaveTaps, 1);
 
-      final mapData = tester.getSemantics(find.bySemanticsLabel('World Map'));
+      final mapData = tester.getSemantics(find.bySemanticsLabel('Patrol Map'));
       // ignore: deprecated_member_use
       tester.binding.pipelineOwner.semanticsOwner!.performAction(
         mapData.id,
@@ -1435,9 +1435,9 @@ void main() {
         await tester.pump();
         expect(find.bySemanticsLabel('Wave 1 of 8'), findsNothing);
         expect(
-          tester.getSemantics(find.bySemanticsLabel('World Map')),
+          tester.getSemantics(find.bySemanticsLabel('Patrol Map')),
           matchesSemantics(
-            label: 'World Map',
+            label: 'Patrol Map',
             tooltip: '',
             isButton: true,
             hasEnabledState: true,
@@ -1480,7 +1480,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byTooltip('Start Wave'), findsOneWidget);
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('dock prioritizes selected tower over selected cell and idle', (
@@ -1938,7 +1938,7 @@ void main() {
           ),
           findsOneWidget,
           reason:
-              'Outpost Alpha wave 1 clears for ${wave.clearBonus} gold and '
+              'Ember Road wave 1 clears for ${wave.clearBonus} gold and '
               'the dock must show that reward while the wave runs',
         );
       },

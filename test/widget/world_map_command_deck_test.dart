@@ -187,14 +187,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Reinforced Armor'), findsOneWidget);
+      expect(find.text('Reinforced Plating'), findsOneWidget);
       expect(
         tester
-            .getSemantics(
-              find.bySemanticsLabel('Briefing for Asteroid Foundry'),
-            )
+            .getSemantics(find.bySemanticsLabel('Briefing for Dead Foundry'))
             .hint,
-        contains('Modifiers: Reinforced Armor'),
+        contains('Modifiers: Reinforced Plating'),
       );
     } finally {
       semantics.dispose();
@@ -217,7 +215,7 @@ void main() {
         ),
       );
       await tester.pump();
-      final titleRect = tester.getRect(find.text('SECTOR MAP'));
+      final titleRect = tester.getRect(find.text('PATROL MAP'));
       final codexRect = tester.getRect(find.byTooltip('Codex'));
       final feedbackRect = tester.getRect(
         find.text('Singularity Core is locked.'),
@@ -352,14 +350,14 @@ void main() {
           // its badges, the completion status line, the feedback line and the
           // Challenge Badge.
           final headerRows = <Rect>[
-            tester.getRect(find.text('SECTOR MAP')),
+            tester.getRect(find.text('PATROL MAP')),
             tester.getRect(find.text('MAIN 5/5')),
             if (find.text('OPTIONAL 1/2').evaluate().isNotEmpty)
               tester.getRect(find.text('OPTIONAL 1/2')),
             if (find.text('CAMPAIGN COMPLETE').evaluate().isNotEmpty)
               tester.getRect(find.text('CAMPAIGN COMPLETE')),
-            if (find.text('ALL SECTORS SECURED').evaluate().isNotEmpty)
-              tester.getRect(find.text('ALL SECTORS SECURED')),
+            if (find.text('ALL ROUTES SECURED').evaluate().isNotEmpty)
+              tester.getRect(find.text('ALL ROUTES SECURED')),
             if (find.text('Saving campaign progress…').evaluate().isNotEmpty)
               tester.getRect(find.text('Saving campaign progress…')),
             if (find
@@ -545,7 +543,7 @@ void main() {
           // Challenge Badge; the redundant visible OPTIONAL badge is absent.
           await pumpCompactMap(clearedCampaignProgress());
 
-          expect(find.text('ALL SECTORS SECURED'), findsOneWidget);
+          expect(find.text('ALL ROUTES SECURED'), findsOneWidget);
           expect(find.textContaining('OPTIONAL'), findsNothing);
           expect(
             find.byTooltip('Challenge Badge Earned - All side stages cleared'),
@@ -558,7 +556,7 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.bySemanticsLabel(RegExp(r'ALL SECTORS SECURED')),
+            find.bySemanticsLabel(RegExp(r'ALL ROUTES SECURED')),
             findsNothing,
           );
           expect(
@@ -589,7 +587,7 @@ void main() {
         ),
       );
 
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
       // Capture every rect in one frame before any ensureVisible scroll
       // shifts the coordinate frame between captures. The node box stays on
       // the 72px layout rect — captions paint in a second pass carrying
@@ -1023,11 +1021,11 @@ void main() {
       }
 
       // Outpost Alpha: cleared with a gold medal -> medal color.
-      final clearedColor = labelColor('outpost-alpha', 'Alpha');
+      final clearedColor = labelColor('outpost-alpha', 'Ember');
       // Nebula Relay: unlocked by Outpost Alpha's clear -> systemCyan.
-      final unlockedColor = labelColor('nebula-relay', 'Relay');
+      final unlockedColor = labelColor('nebula-relay', 'Rail Yard');
       // Singularity Core: still locked -> textMuted.
-      final lockedColor = labelColor('singularity-core', 'Core');
+      final lockedColor = labelColor('singularity-core', 'Cold Heart');
 
       const uiTheme = OrionUiTheme.dark;
       expect(lockedColor, uiTheme.textMuted);
@@ -1122,7 +1120,7 @@ void main() {
   ) async {
     await tester.pumpWidget(buildMap(progress: CampaignProgress()));
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(WorldMapView),
@@ -1145,7 +1143,7 @@ void main() {
       expect(find.text('MAIN 0/5'), findsOneWidget);
       expect(find.textContaining('OPTIONAL'), findsNothing);
       expect(find.text('CAMPAIGN COMPLETE'), findsNothing);
-      expect(find.text('ALL SECTORS SECURED'), findsNothing);
+      expect(find.text('ALL ROUTES SECURED'), findsNothing);
       expect(
         find.bySemanticsLabel('Main 0 of 5 stages cleared'),
         findsOneWidget,
@@ -1195,7 +1193,7 @@ void main() {
       expect(find.text('MAIN 5/5'), findsOneWidget);
       expect(find.text('OPTIONAL 1/2'), findsOneWidget);
       expect(find.text('CAMPAIGN COMPLETE'), findsOneWidget);
-      expect(find.text('ALL SECTORS SECURED'), findsNothing);
+      expect(find.text('ALL ROUTES SECURED'), findsNothing);
       expect(
         find.bySemanticsLabel(
           'Campaign complete. Main 5 of 5 stages, optional 1 of 2 stages.',
@@ -1209,7 +1207,7 @@ void main() {
     }
   });
 
-  testWidgets('full clear reads ALL SECTORS SECURED, hides the redundant '
+  testWidgets('full clear reads ALL ROUTES SECURED, hides the redundant '
       'optional badge yet still announces its count', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
@@ -1217,7 +1215,7 @@ void main() {
 
       expect(find.text('MAIN 5/5'), findsOneWidget);
       expect(find.textContaining('OPTIONAL'), findsNothing);
-      expect(find.text('ALL SECTORS SECURED'), findsOneWidget);
+      expect(find.text('ALL ROUTES SECURED'), findsOneWidget);
       expect(find.text('CAMPAIGN COMPLETE'), findsNothing);
       expect(
         find.bySemanticsLabel(
@@ -1256,7 +1254,7 @@ void main() {
       expect(find.byKey(const ValueKey('sector-route-layer')), findsNothing);
       // Safe zeros: an empty list never claims completion.
       expect(find.text('CAMPAIGN COMPLETE'), findsNothing);
-      expect(find.text('ALL SECTORS SECURED'), findsNothing);
+      expect(find.text('ALL ROUTES SECURED'), findsNothing);
       expect(find.bySemanticsLabel(RegExp(r'Campaign complete')), findsNothing);
     } finally {
       semantics.dispose();
@@ -1289,7 +1287,7 @@ void main() {
       expect(find.text('CAMPAIGN COMPLETE'), findsOneWidget);
       // ALL SECTORS SECURED and any optional count are only meaningful when
       // optional stages exist: "optional 0 of 0" is nonsense copy.
-      expect(find.text('ALL SECTORS SECURED'), findsNothing);
+      expect(find.text('ALL ROUTES SECURED'), findsNothing);
       expect(
         find.bySemanticsLabel('Campaign complete. Main 5 of 5 stages.'),
         findsOneWidget,
@@ -1311,17 +1309,17 @@ void main() {
         ),
       );
 
-      expect(find.text('SECTOR 01 / NEXT MAIN'), findsOneWidget);
+      expect(find.text('ROUTE 01 / NEXT MAIN'), findsOneWidget);
       expect(
         tester
-            .getSemantics(find.bySemanticsLabel('Briefing for Outpost Alpha'))
+            .getSemantics(find.bySemanticsLabel('Briefing for Ember Road'))
             .hint,
         startsWith('NEXT MAIN.'),
       );
 
-      await tester.ensureVisible(find.text('SECTOR 01 / NEXT MAIN'));
+      await tester.ensureVisible(find.text('ROUTE 01 / NEXT MAIN'));
       await tester.pump();
-      await tester.tap(find.text('SECTOR 01 / NEXT MAIN'));
+      await tester.tap(find.text('ROUTE 01 / NEXT MAIN'));
       expect(selected, [OrionCampaign.stageOneId]);
     } finally {
       semantics.dispose();
@@ -1358,7 +1356,7 @@ void main() {
       find.descendant(of: foundry, matching: find.text('Foundry')),
       findsOneWidget,
     );
-    expect(find.text('SECTOR 03 / NEXT MAIN'), findsOneWidget);
+    expect(find.text('ROUTE 03 / NEXT MAIN'), findsOneWidget);
   });
 
   testWidgets('destination hull matches campaign and stage modifiers', (
@@ -1415,17 +1413,17 @@ void main() {
         ),
       );
 
-      expect(find.text('SECTOR 03 / OPTIONAL'), findsOneWidget);
+      expect(find.text('ROUTE 03 / OPTIONAL'), findsOneWidget);
       expect(
         tester
-            .getSemantics(find.bySemanticsLabel('Briefing for Salvage Rift'))
+            .getSemantics(find.bySemanticsLabel('Briefing for Sunken Depot'))
             .hint,
         startsWith('OPTIONAL.'),
       );
 
-      await tester.ensureVisible(find.text('SECTOR 03 / OPTIONAL'));
+      await tester.ensureVisible(find.text('ROUTE 03 / OPTIONAL'));
       await tester.pump();
-      await tester.tap(find.text('SECTOR 03 / OPTIONAL'));
+      await tester.tap(find.text('ROUTE 03 / OPTIONAL'));
       expect(selected, ['salvage-rift']);
     } finally {
       semantics.dispose();
@@ -1443,19 +1441,17 @@ void main() {
         ),
       );
 
-      expect(find.text('SECTOR 05 / REPLAY'), findsOneWidget);
+      expect(find.text('ROUTE 05 / REPLAY'), findsOneWidget);
       expect(
         tester
-            .getSemantics(
-              find.bySemanticsLabel('Briefing for Singularity Core'),
-            )
+            .getSemantics(find.bySemanticsLabel('Briefing for The Cold Heart'))
             .hint,
         startsWith('REPLAY.'),
       );
 
-      await tester.ensureVisible(find.text('SECTOR 05 / REPLAY'));
+      await tester.ensureVisible(find.text('ROUTE 05 / REPLAY'));
       await tester.pump();
-      await tester.tap(find.text('SECTOR 05 / REPLAY'));
+      await tester.tap(find.text('ROUTE 05 / REPLAY'));
       expect(selected, ['singularity-core']);
     } finally {
       semantics.dispose();
@@ -1473,9 +1469,9 @@ void main() {
       ),
     );
 
-    await tester.ensureVisible(find.text('SECTOR 03 / OPTIONAL'));
+    await tester.ensureVisible(find.text('ROUTE 03 / OPTIONAL'));
     await tester.pump();
-    await tester.tap(find.text('SECTOR 03 / OPTIONAL'));
+    await tester.tap(find.text('ROUTE 03 / OPTIONAL'));
     expect(selected, 0);
   });
 
@@ -1554,7 +1550,7 @@ void main() {
         expect(
           find.bySemanticsLabel(
             RegExp(
-              'Salvage Rift.*'
+              'Sunken Depot.*'
               'Reward: \\+${GameBalance.salvageRiftGoldBonus} Gold.*'
               r'Blueprint • Locked',
             ),
@@ -1564,7 +1560,7 @@ void main() {
         expect(
           find.bySemanticsLabel(
             RegExp(
-              'Void Bastion.*'
+              'White Bastion.*'
               'Reward: \\+${GameBalance.voidBastionHealthBonus} HP.*'
               r'Blueprint • Locked',
             ),
@@ -1623,7 +1619,7 @@ void main() {
         ),
       );
       final data = tester.getSemantics(
-        find.bySemanticsLabel(RegExp(r'Outpost Alpha')),
+        find.bySemanticsLabel(RegExp(r'Ember Road')),
       );
       // ignore: deprecated_member_use
       tester.binding.pipelineOwner.semanticsOwner!.performAction(
@@ -1649,7 +1645,7 @@ void main() {
         ),
       );
       final data = tester.getSemantics(
-        find.bySemanticsLabel(RegExp(r'Singularity Core')),
+        find.bySemanticsLabel(RegExp(r'The Cold Heart')),
       );
       // ignore: deprecated_member_use
       tester.binding.pipelineOwner.semanticsOwner!.performAction(
@@ -1720,15 +1716,15 @@ void main() {
       await tester.pumpWidget(buildMap(progress: progress));
 
       expect(
-        find.bySemanticsLabel(RegExp(r'Outpost Alpha.*Medal • Clear')),
+        find.bySemanticsLabel(RegExp(r'Ember Road.*Medal • Clear')),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(RegExp(r'Nebula Relay.*Medal • Silver')),
+        find.bySemanticsLabel(RegExp(r'Frozen Rail Yard.*Medal • Silver')),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(RegExp(r'Asteroid Foundry.*Medal • Gold')),
+        find.bySemanticsLabel(RegExp(r'Dead Foundry.*Medal • Gold')),
         findsOneWidget,
       );
     } finally {
@@ -1932,7 +1928,7 @@ void main() {
         ),
       );
 
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
 
       // Every stage node renders the 72x94 layout rect — the wider name
       // chip carries its own tap target instead of a shared widened box.

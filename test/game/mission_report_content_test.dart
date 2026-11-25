@@ -23,7 +23,7 @@ GameSnapshot terminalSnapshot({
     wavesCleared: wavesCleared,
     stageId: 'outpost-alpha',
     stageName: 'Outpost Alpha',
-    stageLabel: 'Alpha',
+    stageLabel: 'Ember',
     unlockedTowerTypes: const [TowerType.laser, TowerType.cryo],
     acquiredRunModules: modules,
   );
@@ -41,7 +41,7 @@ void main() {
       saveState: MissionSaveState.saving,
     );
 
-    expect(content.outcomeText, 'Silver medal • Base 14/20');
+    expect(content.outcomeText, 'Silver medal • Hearth 14/20');
     expect(content.comparison, MissionResultComparison.firstClear);
     expect(content.comparisonText, 'New first-clear result');
     expect(content.saveText, 'Saving result…');
@@ -69,7 +69,7 @@ void main() {
     expect(content.saveText, 'Saved.');
     expect(
       content.nextOpportunityText,
-      'Replay for a better result or continue on the World Map.',
+      'Replay for a better result or continue on the Patrol Map.',
     );
   });
 
@@ -85,7 +85,7 @@ void main() {
     );
 
     expect(content.comparison, MissionResultComparison.baseHealthImproved);
-    expect(content.comparisonText, 'Base health improved: 14 → 17');
+    expect(content.comparisonText, 'Hearth health improved: 14 → 17');
   });
 
   test('projects retained best with save copy that still credits Scrip', () {
@@ -102,7 +102,7 @@ void main() {
     expect(content.comparison, MissionResultComparison.retained);
     expect(
       content.comparisonText,
-      'Saved best retained: Gold • 20 base health',
+      'Saved best retained: Gold • 20 hearth health',
     );
     // HPA-923: the retained-best write still credited this run's Scrip
     // award, so the copy must not imply nothing was saved.
@@ -152,8 +152,8 @@ void main() {
 
     expect(victory.moduleIds, isEmpty);
     expect(loss.moduleIds, isEmpty);
-    expect(victory.emptyModulesText, 'No Salvage Modules acquired');
-    expect(loss.emptyModulesText, 'No Salvage Modules acquired');
+    expect(victory.emptyModulesText, 'No Field Modules acquired');
+    expect(loss.emptyModulesText, 'No Field Modules acquired');
   });
 
   test('passes reward facts through as separate ordered entries', () {
@@ -218,7 +218,7 @@ void main() {
       expect(content.saveText, 'Saved.');
       expect(
         content.nextOpportunityText,
-        'Replay for a better result or continue on the World Map.',
+        'Replay for a better result or continue on the Patrol Map.',
       );
     });
 
@@ -331,7 +331,7 @@ void main() {
       expect(content.saveText, 'No result to save.');
       expect(
         content.nextOpportunityText,
-        'Replay for a better result or continue on the World Map.',
+        'Replay for a better result or continue on the Patrol Map.',
       );
     });
 
@@ -358,7 +358,7 @@ void main() {
       expect(withModules.moduleIds, [RunModuleId.heavyCaliber]);
       expect(withModules.emptyModulesText, isNull);
       expect(empty.moduleIds, isEmpty);
-      expect(empty.emptyModulesText, 'No Salvage Modules acquired');
+      expect(empty.emptyModulesText, 'No Field Modules acquired');
     });
   });
 

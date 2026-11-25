@@ -323,13 +323,13 @@ class _MissionChromeState extends State<MissionChrome> {
   }
 }
 
-/// Chrome action for returning to the world map. Owned by the chrome
+/// Chrome action for returning to the patrol map. Owned by the chrome
 /// composition (not the dock contract); enabled only while the mission is in
 /// its build phase.
 ///
 /// The visible shell is a compact 48dp icon chip at the scanner's scale so
 /// the map exit reads as a top-band utility, not a primary control; the full
-/// "World Map" label lives in the tooltip and semantics, unchanged.
+/// "Patrol Map" label lives in the tooltip and semantics, unchanged.
 class WorldMapAction extends StatelessWidget {
   const WorldMapAction({
     super.key,
@@ -344,12 +344,12 @@ class WorldMapAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     return Tooltip(
-      message: 'World Map',
+      message: 'Patrol Map',
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
         enabled: enabled,
-        label: 'World Map',
+        label: 'Patrol Map',
         onTap: enabled ? onWorldMap : null,
         excludeSemantics: true,
         child: GestureDetector(

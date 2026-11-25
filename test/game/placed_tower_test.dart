@@ -8,8 +8,8 @@ void main() {
       expect(TowerTargetingMode.strongest.label, 'Strongest');
       expect(TowerTargetingMode.weakest.label, 'Weakest');
       expect(TowerTargetingMode.closest.label, 'Closest');
-      expect(TowerTargetingMode.shielded.label, 'Shielded');
-      expect(TowerTargetingMode.armored.label, 'Armored');
+      expect(TowerTargetingMode.shielded.label, 'Ice-shelled');
+      expect(TowerTargetingMode.armored.label, 'Scrap-plated');
     });
   });
 

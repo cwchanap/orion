@@ -44,7 +44,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final (destination, kicker, title) in [
-      (OrionMenuDestination.sectors, 'ORION CAMPAIGN', 'SECTOR MAP'),
+      (OrionMenuDestination.sectors, 'CAMP ORION', 'PATROL MAP'),
       (OrionMenuDestination.camp, 'CHARACTER ROSTER', 'CAMP'),
       (OrionMenuDestination.flare, 'RECRUIT SURVIVORS', 'SIGNAL FLARE'),
       (OrionMenuDestination.codex, 'FIELD MANUAL', 'CODEX'),
