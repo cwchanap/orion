@@ -23,19 +23,21 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _hold =
       AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 800),
-        // This duration authorizes a sale, so accessibility must not shorten it.
-        animationBehavior: AnimationBehavior.preserve,
-      )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          _detachViewportObservers();
-          _activePointer = null;
-          _downPosition = null;
-          _hold.reset();
-          widget.onSell?.call();
-        }
-      });
+          vsync: this,
+          duration: const Duration(milliseconds: 800),
+          // This duration authorizes a sale, so accessibility must not shorten it.
+          animationBehavior: AnimationBehavior.preserve,
+        )
+        ..addListener(_verifyEnclosingViewportsUnchanged)
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed) {
+            _detachViewportObservers();
+            _activePointer = null;
+            _downPosition = null;
+            _hold.reset();
+            widget.onSell?.call();
+          }
+        });
 
   /// The one pointer holding the control; other touches are ignored and a
   /// second finger cannot restart or extend a hold.
@@ -101,6 +103,43 @@ class _HoldToSalvageState extends State<HoldToSalvage>
 
   void _cancelHoldForViewportMove() => _endHold();
 
+  /// Every animated frame of an active hold, re-derive the enclosing
+  /// viewports and abandon the hold if they changed. Flutter can replace a
+  /// scrollable's [ScrollPosition] without touching this control: for
+  /// example a device-pixel-ratio change runs ScrollableState's
+  /// didChangeDependencies, which recreates the position and absorbs the
+  /// active drag into it, then disposes the old one — which no longer
+  /// reports movement. didChangeDependencies does not fire here (Recall
+  /// observes no dependency of the scrollable), so without this check the
+  /// hold would stay armed on dead observers while the new position is
+  /// dragged beneath the holding finger or by a second finger. The check is
+  /// frame-locked to the hold's own ticker, so a replacement is caught the
+  /// same frame it happens — before any later pointer event can move the
+  /// new position unobserved. The safe repair is to abandon rather than
+  /// rebind: retrying a hold costs one press, an unintended recall is a
+  /// sale.
+  void _verifyEnclosingViewportsUnchanged() {
+    if (_activePointer == null) return;
+    var unchanged = true;
+    var observed = 0;
+    context.visitAncestorElements((element) {
+      if (!unchanged) return false;
+      final state = element is StatefulElement ? element.state : null;
+      if (state is ScrollableState) {
+        if (observed >= _viewportObservers.length ||
+            !identical(state.position, _viewportObservers[observed])) {
+          unchanged = false;
+          return false;
+        }
+        observed++;
+      }
+      return true;
+    });
+    if (!unchanged || observed != _viewportObservers.length) {
+      _endHold();
+    }
+  }
+
   void _endHold() {
     _detachViewportObservers();
     _activePointer = null;
@@ -112,8 +151,10 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     if (widget.onSell == null || _activePointer != null) return;
     _activePointer = event.pointer;
     _downPosition = event.position;
-    _hold.forward(from: 0);
+    // Observe before arming: forward's from-value setter notifies listeners
+    // even when the value does not change, which runs the frame check.
     _observeEnclosingViewports();
+    _hold.forward(from: 0);
   }
 
   /// A hold only counts while the finger stays on the control: sliding off
