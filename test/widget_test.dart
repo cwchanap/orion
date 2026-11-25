@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flame/widgets.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,15 +66,11 @@ Widget testGamePage({
   ValueChanged<OrionDefenseGame>? onGameCreated,
   GameFeedback gameFeedback = const NoOpGameFeedback(),
   bool startOnWorldMap = true,
-  TransitionBuilder? materialAppBuilder,
 }) {
   return MaterialApp(
     // The product app hides this banner; a fixture host must too, or the
     // parity evidence carries a stripe the shipped game never shows.
     debugShowCheckedModeBanner: false,
-    // Optional seam for hosts that must re-build the committed subtree in
-    // place (MediaQuery tweaks) without re-running a transaction.
-    builder: materialAppBuilder,
     // The real theme, not Flutter's defaults: Material components the game
     // still uses (segmented button, chips, text buttons) take their colours
     // from here, so a bare MaterialApp renders evidence fixtures that do not
@@ -137,51 +132,33 @@ Future<void> openFlare(WidgetTester tester) async {
 
 Finder fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
 
-/// MaterialApp builder that drives the subtree's text scaler from
-/// [textScale] so tests can toggle it and force a genuine in-place rebuild
-/// of every committed, mounted widget that depends on MediaQuery.
-class _TextScaleBuilder extends StatelessWidget {
-  const _TextScaleBuilder({required this.textScale, required this.child});
-
-  final ValueListenable<double> textScale;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: textScale,
-      child: child,
-      builder: (context, scale, page) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
-        child: page!,
-      ),
-    );
-  }
-}
-
-/// Forces a genuine rebuild of the committed page subtree without touching
-/// any transaction: toggles [textScale] through the host's MediaQuery
-/// builder so every scale-dependent text rebuilds in place. Proves the
-/// rebuild really happened by asserting [probe] re-laid-out taller.
-Future<void> rebuildCommittedSubtree(
+/// Forces a genuine in-place rebuild of the mounted `_OrionGamePageState` —
+/// and with it every committed subtree the page renders (mission report,
+/// camp sheet, flare result) — without running any transaction: re-pumps
+/// [host], handing the existing page element a fresh, non-const
+/// `OrionGamePage` instance with the same type, key and tree position, so
+/// the framework runs `didUpdateWidget` + `build` on the existing State.
+/// A descendant-only probe (e.g. a growing `Text`) would not catch a cue
+/// wrongly emitted from the page's or a panel's own build.
+///
+/// Proves the rebuild stayed in place: the page `State` object identity
+/// must survive the pump — a remount (new State) fails here and would void
+/// the caller's cue-count assertions.
+Future<void> rebuildMountedPage(
   WidgetTester tester,
-  ValueNotifier<double> textScale, {
-  required Finder probe,
-}) async {
-  final heightBefore = tester.getSize(probe).height;
-  textScale.value = 1.1;
-  await tester.pumpAndSettle();
-  // The rebuild proof: a stale or skipped build would leave [probe] at its
-  // old height and invalidate the caller's cue-count assertions.
+  Widget Function() host,
+) async {
+  final State pageBefore = tester.state(find.byType(OrionGamePage));
+  await tester.pumpWidget(host());
   expect(
-    tester.getSize(probe).height,
-    greaterThan(heightBefore),
+    identical(pageBefore, tester.state(find.byType(OrionGamePage))),
+    isTrue,
     reason:
-        'textScaler toggle must rebuild the committed subtree, '
-        'otherwise the surrounding cue-count assertions prove nothing',
+        'the host re-pump must rebuild _OrionGamePageState in place, not '
+        'remount it — only the surviving State makes the surrounding '
+        'cue-count assertions mean a build never re-emitted a cue',
   );
+  await tester.pumpAndSettle();
 }
 
 /// Opens the briefing for [mapLabel] and taps [actionLabel]. Launch awaits
@@ -2408,18 +2385,14 @@ void main() {
       delaySaves: true,
     );
     final feedback = _CueCountingFeedback();
-    final textScale = ValueNotifier(1.0);
     OrionDefenseGame? game;
-
-    await tester.pumpWidget(
-      testGamePage(
-        progressStore: store,
-        onGameCreated: (created) => game = created,
-        gameFeedback: feedback,
-        materialAppBuilder: (context, child) =>
-            _TextScaleBuilder(textScale: textScale, child: child!),
-      ),
+    Widget host() => testGamePage(
+      progressStore: store,
+      onGameCreated: (created) => game = created,
+      gameFeedback: feedback,
     );
+
+    await tester.pumpWidget(host());
     await tester.pumpAndSettle();
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
@@ -2448,13 +2421,13 @@ void main() {
       const StageResult(medal: StageMedal.gold, bestBaseHealth: 30),
     );
 
-    // A genuine rebuild of the committed report re-emits nothing.
-    await rebuildCommittedSubtree(
-      tester,
-      textScale,
-      probe: find.text('Result saved. Best medal unchanged.'),
-    );
-    expect(feedback.scripGainedCalls, 1);
+    // A genuine in-place rebuild of the mounted page — the committed
+    // report included — re-emits nothing: the cue belongs to the commit,
+    // not to any build.
+    final cuesBeforeRebuild = feedback.cueSnapshot();
+    await rebuildMountedPage(tester, host);
+    expect(find.text('Result saved. Best medal unchanged.'), findsOneWidget);
+    expect(feedback.cueSnapshot(), cuesBeforeRebuild);
   });
 
   testWidgets('the Scrip gain cue waits for the successful retry', (
@@ -6088,15 +6061,9 @@ void main() {
           delaySaves: true,
         );
         final feedback = _CueCountingFeedback();
-        final textScale = ValueNotifier(1.0);
-        await tester.pumpWidget(
-          testGamePage(
-            progressStore: store,
-            gameFeedback: feedback,
-            materialAppBuilder: (context, child) =>
-                _TextScaleBuilder(textScale: textScale, child: child!),
-          ),
-        );
+        Widget host() =>
+            testGamePage(progressStore: store, gameFeedback: feedback);
+        await tester.pumpWidget(host());
         await tester.pumpAndSettle();
         await openSheet(tester, Character.haruto);
 
@@ -6144,14 +6111,13 @@ void main() {
         expect(find.text('LV 5 / 40'), findsOneWidget);
         expect(feedback.characterLeveledUpCalls, 1);
 
-        // A genuine rebuild of the committed sheet re-emits nothing: the
-        // cue belongs to the commit, not to any build.
-        await rebuildCommittedSubtree(
-          tester,
-          textScale,
-          probe: find.text('LV 5 / 40'),
-        );
-        expect(feedback.characterLeveledUpCalls, 1);
+        // A genuine in-place rebuild of the mounted page — the committed
+        // sheet included — re-emits nothing: the cue belongs to the
+        // commit, not to any build.
+        final cuesBeforeRebuild = feedback.cueSnapshot();
+        await rebuildMountedPage(tester, host);
+        expect(find.text('LV 5 / 40'), findsOneWidget);
+        expect(feedback.cueSnapshot(), cuesBeforeRebuild);
       },
     );
 
@@ -6691,17 +6657,14 @@ void main() {
       (tester) async {
         final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
         final feedback = _CueCountingFeedback();
-        final textScale = ValueNotifier(1.0);
-        await tester.pumpWidget(
-          testGamePage(
-            progressStore: store,
-            // 6740 → D rank, pick 0 → sayo, new to the roster.
-            flareRandom: _ScriptedRandom([6740, 0]),
-            gameFeedback: feedback,
-            materialAppBuilder: (context, child) =>
-                _TextScaleBuilder(textScale: textScale, child: child!),
-          ),
+        final scriptedRandom = _ScriptedRandom([6740, 0]);
+        Widget host() => testGamePage(
+          progressStore: store,
+          // 6740 → D rank, pick 0 → sayo, new to the roster.
+          flareRandom: scriptedRandom,
+          gameFeedback: feedback,
         );
+        await tester.pumpWidget(host());
         await tester.pumpAndSettle();
         await openFlare(tester);
 
@@ -6726,15 +6689,13 @@ void main() {
         expect(feedback.recruitRevealedNormalCalls, 1);
         expect(feedback.recruitRevealedRareCalls, 0);
 
-        // A genuine rebuild of the committed result — still mounted —
-        // re-emits nothing: the reveal belongs to the one commit.
-        await rebuildCommittedSubtree(
-          tester,
-          textScale,
-          probe: find.text('1 FLARE FIRED'),
-        );
-        expect(feedback.flareLaunchedCalls, 1);
-        expect(feedback.recruitRevealedCalls, 1);
+        // A genuine in-place rebuild of the mounted page — the committed
+        // result still mounted — re-emits nothing: the reveal belongs to
+        // the one commit.
+        final cuesBeforeRebuild = feedback.cueSnapshot();
+        await rebuildMountedPage(tester, host);
+        expect(find.text('1 FLARE FIRED'), findsOneWidget);
+        expect(feedback.cueSnapshot(), cuesBeforeRebuild);
 
         // Navigating on adds no reveal: the cue belongs to the one commit,
         // not to the results screen's lifetime.
@@ -11322,6 +11283,16 @@ class _CueCountingFeedback implements GameFeedback {
 
   int get recruitRevealedCalls =>
       recruitRevealedNormalCalls + recruitRevealedRareCalls;
+
+  /// Every committed-cue counter in a stable order, so tests can assert a
+  /// genuine in-place rebuild re-emitted none of them.
+  List<int> cueSnapshot() => <int>[
+    flareLaunchedCalls,
+    recruitRevealedNormalCalls,
+    recruitRevealedRareCalls,
+    characterLeveledUpCalls,
+    scripGainedCalls,
+  ];
 
   @override
   void flareLaunched() {
