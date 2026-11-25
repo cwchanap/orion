@@ -180,11 +180,11 @@ void main() {
     );
     expect(
       runModuleDefinition(RunModuleId.rocketFusing).effectText,
-      'Rocket splash grows 25%; damage drops 10%.',
+      'Fire Blast splash grows 25%; damage drops 10%.',
     );
     expect(
       runModuleDefinition(RunModuleId.relayArc).effectText,
-      'Ion Chain arcs to 1 more target.',
+      'Chain Lightning arcs to 1 more target.',
     );
     expect(
       runModuleDefinition(RunModuleId.salvagedDrones).effectText,
@@ -192,19 +192,19 @@ void main() {
     );
     expect(
       runModuleDefinition(RunModuleId.foundryNanites).effectText,
-      'Nanite impact and corrosion damage rise 20%.',
+      'Corrosion impact and corrosion damage rise 20%.',
     );
     expect(
       runModuleDefinition(RunModuleId.auroraFocus).effectText,
-      'Laser attack interval drops 12%.',
+      'Direct Fire attack interval drops 12%.',
     );
     expect(
       runModuleDefinition(RunModuleId.siegeRounds).effectText,
-      'Railgun shots pierce 1 more target.',
+      'Piercing Shot projectiles pierce 1 more target.',
     );
     expect(
       runModuleDefinition(RunModuleId.gravityEcho).effectText,
-      'Gravity Well field radius grows 15%.',
+      'Gravity Field radius grows 15%.',
     );
   });
 

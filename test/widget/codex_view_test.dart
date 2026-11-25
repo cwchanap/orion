@@ -209,7 +209,7 @@ void main() {
     await tester.tap(find.text('Enemies'));
     await tester.pumpAndSettle();
     // Assert the basic drone's role description — authored prose rendered only
-    // on the enemy card. The enemy label ('Drones') collides with the Drone
+    // on the enemy card. The enemy label ('Walkers') collides with the Drone
     // Bay stat-row key in the Towers section, so it can't distinguish sections.
     final basicDrone = CodexData.enemies.firstWhere(
       (e) => e.archetype == EnemyArchetype.basicDrone,
@@ -239,7 +239,7 @@ void main() {
     await tester.tap(find.text('Stages'));
     await tester.pumpAndSettle();
     // The first stage card title is '<name> (<mapLabel>)'.
-    expect(find.textContaining('Outpost Alpha'), findsOneWidget);
+    expect(find.textContaining('Ember Road'), findsOneWidget);
   });
 
   // Regression: switching chips must not carry one section's scroll offset
@@ -402,8 +402,9 @@ void main() {
 
   // Regression: shield/armor damage multipliers must preserve two-decimal
   // precision (e.g. 1.55, 1.65) instead of collapsing to one decimal via
-  // number()'s toStringAsFixed(1) rounding.
-  testWidgets('Heat Sight vs Armored multiplier renders at x1.55', (
+  // number()'s toStringAsFixed(1) rounding. The counter label follows the
+  // canonical Scrap-plated trait vocabulary (HPA-926).
+  testWidgets('Heat Sight vs Scrap-plated multiplier renders at x1.55', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 10000);
@@ -419,6 +420,8 @@ void main() {
     // Elena's Heat Sight signature armorDamageMultiplier is 1.55;
     // number() would have rendered x1.6.
     expect(find.text('x1.55'), findsWidgets);
+    // The trait counter uses the canonical trait label, not 'Armored'.
+    expect(find.text('vs Scrap-plated'), findsWidgets);
   });
 
   testWidgets('unplayable Overload Relay stats never leak into the codex', (
@@ -600,14 +603,14 @@ void main() {
     await pumpCodex(tester);
     await tester.tap(find.text('Enemies'));
     await tester.pumpAndSettle();
-    expect(find.text('Drones'), findsOneWidget); // visible without filtering
+    expect(find.text('Walkers'), findsOneWidget); // visible without filtering
 
     // Trait-only hit: the glossary line stays, enemy cards and divider go.
     await tester.enterText(searchField, 'large numbers');
     await tester.pump();
     expect(find.text(EnemyTrait.swarm.label), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
-    expect(find.text('Drones'), findsNothing);
+    expect(find.text('Walkers'), findsNothing);
 
     // Enemy-only hit: the card stays, glossary and divider go.
     await tester.tap(find.byTooltip('Clear'));
@@ -621,7 +624,7 @@ void main() {
     // Both groups hit: the divider shows iff both sets are nonempty.
     await tester.tap(find.byTooltip('Clear'));
     await tester.pump();
-    await tester.enterText(searchField, 'armored');
+    await tester.enterText(searchField, 'plated');
     await tester.pump();
     expect(find.byType(Divider), findsOneWidget);
     expect(find.text(EnemyArchetype.armoredDrone.label), findsOneWidget);
@@ -750,13 +753,13 @@ void main() {
     await pumpCodex(tester);
     await tester.tap(find.text('Stages'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Outpost Alpha'), findsOneWidget);
+    expect(find.textContaining('Ember Road'), findsOneWidget);
 
-    await tester.enterText(searchField, 'nebula');
+    await tester.enterText(searchField, 'rail yard');
     await tester.pump();
 
-    expect(find.textContaining('Nebula Relay'), findsOneWidget);
-    expect(find.textContaining('Outpost Alpha'), findsNothing);
+    expect(find.textContaining('Frozen Rail Yard'), findsOneWidget);
+    expect(find.textContaining('Ember Road'), findsNothing);
   });
 
   testWidgets('zero results render an in-list no-matches message', (
@@ -965,11 +968,11 @@ void main() {
       expect(find.text(basicDrone.roleDescription), findsOneWidget);
 
       // The query filters only the active section's own data.
-      await tester.enterText(searchField, 'heavy');
+      await tester.enterText(searchField, 'brute');
       await tester.pump();
       expect(find.text('Drone Bay'), findsNothing); // member, other section
       expect(find.text(EnemyArchetype.heavyDrone.label), findsOneWidget);
-      expect(find.text('Drones'), findsNothing); // basic drone filtered out
+      expect(find.text('Walkers'), findsNothing); // basic drone filtered out
       expect(find.byType(Divider), findsOneWidget); // trait + cards both hit
     },
   );
@@ -1627,7 +1630,7 @@ void main() {
         out.add(('vs Shield', 'x${decimal(s.shieldDamageMultiplier)}'));
       }
       if (s.armorDamageMultiplier != 1) {
-        out.add(('vs Armored', 'x${decimal(s.armorDamageMultiplier)}'));
+        out.add(('vs Scrap-plated', 'x${decimal(s.armorDamageMultiplier)}'));
       }
       if (s.slowedDamageMultiplier != 1) {
         out.add(('vs Slowed', 'x${number(s.slowedDamageMultiplier)}'));
@@ -1764,7 +1767,7 @@ void main() {
       );
       await tester.tap(find.text('Enemies'));
       await tester.pumpAndSettle();
-      final armored = find.text('Armored').first;
+      final armored = find.text('Scrap-plated').first;
       expect(
         breaksInsideWord(tester, armored, const TextScaler.linear(3)),
         isFalse,
@@ -2080,7 +2083,7 @@ void main() {
           'Characters': 'Dawnbreak',
           'Enemies': 'Standard fodder',
           'Effects': 'Chain Lightning',
-          'Stages': 'Outpost Alpha',
+          'Stages': 'Ember Road',
         };
         for (final entry in sectionChecks.entries) {
           final node = tester.getSemantics(find.bySemanticsLabel(entry.key));
@@ -2306,8 +2309,8 @@ void main() {
           reason: 'the ${entry.label} tile must show its label',
         );
         final expectedArt = entry.traits.contains(EnemyTrait.heavy)
-            ? 'Heavy drone threat'
-            : 'Drone threat';
+            ? 'Brute threat'
+            : 'Walker threat';
         expect(
           find.descendant(
             of: tile,

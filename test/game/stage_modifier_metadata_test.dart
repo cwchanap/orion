@@ -16,14 +16,14 @@ void main() {
       StageModifierMetadata.forModifier(
         StageModifier.shieldRecharge,
       ).description,
-      'Shielded enemies recharge 10% max shields per second after '
+      'Ice-shelled enemies recharge 10% max shields per second after '
       '3 seconds without damage.',
     );
     expect(
       StageModifierMetadata.forModifier(
         StageModifier.amplifiedGravityWells,
       ).description,
-      'Gravity Well fields gain 20% radius and 25% duration.',
+      'Gravity Field fields gain 20% radius and 25% duration.',
     );
   });
 

@@ -288,7 +288,7 @@ class CodexData {
     ),
     CodexEffectEntry(
       id: 'drones',
-      title: 'Drones',
+      title: 'Scrap Drones',
       description:
           'The member launches autonomous drones that engage targets until they expire '
           '(up to a per-bay active cap).',
@@ -351,7 +351,7 @@ class CodexData {
       EnemyArchetype.basicDrone =>
         'Standard fodder — modest health and no defenses.',
       EnemyArchetype.basicEliteDrone =>
-        'A tougher baseline drone with notably more health.',
+        'A tougher baseline walker with notably more health.',
       EnemyArchetype.armoredDrone =>
         'Reduces incoming damage by a flat percentage. Counter with armor shred or members that deal bonus damage versus armored enemies.',
       EnemyArchetype.shieldedDrone =>

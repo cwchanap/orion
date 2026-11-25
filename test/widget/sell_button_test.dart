@@ -318,7 +318,7 @@ void main() {
       pendingRunModuleOffer: offer,
     );
 
-    expect(findOrionTitle('Salvage Module 1 of 3'), findsOneWidget);
+    expect(findOrionTitle('Field Module 1 of 3'), findsOneWidget);
     for (final id in offer.moduleIds) {
       expect(find.text(runModuleDefinition(id).title), findsOneWidget);
     }
@@ -419,7 +419,7 @@ Future<OrionDefenseGame?> _pumpStageWithSelectedTower(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Alpha'));
+  await tester.tap(find.text('Ember'));
   await tester.pumpAndSettle();
   expect(find.byTooltip('Start Mission'), findsOneWidget);
   await tester.tap(find.byTooltip('Start Mission'));

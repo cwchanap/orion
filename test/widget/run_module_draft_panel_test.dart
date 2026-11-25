@@ -42,7 +42,7 @@ void main() {
       ),
     );
 
-    expect(findOrionTitle('Salvage Module 2 of 3'), findsOneWidget);
+    expect(findOrionTitle('Field Module 2 of 3'), findsOneWidget);
     for (final id in offer.moduleIds) {
       final definition = runModuleDefinition(id);
       expect(find.text(definition.title), findsOneWidget);
@@ -61,7 +61,7 @@ void main() {
       const contextById = {
         RunModuleId.heavyCaliber: '. Affects every member you deploy',
         RunModuleId.emergencySalvage: '',
-        RunModuleId.cryoReservoir: '. Benefits Cryo members you deploy later',
+        RunModuleId.cryoReservoir: '. Benefits Frost members you deploy later',
       };
       for (final id in offer.moduleIds) {
         final definition = runModuleDefinition(id);
@@ -194,7 +194,10 @@ void main() {
       );
 
       expect(find.text('Affects your 3 deployed members'), findsOneWidget);
-      expect(find.text('Affects your 2 deployed Cryo members'), findsOneWidget);
+      expect(
+        find.text('Affects your 2 deployed Frost members'),
+        findsOneWidget,
+      );
       expect(find.text('Affects your 1 deployed member'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -203,8 +206,8 @@ void main() {
         final cryo = runModuleDefinition(RunModuleId.cryoReservoir);
         expect(
           find.bySemanticsLabel(
-            '${cryo.title}. ${cryo.effectText} Affinity: Cryo. '
-            'Affects your 2 deployed Cryo members',
+            '${cryo.title}. ${cryo.effectText} Affinity: Frost. '
+            'Affects your 2 deployed Frost members',
           ),
           findsOneWidget,
         );
@@ -227,11 +230,11 @@ void main() {
 
       expect(find.text('Affects every member you deploy'), findsOneWidget);
       expect(
-        find.text('Benefits Cryo members you deploy later'),
+        find.text('Benefits Frost members you deploy later'),
         findsOneWidget,
       );
       expect(
-        find.text('Benefits Rocket members you deploy later'),
+        find.text('Benefits Fire Blast members you deploy later'),
         findsOneWidget,
       );
     });

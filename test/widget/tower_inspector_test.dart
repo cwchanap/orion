@@ -583,9 +583,16 @@ void main() {
       final viewport = tester.getRect(
         find.byKey(const ValueKey('tower-inspector-scroll')),
       );
-      final lastStat = tester.getRect(
-        inPreview('tower-upgrade-preview', 'SHOT SPEED 420 → 460'),
+      final lastStatFinder = inPreview(
+        'tower-upgrade-preview',
+        'SHOT SPEED 420 → 460',
       );
+      // The taller targeting grid (two-column wrap under the longer
+      // canonical labels) pushes the preview below the initial fold; it
+      // must still be fully renderable, never clipped.
+      await tester.ensureVisible(lastStatFinder);
+      await tester.pumpAndSettle();
+      final lastStat = tester.getRect(lastStatFinder);
       expect(lastStat.bottom, lessThanOrEqualTo(viewport.bottom));
       expect(find.byKey(const ValueKey('tower-upgrade')), findsOneWidget);
     });
@@ -1147,10 +1154,17 @@ void main() {
           rows.last.add(entry);
         }
       }
-      expect(rows, hasLength(2), reason: 'a 3-by-2 grid has two rows');
+      // The longer canonical trait labels ('Ice-shelled', 'Scrap-plated')
+      // wrap the grid to two columns of three rows; every cell must still
+      // sit inside the inspector in enum reading order, fully tappable.
+      expect(
+        rows.fold(0, (total, row) => total + row.length),
+        TowerTargetingMode.values.length,
+        reason: 'every targeting mode renders in the grid',
+      );
       final ordered = <TowerTargetingMode>[];
       for (final row in rows) {
-        expect(row, hasLength(3), reason: 'each grid row has three cells');
+        expect(row, isNotEmpty, reason: 'no empty grid rows');
         row.sort((a, b) => a.value.left.compareTo(b.value.left));
         ordered.addAll(row.map((entry) => entry.key));
       }

@@ -209,7 +209,7 @@ abstract final class OrionArt {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         ),
-    semanticLabel: 'Drone threat',
+    semanticLabel: 'Walker threat',
     fallbackIcon: Icons.smart_toy_outlined,
   );
 
@@ -221,25 +221,25 @@ abstract final class OrionArt {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         ),
-    semanticLabel: 'Heavy drone threat',
+    semanticLabel: 'Brute threat',
     fallbackIcon: Icons.smart_toy,
   );
 
   static final OrionArtDescriptor _armorIndicator = _varietyDescriptor(
     GameTowerVarietySprite.armorIndicator,
-    semanticLabel: 'Armored trait',
+    semanticLabel: 'Scrap-plated trait',
     fallbackIcon: Icons.shield_outlined,
   );
 
   static final OrionArtDescriptor _shieldIndicator = _varietyDescriptor(
     GameTowerVarietySprite.shieldIndicator,
-    semanticLabel: 'Shielded trait',
+    semanticLabel: 'Ice-shelled trait',
     fallbackIcon: Icons.shield,
   );
 
   static final OrionArtDescriptor _regenIndicator = _varietyDescriptor(
     GameTowerVarietySprite.regenIndicator,
-    semanticLabel: 'Regeneration trait',
+    semanticLabel: 'Regrowing trait',
     fallbackIcon: Icons.autorenew,
   );
 
@@ -264,7 +264,7 @@ abstract final class OrionArt {
         OrionSceneArt.worldMap: OrionArtDescriptor(
           fileName: 'reactor_rim_ui/backdrops/world-map.png',
           sourceRectFor: _fullRectFor,
-          semanticLabel: 'Star chart backdrop',
+          semanticLabel: 'Patrol map backdrop',
           fallbackIcon: Icons.public,
         ),
         OrionSceneArt.camp: OrionArtDescriptor(
@@ -433,16 +433,14 @@ abstract final class OrionArt {
       fileName: 'reactor_rim_ui/stages/${stage.id}.png',
       sourceRectFor: ({required imageWidth, required imageHeight}) =>
           _stageRectFor(crop, imageWidth: imageWidth, imageHeight: imageHeight),
-      semanticLabel: '${stage.name} sector key art',
+      semanticLabel: '${stage.name} route key art',
       fallbackIcon: Icons.landscape,
       filterQuality: FilterQuality.medium,
     );
   }
 
   static OrionArtDescriptor previewGroup(WavePreviewGroup group) {
-    for (final boss in GameBalance.bosses) {
-      if (boss.name == group.label) return OrionArt.boss(boss.sprite);
-    }
+    if (group.boss != null) return OrionArt.boss(group.boss!.sprite);
     return group.traits.contains(EnemyTrait.heavy) ? _heavyDrone : _basicDrone;
   }
 

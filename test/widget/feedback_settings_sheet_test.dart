@@ -162,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 1);
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsOneWidget,
     );
 
@@ -189,7 +189,7 @@ void main() {
     await tester.tap(find.text('Replay Tutorial'), warnIfMissed: false);
     await tester.pump();
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsNothing,
     );
     expect(tester.takeException(), isNull);

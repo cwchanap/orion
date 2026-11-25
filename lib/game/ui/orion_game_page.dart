@@ -2148,7 +2148,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       return MissionRewardFact(
         title: 'Best medal kept: ${prior.medal.label}',
         detail:
-            '${prior.bestBaseHealth} base health already on record — '
+            '${prior.bestBaseHealth} hearth health already on record — '
             'this run did not replace it.',
       );
     }
@@ -2158,11 +2158,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
       MissionSaveState.saving => MissionRewardFact(
         title: 'Best medal pending: ${result.medal.label}',
         detail:
-            '${result.bestBaseHealth} base health — commits with this save.',
+            '${result.bestBaseHealth} hearth health — commits with this save.',
       ),
       MissionSaveState.saved => MissionRewardFact(
         title: 'Best medal saved: ${result.medal.label}',
-        detail: '${result.bestBaseHealth} base health on record.',
+        detail: '${result.bestBaseHealth} hearth health on record.',
       ),
       MissionSaveState.failed => const MissionRewardFact(
         title: 'Best medal not saved',
@@ -2191,7 +2191,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       ),
       MissionSaveState.saved => MissionRewardFact(
         title: 'Blueprint recovered: ${module.title}',
-        detail: 'Available in Salvage Module drafts on future runs.',
+        detail: 'Available in Field Module drafts on future runs.',
       ),
       MissionSaveState.failed => const MissionRewardFact(
         title: 'Blueprint not recovered',

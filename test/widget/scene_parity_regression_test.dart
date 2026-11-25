@@ -302,7 +302,7 @@ void main() {
           final destination = find.byWidgetPredicate(
             (w) =>
                 w is Semantics &&
-                w.properties.label == 'Briefing for Outpost Alpha',
+                w.properties.label == 'Briefing for Ember Road',
           );
           final panel = find.ancestor(
             of: destination,
@@ -852,8 +852,8 @@ void main() {
 
         // Open Alpha's briefing through the real map route — the projection
         // must read at the Clear-medal floor beside the squad editor.
-        await tester.ensureVisible(find.text('Alpha'));
-        await tester.tap(find.text('Alpha'));
+        await tester.ensureVisible(find.text('Ember'));
+        await tester.tap(find.text('Ember'));
         await tester.pumpAndSettle();
         expect(scripSection(), findsOneWidget);
         await tester.ensureVisible(scripSection());
@@ -894,13 +894,13 @@ void main() {
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('World Map'));
+        await tester.tap(find.byTooltip('Patrol Map'));
         await tester.pumpAndSettle();
 
         // Reopen the briefing: the committed clear claims the first-clear
         // tile — no stale 1,000 payout projection rides into the replay.
-        await tester.ensureVisible(find.text('Alpha'));
-        await tester.tap(find.text('Alpha'));
+        await tester.ensureVisible(find.text('Ember'));
+        await tester.tap(find.text('Ember'));
         await tester.pumpAndSettle();
         expect(scripSection(), findsOneWidget);
         expect(
@@ -967,10 +967,7 @@ void main() {
         );
         expect(find.text('Best medal kept: Gold'), findsOneWidget);
         expect(find.text('Scrip credited: 125'), findsOneWidget);
-        expect(
-          find.text('Blueprint recovered: Relay Calibration'),
-          findsNothing,
-        );
+        expect(find.text('Blueprint recovered: Watch Training'), findsNothing);
 
         final reloaded = await store.load();
         expect(reloaded.scrip, 625);

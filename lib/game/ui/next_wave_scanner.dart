@@ -423,7 +423,7 @@ class WaveScannerScene extends StatelessWidget {
                                     if (preview.clearBonus > 0)
                                       Semantics(
                                         label:
-                                            'Clear bonus ${preview.clearBonus} credits',
+                                            'Clear bonus ${preview.clearBonus} gold',
                                         excludeSemantics: true,
                                         child: OrionText.micro(
                                           'CLEAR +${preview.clearBonus}',
@@ -575,11 +575,11 @@ class WaveScannerScene extends StatelessWidget {
 
 String _traitSemanticLabel(EnemyTrait trait) {
   return switch (trait) {
-    EnemyTrait.armored => 'Armored trait',
-    EnemyTrait.shielded => 'Shielded trait',
-    EnemyTrait.swarm => 'Swarm trait',
-    EnemyTrait.regen => 'Regeneration trait',
-    EnemyTrait.heavy => 'Heavy trait',
+    EnemyTrait.armored => 'Scrap-plated trait',
+    EnemyTrait.shielded => 'Ice-shelled trait',
+    EnemyTrait.swarm => 'Crawlers trait',
+    EnemyTrait.regen => 'Regrowing trait',
+    EnemyTrait.heavy => 'Brute trait',
   };
 }
 

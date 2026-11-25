@@ -44,8 +44,8 @@ GameSnapshot commandDeckSnapshot({
   int? waveHostilesRemaining,
   int? waveClearBonus,
   String stageId = 'outpost-alpha',
-  String stageName = 'Outpost Alpha',
-  String stageLabel = 'Alpha',
+  String stageName = 'Ember Road',
+  String stageLabel = 'Ember',
   List<TowerType> unlockedTowerTypes = const [
     TowerType.laser,
     TowerType.rocket,
@@ -129,7 +129,7 @@ WavePreview commandDeckPreview({
     enemyHealthMultiplier: enemyHealthMultiplier,
     groups:
         groups ??
-        [WavePreviewGroup(enemyCount: 8, label: 'Drones', traits: const {})],
+        [WavePreviewGroup(enemyCount: 8, label: 'Walkers', traits: const {})],
     traits: traits,
     clearBonus: clearBonus,
     recommendedTowerTypes: recommendedTowerTypes,

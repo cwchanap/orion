@@ -127,7 +127,7 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final (kicker, title) = switch (destination) {
-      OrionMenuDestination.sectors => ('ORION CAMPAIGN', 'Sector Map'),
+      OrionMenuDestination.sectors => ('CAMP ORION', 'Patrol Map'),
       OrionMenuDestination.camp => ('CHARACTER ROSTER', 'Camp'),
       OrionMenuDestination.flare => ('RECRUIT SURVIVORS', 'Signal Flare'),
       OrionMenuDestination.codex => ('FIELD MANUAL', 'Codex'),
