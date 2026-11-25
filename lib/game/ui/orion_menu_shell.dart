@@ -353,6 +353,9 @@ class _TabBar extends StatelessWidget {
               destination: OrionMenuDestination.sectors,
               icon: Icons.public_rounded,
               label: 'Map',
+              // The compact tab reads 'Map'; spoken and tooltip copy carry
+              // the full destination name, matching every return action.
+              tooltip: 'Patrol Map',
               selected: destination == OrionMenuDestination.sectors,
               enabled: enabled,
               onTap: onDestinationSelected,
@@ -396,11 +399,16 @@ class _Tab extends StatelessWidget {
     required this.selected,
     required this.enabled,
     required this.onTap,
+    this.tooltip,
   });
 
   final OrionMenuDestination destination;
   final IconData icon;
   final String label;
+
+  /// Spoken/tooltip copy when it differs from the compact visible label.
+  final String? tooltip;
+
   final bool selected;
   final bool enabled;
   final ValueChanged<OrionMenuDestination> onTap;
@@ -414,14 +422,15 @@ class _Tab extends StatelessWidget {
       OrionMenuDestination.flare => uiTheme.warningOrange,
       _ => uiTheme.systemCyan,
     };
+    final spokenLabel = tooltip ?? label;
     return Expanded(
       child: Semantics(
         button: true,
         enabled: active,
         selected: selected,
-        label: label,
+        label: spokenLabel,
         child: Tooltip(
-          message: label,
+          message: spokenLabel,
           child: Opacity(
             opacity: active ? 1 : 0.5,
             child: Material(

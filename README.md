@@ -27,38 +27,27 @@ Win by clearing the final wave; lose if Hearth health reaches zero.
 
 ## Two currencies
 
-- **Gold** — the in-battle currency: earned from kills and wave clears, spent to deploy, upgrade, and buy Field Modules during a mission. Never leaves the mission.
-- **Scrip** — the camp ration credit: earned from cleared patrols by medal (Clear 100% / Silver 125% / Gold 150% of the stage's replay base), spent on signal flares and levels. Persisted with your save.
+- **Gold** — the in-battle currency: earned from kills and wave clears, spent to deploy and upgrade squad members. Never leaves the mission.
+- **Scrip** — the camp ration credit: earned from each cleared patrol by the medal that clear earns (Clear 100% / Silver 125% / Gold 150% of the stage's replay base, plus a first-clear bonus), spent on signal flares and levels. Persisted with your save.
 
 ## Campaign & endless
 
 The **Patrol Map** has **seven routes**: five main-route patrols and two optional side patrols. Each route is a complete eight-wave mission with its own path, enemy mix, and a **named boss finale**. Many routes apply a unique **environmental modifier** (such as Refreezing Shells, Reinforced Plating, or Blizzard Rush) that changes how you defend.
 
 - **Progression** is local: clearing a route unlocks later routes, and cleared routes stay replayable.
-- **Medals** — Clear, Silver, and Gold — are awarded based on the Hearth health you preserve at victory; your best result per route is saved and drives Scrip payouts.
+- **Medals** — Clear, Silver, and Gold — are awarded based on the Hearth health you preserve at victory. Your best medal per route is saved; every payout, including replays, follows the medal your current clear earns.
 - **Side routes** grant permanent rewards (bonus Gold or bonus Hearth health) when cleared.
 - **Endless** — any cleared route can be run endlessly with per-loop enemy growth, tracking your best wave count per route.
 - **Codex** — an in-game, searchable reference browses every combat style, signature, and Frostbitten archetype so you can plan counters without leaving the game.
 
 ## Combat styles, signatures & enemies
 
-**Eight combat styles**, each with **two specializations** and each unlocking at a specific wave within a mission:
-
-| Style | Unlocks | Specializations |
-| --- | --- | --- |
-| Direct Fire | Wave 1 | Pulse Laser, Prism Laser |
-| Fire Blast | Wave 1 | Siege Rocket, Cluster Rocket |
-| Frost | Wave 1 | Deep Freeze, Frostbite |
-| Piercing Shot | Wave 2 | Lance Railgun, Magnetic Railgun |
-| Chain Lightning | Wave 3 | Storm Relay, Overload Relay |
-| Corrosion | Wave 4 | Dissolver Nanites, Replicator Nanites |
-| Gravity Field | Wave 5 | Singularity Well, Crush Well |
-| Scrap Drones | Wave 6 | Interceptor Bay, Hunter Bay |
+**Eight combat styles** (Direct Fire, Fire Blast, Frost, Piercing Shot, Chain Lightning, Corrosion, Gravity Field, Scrap Drones). Each member is bound to one style and carries a **fixed, character-specific signature** — upgrading them to tier 3 applies it (for example Mio's Dawnbreak). Styles are not interchangeable, and nothing unlocks by wave: the variety comes from the members you draft into your squad.
 
 **Enemy traits** — five traits, each demanding a specific counter:
 
 - **Scrap-plated** — reduces incoming damage; counter with armor-shred.
-- **Ice-shelled** — regenerating shield layer; counter with EMP or shield-stripping.
+- **Ice-shelled** — regenerating shield layer; counter with members that deal bonus shield damage.
 - **Crawlers** — many fast, weak units; counter with AoE, chain, or pierce.
 - **Regrowing** — heals over time; counter with burst damage.
 - **Brute** — high HP; counter with sustained DPS and slows.
@@ -67,7 +56,7 @@ The **Patrol Map** has **seven routes**: five main-route patrols and two optiona
 
 ## Persistence
 
-Progress is stored **locally on the device** via `shared_preferences` as one profile: your best result and medal per route, endless records, tech-tree purchases, owned characters with levels, squad order, and your Scrip balance. There are no accounts and no online sync.
+Progress is stored **locally on the device** via `shared_preferences` as one profile: your best result and medal per route, endless records, owned characters with levels, squad order, and your Scrip balance. There are no accounts and no online sync.
 
 ## Getting started
 
@@ -105,7 +94,7 @@ Last Hearth keeps **pure game logic** separate from **rendering**:
 - **`lib/game/rules/`** — deterministic gameplay logic (session, board layout, targeting, combat effects, module drafts). Unit-tested, no Flame dependency.
 - **`lib/game/components/`** and **`orion_defense_game.dart`** — Flame rendering and simulation; combat math is delegated to `rules/`.
 - **`lib/game/ui/`** — Flutter widgets. The UI never reads game state directly; it rebuilds from an immutable `GameSnapshot` via a `ValueNotifier`.
-- **`lib/game/campaign/`** — the patrol map, route definitions, medals, tech tree, roster economy, and the local progress store.
+- **`lib/game/campaign/`** — the patrol map, route definitions, medals, roster economy, and the local progress store.
 - **`lib/game/codex/`** — the Codex catalog consumed by the search-enabled Codex UI.
 
 See [`AGENTS.md`](AGENTS.md) and the [`docs/`](docs/) folder for the full layering and design history.
@@ -134,7 +123,7 @@ If a sheet's grid layout changes, update the matching loader constants in `lib/g
 - Persistent Scrip economy and character levels 1–40.
 - Seven-route patrol-map campaign with branching main and optional side routes.
 - Named boss finales, per-route environmental modifiers, and stage medals.
-- Campaign tech tree, persistent side-route rewards, and endless mode with per-route records.
+- Endless mode with per-route records and persistent side-route rewards.
 - Field Module drafts, per-member targeting modes, sell & refund.
 - Pause and speed controls, pre-wave enemy intel panel, enemy health bars and trait badges.
 - Searchable in-game Codex, device-local save, combat/scene audio cues, and CI with coverage reporting.

@@ -38,7 +38,7 @@ CampaignProgress mainCompleteProgress({
   },
 );
 
-const shellControlTooltips = ['Map', 'Camp', 'Codex', 'Settings'];
+const shellControlTooltips = ['Patrol Map', 'Camp', 'Codex', 'Settings'];
 
 // The shell's own scrollable chrome (tab bar, codex chrome) matches a bare
 // "vertical Scrollable" predicate; scope lookups to the map subtree.
@@ -1809,7 +1809,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('Codex'));
       await tester.tap(find.byTooltip('Camp'));
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       expect(actions, 0);
     }
   });

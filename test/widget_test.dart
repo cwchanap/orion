@@ -946,7 +946,7 @@ void main() {
 
     expect(find.byTooltip('Ember Road'), findsOneWidget);
     expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
-    expectSemanticsLabel(tester, 'Base 20 of 20', findsOneWidget);
+    expectSemanticsLabel(tester, 'Hearth 20 of 20', findsOneWidget);
     expectSemanticsLabel(tester, 'Gold 150', findsOneWidget);
     expectSemanticsLabel(
       tester,
@@ -1483,7 +1483,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The Cold Heart is locked.'), findsNothing);
 
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     await tester.pumpAndSettle();
     expect(find.text('The Cold Heart is locked.'), findsOneWidget);
   });
@@ -4284,7 +4284,7 @@ void main() {
       expect(store.saveCalls, 1);
       expect(find.text('Scrip pending'), findsOneWidget);
       expect(
-        find.text('125 Scrip credits after this result is saved.'),
+        find.text('125 Scrip after this result is saved.'),
         findsOneWidget,
       );
 
@@ -4334,7 +4334,7 @@ void main() {
         // exact pending copy before the write commits — never "credited".
         expect(find.text('Scrip pending'), findsOneWidget);
         expect(
-          find.text('1,050 Scrip credits after this result is saved.'),
+          find.text('1,050 Scrip after this result is saved.'),
           findsOneWidget,
         );
         expect(find.textContaining('credited'), findsNothing);
@@ -4502,7 +4502,7 @@ void main() {
       expect(find.text('Best medal pending: Gold'), findsNothing);
       expect(find.text('Scrip pending'), findsOneWidget);
       expect(
-        find.text('125 Scrip credits after this result is saved.'),
+        find.text('125 Scrip after this result is saved.'),
         findsOneWidget,
       );
 
@@ -5389,7 +5389,7 @@ void main() {
             .navigationEnabled,
         isFalse,
       );
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pump();
       expect(findOrionTitle('Signal Flare'), findsOneWidget);
 
@@ -5453,7 +5453,7 @@ void main() {
 
       expect(guideStore.completed, isTrue);
 
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
@@ -5496,7 +5496,7 @@ void main() {
     // The recovered false is honored: nothing inferred, nothing written.
     expect(guideStore.completed, isFalse);
 
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     await tester.pumpAndSettle();
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
     await tester.pump();
@@ -5546,7 +5546,7 @@ void main() {
       // than staying suppressed by a flag nobody could read.
       expect(guideStore.completed, isFalse);
 
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
       await tester.pump();
@@ -5591,7 +5591,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     await tester.pumpAndSettle();
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
     await tester.pump();
@@ -5899,14 +5899,14 @@ void main() {
     // header is replaced.
     expect(findOrionTitle('Camp'), findsOneWidget);
     expect(find.text('PATROL MAP'), findsNothing);
-    expect(find.byTooltip('Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
     // The two starters render as owned squad members.
     expect(find.byKey(const ValueKey('camp-card-haruto')), findsOneWidget);
     expect(find.byKey(const ValueKey('camp-card-mio')), findsOneWidget);
 
     // The Map tab returns the player to the world map.
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     await tester.pumpAndSettle();
 
     expect(find.text('PATROL MAP'), findsOneWidget);
@@ -5975,7 +5975,7 @@ void main() {
 
         // The raised persistent level reaches battle: a launched run reads
         // the committed profile for its squad levels.
-        await tester.tap(find.byTooltip('Map'));
+        await tester.tap(find.byTooltip('Patrol Map'));
         await tester.pumpAndSettle();
         await startStageFromBriefing(tester);
         expect(game!.snapshot.squadLevels[Character.haruto], 5);
@@ -7148,7 +7148,7 @@ void main() {
       expect(store.squad, CampaignSave.starterSquad);
 
       // The briefing's squad picker now offers sayo among owned members.
-      await tester.tap(find.byTooltip('Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Ember'));
       await tester.tap(find.text('Ember'));

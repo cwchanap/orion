@@ -382,7 +382,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
       _BriefingStatTile(
         icon: Icons.shield_outlined,
         value: '${widget.startingBaseHealth}',
-        label: 'HULL',
+        label: 'HEARTH',
         color: uiTheme.systemCyan,
         horizontal: largeText,
       ),
@@ -405,7 +405,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
       _BriefingIntelRow(
         icon: medalIcon(StageMedal.silver),
         color: uiTheme.textMuted,
-        title: '${GameBalance.silverMedalThreshold}+ HULL',
+        title: '${GameBalance.silverMedalThreshold}+ HEARTH',
         detail: 'SILVER',
       ),
     ];
@@ -1235,11 +1235,19 @@ class _BriefingStatTile extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 3,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: OrionTypography.microLabel(color: uiTheme.textMuted),
+                  // Scaled, never truncated: the six-character HEARTH
+                  // label must survive extreme text scales beside the
+                  // readout.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: OrionTypography.microLabel(
+                        color: uiTheme.textMuted,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

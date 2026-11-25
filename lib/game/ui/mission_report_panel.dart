@@ -324,7 +324,7 @@ class _ReportBody extends StatelessWidget {
                   })
                 >[
                   (
-                    label: 'HULL',
+                    label: 'HEARTH',
                     value:
                         '${snapshot.baseHealth}/${snapshot.startingBaseHealth}',
                     color: baseHealthColor(snapshot, uiTheme),
@@ -528,7 +528,7 @@ class _MedalCriteriaRow extends StatelessWidget {
       (tier: 1, label: 'CLEARED', color: uiTheme.medalBronze),
       (
         tier: 2,
-        label: '${GameBalance.silverMedalThreshold}+ HULL',
+        label: '${GameBalance.silverMedalThreshold}+ HEARTH',
         color: uiTheme.medalSilver,
       ),
       (tier: 3, label: 'NO LEAKS', color: uiTheme.creditGold),

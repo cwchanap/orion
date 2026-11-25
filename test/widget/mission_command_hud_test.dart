@@ -32,7 +32,7 @@ void main() {
         MaterialApp(home: MissionStatusHud(snapshot: snapshot)),
       );
 
-      expect(find.bySemanticsLabel('Base 8 of 20'), findsOneWidget);
+      expect(find.bySemanticsLabel('Hearth 8 of 20'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Ember Road. Wave 3 of 8, Build'),
         findsOneWidget,
