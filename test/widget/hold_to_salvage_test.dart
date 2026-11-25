@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/ui/hold_to_salvage.dart';
@@ -59,6 +60,125 @@ void main() {
       expect(sells, 1);
     },
   );
+
+  testWidgets('a scroll drag that starts on the control cancels the hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(height: 24),
+                HoldToSalvage(refund: 35, onSell: () => sells++),
+                const SizedBox(height: 800),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final drag = await tester.startGesture(tester.getCenter(target));
+    // Drag slowly upward: the viewport tracks the finger 1:1, so the moving
+    // control stays beneath the pointer for the whole drag, and no raw
+    // pointer cancel is delivered when the scroll recognizer claims it.
+    for (var step = 0; step < 4; step++) {
+      await drag.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.pump(const Duration(milliseconds: 900));
+    final scrollOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    expect(
+      scrollOffset,
+      greaterThan(0),
+      reason: 'the viewport must truly scroll under the pointer',
+    );
+    expect(
+      sells,
+      0,
+      reason: 'a scroll drag must never complete the salvage hold',
+    );
+    await drag.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
+
+  testWidgets('small natural motion within touch slop still sells', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HoldToSalvage(refund: 35, onSell: () => sells++)),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final held = await tester.startGesture(tester.getCenter(target));
+    // ~14px of jitter — under the 18px touch slop a scroll drag needs.
+    for (var step = 0; step < 4; step++) {
+      await held.moveBy(const Offset(2, -3));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(sells, 1);
+    await held.up();
+    await tester.pump();
+    expect(sells, 1);
+  });
+
+  testWidgets('a second finger dragging never cancels the active hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HoldToSalvage(refund: 35, onSell: () => sells++)),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final first = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 100));
+    final second = await tester.startGesture(
+      tester.getTopLeft(target) + const Offset(10, 10),
+    );
+    await second.moveBy(const Offset(0, -120));
+    await tester.pump(const Duration(milliseconds: 100));
+    await second.up();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(sells, 1, reason: 'the untouched first hold must complete once');
+    await first.up();
+    await tester.pump();
+    expect(sells, 1);
+  });
+
+  testWidgets('a mouse drag past its precise slop cancels the hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HoldToSalvage(refund: 35, onSell: () => sells++)),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final drag = await tester.startGesture(
+      tester.getCenter(target),
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveBy(const Offset(0, -12));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(sells, 0, reason: 'mouse slop is 1px; a 12px drag must cancel');
+    await drag.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
 
   testWidgets('phase change cancels an in-progress salvage', (tester) async {
     var sells = 0;

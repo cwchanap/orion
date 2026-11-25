@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart'
+    show DeviceGestureSettings, computeHitSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'orion_typography.dart';
@@ -37,21 +39,49 @@ class _HoldToSalvageState extends State<HoldToSalvage>
   /// second finger cannot restart or extend a hold.
   int? _activePointer;
 
+  /// Global position where the holding pointer landed.
+  Offset? _downPosition;
+
+  /// Same source [Scrollable] feeds its drag recognizer, so both compute the
+  /// identical hit slop below.
+  DeviceGestureSettings? _gestureSettings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
+  }
+
   void _endHold() {
     _activePointer = null;
+    _downPosition = null;
     _hold.reset();
   }
 
   void _handlePointerDown(PointerDownEvent event) {
     if (widget.onSell == null || _activePointer != null) return;
     _activePointer = event.pointer;
+    _downPosition = event.position;
     _hold.forward(from: 0);
   }
 
   /// A hold only counts while the finger stays on the control: sliding off
   /// abandons it, and re-entering does not resume it — only a fresh press can.
+  /// A scroll drag also abandons it: the scroll recognizer claims the gesture
+  /// without any raw pointer cancel, and the viewport then drags this control
+  /// along beneath the pointer, defeating a bounds-only check. It can only
+  /// claim the gesture once pointer travel passes the same hit slop, so
+  /// cancel exactly there — small natural motion within slop still counts,
+  /// and every pointer kind uses the recognizer's own threshold.
   void _handlePointerMove(PointerMoveEvent event) {
     if (event.pointer != _activePointer) return;
+    final down = _downPosition;
+    if (down != null &&
+        (event.position - down).distance >
+            computeHitSlop(event.kind, _gestureSettings)) {
+      _endHold();
+      return;
+    }
     final box = context.findRenderObject() as RenderBox?;
     if (box == null ||
         !box.paintBounds.contains(box.globalToLocal(event.position))) {
