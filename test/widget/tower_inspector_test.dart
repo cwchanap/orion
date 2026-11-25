@@ -1440,7 +1440,229 @@ void main() {
           );
         },
       );
+
+      testWidgets('the selected check reserves layout space clear of the '
+          'label at 360x640 normal text', (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await loadRealFonts();
+
+        const tower = PlacedTower(
+          id: 7,
+          character: Character.haruto,
+          position: GridPosition(2, 3),
+          targetingMode: TowerTargetingMode.armored,
+        );
+        await pumpSheet(tester, tower: tower);
+        expect(tester.takeException(), isNull);
+
+        final cell = find.byKey(const ValueKey('tower-target-armored'));
+        final checkRect = tester.getRect(
+          find.descendant(of: cell, matching: find.byIcon(Icons.check)),
+        );
+        final labelRect = tester.getRect(
+          find.descendant(of: cell, matching: find.text('Scrap-plated')),
+        );
+        expect(
+          checkRect.overlaps(labelRect),
+          isFalse,
+          reason:
+              'check $checkRect paints over label $labelRect: the check '
+              'must occupy its own layout space instead of obscuring any '
+              'part of the rendered label',
+        );
+      });
     });
+
+    group(
+      'selected targeting control is reachable in the visible viewport',
+      () {
+        Rect globalRect(WidgetTester tester, Finder finder) {
+          final box = tester.renderObject<RenderBox>(finder);
+          return box.localToGlobal(Offset.zero) & box.size;
+        }
+
+        // Scrolls the target fully inside every vertical viewport it rides,
+        // so the assertions below see real on-screen geometry rather than
+        // coordinates that merely exist in the laid-out content.
+        Future<void> scrollFullyIntoView(
+          WidgetTester tester,
+          Finder finder,
+        ) async {
+          for (var pass = 0; pass < 3; pass++) {
+            var moved = false;
+            final scrollables = tester
+                .widgetList<Scrollable>(
+                  find.descendant(
+                    of: find.byKey(const ValueKey('tower-inspector')),
+                    matching: find.byWidgetPredicate(
+                      (widget) =>
+                          widget is Scrollable && widget.axis == Axis.vertical,
+                    ),
+                  ),
+                )
+                .toList();
+            for (final scrollable in scrollables) {
+              final state = tester.state<ScrollableState>(
+                find.byWidgetPredicate((widget) => widget == scrollable),
+              );
+              final viewportBox =
+                  state.context.findRenderObject()! as RenderBox;
+              final viewport =
+                  viewportBox.localToGlobal(Offset.zero) & viewportBox.size;
+              final target = globalRect(tester, finder);
+              if (target.top < viewport.top) {
+                state.position.jumpTo(
+                  state.position.pixels + target.top - viewport.top,
+                );
+                moved = true;
+              } else if (target.bottom > viewport.bottom) {
+                state.position.jumpTo(
+                  state.position.pixels + target.bottom - viewport.bottom,
+                );
+                moved = true;
+              }
+            }
+            await tester.pump();
+            if (!moved) break;
+          }
+          await tester.pumpAndSettle();
+        }
+
+        void expectInside(Rect rect, Rect viewport, String description) {
+          expect(
+            rect.left,
+            greaterThanOrEqualTo(viewport.left),
+            reason: '$description is clipped on the left',
+          );
+          expect(
+            rect.right,
+            lessThanOrEqualTo(viewport.right),
+            reason: '$description is clipped on the right',
+          );
+          expect(
+            rect.top,
+            greaterThanOrEqualTo(viewport.top),
+            reason: '$description is clipped above the viewport',
+          );
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(viewport.bottom),
+            reason: '$description is clipped below the viewport',
+          );
+        }
+
+        Future<void> runReachabilityChecks(
+          WidgetTester tester, {
+          required Size screen,
+          required List<TowerTargetingMode> targetingCalls,
+          required List<int> upgrades,
+        }) async {
+          tester.view.physicalSize = screen;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+            targetingMode: TowerTargetingMode.armored,
+          );
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onTargetingChanged: targetingCalls.add,
+            onUpgrade: () => upgrades.add(1),
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason:
+                'the sheet must lay out ${screen.width.toInt()}x'
+                '${screen.height.toInt()} at 4x text without a RenderFlex '
+                'overflow',
+          );
+
+          final viewport = tester.getRect(
+            find.byKey(const ValueKey('tower-inspector-scroll')),
+          );
+          expect(
+            viewport.height,
+            greaterThanOrEqualTo(96),
+            reason:
+                'the body viewport is only '
+                '${viewport.height.toStringAsFixed(1)}px high at '
+                '${screen.width.toInt()}x${screen.height.toInt()} with 4x '
+                'text: too short for the 48px tap target plus the full label',
+          );
+
+          final cell = find.byKey(const ValueKey('tower-target-armored'));
+          final label = find.descendant(
+            of: cell,
+            matching: find.text('Scrap-plated'),
+          );
+          expect(label, findsOneWidget);
+          await scrollFullyIntoView(tester, cell);
+
+          final cellRect = tester.getRect(cell);
+          final labelRect = tester.getRect(label);
+          expectInside(labelRect, viewport, 'the full selected label');
+          final visibleCell =
+              math.min(cellRect.bottom, viewport.bottom) -
+              math.max(cellRect.top, viewport.top);
+          expect(
+            visibleCell,
+            greaterThanOrEqualTo(48),
+            reason:
+                'only ${visibleCell.toStringAsFixed(1)}px of the selected '
+                'cell is inside the visible viewport: less than the 48px tap '
+                'target',
+          );
+
+          await tester.tap(cell);
+          await tester.pump();
+          expect(targetingCalls, [TowerTargetingMode.armored]);
+
+          for (final header in [
+            find.byKey(const ValueKey('tower-sell')),
+            find.byTooltip('Close inspector'),
+          ]) {
+            await scrollFullyIntoView(tester, header);
+            expectInside(tester.getRect(header), viewport, 'a header action');
+          }
+
+          final upgrade = find.byKey(const ValueKey('tower-upgrade'));
+          await scrollFullyIntoView(tester, upgrade);
+          expectInside(tester.getRect(upgrade), viewport, 'the footer upgrade');
+          await tester.tap(upgrade);
+          await tester.pump();
+          expect(upgrades, [1]);
+        }
+
+        testWidgets('the selected targeting control scrolls fully into the '
+            'visible viewport at 320x568 with 4x text', (tester) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(320, 568),
+            targetingCalls: [],
+            upgrades: [],
+          );
+        });
+
+        testWidgets('the selected targeting control scrolls fully into the '
+            'visible viewport at 360x640 with 4x text', (tester) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(360, 640),
+            targetingCalls: [],
+            upgrades: [],
+          );
+        });
+      },
+    );
 
     testWidgets('stats render as stacked label-bar-value rows with '
         'scale-derived fills', (tester) async {
