@@ -2103,7 +2103,7 @@ void main() {
     );
     expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Collapse acquired modules'));
+    await tester.tap(find.byTooltip('Collapse acquired Field Modules'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('acquired-modules-expanded')),
