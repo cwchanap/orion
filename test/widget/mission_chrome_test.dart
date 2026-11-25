@@ -2824,6 +2824,23 @@ void main() {
       expect(targeting, [TowerTargetingMode.strongest]);
 
       expect(find.byKey(const ValueKey('radial-salvage-8')), findsOneWidget);
+      // The radial caller embeds Recall in a SingleChildScrollView; in this
+      // layout its content fits, so the viewport cannot move under a held
+      // finger. If content ever overflows here, the shared viewport-move
+      // guard in HoldToSalvage observes this scroll position too.
+      final radialScroll = tester.state<ScrollableState>(
+        find.ancestor(
+          of: find.byType(TowerRadialActions),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(
+        radialScroll.position.maxScrollExtent,
+        0,
+        reason:
+            'the radial content must fit its viewport so a motionless '
+            'hold cannot be disturbed by the enclosing scroll view',
+      );
       final hold = await tester.startGesture(
         tester.getCenter(find.byKey(const ValueKey('tower-sell'))),
       );

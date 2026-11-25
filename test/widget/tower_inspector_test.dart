@@ -1592,12 +1592,16 @@ void main() {
             position: GridPosition(2, 3),
             targetingMode: TowerTargetingMode.armored,
           );
+          final closes = <int>[];
+          final sells = <int>[];
           await pumpSheet(
             tester,
             tower: tower,
             textScaler: textScaler,
             onTargetingChanged: targetingCalls.add,
             onUpgrade: () => upgrades.add(1),
+            onClose: () => closes.add(1),
+            onSell: () => sells.add(1),
           );
           expect(
             tester.takeException(),
@@ -1694,6 +1698,36 @@ void main() {
           await tester.tap(upgrade);
           await tester.pump();
           expect(upgrades, [1]);
+
+          // Activate both header callbacks, not just their visibility: the
+          // enabled Close fires on tap, and the enabled Recall fires once on
+          // a genuine stationary hold — pinned on screen at <=2x, riding the
+          // scroll viewport past 2x.
+          final close = find.byTooltip('Close inspector');
+          await scrollFullyIntoView(tester, close);
+          await tester.tap(close);
+          await tester.pump();
+          expect(
+            closes,
+            hasLength(1),
+            reason: 'the enabled Close action must fire at $scaleLabel',
+          );
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          await scrollFullyIntoView(tester, sell);
+          final hold = await tester.startGesture(tester.getCenter(sell));
+          await tester.pump(const Duration(milliseconds: 150));
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            sells,
+            hasLength(1),
+            reason:
+                'the enabled Recall hold must fire exactly once at '
+                '$scaleLabel while the viewport stays still',
+          );
+          await hold.up();
+          await tester.pump();
+          expect(sells, hasLength(1));
         }
 
         testWidgets('the selected targeting control scrolls fully into the '
@@ -1859,6 +1893,136 @@ void main() {
             reason: 'a scroll drag that starts on Recall must never recall',
           );
           await drag.up();
+          await tester.pump();
+          expect(sells, 0);
+        });
+
+        testWidgets('a below-slop scroll drag starting on Recall never '
+            'recalls the member at 320x568 with 4x text', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+          );
+          var sells = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onSell: () => sells++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final scrollState = tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('tower-inspector-scroll')),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          expect(scrollState.position.pixels, 0);
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final holdTop = tester.getTopLeft(sell);
+          final drag = await tester.startGesture(tester.getCenter(sell));
+          // The arena settles with the viewport's drag recognizer as the
+          // sole member: it wins at pointer-down and scrolls every delta,
+          // so even this 10px move — below touch hit slop — must cancel.
+          await tester.pump(const Duration(milliseconds: 100));
+          await drag.moveBy(const Offset(0, -10));
+          await tester.pump(const Duration(milliseconds: 60));
+          // The hold's ticker starts on the first pumped frame, so these
+          // pumps give it ~960ms — well past the 800ms completion.
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            scrollState.position.pixels,
+            greaterThan(0),
+            reason: 'the viewport must truly scroll below the touch hit slop',
+          );
+          expect(
+            tester.getTopLeft(sell).dy,
+            lessThan(holdTop.dy),
+            reason: 'Recall rides the viewport beneath the stationary pointer',
+          );
+          expect(
+            sells,
+            0,
+            reason: 'a below-slop viewport move must cancel the hold',
+          );
+          await drag.up();
+          await tester.pump();
+          expect(sells, 0);
+        });
+
+        testWidgets('another finger scrolling the sheet away never recalls '
+            'the member at 320x568 with 4x text', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+          );
+          var sells = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onSell: () => sells++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final scrollState = tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('tower-inspector-scroll')),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          expect(scrollState.position.pixels, 0);
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final holder = await tester.startGesture(tester.getCenter(sell));
+          await tester.pump(const Duration(milliseconds: 100));
+          final holdTop = tester.getTopLeft(sell);
+          // Finger B starts inside the viewport above the header content and
+          // scrolls the sheet until Recall moves out from under the
+          // stationary finger A; no pointer event ever reaches A.
+          final viewportRect = tester.getRect(
+            find.byKey(const ValueKey('tower-inspector-scroll')),
+          );
+          final scroller = await tester.startGesture(
+            Offset(viewportRect.center.dx, viewportRect.top + 40),
+          );
+          for (var step = 0; step < 3; step++) {
+            await scroller.moveBy(const Offset(0, -60));
+            await tester.pump(const Duration(milliseconds: 60));
+          }
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            scrollState.position.pixels,
+            greaterThan(0),
+            reason: 'finger B must truly scroll the sheet viewport',
+          );
+          expect(
+            tester.getTopLeft(sell).dy,
+            lessThan(holdTop.dy),
+            reason: 'Recall must move away from the stationary holding finger',
+          );
+          expect(
+            sells,
+            0,
+            reason: 'a viewport moved by another finger must cancel the hold',
+          );
+          await holder.up();
+          await tester.pump();
+          await scroller.up();
           await tester.pump();
           expect(sells, 0);
         });

@@ -29,7 +29,9 @@ class _HoldToSalvageState extends State<HoldToSalvage>
         animationBehavior: AnimationBehavior.preserve,
       )..addStatusListener((status) {
         if (status == AnimationStatus.completed) {
+          _detachViewportObservers();
           _activePointer = null;
+          _downPosition = null;
           _hold.reset();
           widget.onSell?.call();
         }
@@ -46,13 +48,61 @@ class _HoldToSalvageState extends State<HoldToSalvage>
   /// identical hit slop below.
   DeviceGestureSettings? _gestureSettings;
 
+  /// Scroll positions of every enclosing viewport, observed only while a
+  /// hold is in progress (see [_observeEnclosingViewports]).
+  final List<ScrollPosition> _viewportObservers = <ScrollPosition>[];
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
+    if (_activePointer != null) {
+      // The ancestor chain changed mid-hold (reparent/viewport swap); re-
+      // observe whatever viewports can move the control now.
+      _detachViewportObservers();
+      _observeEnclosingViewports();
+    }
   }
 
+  @override
+  void deactivate() {
+    // Listener removal only — safe even during build, and it guarantees no
+    // observer outlives this element (a mid-hold reparent abandons the hold
+    // observation; the holding pointer's own guards stay active).
+    _detachViewportObservers();
+    super.deactivate();
+  }
+
+  void _detachViewportObservers() {
+    for (final position in _viewportObservers) {
+      position.removeListener(_cancelHoldForViewportMove);
+    }
+    _viewportObservers.clear();
+  }
+
+  /// A hold is only valid while the control stays put under the holding
+  /// finger. The control can move without that finger moving: another finger
+  /// can drag an enclosing viewport, and Android scrolls a viewport whose
+  /// drag recognizer won the arena as its sole member without ever reaching
+  /// hit slop. So while a hold is active, observe every ancestor scrollable
+  /// position — the exact ones that can move this control — and abandon the
+  /// hold as soon as any of them actually moves, regardless of which pointer
+  /// moved it or by how far.
+  void _observeEnclosingViewports() {
+    context.visitAncestorElements((element) {
+      final state = element is StatefulElement ? element.state : null;
+      if (state is ScrollableState) {
+        state.position.addListener(_cancelHoldForViewportMove);
+        _viewportObservers.add(state.position);
+      }
+      return true;
+    });
+  }
+
+  void _cancelHoldForViewportMove() => _endHold();
+
   void _endHold() {
+    _detachViewportObservers();
     _activePointer = null;
     _downPosition = null;
     _hold.reset();
@@ -63,16 +113,18 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     _activePointer = event.pointer;
     _downPosition = event.position;
     _hold.forward(from: 0);
+    _observeEnclosingViewports();
   }
 
   /// A hold only counts while the finger stays on the control: sliding off
-  /// abandons it, and re-entering does not resume it — only a fresh press can.
-  /// A scroll drag also abandons it: the scroll recognizer claims the gesture
-  /// without any raw pointer cancel, and the viewport then drags this control
-  /// along beneath the pointer, defeating a bounds-only check. It can only
-  /// claim the gesture once pointer travel passes the same hit slop, so
-  /// cancel exactly there — small natural motion within slop still counts,
-  /// and every pointer kind uses the recognizer's own threshold.
+  /// abandons it, and re-entering does not resume it — only a fresh press
+  /// can. A scroll drag also abandons it: the scroll recognizer claims the
+  /// gesture without any raw pointer cancel, and the viewport then drags
+  /// this control along beneath the pointer, defeating a bounds-only check.
+  /// The recognizer can claim a drag once pointer travel passes hit slop, so
+  /// cancel exactly there — small natural motion within slop still counts;
+  /// viewport moves from other pointers or below slop are covered by the
+  /// scroll-position observers instead.
   void _handlePointerMove(PointerMoveEvent event) {
     if (event.pointer != _activePointer) return;
     final down = _downPosition;
@@ -104,6 +156,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
 
   @override
   void dispose() {
+    _detachViewportObservers();
     _hold.dispose();
     super.dispose();
   }
