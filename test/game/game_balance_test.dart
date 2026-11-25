@@ -1391,6 +1391,117 @@ void main() {
       expect(labels, containsAll(shippedLabels));
       expect(labels, shippedLabels.toSet());
     });
+
+    test('each authored group previews the exact label its stats own', () {
+      // Independent of _enemyLabelForStats's identity switch: the expected
+      // label is derived here from the archetype table and a pinned
+      // boss-sprite table, so swapping two valid labels inside the
+      // projection cannot pass.
+      const bossNames = <BossSprite, String>{
+        BossSprite.relayBreaker: 'Gatebreaker',
+        BossSprite.shieldMatriarch: 'Rime Matriarch',
+        BossSprite.swarmQueen: 'Brood Mother',
+        BossSprite.armoredExcavator: 'Scrap Colossus',
+        BossSprite.regenWarden: 'Thawless Warden',
+        BossSprite.siegeCarrier: 'Corpse Hauler',
+        BossSprite.singularityCore: 'The Frost Heart',
+      };
+      final archetypeLabels = <EnemyStats, String>{
+        for (final a in EnemyArchetype.values)
+          GameBalance.enemyArchetype(a): a.label,
+      };
+      expect(archetypeLabels, hasLength(EnemyArchetype.values.length));
+
+      for (final stage in OrionCampaign.stages) {
+        for (var w = 0; w < stage.waves.length; w += 1) {
+          final wave = stage.waves[w];
+          final preview = GameBalance.wavePreview(
+            wave: wave,
+            waveNumber: w + 1,
+            missionWaveTotal: stage.waves.length,
+            unlockedTowerTypes: const [],
+            effectiveClearBonus: wave.clearBonus,
+          );
+          expect(preview.groups, hasLength(wave.groups.length));
+          for (var g = 0; g < wave.groups.length; g += 1) {
+            final stats = wave.groups[g].enemyStats;
+            final expected = stats is BossDefinition
+                ? bossNames[stats.sprite]
+                : archetypeLabels[stats];
+            expect(
+              expected,
+              isNotNull,
+              reason:
+                  '${stage.id} wave ${w + 1} group $g: stats off the '
+                  'authored catalog',
+            );
+            expect(
+              preview.groups[g].label,
+              expected,
+              reason: '${stage.id} wave ${w + 1} group $g',
+            );
+          }
+        }
+      }
+    });
+
+    test('pins the authored stage presentation table', () {
+      // The complete §2 table — id, name, compact map label and
+      // description — pinned literally per stage, so renaming one route
+      // cannot slip through a membership check.
+      const table = <String, (String, String, String)>{
+        'outpost-alpha': (
+          'Ember Road',
+          'Ember',
+          'First patrol on the road to the Hearth.',
+        ),
+        'nebula-relay': (
+          'Frozen Rail Yard',
+          'Rail Yard',
+          'Ice-shelled walkers advance through a curved rail approach.',
+        ),
+        'salvage-rift': (
+          'Sunken Depot',
+          'Depot',
+          'Optional supply patrol through fast crawlers.',
+        ),
+        'asteroid-foundry': (
+          'Dead Foundry',
+          'Foundry',
+          'Scrap-plated enemies cross a long industrial road.',
+        ),
+        'aurora-gate': (
+          'Aurora Gate',
+          'Gate',
+          'Ice-shelled and regrowing Frostbitten test different defenses.',
+        ),
+        'void-bastion': (
+          'White Bastion',
+          'Bastion',
+          'Optional fortress route crowded with brutes.',
+        ),
+        'singularity-core': (
+          'The Cold Heart',
+          'Cold Heart',
+          'Final patrol confronts every Frostbitten threat.',
+        ),
+      };
+      expect(
+        OrionCampaign.stages.map((s) => s.id).toList(),
+        table.keys.toList(),
+        reason: 'the seven authored routes, in campaign order',
+      );
+      for (final stage in OrionCampaign.stages) {
+        final (name, mapLabel, description) = table[stage.id]!;
+        expect(stage.name, name, reason: '${stage.id} name');
+        expect(stage.mapLabel, mapLabel, reason: '${stage.id} map label');
+        expect(
+          stage.description,
+          description,
+          reason: '${stage.id} description',
+        );
+      }
+    });
   });
 
   group('Character scaling constants', () {

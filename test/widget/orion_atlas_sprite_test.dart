@@ -89,6 +89,14 @@ void main() {
       traits: {EnemyTrait.swarm, EnemyTrait.regen},
       boss: GameBalance.swarmQueen,
     );
+    // The same boss under arbitrary display copy keeps the boss art: the
+    // sprite comes from the carried boss object, never the label.
+    final disguised = WavePreviewGroup(
+      enemyCount: 1,
+      label: 'Arbitrary display copy',
+      traits: const {},
+      boss: GameBalance.swarmQueen,
+    );
     // A coincident label alone never promotes an ordinary group to a boss:
     // identity is the carried boss object, not display copy.
     final impostor = WavePreviewGroup(
@@ -111,6 +119,17 @@ void main() {
     expect(
       OrionArt.previewGroup(
         queen,
+      ).sourceRectFor(imageWidth: 400, imageHeight: 200),
+      GameBossSheet.sourceRectFor(
+        BossSprite.swarmQueen,
+        imageWidth: 400,
+        imageHeight: 200,
+      ),
+    );
+    expect(OrionArt.previewGroup(disguised).fileName, GameBossSheet.fileName);
+    expect(
+      OrionArt.previewGroup(
+        disguised,
       ).sourceRectFor(imageWidth: 400, imageHeight: 200),
       GameBossSheet.sourceRectFor(
         BossSprite.swarmQueen,

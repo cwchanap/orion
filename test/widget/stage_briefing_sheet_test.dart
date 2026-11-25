@@ -322,7 +322,7 @@ void main() {
 
     final facts = find.byKey(const ValueKey('briefing-facts'));
     expect(
-      find.descendant(of: facts, matching: find.text('HULL')),
+      find.descendant(of: facts, matching: find.text('HEARTH')),
       findsOneWidget,
     );
     expect(
@@ -623,7 +623,7 @@ void main() {
 
         for (final label in [
           'WAVES',
-          'HULL',
+          'HEARTH',
           'START',
           'HOSTILES',
           'ARMORED',
@@ -1074,7 +1074,7 @@ void main() {
 
       final row = find.byKey(const ValueKey('briefing-facts'));
       expect(row, findsOneWidget);
-      for (final label in ['WAVES', 'HULL', 'START', 'MODIFIER']) {
+      for (final label in ['WAVES', 'HEARTH', 'START', 'MODIFIER']) {
         expect(
           find.descendant(of: row, matching: find.text(label)),
           findsOneWidget,

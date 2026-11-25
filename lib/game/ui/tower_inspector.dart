@@ -737,8 +737,8 @@ class _TargetingActions extends StatelessWidget {
               painter.dispose();
             }
             const cellPadding = 12.0;
-            const selectedIcon = 16.0;
-            final needed = widest + cellPadding + selectedIcon;
+            const cellBorder = 3.0;
+            final needed = widest + cellPadding + cellBorder;
             var columns = 3;
             while (columns > 1 &&
                 (constraints.maxWidth - (columns - 1) * 8.0) / columns <
@@ -787,8 +787,8 @@ String _targetingTooltip(TowerTargetingMode mode) => switch (mode) {
   TowerTargetingMode.strongest => 'Target the enemy with the highest health',
   TowerTargetingMode.weakest => 'Target the enemy with the lowest health',
   TowerTargetingMode.closest => 'Target the enemy closest to this member',
-  TowerTargetingMode.shielded => 'Target shielded enemies first',
-  TowerTargetingMode.armored => 'Target armored enemies first',
+  TowerTargetingMode.shielded => 'Target Ice-shelled enemies first',
+  TowerTargetingMode.armored => 'Target Scrap-plated enemies first',
 };
 
 class _TargetingCell extends StatelessWidget {
@@ -847,19 +847,22 @@ class _TargetingCell extends StatelessWidget {
                     : null,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selected) ...[
-                    Icon(Icons.check, size: 12, color: uiTheme.systemCyan),
-                    const SizedBox(width: 4),
-                  ],
-                  Flexible(
-                    child: Text(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                // A selected wide canonical label ('Scrap-plated') scales
+                // its row to the cell instead of wrapping the grid to two
+                // columns or ellipsizing the trait name.
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected) ...[
+                      Icon(Icons.check, size: 12, color: uiTheme.systemCyan),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
                       mode.label,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: OrionTypography.microLabel(
                         size: 11,
                         color: !enabled
@@ -869,8 +872,8 @@ class _TargetingCell extends StatelessWidget {
                             : uiTheme.textMuted,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

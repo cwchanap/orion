@@ -36,17 +36,17 @@ void main() {
       await tester.pumpWidget(const OrionApp());
     });
 
-    await _pumpUntil(tester, () => tester.any(find.byTooltip('Sectors')));
-    await tester.tap(find.byTooltip('Sectors'));
+    await _pumpUntil(tester, () => tester.any(find.byTooltip('Routes')));
+    await tester.tap(find.byTooltip('Routes'));
 
-    // 1. World map is showing with the first stage ("Alpha").
-    await _pumpUntil(tester, () => tester.any(find.text('SECTOR MAP')));
-    expect(find.text('Alpha'), findsOneWidget);
+    // 1. Patrol Map is showing with the first route ("Ember").
+    await _pumpUntil(tester, () => tester.any(find.text('PATROL MAP')));
+    expect(find.text('Ember'), findsOneWidget);
 
     // 2. Enter the first stage: the briefing opens first (scene 1b), its
     //    launch action is "Start Mission", and Dismiss must return to the
     //    map without launching.
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     // The launch action renders "DEPLOY" (artboard 1b); its Tooltip and
     // Semantics label keep the readable "Start Mission" copy.
     await _pumpUntil(tester, () => tester.any(find.byTooltip('Start Mission')));
@@ -55,7 +55,7 @@ void main() {
     // bottom action row is still below the screen edge. Let it finish in
     // real time before tapping near-sheet-bottom controls.
     await _settleSheetEntrance(tester);
-    expect(find.bySemanticsLabel('Outpost Alpha'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ember Road'), findsOneWidget);
     expect(find.bySemanticsLabel('Standard Conditions'), findsOneWidget);
     expect(find.text('No environmental modifiers'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Dismiss'));
@@ -66,13 +66,13 @@ void main() {
     await _pumpUntil(
       tester,
       () =>
-          tester.any(find.text('SECTOR MAP')) &&
+          tester.any(find.text('PATROL MAP')) &&
           !tester.any(find.byTooltip('Start Mission')),
     );
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
 
     // 3. Re-enter and start for real.
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     await _pumpUntil(tester, () => tester.any(find.byTooltip('Start Mission')));
     await _settleSheetEntrance(tester);
     await tester.ensureVisible(find.byTooltip('Start Mission'));
@@ -104,11 +104,11 @@ void main() {
       find.bySemanticsLabel(RegExp('New wave preview available')),
       findsOneWidget,
     );
-    // The mission HUD is driven by real GameSession snapshots: its credits
+    // The mission HUD is driven by real GameSession snapshots: its Gold
     // label must equal the campaign-adjusted starting gold, not canned data.
     expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Credits ${GameBalance.startingGold}'),
+      find.bySemanticsLabel('Gold ${GameBalance.startingGold}'),
       findsOneWidget,
     );
 
@@ -144,12 +144,12 @@ void main() {
       tester,
       () =>
           tester.any(
-            find.bySemanticsLabel('Credits ${startingGold - harutoCost}'),
+            find.bySemanticsLabel('Gold ${startingGold - harutoCost}'),
           ) &&
           !tester.any(find.byKey(const ValueKey('command-dock-build'))),
     );
     expect(
-      find.bySemanticsLabel('Credits ${startingGold - harutoCost}'),
+      find.bySemanticsLabel('Gold ${startingGold - harutoCost}'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('command-dock-build')), findsNothing);
@@ -179,7 +179,7 @@ void main() {
     expect(game.stateNotifier.value.deployedCharacters, {Character.haruto});
     expect(game.stateNotifier.value.placedTowers, hasLength(1));
     expect(
-      find.bySemanticsLabel('Credits ${startingGold - harutoCost}'),
+      find.bySemanticsLabel('Gold ${startingGold - harutoCost}'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('command-dock-build')), findsOneWidget);
@@ -191,7 +191,7 @@ void main() {
     await _dragMioCard(tester, dropPoint: _pointAboveBoard(tester));
     expect(find.text('DROP TO BUILD'), findsNothing);
     expect(
-      find.bySemanticsLabel('Credits ${startingGold - harutoCost}'),
+      find.bySemanticsLabel('Gold ${startingGold - harutoCost}'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('command-dock-build')), findsOneWidget);
@@ -205,11 +205,11 @@ void main() {
     await _pumpUntil(
       tester,
       () => tester.any(
-        find.bySemanticsLabel('Credits ${startingGold - harutoCost - mioCost}'),
+        find.bySemanticsLabel('Gold ${startingGold - harutoCost - mioCost}'),
       ),
     );
     expect(
-      find.bySemanticsLabel('Credits ${startingGold - harutoCost - mioCost}'),
+      find.bySemanticsLabel('Gold ${startingGold - harutoCost - mioCost}'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('command-dock-build')), findsNothing);
@@ -399,16 +399,16 @@ void main() {
     await _takeFirstDraftOffer(tester, game);
 
     // 12. Return to the map while the mission is in its build phase — the
-    //     only phase where the World Map action is enabled.
+    //     only phase where the Patrol Map action is enabled.
     await _tapUntil(
       tester,
       () => tester.tap(find.byKey(const ValueKey('world-map-action'))),
-      () => tester.any(find.text('SECTOR MAP')),
+      () => tester.any(find.text('PATROL MAP')),
       timeoutMessage:
-          'Tapping the World Map action in the build phase did not return '
-          'to the sector map.',
+          'Tapping the Patrol Map action in the build phase did not return '
+          'to the patrol map.',
     );
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
 
     // 13. Camp: open from the bottom nav and verify the fresh profile owns
     //     the two starters. The app always embeds Camp in the menu shell,
@@ -446,13 +446,13 @@ void main() {
       find.bySemanticsLabel(RegExp('^Mio, rank E, level 1, squad member')),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip('Map'));
-    await _pumpUntil(tester, () => tester.any(find.text('SECTOR MAP')));
+    await tester.tap(find.byTooltip('Patrol Map'));
+    await _pumpUntil(tester, () => tester.any(find.text('PATROL MAP')));
 
     // 14. Mission Report representative action path: run a fresh defense
-    //     with no towers, let leaked waves destroy the base, and return to
-    //     the map from the loss report.
-    await tester.tap(find.text('Alpha'));
+    //     with no towers, let leaked waves extinguish the Hearth, and
+    //     return to the map from the loss report.
+    await tester.tap(find.text('Ember'));
     await _pumpUntil(tester, () => tester.any(find.byTooltip('Start Mission')));
     await _settleSheetEntrance(tester);
     await tester.ensureVisible(find.byTooltip('Start Mission'));
@@ -477,10 +477,10 @@ void main() {
     await _pumpUntil(tester, () => lossRunGame.speedMultiplier == 3);
     await tester.pump();
 
-    // Each wave leaks damage and each wave clear interrupts with a Salvage
+    // Each wave leaks damage and each wave clear interrupts with a Field
     // Module draft; take the first offer and keep starting waves — every
-    // enemy leaks with no towers up, so the base (20 hp) is destroyed within
-    // a few waves and the loss report appears.
+    // enemy leaks with no towers up, so the Hearth (20 hp) is destroyed
+    // within a few waves and the loss report appears.
     await tester.tap(find.byTooltip('Start Wave'));
     await _pumpUntil(tester, () => tester.any(find.text('WAVE ACTIVE')));
     while (!lossRunGame.stateNotifier.value.isEnded) {
@@ -502,13 +502,13 @@ void main() {
     expect(find.text('MISSION FAILED'), findsOneWidget);
     await _tapUntil(
       tester,
-      () => tester.tap(find.text('World Map')),
-      () => tester.any(find.text('SECTOR MAP')),
+      () => tester.tap(find.text('Patrol Map')),
+      () => tester.any(find.text('PATROL MAP')),
       timeoutMessage:
-          'Tapping the loss report World Map action did not return to the '
-          'sector map.',
+          'Tapping the loss report Patrol Map action did not return to the '
+          'patrol map.',
     );
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
   });
 }
 
@@ -558,9 +558,9 @@ Future<void> _dragMioCard(
   await tester.pump();
 }
 
-/// Accepts the pending Salvage Module draft (offered after each wave clear)
+/// Accepts the pending Field Module draft (offered after each wave clear)
 /// by taking its first option, so the mission dock — and with it Start Wave
-/// and the World Map action — becomes reachable again.
+/// and the Patrol Map action — becomes reachable again.
 Future<void> _takeFirstDraftOffer(
   WidgetTester tester,
   OrionDefenseGame game,

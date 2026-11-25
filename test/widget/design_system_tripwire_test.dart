@@ -119,7 +119,8 @@ const _vocabularyAllowlist = <(String, String)>{
   ), // Codex effect title for Tetsuo's Scrap Drones bay — kept mechanical term
   (
     'lib/game/codex/codex_data.dart',
-    'The member launches autonomous drones that engage targets until they expire ',
+    'The member launches autonomous drones that engage targets until they expire '
+        '(up to a per-bay active cap).',
   ), // Scrap Drones effect copy — Tetsuo's bay, kept mechanical term
   (
     'lib/game/models/game_models.dart',
@@ -141,10 +142,6 @@ const _vocabularyAllowlist = <(String, String)>{
     'lib/game/models/game_models.dart',
     'Fewer, harder-hitting drones that persist longer.',
   ), // Hunter Bay role — drone-bay mechanical copy (unfielded variant)
-  (
-    'lib/game/ui/orion_game_page.dart',
-    '\${grouped(award)} Scrip credits after this result is saved.',
-  ), // Scrip's explanatory ration-credit meaning is retained
 };
 
 /// The result of one source scan: every string literal with its 1-based
@@ -159,19 +156,57 @@ final class _DartScanResult {
 
 /// Lightweight Dart string-literal extractor: walks the source character by
 /// character, collecting the contents of ', "', r'', triple-quoted and
-/// multiline literals (escapes honoured so \' cannot close a literal), while
-/// blanking // and /* */ comments into spaces. Import/part/export directive
-/// literals are dropped. No analyzer dependency.
-_DartScanResult _scanDartLiterals(String source) {
+/// multiline literals, honouring the rules that decide where Dart literals
+/// actually end — escapes in non-raw strings, no escapes in raw strings,
+/// quotes inside `${…}` interpolation, nested /* */ block comments, and
+/// Dart's adjacent-strings concatenation. Import/export/part directive URIs
+/// are dropped (including URIs on continuation lines and conditional
+/// `if (…) 'uri'` variants). No analyzer dependency.
+_DartScanResult _scanDartLiterals(String source) =>
+    _DartLiteralScanner(source).scan();
+
+final class _DartLiteralScanner {
+  _DartLiteralScanner(this.source);
+
+  final String source;
   final literals = <(int, String)>[];
   final code = StringBuffer();
+
+  /// Code text since the last statement boundary (`;`, `{`, `}`): the
+  /// context used to recognise a directive's keyword before its first URI.
+  final _tail = StringBuffer();
   var i = 0;
   var line = 1;
+
+  /// True while consuming an import/export/part directive's strings —
+  /// carries across line breaks and conditional `if (…)` URIs until the
+  /// directive's terminating `;`.
+  var _inDirective = false;
+
+  /// Directive status of the literal currently being read (nested
+  /// interpolation literals inherit it).
+  var _currentDirective = false;
+
+  /// The content sinks of literals currently open; the top receives the
+  /// body text. A nested interpolation literal pushes its own sink, which
+  /// removes its text from the enclosing literal's content.
+  final _contentStack = <StringBuffer>[StringBuffer()];
+
+  StringBuffer get _content => _contentStack.last;
+
+  /// After an `import`/`export`/`part` keyword, a directive tail may only
+  /// contain `of`/`as`/`show`/`hide`/`deferred`/conditional-`if(…)` tokens
+  /// (and leading metadata) before its first URI — never `=` or call
+  /// syntax, so `part = 'x'` or `part.foo('x')` stay ordinary literals.
+  static final _directiveTail = RegExp(
+    r'^\s*(?:@\w+(?:\([^()]*\))?\s*)*(?:import|export|part)\b'
+    r'(?:\s+(?:of|as|show|hide|deferred|if\s*\([a-zA-Z0-9_.]*\)))*\s*$',
+  );
 
   bool startsWith(String needle, int at) =>
       at + needle.length <= source.length && source.startsWith(needle, at);
 
-  void blankChar(String c) {
+  void _blankChar(String c) {
     if (c == '\n') {
       line += 1;
       code.write('\n');
@@ -180,80 +215,249 @@ _DartScanResult _scanDartLiterals(String source) {
     }
   }
 
-  while (i < source.length) {
-    final c = source[i];
-    if (c == '\n') {
-      line += 1;
-      code.write('\n');
-      i += 1;
-      continue;
-    }
-    // Line comments.
-    if (c == '/' && startsWith('//', i)) {
-      while (i < source.length && source[i] != '\n') {
-        blankChar(source[i]);
-        i += 1;
-      }
-      continue;
-    }
-    // Block comments.
-    if (c == '/' && startsWith('/*', i)) {
-      blankChar('/');
-      blankChar('*');
-      i += 2;
-      while (i < source.length && !startsWith('*/', i)) {
-        blankChar(source[i]);
-        i += 1;
-      }
-      blankChar('*');
-      blankChar('/');
-      i += 2;
-      continue;
-    }
-    // Raw strings.
-    if ((c == 'r' || c == 'R') &&
-        i + 1 < source.length &&
-        (source[i + 1] == "'" || source[i + 1] == '"')) {
-      code.write(' ');
-      i += 1;
-      continue;
-    }
-    if (c == "'" || c == '"') {
-      final triple = startsWith(c * 3, i);
-      final quote = triple ? c * 3 : c;
-      // Skip literals in import/part/export directives.
-      final tail = code.toString().split(RegExp(r'[;\n]')).last;
-      final inDirective = RegExp(r'^\s*(import|export|part)\b').hasMatch(tail);
-      for (var k = 0; k < quote.length; k++) {
-        blankChar(c);
-        i += 1;
-      }
-      final startLine = line;
-      final content = StringBuffer();
-      while (i < source.length && !startsWith(quote, i)) {
-        if (source[i] == '\\' && i + 1 < source.length) {
-          content.write(source[i]);
-          blankChar(source[i + 1]);
-          if (source[i + 1] == '\n') line += 1;
-          content.write(source[i + 1]);
-          i += 2;
-          continue;
-        }
-        if (source[i] == '\n') line += 1;
-        content.write(source[i]);
-        i += 1;
-      }
-      for (var k = 0; k < quote.length; k++) {
-        blankChar(c);
-        i += 1;
-      }
-      if (!inDirective) literals.add((startLine, content.toString()));
-      continue;
+  /// Consumes one non-string code character, feeding the directive tail.
+  void _writeCode(String c) {
+    _tail.write(c);
+    if (c == ';' || c == '{' || c == '}') {
+      _inDirective = false;
+      _tail.clear();
+    } else if (_tail.length > 400) {
+      final kept = _tail.toString().substring(_tail.length - 200);
+      _tail
+        ..clear()
+        ..write(kept);
     }
     code.write(c);
-    i += 1;
   }
-  return _DartScanResult(literals, code.toString());
+
+  void _skipLineComment() {
+    while (i < source.length && source[i] != '\n') {
+      _blankChar(source[i]);
+      i += 1;
+    }
+  }
+
+  /// Blanks a block comment, honouring Dart's nested block comments: the
+  /// comment only ends at the `*/` matching the opening `/*`'s depth.
+  void _skipBlockComment() {
+    var depth = 1;
+    _blankChar('/');
+    _blankChar('*');
+    i += 2;
+    while (i < source.length && depth > 0) {
+      if (startsWith('/*', i)) {
+        depth += 1;
+        _blankChar('/');
+        _blankChar('*');
+        i += 2;
+      } else if (startsWith('*/', i)) {
+        depth -= 1;
+        _blankChar('*');
+        _blankChar('/');
+        i += 2;
+      } else {
+        _blankChar(source[i]);
+        i += 1;
+      }
+    }
+  }
+
+  /// Blanks whitespace and comments, stopping on the next significant
+  /// character (consumed characters are gone; the caller re-reads `i`).
+  void _skipTrivia() {
+    while (i < source.length) {
+      final c = source[i];
+      if (c == '\n' || c == ' ' || c == '\t' || c == '\r') {
+        _blankChar(c);
+        i += 1;
+      } else if (c == '/' && startsWith('//', i)) {
+        _skipLineComment();
+      } else if (c == '/' && startsWith('/*', i)) {
+        _skipBlockComment();
+      } else {
+        return;
+      }
+    }
+  }
+
+  _DartScanResult scan() {
+    while (i < source.length) {
+      final c = source[i];
+      if (c == '\n' || c == ' ' || c == '\t' || c == '\r') {
+        _writeCode(c);
+        i += 1;
+      } else if (c == '/' && startsWith('//', i)) {
+        _skipLineComment();
+      } else if (c == '/' && startsWith('/*', i)) {
+        _skipBlockComment();
+      } else if (c == "'" || c == '"') {
+        _readTopLevelLiteral(raw: false);
+      } else if ((c == 'r' || c == 'R') &&
+          i + 1 < source.length &&
+          (source[i + 1] == "'" || source[i + 1] == '"')) {
+        _blankChar(c);
+        i += 1;
+        _readTopLevelLiteral(raw: true);
+      } else {
+        _writeCode(c);
+        i += 1;
+      }
+    }
+    return _DartScanResult(literals, code.toString());
+  }
+
+  bool _rawPrefixFollows() =>
+      (source[i] == 'r' || source[i] == 'R') &&
+      i + 1 < source.length &&
+      (source[i + 1] == "'" || source[i + 1] == '"');
+
+  /// Reads one (possibly adjacent-concatenated) string literal starting at
+  /// its opening quote and records it unless it belongs to a directive.
+  void _readTopLevelLiteral({required bool raw}) {
+    var isRaw = raw;
+    final startsDirective =
+        !_inDirective && _directiveTail.hasMatch(_tail.toString());
+    if (startsDirective) _inDirective = true;
+    _currentDirective = _inDirective;
+    final startLine = line;
+    final content = StringBuffer();
+    _contentStack.add(content);
+    while (true) {
+      final quoteChar = source[i];
+      final triple = startsWith(quoteChar * 3, i);
+      final quote = triple ? quoteChar * 3 : quoteChar;
+      for (var k = 0; k < quote.length; k++) {
+        _blankChar(quoteChar);
+        i += 1;
+      }
+      _readStringBody(quote, raw: isRaw, triple: triple);
+      if (!startsWith(quote, i)) break; // unterminated (or EOF)
+      for (var k = 0; k < quote.length; k++) {
+        _blankChar(quoteChar);
+        i += 1;
+      }
+      // Dart concatenates neighbouring string literals; keep reading into
+      // the same literal when only trivia separates the next quote.
+      _skipTrivia();
+      if (i >= source.length) break;
+      final nextRaw = _rawPrefixFollows();
+      final nextQuoteChar = source[i];
+      if (nextQuoteChar != "'" && nextQuoteChar != '"' && !nextRaw) break;
+      isRaw = nextRaw;
+      if (nextRaw) {
+        _blankChar(source[i]);
+        i += 1;
+      }
+    }
+    _contentStack.removeLast();
+    if (!_currentDirective) literals.add((startLine, content.toString()));
+  }
+
+  /// Reads a string body (quotes already consumed) into the active content
+  /// sink: escapes in non-raw strings, `${…}` interpolation opening nested
+  /// literals, and multi-line bodies in triple-quoted literals.
+  void _readStringBody(
+    String quote, {
+    required bool raw,
+    required bool triple,
+  }) {
+    while (i < source.length && !startsWith(quote, i)) {
+      final c = source[i];
+      if (!raw && c == '\\' && i + 1 < source.length) {
+        _content
+          ..write(c)
+          ..write(source[i + 1]);
+        _blankChar(c);
+        if (source[i + 1] == '\n') {
+          line += 1;
+        } else {
+          _blankChar(source[i + 1]);
+        }
+        i += 2;
+        continue;
+      }
+      // A newline cannot appear in a single-line literal; stop before it so
+      // a malformed literal cannot swallow the rest of the file.
+      if (c == '\n' && !triple) return;
+      if (!raw && c == r'$' && startsWith('\${', i)) {
+        _readInterpolation();
+        continue;
+      }
+      if (c == '\n') line += 1;
+      _content.write(c);
+      _blankChar(c);
+      i += 1;
+    }
+  }
+
+  /// Consumes a `${ … }` expression: its text stays part of the enclosing
+  /// literal's content, but string literals inside it are read through
+  /// their own sinks and recorded as separate literals.
+  void _readInterpolation() {
+    _content.write('\${');
+    _blankChar(r'$');
+    _blankChar('{');
+    i += 2;
+    var braceDepth = 0;
+    while (i < source.length) {
+      final c = source[i];
+      if (c == "'" || c == '"') {
+        _readNestedLiteral(raw: false);
+        continue;
+      }
+      if (_rawPrefixFollows()) {
+        _blankChar(c);
+        i += 1;
+        _readNestedLiteral(raw: true);
+        continue;
+      }
+      if (c == '/' && startsWith('//', i)) {
+        _skipLineComment();
+        continue;
+      }
+      if (c == '/' && startsWith('/*', i)) {
+        _skipBlockComment();
+        continue;
+      }
+      if (c == '{') braceDepth += 1;
+      if (c == '}') {
+        if (braceDepth == 0) {
+          _content.write(c);
+          _blankChar(c);
+          i += 1;
+          return;
+        }
+        braceDepth -= 1;
+      }
+      if (c == '\n') line += 1;
+      _content.write(c);
+      _blankChar(c);
+      i += 1;
+    }
+  }
+
+  /// Reads one literal nested inside `${…}`: its content becomes its own
+  /// literal (inheriting the directive status), and the enclosing
+  /// literal's content never sees it.
+  void _readNestedLiteral({required bool raw}) {
+    final quoteChar = source[i];
+    final triple = startsWith(quoteChar * 3, i);
+    final quote = triple ? quoteChar * 3 : quoteChar;
+    final startLine = line;
+    final nested = StringBuffer();
+    _contentStack.add(nested);
+    for (var k = 0; k < quote.length; k++) {
+      _blankChar(quoteChar);
+      i += 1;
+    }
+    _readStringBody(quote, raw: raw, triple: triple);
+    for (var k = 0; k < quote.length && startsWith(quote, i); k++) {
+      _blankChar(quoteChar);
+      i += 1;
+    }
+    _contentStack.removeLast();
+    if (!_currentDirective) literals.add((startLine, nested.toString()));
+  }
 }
 
 /// Every banned-vocabulary hit in [source], reported as (line, term,
@@ -564,6 +768,48 @@ void main() {
       expectClean("const s = 'clean string with \\'quotes\\' only';");
     });
 
+    test('quoted strings inside interpolation are still literals', () {
+      // Text('${ready ? 'World Map' : 'Back'}') — the quotes inside the
+      // ${…} expression do not close the outer literal, and the nested
+      // copy is real player-facing text.
+      expectFlagged("Text('\${ready ? 'World Map' : 'Back'}');", 'world map');
+      expectFlagged(
+        "label: '\${chosen == null ? 'credits' : 'gold'}';",
+        'credits',
+      );
+    });
+
+    test('raw strings do not treat a backslash as an escape', () {
+      // r'path\' is a complete raw string (Dart honours no escapes in raw
+      // literals); the literal after it must still be scanned.
+      expectFlagged(r"final p = r'path\'; final s = 'World Map';", 'world map');
+      expectClean(r"final p = r'assets/images/world-map.png';");
+    });
+
+    test('nested block comments close at the matching depth', () {
+      // Dart block comments nest: the outer comment only ends after the
+      // inner one closes, so everything before the final */ is comment.
+      expectFlagged(
+        "/* outer /* inner */\nstill commented ' here */\nfinal s = 'World Map';",
+        'world map',
+      );
+      expectClean("/* a /* b */ 'World Map' */ void f() {}");
+    });
+
+    test('directives split across lines are still skipped', () {
+      // A conditional URI on its own continuation line is still part of
+      // the import, and a part URI split off the keyword stays a URI.
+      expectClean("import 'a.dart'\n    if (dart.library.io) 'orion';");
+      expectClean("part\n    'orion';");
+    });
+
+    test('adjacent concatenated strings join before matching', () {
+      // Dart concatenates neighbouring string literals; the phrase check
+      // must see the joined value, not the split halves.
+      expectFlagged("Text('World ' 'Map');", 'world map');
+      expectFlagged("final s = 'World '\n    'Map';", 'world map');
+    });
+
     test('allowlist exempts exactly one path + literal pair', () {
       const source = "const a = 'Scrip credits'; const b = 'credits';";
       final hits = _vocabularyHits(
@@ -572,6 +818,15 @@ void main() {
       );
       expect(hits, hasLength(1));
       expect(hits.single.$3, 'credits');
+      // The same literal at a different path is not exempt: allowlist
+      // entries pin (path, literal) pairs, never the literal alone.
+      final elsewhere = _vocabularyHits(
+        source,
+        path: 'lib/other/place.dart',
+        allowlist: {('any.dart', 'Scrip credits')},
+      );
+      expect(elsewhere, hasLength(2));
+      expect(elsewhere.map((h) => h.$3), contains('Scrip credits'));
     });
 
     test('every vocabulary allowlist entry is still needed', () {

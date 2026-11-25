@@ -1105,7 +1105,7 @@ void main() {
 
     // The handle must be genuinely displayed — a real, non-empty gesture
     // target — yet sit entirely above the shell's tab bar.
-    final tabs = tester.getRect(find.byTooltip('Map'));
+    final tabs = tester.getRect(find.byTooltip('Patrol Map'));
     final handleRects = [
       for (final target in tester.widgetList<RawGestureDetector>(
         find.descendant(
@@ -1149,7 +1149,7 @@ void main() {
           'the tab bar must remain above the keyboard, not overflow '
           'below it: $tabs',
     );
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(selected, [OrionMenuDestination.sectors]);
     expect(tester.takeException(), isNull);
   });

@@ -11,6 +11,31 @@ void main() {
     }
   });
 
+  test('pins the exact design title for every modifier', () {
+    // Each authored title pinned literally per modifier — not just
+    // non-empty, and not a membership check — so renaming or swapping two
+    // titles fails here.
+    const titles = <StageModifier, String>{
+      StageModifier.shieldRecharge: 'Refreezing Shells',
+      StageModifier.swarmBounty: 'Crawler Bounty',
+      StageModifier.reinforcedArmor: 'Reinforced Plating',
+      StageModifier.regenPressurePulses: 'Regrowing Hordes',
+      StageModifier.reducedStartingHealth: 'Fading Hearth',
+      StageModifier.enhancedClearBonus: 'Supply Cache',
+      StageModifier.enemySpeedSurge: 'Blizzard Rush',
+      StageModifier.amplifiedGravityWells: 'Gravity Surge',
+    };
+    for (final MapEntry(key: modifier, value: title) in titles.entries) {
+      expect(
+        StageModifierMetadata.forModifier(modifier).title,
+        title,
+        reason: modifier.name,
+      );
+    }
+    // Every modifier is covered by the pinned table.
+    expect(titles.keys.toSet(), StageModifier.values.toSet());
+  });
+
   test('numeric copy matches GameBalance tuning', () {
     expect(
       StageModifierMetadata.forModifier(

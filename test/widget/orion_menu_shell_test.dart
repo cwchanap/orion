@@ -204,13 +204,13 @@ void main() {
       ),
     );
 
-    for (final tab in const ['Map', 'Camp', 'Flare', 'Codex']) {
+    for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
       expect(find.byTooltip(tab), findsOneWidget);
     }
 
     // The approved tab order is Map / Camp / Flare / Codex left to right.
     var previousLeft = -1.0;
-    for (final tab in const ['Map', 'Camp', 'Flare', 'Codex']) {
+    for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
       final left = tester.getRect(find.byTooltip(tab)).left;
       expect(left, greaterThan(previousLeft), reason: 'tab $tab order');
       previousLeft = left;
@@ -219,7 +219,7 @@ void main() {
     await tester.tap(find.byTooltip('Codex'));
     await tester.tap(find.byTooltip('Flare'));
     await tester.tap(find.byTooltip('Camp'));
-    await tester.tap(find.byTooltip('Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(selected, [
       OrionMenuDestination.codex,
       OrionMenuDestination.flare,
@@ -231,7 +231,7 @@ void main() {
       tester
           .widget<Semantics>(
             find.ancestor(
-              of: find.byTooltip('Map'),
+              of: find.byTooltip('Patrol Map'),
               matching: find.byWidgetPredicate(
                 (widget) =>
                     widget is Semantics && widget.properties.selected != null,
@@ -255,7 +255,7 @@ void main() {
       ),
     );
 
-    for (final tab in const ['Map', 'Camp', 'Flare', 'Codex']) {
+    for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
       await tester.tap(find.byTooltip(tab));
       final semantics = tester.widget<Semantics>(
         find.ancestor(
@@ -272,6 +272,35 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     expect(settingsTaps, 1);
+  });
+
+  testWidgets('the map tab speaks the full Patrol Map destination', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildShell(destination: OrionMenuDestination.camp));
+
+    // The compact tab reads 'Map'; its Tooltip and Semantics carry the
+    // full destination name used by every return action, so spoken and
+    // hover copy cannot drift from the visible destination titles.
+    expect(find.text('Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsNothing);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    final semantics = tester
+        .widget<Semantics>(
+          find.ancestor(
+            of: find.byTooltip('Patrol Map'),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.label != null,
+            ),
+          ),
+        )
+        .properties;
+    expect(semantics.label, 'Patrol Map');
+    // The other tabs keep label == tooltip == visible text.
+    expect(find.byTooltip('Camp'), findsOneWidget);
+    expect(find.byTooltip('Flare'), findsOneWidget);
+    expect(find.byTooltip('Codex'), findsOneWidget);
   });
 
   testWidgets('settingsEnabled false disables only the gear', (tester) async {
@@ -303,7 +332,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    for (final tab in const ['Map', 'Camp', 'Flare', 'Codex']) {
+    for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
       final rect = tester.getRect(find.byTooltip(tab));
       expect(rect.left, greaterThanOrEqualTo(0), reason: 'tab $tab');
       expect(rect.right, lessThanOrEqualTo(320), reason: 'tab $tab');
@@ -420,7 +449,7 @@ void main() {
     expect(find.text('Saving campaign progress…'), findsOneWidget);
     final feedbackRect = tester.getRect(find.text('Saving campaign progress…'));
     final gearRect = tester.getRect(find.byTooltip('Settings'));
-    final tabRect = tester.getRect(find.byTooltip('Map'));
+    final tabRect = tester.getRect(find.byTooltip('Patrol Map'));
     final childRect = tester.getRect(find.byKey(const ValueKey('shell-child')));
 
     expect(feedbackRect.top, greaterThanOrEqualTo(gearRect.bottom));

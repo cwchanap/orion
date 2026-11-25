@@ -64,7 +64,8 @@ class MissionStatusHud extends StatelessWidget {
       Semantics(
         container: true,
         excludeSemantics: true,
-        label: 'Base ${snapshot.baseHealth} of ${snapshot.startingBaseHealth}',
+        label:
+            'Hearth ${snapshot.baseHealth} of ${snapshot.startingBaseHealth}',
         child: _BaseHealthAnchor(
           key: const ValueKey('mission-status-base'),
           snapshot: snapshot,

@@ -6,9 +6,9 @@ import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
 
-/// Mission-only acquired-module details: a compact "Modules n" trigger that
-/// expands in place to the full title/effect/affinity rows. Shares the
-/// mission collapse invariant (external collapse request, list-change reset,
+/// Mission-only acquired-module details: a compact "Field Modules n"
+/// trigger that expands in place to the full title/effect/affinity rows.
+/// Shares the mission collapse invariant (external collapse request, list-change reset,
 /// in-tree toggle) through [MissionCollapsible] — never an overlay popup.
 /// The Mission Report keeps using the read-only [AcquiredRunModuleStrip].
 class AcquiredRunModuleControl extends StatelessWidget {
@@ -51,7 +51,7 @@ class AcquiredRunModuleControl extends StatelessWidget {
       container: true,
       button: true,
       enabled: !collapseRequested,
-      label: 'Acquired modules: ${moduleIds.length}',
+      label: 'Field Modules acquired: ${moduleIds.length}',
       onTap: collapseRequested ? null : toggle,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -78,14 +78,14 @@ class AcquiredRunModuleControl extends StatelessWidget {
 
   Widget _buildExpanded(BuildContext context, VoidCallback toggle) {
     return Tooltip(
-      message: 'Collapse acquired modules',
+      message: 'Collapse acquired Field Modules',
       excludeFromSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: toggle,
         child: Semantics(
           button: true,
-          label: 'Collapse acquired modules',
+          label: 'Collapse acquired Field Modules',
           onTap: toggle,
           child: ConstrainedBox(
             key: const ValueKey('acquired-modules-expanded'),

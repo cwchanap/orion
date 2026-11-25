@@ -255,14 +255,14 @@ class CodexData {
       id: 'armorShred',
       title: 'Armor Shred',
       description:
-          'Temporarily reduces an armored enemy\'s damage reduction while corrosion is active. A stronger application overrides a weaker one rather than stacking, and the reduction resets when corrosion expires.',
+          'Temporarily reduces a Scrap-plated enemy\'s damage reduction while corrosion is active. A stronger application overrides a weaker one rather than stacking, and the reduction resets when corrosion expires.',
       relatedCharacters: _membersWhere((s) => s.armorShred > 0),
     ),
     CodexEffectEntry(
       id: 'shieldDamage',
       title: 'Shield Damage',
       description:
-          'A damage multiplier applied only against shielded enemies\' shields.',
+          'A damage multiplier applied only against Ice-shelled enemies\' shields.',
       relatedCharacters: _membersWhere((s) => s.shieldDamageMultiplier != 1),
     ),
     CodexEffectEntry(
@@ -353,7 +353,7 @@ class CodexData {
       EnemyArchetype.basicEliteDrone =>
         'A tougher baseline walker with notably more health.',
       EnemyArchetype.armoredDrone =>
-        'Reduces incoming damage by a flat percentage. Counter with armor shred or members that deal bonus damage versus armored enemies.',
+        'Reduces incoming damage by a flat percentage. Counter with armor shred or members that deal bonus damage versus Scrap-plated enemies.',
       EnemyArchetype.shieldedDrone =>
         'Absorbs hits with a shield before health. Recharge only happens on stages that grant it.',
       EnemyArchetype.swarmDrone => 'Fast, fragile, and numerous.',

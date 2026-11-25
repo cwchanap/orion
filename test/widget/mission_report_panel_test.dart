@@ -197,7 +197,7 @@ void main() {
       _expectNoOverflow(collect.errors);
       _expectWholeStageName(tester);
       _expectWholeMedalCriteria(tester);
-      _expectWholeStats(tester, ['HULL', 'WAVES', 'GOLD']);
+      _expectWholeStats(tester, ['HEARTH', 'WAVES', 'GOLD']);
       _expectWholeStats(tester, ['20/20', '8/8', '120']);
       expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
       await _expectAction(tester, const Size(360, 640), 'Retry Save', true);
@@ -235,7 +235,7 @@ void main() {
         _expectNoOverflow(collect.errors);
         _expectWholeStageName(tester);
         _expectWholeMedalCriteria(tester);
-        _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
+        _expectWholeStats(tester, const ['HEARTH', 'WAVES', 'GOLD']);
         _expectWholeStats(tester, const ['20/20', '8/8', '120']);
         expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
         await _expectAction(tester, size, 'Retry Save', true);
@@ -264,7 +264,7 @@ void main() {
         _expectWholeWords(tester, 'ROUTE SECURED');
         _expectWholeWords(tester, 'VICTORY');
         _expectWholeMedalCriteria(tester);
-        _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
+        _expectWholeStats(tester, const ['HEARTH', 'WAVES', 'GOLD']);
         _expectWholeStats(tester, const ['20/20', '8/8', '120']);
         expect(find.text('Saved.'), findsOneWidget);
         expect(find.text('New first-clear result'), findsOneWidget);
@@ -293,7 +293,7 @@ void main() {
         _expectNoOverflow(collect.errors);
         _expectWholeStageName(tester);
         _expectWholeWords(tester, 'MISSION FAILED');
-        _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
+        _expectWholeStats(tester, const ['HEARTH', 'WAVES', 'GOLD']);
         _expectWholeStats(tester, const ['0/20', '5/8', '120']);
         _expectWholeWords(tester, 'MISSION DETAILS');
         await _expectAction(tester, size, 'Retry', true);
@@ -349,7 +349,7 @@ void main() {
       _expectNoOverflow(collect.errors);
       _expectWholeStageName(tester);
       _expectWholeWords(tester, 'ENDLESS RUN OVER');
-      _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
+      _expectWholeStats(tester, const ['HEARTH', 'WAVES', 'GOLD']);
       _expectWholeStats(tester, const ['0/20', '8', '120']);
       expect(find.text('Saved.'), findsOneWidget);
       expect(find.text('New best! Previous: 5 waves'), findsOneWidget);
@@ -875,7 +875,7 @@ void main() {
     ) async {
       await _pumpPanel(tester, _endlessContent(MissionSaveState.saved));
 
-      expect(find.text('HULL'), findsOneWidget);
+      expect(find.text('HEARTH'), findsOneWidget);
       expect(find.text('WAVES'), findsOneWidget);
       expect(find.text('GOLD'), findsOneWidget);
       // Medal points were the removed R&D economy: no fourth reward tile or
@@ -1184,7 +1184,7 @@ void main() {
       await _pumpPanel(tester, _victoryContent(MissionSaveState.saved));
 
       expect(find.text('VICTORY'), findsOneWidget);
-      for (final label in ['Cleared', '10+ hull', 'No leaks']) {
+      for (final label in ['Cleared', '10+ hearth', 'No leaks']) {
         expect(criterion(label), findsOneWidget, reason: label);
       }
     });
@@ -1202,7 +1202,7 @@ void main() {
         ),
       );
 
-      for (final label in ['Cleared', '10+ hull', 'No leaks']) {
+      for (final label in ['Cleared', '10+ hearth', 'No leaks']) {
         expect(criterion(label), findsOneWidget, reason: label);
       }
     });
@@ -1214,7 +1214,7 @@ void main() {
       ]) {
         await _pumpPanel(tester, content);
         expect(find.text('×'), findsNothing);
-        for (final label in ['Cleared', '10+ hull', 'No leaks']) {
+        for (final label in ['Cleared', '10+ hearth', 'No leaks']) {
           expect(
             criterion(label),
             findsNothing,
@@ -2038,7 +2038,7 @@ void _expectWholeStageName(WidgetTester tester) {
 }
 
 void _expectWholeMedalCriteria(WidgetTester tester) {
-  for (final label in const ['CLEARED', '10+ HULL', 'NO LEAKS']) {
+  for (final label in const ['CLEARED', '10+ HEARTH', 'NO LEAKS']) {
     _expectWholeWords(tester, label);
   }
 }

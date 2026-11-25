@@ -177,6 +177,45 @@ void main() {
       );
     });
 
+    test('every carried boss triggers the tip under arbitrary copy', () {
+      // The tip reads the preview's carried boss identity, so the display
+      // label of the group is irrelevant — exercise all seven bosses with
+      // copy that names no boss.
+      for (final boss in GameBalance.bosses) {
+        final preview = _preview(
+          groups: [
+            _group('Walkers'),
+            WavePreviewGroup(
+              enemyCount: 1,
+              label: 'Arbitrary display copy',
+              traits: const {},
+              boss: boss,
+            ),
+          ],
+        );
+        expect(
+          contextualTipFor(_snapshot(nextWavePreview: preview), {}),
+          ContextualTip.bossWave,
+          reason: boss.name,
+        );
+      }
+    });
+
+    test('an ordinary group wearing a boss name stays tipless', () {
+      // The inverse leak: a label lookup reintroduced at the consumer
+      // would fire the boss tip for these ordinary groups.
+      for (final boss in GameBalance.bosses) {
+        final preview = _preview(
+          groups: [_group(boss.name), _group('Walkers')],
+        );
+        expect(
+          contextualTipFor(_snapshot(nextWavePreview: preview), {}),
+          isNull,
+          reason: boss.name,
+        );
+      }
+    });
+
     test('stays silent without a boss in the preview', () {
       expect(
         contextualTipFor(_snapshot(nextWavePreview: _preview()), {}),
