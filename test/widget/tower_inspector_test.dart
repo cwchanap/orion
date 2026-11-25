@@ -1271,9 +1271,10 @@ void main() {
       Future<void> pumpSelectedScrapPlated(
         WidgetTester tester, {
         required TextScaler textScaler,
+        Size screen = const Size(360, 640),
         bool compactLayout = false,
       }) async {
-        tester.view.physicalSize = const Size(360, 640);
+        tester.view.physicalSize = screen;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await loadRealFonts();
@@ -1344,6 +1345,16 @@ void main() {
           labelRect.bottom,
           lessThanOrEqualTo(cellRect.bottom),
           reason: 'label clipped below',
+        );
+        // The selected check never occludes the label at any size.
+        final checkRect = tester.getRect(
+          find.descendant(of: cell, matching: find.byIcon(Icons.check)),
+        );
+        expect(
+          checkRect.overlaps(labelRect),
+          isFalse,
+          reason:
+              'the selected check at $checkRect occludes the label at $labelRect',
         );
         if (compactLayout) {
           expect(
@@ -1440,6 +1451,15 @@ void main() {
           );
         },
       );
+
+      testWidgets('selected label paints at its requested size at 320x568 '
+          'with 4x text', (tester) async {
+        await pumpSelectedScrapPlated(
+          tester,
+          textScaler: const TextScaler.linear(4),
+          screen: const Size(320, 568),
+        );
+      });
 
       testWidgets('the selected check reserves layout space clear of the '
           'label at 360x640 normal text', (tester) async {
@@ -1558,7 +1578,9 @@ void main() {
           required Size screen,
           required List<TowerTargetingMode> targetingCalls,
           required List<int> upgrades,
+          TextScaler textScaler = const TextScaler.linear(4),
         }) async {
+          final scaleLabel = '${textScaler.scale(1)}x text';
           tester.view.physicalSize = screen;
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
@@ -1573,7 +1595,7 @@ void main() {
           await pumpSheet(
             tester,
             tower: tower,
-            textScaler: const TextScaler.linear(4),
+            textScaler: textScaler,
             onTargetingChanged: targetingCalls.add,
             onUpgrade: () => upgrades.add(1),
           );
@@ -1582,21 +1604,53 @@ void main() {
             isNull,
             reason:
                 'the sheet must lay out ${screen.width.toInt()}x'
-                '${screen.height.toInt()} at 4x text without a RenderFlex '
+                '${screen.height.toInt()} at $scaleLabel without a RenderFlex '
                 'overflow',
           );
 
           final viewport = tester.getRect(
             find.byKey(const ValueKey('tower-inspector-scroll')),
           );
+
+          // At <=2x text the header/footer chrome is pinned (fully on screen,
+          // outside the body viewport); past 2x it rides the scroll viewport.
+          final chromeScrolls = textScaler.scale(1) > 2;
+          void expectChromeVisible(Rect rect, String description) {
+            if (chromeScrolls) {
+              expectInside(rect, viewport, description);
+              return;
+            }
+            expect(
+              rect.left,
+              greaterThanOrEqualTo(0),
+              reason: 'pinned $description is clipped on the left',
+            );
+            expect(
+              rect.right,
+              lessThanOrEqualTo(screen.width),
+              reason: 'pinned $description is clipped on the right',
+            );
+            expect(
+              rect.top,
+              greaterThanOrEqualTo(0),
+              reason: 'pinned $description is clipped above the screen',
+            );
+            expect(
+              rect.bottom,
+              lessThanOrEqualTo(screen.height),
+              reason: 'pinned $description is clipped below the screen',
+            );
+          }
+
           expect(
             viewport.height,
             greaterThanOrEqualTo(96),
             reason:
                 'the body viewport is only '
                 '${viewport.height.toStringAsFixed(1)}px high at '
-                '${screen.width.toInt()}x${screen.height.toInt()} with 4x '
-                'text: too short for the 48px tap target plus the full label',
+                '${screen.width.toInt()}x${screen.height.toInt()} with '
+                '$scaleLabel: too short for the 48px tap target plus the '
+                'full label',
           );
 
           final cell = find.byKey(const ValueKey('tower-target-armored'));
@@ -1631,12 +1685,12 @@ void main() {
             find.byTooltip('Close inspector'),
           ]) {
             await scrollFullyIntoView(tester, header);
-            expectInside(tester.getRect(header), viewport, 'a header action');
+            expectChromeVisible(tester.getRect(header), 'header action');
           }
 
           final upgrade = find.byKey(const ValueKey('tower-upgrade'));
           await scrollFullyIntoView(tester, upgrade);
-          expectInside(tester.getRect(upgrade), viewport, 'the footer upgrade');
+          expectChromeVisible(tester.getRect(upgrade), 'footer upgrade');
           await tester.tap(upgrade);
           await tester.pump();
           expect(upgrades, [1]);
@@ -1660,6 +1714,153 @@ void main() {
             targetingCalls: [],
             upgrades: [],
           );
+        });
+
+        testWidgets('every control stays reachable at 320x568 with exactly '
+            '2x text', (tester) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(320, 568),
+            textScaler: const TextScaler.linear(2),
+            targetingCalls: [],
+            upgrades: [],
+          );
+        });
+
+        testWidgets('every control stays reachable at 320x568 just above the '
+            '2x threshold with 2.1x text', (tester) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(320, 568),
+            textScaler: const TextScaler.linear(2.1),
+            targetingCalls: [],
+            upgrades: [],
+          );
+        });
+
+        testWidgets('a genuine stationary hold inside the scroll viewport '
+            'still recalls exactly once at 320x568 with 4x text', (
+          tester,
+        ) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+          );
+          var sells = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onSell: () => sells++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final held = await tester.startGesture(tester.getCenter(sell));
+          await tester.pump(const Duration(milliseconds: 150));
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            sells,
+            1,
+            reason:
+                'a motionless hold inside the scroll viewport must still '
+                'recall the member',
+          );
+          await held.up();
+          await tester.pump();
+          expect(sells, 1);
+        });
+
+        testWidgets('the enabled Close action fires from the scrolled header '
+            'at 320x568 with 4x text', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+          );
+          var closes = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onClose: () => closes++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final viewport = tester.getRect(
+            find.byKey(const ValueKey('tower-inspector-scroll')),
+          );
+          final close = find.byTooltip('Close inspector');
+          await scrollFullyIntoView(tester, close);
+          expectInside(tester.getRect(close), viewport, 'the close action');
+          await tester.tap(close);
+          await tester.pump();
+          expect(closes, 1);
+        });
+
+        testWidgets('a slow scroll drag starting on Recall never recalls '
+            'the member at 320x568 with 4x text', (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await loadRealFonts();
+
+          const tower = PlacedTower(
+            id: 7,
+            character: Character.haruto,
+            position: GridPosition(2, 3),
+            targetingMode: TowerTargetingMode.armored,
+          );
+          var sells = 0;
+          await pumpSheet(
+            tester,
+            tower: tower,
+            textScaler: const TextScaler.linear(4),
+            onSell: () => sells++,
+          );
+          expect(tester.takeException(), isNull);
+
+          final scrollState = tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('tower-inspector-scroll')),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          expect(scrollState.position.pixels, 0);
+
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final drag = await tester.startGesture(tester.getCenter(sell));
+          // Slow upward drag: the viewport tracks the finger 1:1, so Recall
+          // moves along beneath the pointer while the sheet scrolls.
+          for (var step = 0; step < 4; step++) {
+            await drag.moveBy(const Offset(0, -10));
+            await tester.pump(const Duration(milliseconds: 60));
+          }
+          await tester.pump(const Duration(milliseconds: 900));
+          expect(
+            scrollState.position.pixels,
+            greaterThan(0),
+            reason: 'the viewport must truly scroll under the pointer',
+          );
+          expect(
+            sells,
+            0,
+            reason: 'a scroll drag that starts on Recall must never recall',
+          );
+          await drag.up();
+          await tester.pump();
+          expect(sells, 0);
         });
       },
     );
