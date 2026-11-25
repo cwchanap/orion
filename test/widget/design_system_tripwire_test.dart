@@ -238,8 +238,11 @@ final class _DartLiteralScanner {
   }
 
   /// Blanks a block comment, honouring Dart's nested block comments: the
-  /// comment only ends at the `*/` matching the opening `/*`'s depth.
+  /// comment only ends at the `*/` matching the opening `/*`'s depth. One
+  /// space enters the directive tail: comments are token separators, so
+  /// `part/* c */of` still reads as the `part of` keyword pair.
   void _skipBlockComment() {
+    _tail.write(' ');
     var depth = 1;
     _blankChar('/');
     _blankChar('*');
@@ -291,13 +294,13 @@ final class _DartLiteralScanner {
       } else if (c == '/' && startsWith('/*', i)) {
         _skipBlockComment();
       } else if (c == "'" || c == '"') {
-        _readTopLevelLiteral(raw: false);
+        _readLiteral(raw: false);
       } else if ((c == 'r' || c == 'R') &&
           i + 1 < source.length &&
           (source[i + 1] == "'" || source[i + 1] == '"')) {
         _blankChar(c);
         i += 1;
-        _readTopLevelLiteral(raw: true);
+        _readLiteral(raw: true);
       } else {
         _writeCode(c);
         i += 1;
@@ -313,7 +316,12 @@ final class _DartLiteralScanner {
 
   /// Reads one (possibly adjacent-concatenated) string literal starting at
   /// its opening quote and records it unless it belongs to a directive.
-  void _readTopLevelLiteral({required bool raw}) {
+  /// Shared by top-level literals and literals nested inside `${…}`, so a
+  /// nested run joins and matches exactly like a top-level one. (The
+  /// directive probe below is inert for nested calls: `_tail` is only fed
+  /// at top level and was already evaluated when the enclosing literal
+  /// began.)
+  void _readLiteral({required bool raw}) {
     var isRaw = raw;
     final startsDirective =
         !_inDirective && _directiveTail.hasMatch(_tail.toString());
@@ -402,13 +410,13 @@ final class _DartLiteralScanner {
     while (i < source.length) {
       final c = source[i];
       if (c == "'" || c == '"') {
-        _readNestedLiteral(raw: false);
+        _readLiteral(raw: false);
         continue;
       }
       if (_rawPrefixFollows()) {
         _blankChar(c);
         i += 1;
-        _readNestedLiteral(raw: true);
+        _readLiteral(raw: true);
         continue;
       }
       if (c == '/' && startsWith('//', i)) {
@@ -434,29 +442,6 @@ final class _DartLiteralScanner {
       _blankChar(c);
       i += 1;
     }
-  }
-
-  /// Reads one literal nested inside `${…}`: its content becomes its own
-  /// literal (inheriting the directive status), and the enclosing
-  /// literal's content never sees it.
-  void _readNestedLiteral({required bool raw}) {
-    final quoteChar = source[i];
-    final triple = startsWith(quoteChar * 3, i);
-    final quote = triple ? quoteChar * 3 : quoteChar;
-    final startLine = line;
-    final nested = StringBuffer();
-    _contentStack.add(nested);
-    for (var k = 0; k < quote.length; k++) {
-      _blankChar(quoteChar);
-      i += 1;
-    }
-    _readStringBody(quote, raw: raw, triple: triple);
-    for (var k = 0; k < quote.length && startsWith(quote, i); k++) {
-      _blankChar(quoteChar);
-      i += 1;
-    }
-    _contentStack.removeLast();
-    if (!_currentDirective) literals.add((startLine, nested.toString()));
   }
 }
 
@@ -808,6 +793,23 @@ void main() {
       // must see the joined value, not the split halves.
       expectFlagged("Text('World ' 'Map');", 'world map');
       expectFlagged("final s = 'World '\n    'Map';", 'world map');
+    });
+
+    test('adjacent literals inside an interpolation join before matching', () {
+      // Text('${ready ? 'World ' 'Map' : 'Back'}') — adjacency applies
+      // inside ${…} too, so the interpolated run is one literal and the
+      // split halves must not hide the phrase from the matcher.
+      expectFlagged(
+        "Text('\${ready ? 'World ' 'Map' : 'Back'}');",
+        'world map',
+      );
+    });
+
+    test('comments between directive tokens still separate them', () {
+      // part/* comment */of 'orion'; — a block comment is trivia between
+      // the part and of tokens, so the URI stays a directive URI and must
+      // not surface as a literal (the old Orion wordmark).
+      expectClean("part/* comment */of 'orion';");
     });
 
     test('allowlist exempts exactly one path + literal pair', () {

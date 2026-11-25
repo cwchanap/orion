@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:flame/flame.dart';
@@ -1261,6 +1262,185 @@ void main() {
         expect(calls, 0);
       },
     );
+
+    group('selected target label paints at its requested size', () {
+      // Pumps the sheet at 360x640 with Scrap-plated (the widest canonical
+      // label) selected, then asserts what is actually PAINTED: the label's
+      // transform scale to the root exposes any FittedBox scale-down or
+      // fixed-cell cap that layout metrics would hide.
+      Future<void> pumpSelectedScrapPlated(
+        WidgetTester tester, {
+        required TextScaler textScaler,
+        bool compactLayout = false,
+      }) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await loadRealFonts();
+
+        const tower = PlacedTower(
+          id: 7,
+          character: Character.haruto,
+          position: GridPosition(2, 3),
+          targetingMode: TowerTargetingMode.armored,
+        );
+        await pumpSheet(tester, tower: tower, textScaler: textScaler);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'the sheet must not overflow',
+        );
+
+        final cell = find.byKey(const ValueKey('tower-target-armored'));
+        final label = find.descendant(
+          of: cell,
+          matching: find.text('Scrap-plated'),
+        );
+        expect(
+          label,
+          findsOneWidget,
+          reason: 'the canonical label stays visible',
+        );
+
+        final paragraph = tester.renderObject<RenderParagraph>(label);
+        final m = paragraph.getTransformTo(null);
+        final scale = math.sqrt(
+          m.storage[0] * m.storage[0] +
+              m.storage[1] * m.storage[1] +
+              m.storage[2] * m.storage[2],
+        );
+        const requested = 11.0;
+        final requestedScaled = requested * textScaler.scale(1);
+        final painted = requestedScaled * scale;
+        final floor = compactLayout ? 10.0 : requestedScaled * 0.99;
+        expect(
+          painted,
+          greaterThanOrEqualTo(floor),
+          reason:
+              'requested ${requestedScaled}px type paints '
+              '${painted.toStringAsFixed(1)}px; the selected label must not '
+              'be scaled below the ${compactLayout ? '10px kit floor' : 'requested size'}',
+        );
+
+        // The full label paints inside its cell: no clipping, no ellipsis.
+        final cellRect = tester.getRect(cell);
+        final labelRect = tester.getRect(label);
+        expect(
+          labelRect.left,
+          greaterThanOrEqualTo(cellRect.left),
+          reason: 'label clipped on the left',
+        );
+        expect(
+          labelRect.right,
+          lessThanOrEqualTo(cellRect.right),
+          reason: 'label clipped on the right',
+        );
+        expect(
+          labelRect.top,
+          greaterThanOrEqualTo(cellRect.top),
+          reason: 'label clipped above',
+        );
+        expect(
+          labelRect.bottom,
+          lessThanOrEqualTo(cellRect.bottom),
+          reason: 'label clipped below',
+        );
+        if (compactLayout) {
+          expect(
+            paragraph.size.width,
+            greaterThanOrEqualTo(
+              paragraph.getMaxIntrinsicWidth(double.infinity) - 0.5,
+            ),
+            reason: 'Scrap-plated must not truncate',
+          );
+        }
+
+        // Selection affordance and semantics survive.
+        expect(
+          find.descendant(of: cell, matching: find.byIcon(Icons.check)),
+          findsOneWidget,
+        );
+        final handle = tester.ensureSemantics();
+        try {
+          final flags = tester
+              .getSemantics(cell)
+              .getSemanticsData()
+              .flagsCollection;
+          expect(
+            flags.isSelected,
+            Tristate.isTrue,
+            reason: 'armored is the selected mode',
+          );
+        } finally {
+          handle.dispose();
+        }
+
+        // The cell keeps at least a 48px tappable target.
+        expect(
+          cellRect.width,
+          greaterThanOrEqualTo(48),
+          reason: 'tap target too narrow',
+        );
+        expect(
+          cellRect.height,
+          greaterThanOrEqualTo(48),
+          reason: 'tap target too short',
+        );
+
+        if (!compactLayout) return;
+        // The restored compact geometry holds: three columns, two rows…
+        final chipRects = <TowerTargetingMode, Rect>{
+          for (final mode in TowerTargetingMode.values)
+            mode: tester.getRect(
+              find.byKey(ValueKey('tower-target-${mode.name}')),
+            ),
+        };
+        final rows = <List<MapEntry<TowerTargetingMode, Rect>>>[];
+        final byTop = chipRects.entries.toList()
+          ..sort((a, b) => a.value.top.compareTo(b.value.top));
+        for (final entry in byTop) {
+          if (rows.isEmpty ||
+              (entry.value.top - rows.last.first.value.top).abs() > 4) {
+            rows.add([entry]);
+          } else {
+            rows.last.add(entry);
+          }
+        }
+        expect(rows, hasLength(2), reason: 'the compact grid keeps two rows');
+        for (final row in rows) {
+          expect(
+            row,
+            hasLength(3),
+            reason: 'the compact grid keeps three columns',
+          );
+        }
+        // …and the upgrade preview stays inside the initial fold.
+        final preview = tester.getRect(
+          find.byKey(const ValueKey('tower-upgrade-preview')),
+        );
+        expect(preview.bottom, lessThanOrEqualTo(640));
+      }
+
+      testWidgets('selected Scrap-plated paints at or above the 10px floor '
+          'at 360x640 normal text', (tester) async {
+        await pumpSelectedScrapPlated(
+          tester,
+          textScaler: TextScaler.noScaling,
+          compactLayout: true,
+        );
+      });
+
+      testWidgets(
+        'selected target label grows with 4x text instead of being capped '
+        'by its cell',
+        (tester) async {
+          await pumpSelectedScrapPlated(
+            tester,
+            textScaler: const TextScaler.linear(4),
+          );
+        },
+      );
+    });
 
     testWidgets('stats render as stacked label-bar-value rows with '
         'scale-derived fills', (tester) async {
