@@ -81,9 +81,9 @@ MissionReportContent projectVictoryReport({
     MissionResultComparison.medalImproved =>
       'Medal improved: ${priorSavedResult!.medal.label} → ${result.medal.label}',
     MissionResultComparison.baseHealthImproved =>
-      'Base health improved: ${priorSavedResult!.bestBaseHealth} → ${result.bestBaseHealth}',
+      'Hearth health improved: ${priorSavedResult!.bestBaseHealth} → ${result.bestBaseHealth}',
     MissionResultComparison.retained =>
-      'Saved best retained: ${priorSavedResult!.medal.label} • ${priorSavedResult.bestBaseHealth} base health',
+      'Saved best retained: ${priorSavedResult!.medal.label} • ${priorSavedResult.bestBaseHealth} hearth health',
   };
 
   return MissionReportContent(
@@ -92,13 +92,13 @@ MissionReportContent projectVictoryReport({
     stageName: snapshot.stageName,
     didWin: true,
     outcomeText:
-        '${result.medal.label} medal • Base ${result.bestBaseHealth}/${snapshot.startingBaseHealth}',
+        '${result.medal.label} medal • Hearth ${result.bestBaseHealth}/${snapshot.startingBaseHealth}',
     result: result,
     comparison: comparison,
     comparisonText: comparisonText,
     moduleIds: snapshot.acquiredRunModules,
     emptyModulesText: snapshot.acquiredRunModules.isEmpty
-        ? 'No Salvage Modules acquired'
+        ? 'No Field Modules acquired'
         : null,
     saveState: saveState,
     saveText: switch (saveState) {
@@ -116,7 +116,7 @@ MissionReportContent projectVictoryReport({
       MissionSaveState.saving =>
         'Saving must finish before you replay or leave.',
       MissionSaveState.saved =>
-        'Replay for a better result or continue on the World Map.',
+        'Replay for a better result or continue on the Patrol Map.',
       MissionSaveState.failed =>
         'Retry saving, or return without keeping this result.',
     },
@@ -147,7 +147,7 @@ MissionReportContent projectEndlessReport({
         : 'Best: $priorBest ${priorBest == 1 ? 'wave' : 'waves'}',
     moduleIds: snapshot.acquiredRunModules,
     emptyModulesText: snapshot.acquiredRunModules.isEmpty
-        ? 'No Salvage Modules acquired'
+        ? 'No Field Modules acquired'
         : null,
     saveState: saveState,
     saveText: switch (saveState) {
@@ -168,7 +168,7 @@ MissionReportContent projectEndlessReport({
       MissionSaveState.saving =>
         'Saving must finish before you replay or leave.',
       MissionSaveState.saved =>
-        'Replay for a better result or continue on the World Map.',
+        'Replay for a better result or continue on the Patrol Map.',
       MissionSaveState.failed =>
         'Retry saving, or return without keeping this result.',
     },
@@ -185,7 +185,7 @@ MissionReportContent projectLossReport({required GameSnapshot snapshot}) {
         'Reached Wave ${snapshot.waveNumber}/${snapshot.missionWaveTotal}',
     moduleIds: snapshot.acquiredRunModules,
     emptyModulesText: snapshot.acquiredRunModules.isEmpty
-        ? 'No Salvage Modules acquired'
+        ? 'No Field Modules acquired'
         : null,
     rewards: const [],
     nextOpportunityText: 'Adjust your build and retry when ready.',

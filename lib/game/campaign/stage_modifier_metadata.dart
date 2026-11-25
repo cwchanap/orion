@@ -25,54 +25,54 @@ class StageModifierMetadata {
   static StageModifierMetadata forModifier(StageModifier modifier) {
     return switch (modifier) {
       StageModifier.shieldRecharge => StageModifierMetadata(
-        title: 'Shield Recharge',
+        title: 'Refreezing Shells',
         description:
-            'Shielded enemies recharge '
+            'Ice-shelled enemies recharge '
             '${percent(GameBalance.shieldRechargeRatePerSecond)} max shields '
             'per second after '
             '${number(GameBalance.shieldRechargeDelay)} seconds without damage.',
       ),
       StageModifier.swarmBounty => StageModifierMetadata(
-        title: 'Swarm Bounty',
+        title: 'Crawler Bounty',
         description:
-            'Swarm enemies grant '
+            'Crawlers grant '
             '${percent(GameBalance.swarmBountyMultiplier - 1)} more kill gold, '
             'rounded to whole gold.',
       ),
       StageModifier.reinforcedArmor => StageModifierMetadata(
-        title: 'Reinforced Armor',
+        title: 'Reinforced Plating',
         description:
-            'Armored enemies gain '
+            'Scrap-plated enemies gain '
             '${(GameBalance.reinforcedArmorBonus * 100).round()} percentage '
             'points of armor.',
       ),
       StageModifier.regenPressurePulses => StageModifierMetadata(
-        title: 'Pressure Pulses',
+        title: 'Regrowing Hordes',
         description:
-            'Regen enemies arrive in bursts of '
+            'Regrowing enemies arrive in bursts of '
             '${GameBalance.regenPulseBurstSize}.',
       ),
       StageModifier.reducedStartingHealth => StageModifierMetadata(
-        title: 'Fragile Base',
+        title: 'Fading Hearth',
         description:
-            'Begin with ${GameBalance.reducedStartingHealthPenalty} less base health.',
+            'Begin with ${GameBalance.reducedStartingHealthPenalty} less Hearth health.',
       ),
       StageModifier.enhancedClearBonus => StageModifierMetadata(
-        title: 'Salvage Reserves',
+        title: 'Supply Cache',
         description:
             'Wave clear bonuses are increased by '
             '${percent(GameBalance.enhancedClearBonusMultiplier - 1)}.',
       ),
       StageModifier.enemySpeedSurge => StageModifierMetadata(
-        title: 'Temporal Surge',
+        title: 'Blizzard Rush',
         description:
             'Enemies move '
             '${percent(GameBalance.enemySpeedSurgeMultiplier - 1)} faster.',
       ),
       StageModifier.amplifiedGravityWells => StageModifierMetadata(
-        title: 'Amplified Wells',
+        title: 'Gravity Surge',
         description:
-            'Gravity Well fields gain '
+            'Gravity Field fields gain '
             '${percent(GameBalance.amplifiedGravityWellRadiusMultiplier - 1)} '
             'radius and '
             '${percent(GameBalance.amplifiedGravityWellDurationMultiplier - 1)} '

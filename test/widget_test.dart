@@ -168,7 +168,7 @@ Future<void> rebuildMountedPage(
 /// launch write so the stage can mount.
 Future<void> startStageFromBriefing(
   WidgetTester tester, {
-  String mapLabel = 'Alpha',
+  String mapLabel = 'Ember',
   String actionLabel = 'Start Mission',
   List<Completer<void>>? drainCompletions,
 }) async {
@@ -620,8 +620,8 @@ void main() {
     await tester.pumpWidget(testGamePage());
     await tester.pumpAndSettle();
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
     expect(find.byTooltip('Start Wave'), findsNothing);
   });
 
@@ -639,10 +639,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
 
-    expect(findOrionTitle('Outpost Alpha'), findsOneWidget);
+    expect(findOrionTitle('Ember Road'), findsOneWidget);
     expectSemanticsLabel(tester, 'Standard Conditions', findsOneWidget);
     expect(find.text('No environmental modifiers'), findsOneWidget);
     expect(createdGame, isNull);
@@ -670,10 +670,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Replay Mission'), findsOneWidget);
-    expect(find.text('Best: Silver • 14 base health'), findsOneWidget);
+    expect(find.text('Best: Silver • 14 hearth health'), findsOneWidget);
     await tester.tap(find.byTooltip('Dismiss'));
     await tester.pumpAndSettle();
     expect(createdGame, isNull);
@@ -768,9 +768,9 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Core'));
+    await tester.ensureVisible(find.text('Cold Heart'));
     await tester.pump();
-    await tester.tap(find.text('Core'));
+    await tester.tap(find.text('Cold Heart'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byTooltip('Replay Mission'));
     await tester.pump();
@@ -812,9 +812,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Alpha'));
+        await tester.tap(find.text('Ember'));
         await tester.pump();
-        expect(findOrionTitle('Outpost Alpha'), findsOneWidget);
+        expect(findOrionTitle('Ember Road'), findsOneWidget);
 
         final action = find.byTooltip('Start Mission');
         await tester.ensureVisible(action);
@@ -847,9 +847,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Core'));
+    await tester.ensureVisible(find.text('Cold Heart'));
     await tester.pump();
-    await tester.tap(find.text('Core'));
+    await tester.tap(find.text('Cold Heart'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Replay Mission'));
     await tester.pump();
@@ -944,13 +944,13 @@ void main() {
     await startStageFromBriefing(tester);
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Outpost Alpha'), findsOneWidget);
+    expect(find.byTooltip('Ember Road'), findsOneWidget);
     expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
     expectSemanticsLabel(tester, 'Base 20 of 20', findsOneWidget);
-    expectSemanticsLabel(tester, 'Credits 150', findsOneWidget);
+    expectSemanticsLabel(tester, 'Gold 150', findsOneWidget);
     expectSemanticsLabel(
       tester,
-      'Outpost Alpha. Wave 1 of 8, Build',
+      'Ember Road. Wave 1 of 8, Build',
       findsOneWidget,
     );
     expect(find.textContaining('Next Wave'), findsNothing);
@@ -1359,7 +1359,7 @@ void main() {
       await tester.tapAt(tester.getCenter(find.bySubtype<GameWidget>()));
       await tester.pump();
       expect(find.text('MISSION FAILED'), findsOneWidget);
-      expect(find.text('SECTOR MAP'), findsNothing);
+      expect(find.text('PATROL MAP'), findsNothing);
     },
   );
 
@@ -1381,8 +1381,8 @@ void main() {
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
     );
 
-    expect(find.text('SECTOR SECURED'), findsOneWidget);
-    expect(find.text('Silver medal • Base 14/20'), findsOneWidget);
+    expect(find.text('ROUTE SECURED'), findsOneWidget);
+    expect(find.text('Silver medal • Hearth 14/20'), findsOneWidget);
     expect(find.textContaining('Environment:'), findsNothing);
   });
 
@@ -1440,12 +1440,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Core'));
+    await tester.ensureVisible(find.text('Cold Heart'));
     await tester.pump();
-    await tester.tap(find.text('Core'));
+    await tester.tap(find.text('Cold Heart'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Singularity Core is locked.'), findsOneWidget);
+    expect(find.text('The Cold Heart is locked.'), findsOneWidget);
     expect(find.byTooltip('Start Wave'), findsNothing);
     expect(find.byTooltip('Start Mission'), findsNothing);
     expect(find.byTooltip('Replay Mission'), findsNothing);
@@ -1457,35 +1457,35 @@ void main() {
     await tester.pumpWidget(testGamePage());
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Core'));
+    await tester.ensureVisible(find.text('Cold Heart'));
     await tester.pump();
-    final coreTopBefore = tester.getTopLeft(find.text('Core')).dy;
-    final alphaTopBefore = tester.getTopLeft(find.text('Alpha')).dy;
+    final coreTopBefore = tester.getTopLeft(find.text('Cold Heart')).dy;
+    final alphaTopBefore = tester.getTopLeft(find.text('Ember')).dy;
 
-    await tester.tap(find.text('Core'));
+    await tester.tap(find.text('Cold Heart'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Singularity Core is locked.'), findsOneWidget);
+    expect(find.text('The Cold Heart is locked.'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Core')).dy,
+      tester.getTopLeft(find.text('Cold Heart')).dy,
       closeTo(coreTopBefore, 0.01),
     );
     expect(
-      tester.getTopLeft(find.text('Alpha')).dy,
+      tester.getTopLeft(find.text('Ember')).dy,
       closeTo(alphaTopBefore, 0.01),
     );
 
     await tester.tap(find.byTooltip('Codex'));
     await tester.pumpAndSettle();
-    expect(find.text('Singularity Core is locked.'), findsNothing);
+    expect(find.text('The Cold Heart is locked.'), findsNothing);
 
     await tester.tap(find.byTooltip('Camp'));
     await tester.pumpAndSettle();
-    expect(find.text('Singularity Core is locked.'), findsNothing);
+    expect(find.text('The Cold Heart is locked.'), findsNothing);
 
     await tester.tap(find.byTooltip('Map'));
     await tester.pumpAndSettle();
-    expect(find.text('Singularity Core is locked.'), findsOneWidget);
+    expect(find.text('The Cold Heart is locked.'), findsOneWidget);
   });
 
   testWidgets('reset confirmation clears campaign progress', (tester) async {
@@ -1508,10 +1508,10 @@ void main() {
     await tester.pumpWidget(testGamePage());
     await tester.pumpAndSettle();
 
-    expect(find.text('Core'), findsOneWidget);
+    expect(find.text('Cold Heart'), findsOneWidget);
     expectSemanticsLabel(
       tester,
-      RegExp(r'Singularity Core.*Open'),
+      RegExp(r'The Cold Heart.*Open'),
       findsOneWidget,
     );
 
@@ -1524,11 +1524,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Campaign reset.'), findsOneWidget);
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Core'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
+    expect(find.text('Cold Heart'), findsOneWidget);
     expectSemanticsLabel(
       tester,
-      RegExp(r'Singularity Core.*Locked'),
+      RegExp(r'The Cold Heart.*Locked'),
       findsOneWidget,
     );
     expect(find.byTooltip('Start Wave'), findsNothing);
@@ -1587,7 +1587,7 @@ void main() {
     await tester.pumpAndSettle();
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Blueprint • Locked'),
+      RegExp(r'Ember Road.*Blueprint • Locked'),
       findsOneWidget,
     );
   });
@@ -1602,9 +1602,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
-    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
     expect(find.byTooltip('Start Wave'), findsNothing);
   });
 
@@ -1738,7 +1738,7 @@ void main() {
   );
 
   // The primary HPA-528 lifecycle proof: a first-clear attempt must NOT carry
-  // Relay Calibration, the pending/saved reward copy must surface, and after
+  // Watch Training, the pending/saved reward copy must surface, and after
   // commit a Replay on the SAME game object must refresh module eligibility.
   testWidgets(
     'first-clear commit then same-game Replay refreshes module eligibility',
@@ -1776,10 +1776,7 @@ void main() {
 
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
-      expect(
-        find.text('Blueprint recovered: Relay Calibration'),
-        findsOneWidget,
-      );
+      expect(find.text('Blueprint recovered: Watch Training'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Replay Mission'));
       await tester.pumpAndSettle();
@@ -1794,10 +1791,10 @@ void main() {
   );
 
   // Pre-existing stale-reward-on-replay regression, now fixed by the same
-  // run-boundary rule that refreshes blueprints: Salvage Rift's bonus gold
+  // run-boundary rule that refreshes blueprints: Sunken Depot's bonus gold
   // must apply on the Replay after its first clear commits.
   testWidgets(
-    'Salvage Rift first clear refreshes bonus gold on same-game Replay',
+    'Sunken Depot first clear refreshes bonus gold on same-game Replay',
     (tester) async {
       final store = _TestCampaignProgressStore(
         progress: _progressWithResults({'outpost-alpha', 'nebula-relay'}),
@@ -1814,7 +1811,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Rift',
+        mapLabel: 'Depot',
         actionLabel: 'Start Mission',
       );
 
@@ -1901,7 +1898,7 @@ void main() {
     store.saveCompletions[1].complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('Blueprint recovered: Relay Calibration'), findsOneWidget);
+    expect(find.text('Blueprint recovered: Watch Training'), findsOneWidget);
   });
 
   testWidgets('already-cleared replay suppresses blueprint reward copy', (
@@ -1934,7 +1931,7 @@ void main() {
 
     expect(find.text('Blueprint recovery pending'), findsNothing);
     expect(find.text('Blueprint not recovered'), findsNothing);
-    expect(find.text('Blueprint recovered: Relay Calibration'), findsNothing);
+    expect(find.text('Blueprint recovered: Watch Training'), findsNothing);
   });
 
   // The Mission Report resolves the module generically from the mission's
@@ -1958,7 +1955,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Rift',
+        mapLabel: 'Depot',
         actionLabel: 'Start Mission',
       );
 
@@ -1971,22 +1968,22 @@ void main() {
 
       expect(find.text('Blueprint recovery pending'), findsOneWidget);
       expect(
-        find.text('Salvaged Drones unlocks after this result is saved.'),
+        find.text('Scrap Workshop unlocks after this result is saved.'),
         findsOneWidget,
       );
 
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
-      expect(find.text('Blueprint recovered: Salvaged Drones'), findsOneWidget);
+      expect(find.text('Blueprint recovered: Scrap Workshop'), findsOneWidget);
     },
   );
 
   // HPA-415 Task 4: the Alpha lifecycle proof replayed on a non-Alpha
-  // blueprint — a first Nebula Relay clear must not carry Relay Arc while
-  // the save is pending, must celebrate Relay Arc after commit, and a
+  // blueprint — a first Frozen Rail Yard clear must not carry Forked Lightning while
+  // the save is pending, must celebrate Forked Lightning after commit, and a
   // same-object Replay must pick up the refreshed eligibility.
   testWidgets(
-    'Nebula Relay first-clear commit then same-game Replay refreshes Relay Arc eligibility',
+    'Frozen Rail Yard first-clear commit then same-game Replay refreshes Forked Lightning eligibility',
     (tester) async {
       final store = _TestCampaignProgressStore(
         progress: _progressWithResults({'outpost-alpha'}),
@@ -2003,7 +2000,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Relay',
+        mapLabel: 'Rail Yard',
         actionLabel: 'Start Mission',
       );
 
@@ -2028,7 +2025,10 @@ void main() {
 
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
-      expect(find.text('Blueprint recovered: Relay Arc'), findsOneWidget);
+      expect(
+        find.text('Blueprint recovered: Forked Lightning'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byTooltip('Replay Mission'));
       await tester.pumpAndSettle();
@@ -2044,9 +2044,9 @@ void main() {
 
   // HPA-415 Task 4: the retry path on a later optional stage — Void
   // Bastion's failed first-clear save reports Blueprint not recovered, and
-  // Retry Save then recovers Siege Rounds, the stage's own blueprint.
+  // Retry Save then recovers Piercing Rounds, the stage's own blueprint.
   testWidgets(
-    'Void Bastion failed Retry Save then success recovers Siege Rounds',
+    'White Bastion failed Retry Save then success recovers Piercing Rounds',
     (tester) async {
       final store = _TestCampaignProgressStore(
         progress: _progressWithResults({
@@ -2095,14 +2095,14 @@ void main() {
       store.saveCompletions[1].complete();
       await tester.pumpAndSettle();
 
-      expect(find.text('Blueprint recovered: Siege Rounds'), findsOneWidget);
+      expect(find.text('Blueprint recovered: Piercing Rounds'), findsOneWidget);
     },
   );
 
   // HPA-415 Task 4: an already-cleared non-Alpha replay stays silent about
   // first-clear recovery even when the replay earns a better medal.
   testWidgets(
-    'already-cleared Nebula Relay replay with a better medal has no recovery fact',
+    'already-cleared Frozen Rail Yard replay with a better medal has no recovery fact',
     (tester) async {
       final store = await storeWithResults({
         OrionCampaign.stageOneId: const StageResult(
@@ -2125,7 +2125,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Relay',
+        mapLabel: 'Rail Yard',
         actionLabel: 'Replay Mission',
       );
 
@@ -2140,7 +2140,7 @@ void main() {
 
       expect(find.text('Blueprint recovery pending'), findsNothing);
       expect(find.text('Blueprint not recovered'), findsNothing);
-      expect(find.text('Blueprint recovered: Relay Arc'), findsNothing);
+      expect(find.text('Blueprint recovered: Forked Lightning'), findsNothing);
     },
   );
 
@@ -2149,7 +2149,7 @@ void main() {
   // Replay before the reset no longer survives it (the node itself locks
   // again; rules-level removal is covered by run_module_unlocks_test).
   testWidgets(
-    'campaign reset removes Nebula Relay recovered status and eligibility',
+    'campaign reset removes Frozen Rail Yard recovered status and eligibility',
     (tester) async {
       final store = await storeWithResults({
         OrionCampaign.stageOneId: const StageResult(
@@ -2173,18 +2173,18 @@ void main() {
 
       expectSemanticsLabel(
         tester,
-        RegExp(r'Nebula Relay.*Blueprint • Recovered'),
+        RegExp(r'Frozen Rail Yard.*Blueprint • Recovered'),
         findsOneWidget,
       );
 
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Relay',
+        mapLabel: 'Rail Yard',
         actionLabel: 'Replay Mission',
       );
       expect(game!.availableRunModules, contains(RunModuleId.relayArc));
 
-      await tester.tap(find.byTooltip('World Map').last);
+      await tester.tap(find.byTooltip('Patrol Map').last);
       await tester.pumpAndSettle();
 
       await openResetCampaignDialog(tester);
@@ -2194,7 +2194,7 @@ void main() {
       expect(find.text('Campaign reset.'), findsOneWidget);
       expectSemanticsLabel(
         tester,
-        RegExp(r'Nebula Relay.*Blueprint • Locked'),
+        RegExp(r'Frozen Rail Yard.*Blueprint • Locked'),
         findsOneWidget,
       );
       expectSemanticsLabel(
@@ -2254,12 +2254,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.progress.resultFor('outpost-alpha'), expectedResult);
-    await tester.tap(find.byTooltip('World Map').last);
+    await tester.tap(find.byTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     await startStageFromBriefing(
       tester,
-      mapLabel: 'Relay',
+      mapLabel: 'Rail Yard',
       actionLabel: 'Start Mission',
     );
     // The second launch reads the same committed squad and levels.
@@ -2709,7 +2709,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Saving result…'), findsOneWidget);
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
 
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
@@ -2733,13 +2733,13 @@ void main() {
     expect(find.byKey(const ValueKey('command-dock-build')), findsOneWidget);
 
     expect(
-      find.byTooltip('World Map'),
+      find.byTooltip('Patrol Map'),
       findsWidgets,
       reason: 'selecting a build cell must not hide the only map exit',
     );
-    await tester.tap(find.byTooltip('World Map').last);
+    await tester.tap(find.byTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
   });
 
   testWidgets('an active wave exposes no actionable map exit', (tester) async {
@@ -2758,12 +2758,12 @@ void main() {
     final handle = tester.ensureSemantics();
     try {
       await tester.pump();
-      final exits = find.bySemanticsLabel('World Map');
+      final exits = find.bySemanticsLabel('Patrol Map');
       for (var index = 0; index < exits.evaluate().length; index += 1) {
         expect(
           tester.getSemantics(exits.at(index)),
           matchesSemantics(
-            label: 'World Map',
+            label: 'Patrol Map',
             isButton: true,
             hasEnabledState: true,
             isEnabled: false,
@@ -2776,12 +2776,12 @@ void main() {
       handle.dispose();
     }
 
-    final chip = find.byTooltip('World Map');
+    final chip = find.byTooltip('Patrol Map');
     if (chip.evaluate().isNotEmpty) {
       await tester.tap(chip.last, warnIfMissed: false);
       await tester.pumpAndSettle();
     }
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
     expect(game!.snapshot.phase, GamePhase.wave);
   });
 
@@ -2803,12 +2803,12 @@ void main() {
     final handle = tester.ensureSemantics();
     try {
       await tester.pump();
-      final exits = find.bySemanticsLabel('World Map');
+      final exits = find.bySemanticsLabel('Patrol Map');
       for (var index = 0; index < exits.evaluate().length; index += 1) {
         expect(
           tester.getSemantics(exits.at(index)),
           matchesSemantics(
-            label: 'World Map',
+            label: 'Patrol Map',
             isButton: true,
             hasEnabledState: true,
             isEnabled: false,
@@ -2821,12 +2821,12 @@ void main() {
       handle.dispose();
     }
 
-    final chip = find.byTooltip('World Map');
+    final chip = find.byTooltip('Patrol Map');
     if (chip.evaluate().isNotEmpty) {
       await tester.tap(chip.last, warnIfMissed: false);
       await tester.pumpAndSettle();
     }
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
     expect(game!.snapshot.isPaused, isTrue);
   });
 
@@ -2889,10 +2889,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('World Map (Unsaved)'));
+    await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(
       find.text('Mission result and 150 Scrip were not saved.'),
       findsOneWidget,
@@ -2909,12 +2909,12 @@ void main() {
     // Clear result.
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Medal • Clear'),
+      RegExp(r'Ember Road.*Medal • Clear'),
       findsOneWidget,
     );
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Medal • Gold'),
+      RegExp(r'Ember Road.*Medal • Gold'),
       findsNothing,
     );
   });
@@ -2967,10 +2967,10 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    // Unlocked but uncleared: Nebula Relay opens on the Alpha clear yet has
+    // Unlocked but uncleared: Frozen Rail Yard opens on the Alpha clear yet has
     // no committed result, so the sheet keeps the single mission launch.
-    await tester.ensureVisible(find.text('Relay'));
-    await tester.tap(find.text('Relay'));
+    await tester.ensureVisible(find.text('Rail Yard'));
+    await tester.tap(find.text('Rail Yard'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Start Mission'), findsOneWidget);
     expect(find.byTooltip('Endless'), findsNothing);
@@ -2980,8 +2980,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // The committed Alpha clear offers Endless and surfaces the saved best.
-    await tester.ensureVisible(find.text('Alpha'));
-    await tester.tap(find.text('Alpha'));
+    await tester.ensureVisible(find.text('Ember'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Replay Mission'), findsOneWidget);
     expect(find.byTooltip('Endless'), findsOneWidget);
@@ -3012,7 +3012,7 @@ void main() {
     expect(game!.snapshot.missionWaveTotal, isNull);
     expectSemanticsLabel(
       tester,
-      'Outpost Alpha. Endless. Wave 1, Build',
+      'Ember Road. Endless. Wave 1, Build',
       findsOneWidget,
     );
     expect(find.text('Wave 1 of 8'), findsNothing);
@@ -3156,8 +3156,8 @@ void main() {
     expect(store.progress.isCleared('outpost-alpha'), isFalse);
 
     // Without the committed clear the briefing no longer offers Endless.
-    await tester.ensureVisible(find.text('Alpha'));
-    await tester.tap(find.text('Alpha'));
+    await tester.ensureVisible(find.text('Ember'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Start Mission'), findsOneWidget);
     expect(find.byTooltip('Endless'), findsNothing);
@@ -3191,13 +3191,13 @@ void main() {
       expect(find.text('Saving result…'), findsOneWidget);
       // Both report exits stay disabled while the best write is in flight.
       expect(reportActionOnPressed(tester, 'Replay Endless'), isNull);
-      expect(reportActionOnPressed(tester, 'World Map'), isNull);
+      expect(reportActionOnPressed(tester, 'Patrol Map'), isNull);
 
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
       expect(find.text('Saved.'), findsOneWidget);
       expect(reportActionOnPressed(tester, 'Replay Endless'), isNotNull);
-      expect(reportActionOnPressed(tester, 'World Map'), isNotNull);
+      expect(reportActionOnPressed(tester, 'Patrol Map'), isNotNull);
 
       await tester.tap(find.byTooltip('Replay Endless'));
       await tester.pumpAndSettle();
@@ -3246,7 +3246,7 @@ void main() {
 
       expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
       expect(find.byTooltip('Retry Save'), findsOneWidget);
-      expect(find.byTooltip('World Map (Unsaved)'), findsOneWidget);
+      expect(find.byTooltip('Patrol Map (Unsaved)'), findsOneWidget);
       expect(store.progress.endlessBestFor('outpost-alpha'), isNull);
 
       await tester.tap(find.byTooltip('Retry Save'));
@@ -3380,10 +3380,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
-    await tester.tap(find.byTooltip('World Map (Unsaved)'));
+    await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(find.text('Endless best was not saved.'), findsOneWidget);
     expect(store.progress.endlessBestFor('outpost-alpha'), isNull);
   });
@@ -3423,10 +3423,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Save failed — best 4 waves kept.'), findsOneWidget);
-      await tester.tap(find.byTooltip('World Map (Unsaved)'));
+      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
 
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
       expect(
         find.text('Endless save failed — best 4 waves kept.'),
         findsOneWidget,
@@ -3457,10 +3457,10 @@ void main() {
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
 
       // Tapping the in-game World Map button while save is in flight.
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pump();
 
-      expect(find.text('SECTOR MAP'), findsNothing);
+      expect(find.text('PATROL MAP'), findsNothing);
       expect(
         find.text('Saving Endless best… Finish saving before returning.'),
         findsOneWidget,
@@ -3470,9 +3470,9 @@ void main() {
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
     },
   );
 
@@ -3553,7 +3553,7 @@ void main() {
       await tester.pump();
       expect(find.text('Saving result…'), findsOneWidget);
       expect(reportActionOnPressed(tester, 'Replay Endless'), isNull);
-      expect(reportActionOnPressed(tester, 'World Map'), isNull);
+      expect(reportActionOnPressed(tester, 'Patrol Map'), isNull);
 
       store.saveCompletions[1].complete();
       await tester.pumpAndSettle();
@@ -3609,10 +3609,10 @@ void main() {
       await tester.pump();
       expect(find.text('Best: 5 waves'), findsOneWidget);
       expect(find.text('Best result already saved.'), findsOneWidget);
-      expect(reportActionOnPressed(tester, 'World Map'), isNotNull);
-      await tester.tap(find.text('World Map'));
+      expect(reportActionOnPressed(tester, 'Patrol Map'), isNotNull);
+      await tester.tap(find.text('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
     },
   );
 
@@ -3643,14 +3643,14 @@ void main() {
       expect(find.text('Best result already saved.'), findsNothing);
       expect(store.saveCalls, 0);
       expect(reportActionOnPressed(tester, 'Replay Endless'), isNotNull);
-      expect(reportActionOnPressed(tester, 'World Map'), isNotNull);
+      expect(reportActionOnPressed(tester, 'Patrol Map'), isNotNull);
 
-      await tester.tap(find.text('World Map'));
+      await tester.tap(find.text('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Alpha'));
-      await tester.tap(find.text('Alpha'));
+      await tester.ensureVisible(find.text('Ember'));
+      await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       expect(find.text('No endless run yet'), findsOneWidget);
       expect(find.byTooltip('Endless'), findsOneWidget);
@@ -3700,9 +3700,9 @@ void main() {
       expect(find.text('Saved.'), findsOneWidget);
       expect(reportActionOnPressed(tester, 'Replay Endless'), isNotNull);
 
-      await tester.tap(find.text('World Map'));
+      await tester.tap(find.text('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
       expect(find.text('Could not save campaign progress.'), findsNothing);
     },
   );
@@ -3728,7 +3728,7 @@ void main() {
     await tester.pump();
     expect(find.text('MISSION FAILED'), findsOneWidget);
     expect(find.byTooltip('Retry'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
     expect(find.byTooltip('Retry Save'), findsNothing);
     expect(find.text('Saved.'), findsNothing);
     expect(find.text('Best result already saved.'), findsNothing);
@@ -3777,21 +3777,21 @@ void main() {
     // Save A is in flight, save B is queued behind it — the exit is gated.
     game!.returnToMap();
     await tester.pump();
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
 
     // Save A drains but B is still pending, so the exit stays gated.
     store.saveCompletions[0].complete();
     await _pumpUntil(tester, () => store.saveCompletions.length > 1);
     game!.returnToMap();
     await tester.pump();
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
 
     store.saveCompletions[1].complete();
     await tester.pumpAndSettle();
 
     game!.returnToMap();
     await tester.pumpAndSettle();
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(store.saveCalls, 2);
     // The queued saves committed in order: the later best (7) survives.
     expect(store.progress.endlessBestFor('outpost-alpha'), 7);
@@ -3981,10 +3981,10 @@ void main() {
     await publishLoss(tester, game!);
     await tester.pump();
     expect(find.text('Saved.'), findsOneWidget);
-    await tester.tap(find.text('World Map'));
+    await tester.tap(find.text('Patrol Map'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Alpha'));
-    await tester.tap(find.text('Alpha'));
+    await tester.ensureVisible(find.text('Ember'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     expect(find.text('Endless best: 7 waves'), findsOneWidget);
 
@@ -4151,7 +4151,7 @@ void main() {
     await tester.tap(find.byTooltip('Camp'));
     await tester.pumpAndSettle();
     expect(findOrionTitle('Camp'), findsNothing);
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
 
     final settingsGear = tester.widget<InkWell>(
       find.descendant(
@@ -4346,7 +4346,7 @@ void main() {
         expect(store.scrip, 1050);
         expect(find.text('Scrip credited: 1,050'), findsOneWidget);
         expect(
-          find.text('Blueprint recovered: Relay Calibration'),
+          find.text('Blueprint recovered: Watch Training'),
           findsOneWidget,
         );
 
@@ -4396,11 +4396,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Best medal saved: Gold'), findsOneWidget);
-        expect(find.text('20 base health on record.'), findsOneWidget);
+        expect(find.text('20 hearth health on record.'), findsOneWidget);
         expect(find.text('Scrip credited: 1,050'), findsOneWidget);
         expect(find.text('Added to your Scrip wallet.'), findsOneWidget);
         expect(
-          find.text('Blueprint recovered: Relay Calibration'),
+          find.text('Blueprint recovered: Watch Training'),
           findsOneWidget,
         );
       },
@@ -4452,17 +4452,14 @@ void main() {
         expect(find.text('Best medal kept: Gold'), findsOneWidget);
         expect(
           find.text(
-            '20 base health already on record — this run did not replace it.',
+            '20 hearth health already on record — this run did not replace it.',
           ),
           findsOneWidget,
         );
         expect(find.text('Best medal saved: Silver'), findsNothing);
         expect(find.text('Scrip credited: 125'), findsOneWidget);
         // A replay recovers no blueprint — the list has no third fact.
-        expect(
-          find.text('Blueprint recovered: Relay Calibration'),
-          findsNothing,
-        );
+        expect(find.text('Blueprint recovered: Watch Training'), findsNothing);
       },
     );
 
@@ -4797,7 +4794,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(store.scrip, 1050);
 
-        await tester.tap(find.byTooltip('World Map'));
+        await tester.tap(find.byTooltip('Patrol Map'));
         await tester.pumpAndSettle();
         await openResetCampaignDialog(tester);
         await tester.tap(find.widgetWithText(TextButton, 'Reset'));
@@ -4890,7 +4887,7 @@ void main() {
     expect(
       tester
           .widget<OrionPrimaryButton>(
-            find.widgetWithText(OrionPrimaryButton, 'World Map'),
+            find.widgetWithText(OrionPrimaryButton, 'Patrol Map'),
           )
           .onPressed,
       isNull,
@@ -4900,7 +4897,7 @@ void main() {
     // reset.
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('World Map').last);
+    await tester.tap(find.byTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     await openResetCampaignDialog(tester);
@@ -4940,7 +4937,7 @@ void main() {
 
     expect(find.text('Could not reset campaign progress.'), findsOneWidget);
     expect(findOrionTitle('Codex'), findsOneWidget);
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
     expect(store.resetCalls, 1);
     expect(store.progress.bestResultsByStageId.keys, {'outpost-alpha'});
   });
@@ -4963,7 +4960,7 @@ void main() {
 
     expect(find.text('Campaign reset.'), findsOneWidget);
     expect(findOrionTitle('Codex'), findsOneWidget);
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
     expect(store.resetCalls, 1);
     expect(store.progress.bestResultsByStageId, isEmpty);
   });
@@ -4993,7 +4990,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Campaign reset.'), findsOneWidget);
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
     expect(store.resetCalls, 1);
   });
 
@@ -5036,7 +5033,7 @@ void main() {
     expect(
       tester
           .widget<OrionPrimaryButton>(
-            find.widgetWithText(OrionPrimaryButton, 'World Map'),
+            find.widgetWithText(OrionPrimaryButton, 'Patrol Map'),
           )
           .onPressed,
       isNull,
@@ -5045,7 +5042,7 @@ void main() {
     // Drain the pending save first.
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('World Map').last);
+    await tester.tap(find.byTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     await openResetCampaignDialog(tester);
@@ -5112,7 +5109,7 @@ void main() {
     expect(store.resetCalls, 1);
     expect(store.resetCompletions, isNotEmpty);
 
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Start Mission'), findsNothing);
     expect(find.byTooltip('Replay Mission'), findsNothing);
@@ -5174,14 +5171,14 @@ void main() {
       expect(find.text('Retry Save'), findsOneWidget);
 
       // Returning to the map leaves the unsaved breadcrumb.
-      await tester.tap(find.byTooltip('World Map (Unsaved)'));
+      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
 
       expect(
         find.text('Mission result and 150 Scrip were not saved.'),
         findsOneWidget,
       );
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
     },
   );
 
@@ -5232,10 +5229,10 @@ void main() {
     expect(find.text('Saved.'), findsOneWidget);
 
     // Returning to the map shows no stale failure breadcrumb.
-    await tester.tap(find.byTooltip('World Map').last);
+    await tester.tap(find.byTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(find.text('Mission result was not saved.'), findsNothing);
     expect(
       store.progress.resultFor('outpost-alpha'),
@@ -5267,8 +5264,8 @@ void main() {
 
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Alpha'));
-    await tester.tap(find.text('Alpha'));
+    await tester.ensureVisible(find.text('Ember'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Start Mission'));
     await tester.pumpAndSettle();
@@ -5308,8 +5305,8 @@ void main() {
 
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Alpha'));
-    await tester.tap(find.text('Alpha'));
+    await tester.ensureVisible(find.text('Ember'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Start Mission'));
     await tester.pump();
@@ -5627,8 +5624,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Alpha'));
-      await tester.tap(find.text('Alpha'));
+      await tester.ensureVisible(find.text('Ember'));
+      await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Start Mission'));
       await tester.pumpAndSettle();
@@ -5703,8 +5700,8 @@ void main() {
       );
 
       // Open Alpha briefing while initial load failed (starter defaults shown).
-      await tester.ensureVisible(find.text('Alpha'));
-      await tester.tap(find.text('Alpha'));
+      await tester.ensureVisible(find.text('Ember'));
+      await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Start Mission'));
       await tester.pumpAndSettle();
@@ -5723,8 +5720,8 @@ void main() {
 
       // Reopening the briefing now displays the recovered real squad and
       // launches cleanly — and Replay Tutorial's in-memory false survived.
-      await tester.ensureVisible(find.text('Alpha'));
-      await tester.tap(find.text('Alpha'));
+      await tester.ensureVisible(find.text('Ember'));
+      await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('briefing-squad-token-kaito')),
@@ -5776,8 +5773,8 @@ void main() {
 
       // Open the Alpha briefing while the initial load failed — it shows the
       // starter defaults.
-      await tester.ensureVisible(find.text('Alpha'));
-      await tester.tap(find.text('Alpha'));
+      await tester.ensureVisible(find.text('Ember'));
+      await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       final sheetElement = tester.element(
         find.byKey(const ValueKey('stage-briefing')),
@@ -5865,8 +5862,8 @@ void main() {
     final snapshot = GameSession.initial().snapshot();
 
     expect(snapshot.stageId, 'outpost-alpha');
-    expect(snapshot.stageName, 'Outpost Alpha');
-    expect(snapshot.stageLabel, 'Alpha');
+    expect(snapshot.stageName, 'Ember Road');
+    expect(snapshot.stageLabel, 'Ember');
     expect(snapshot.missionWaveTotal, 8);
   });
 
@@ -5901,7 +5898,7 @@ void main() {
     // CampView is now rendered: its header appears and the world-map
     // header is replaced.
     expect(findOrionTitle('Camp'), findsOneWidget);
-    expect(find.text('SECTOR MAP'), findsNothing);
+    expect(find.text('PATROL MAP'), findsNothing);
     expect(find.byTooltip('Map'), findsOneWidget);
 
     // The two starters render as owned squad members.
@@ -5912,7 +5909,7 @@ void main() {
     await tester.tap(find.byTooltip('Map'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
     expect(findOrionTitle('Camp'), findsNothing);
   });
 
@@ -7153,8 +7150,8 @@ void main() {
       // The briefing's squad picker now offers sayo among owned members.
       await tester.tap(find.byTooltip('Map'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Alpha'));
-      await tester.tap(find.text('Alpha'));
+      await tester.ensureVisible(find.text('Ember'));
+      await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const ValueKey('briefing-squad-edit')),
@@ -7269,19 +7266,23 @@ void main() {
       ),
     );
 
-    expect(find.text('SECTOR MAP'), findsOneWidget);
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Relay'), findsOneWidget);
-    expect(find.text('Core'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('Ember'), findsOneWidget);
+    expect(find.text('Rail Yard'), findsOneWidget);
+    expect(find.text('Cold Heart'), findsOneWidget);
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Medal • Gold'),
+      RegExp(r'Ember Road.*Medal • Gold'),
       findsOneWidget,
     );
-    expectSemanticsLabel(tester, RegExp(r'Nebula Relay.*Open'), findsOneWidget);
     expectSemanticsLabel(
       tester,
-      RegExp(r'Singularity Core.*Locked'),
+      RegExp(r'Frozen Rail Yard.*Open'),
+      findsOneWidget,
+    );
+    expectSemanticsLabel(
+      tester,
+      RegExp(r'The Cold Heart.*Locked'),
       findsOneWidget,
     );
   });
@@ -7306,15 +7307,15 @@ void main() {
       ),
     );
 
-    await tester.ensureVisible(find.text('Core'));
+    await tester.ensureVisible(find.text('Cold Heart'));
     await tester.pump();
-    await tester.tap(find.text('Core'));
+    await tester.tap(find.text('Cold Heart'));
     expect(selected, isEmpty);
     expect(locked, ['singularity-core']);
 
-    await tester.ensureVisible(find.text('Alpha'));
+    await tester.ensureVisible(find.text('Ember'));
     await tester.pump();
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     expect(selected, ['outpost-alpha']);
     expect(locked, ['singularity-core']);
   });
@@ -7336,10 +7337,13 @@ void main() {
     );
 
     final coreInkWell = tester.widget<InkWell>(
-      find.ancestor(of: find.text('Core'), matching: find.byType(InkWell)),
+      find.ancestor(
+        of: find.text('Cold Heart'),
+        matching: find.byType(InkWell),
+      ),
     );
     final alphaInkWell = tester.widget<InkWell>(
-      find.ancestor(of: find.text('Alpha'), matching: find.byType(InkWell)),
+      find.ancestor(of: find.text('Ember'), matching: find.byType(InkWell)),
     );
 
     expect(coreInkWell.onTap, isNull);
@@ -7373,15 +7377,15 @@ void main() {
       );
 
       // Tapping a locked stage while busy must not fire either callback.
-      await tester.ensureVisible(find.text('Core'));
+      await tester.ensureVisible(find.text('Cold Heart'));
       await tester.pump();
-      await tester.tap(find.text('Core'));
+      await tester.tap(find.text('Cold Heart'));
       expect(selected, isEmpty);
       expect(locked, isEmpty);
 
       // The busy breadcrumb is preserved, not replaced by a locked message.
       expect(find.text('Saving campaign progress…'), findsOneWidget);
-      expect(find.text('Singularity Core is locked.'), findsNothing);
+      expect(find.text('The Cold Heart is locked.'), findsNothing);
     },
   );
 
@@ -7650,7 +7654,7 @@ void main() {
       // Tap the salvage-rift stage node (it should be unlocked).
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Rift',
+        mapLabel: 'Depot',
         actionLabel: 'Replay Mission',
       );
 
@@ -7674,12 +7678,12 @@ void main() {
 
     expectSemanticsLabel(
       tester,
-      RegExp(r'Salvage Rift.*Reward: \+30 Gold'),
+      RegExp(r'Sunken Depot.*Reward: \+30 Gold'),
       findsOneWidget,
     );
     expectSemanticsLabel(
       tester,
-      RegExp(r'Void Bastion.*Reward: \+5 HP'),
+      RegExp(r'White Bastion.*Reward: \+5 HP'),
       findsOneWidget,
     );
   });
@@ -7719,7 +7723,7 @@ void main() {
 
     expectSemanticsLabel(
       tester,
-      RegExp(r'Salvage Rift.*\+30 Gold'),
+      RegExp(r'Sunken Depot.*\+30 Gold'),
       findsOneWidget,
     );
   });
@@ -7777,7 +7781,7 @@ void main() {
     },
   );
 
-  // HPA-528 Task 4: the Outpost Alpha node exposes the first blueprint
+  // HPA-528 Task 4: the Ember Road node exposes the first blueprint
   // recovery through its compact glyph semantics. The label reflects
   // committed progress only — a fresh campaign reports Locked and a cleared
   // Alpha reports Recovered. Exactly one such signal exists across the map.
@@ -7793,7 +7797,7 @@ void main() {
 
       expectSemanticsLabel(
         tester,
-        RegExp(r'Outpost Alpha.*Blueprint • Locked'),
+        RegExp(r'Ember Road.*Blueprint • Locked'),
         findsOneWidget,
       );
       expectSemanticsLabel(
@@ -7819,12 +7823,12 @@ void main() {
 
       expectSemanticsLabel(
         tester,
-        RegExp(r'Outpost Alpha.*Blueprint • Recovered'),
+        RegExp(r'Ember Road.*Blueprint • Recovered'),
         findsOneWidget,
       );
       expectSemanticsLabel(
         tester,
-        RegExp(r'Outpost Alpha.*Blueprint • Locked'),
+        RegExp(r'Ember Road.*Blueprint • Locked'),
         findsNothing,
       );
       // Every other blueprint stage node keeps its Locked signal.
@@ -7835,7 +7839,7 @@ void main() {
       );
       expectSemanticsLabel(
         tester,
-        RegExp(r'Nebula Relay.*Blueprint • Locked'),
+        RegExp(r'Frozen Rail Yard.*Blueprint • Locked'),
         findsOneWidget,
       );
     },
@@ -7854,7 +7858,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
 
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
@@ -7874,7 +7878,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Alpha'));
+    await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
 
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
@@ -7902,7 +7906,7 @@ void main() {
 
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Blueprint • Recovered'),
+      RegExp(r'Ember Road.*Blueprint • Recovered'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -7911,7 +7915,7 @@ void main() {
   // Reset proof (HPA-528 Task 4 Step 6): after a campaign reset the derived
   // blueprint unlock must disappear from BOTH surfaces — the Alpha map node
   // reverts to "Blueprint • Locked", and a fresh game launched on Alpha no
-  // longer carries the Relay Calibration run module.
+  // longer carries the Watch Training run module.
   testWidgets(
     'reset wipes first blueprint from map and run module eligibility',
     (tester) async {
@@ -7935,7 +7939,7 @@ void main() {
 
       expectSemanticsLabel(
         tester,
-        RegExp(r'Outpost Alpha.*Blueprint • Recovered'),
+        RegExp(r'Ember Road.*Blueprint • Recovered'),
         findsOneWidget,
       );
 
@@ -7945,7 +7949,7 @@ void main() {
 
       expectSemanticsLabel(
         tester,
-        RegExp(r'Outpost Alpha.*Blueprint • Locked'),
+        RegExp(r'Ember Road.*Blueprint • Locked'),
         findsOneWidget,
       );
       // The reset re-derives Locked for all seven blueprint stages.
@@ -8138,7 +8142,7 @@ void main() {
     await tester.pumpAndSettle();
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Blueprint • Recovered'),
+      RegExp(r'Ember Road.*Blueprint • Recovered'),
       findsOneWidget,
     );
 
@@ -8149,7 +8153,7 @@ void main() {
     // Campaign reset while the non-default feedback preferences survive.
     expectSemanticsLabel(
       tester,
-      RegExp(r'Outpost Alpha.*Blueprint • Locked'),
+      RegExp(r'Ember Road.*Blueprint • Locked'),
       findsOneWidget,
     );
     expectSemanticsLabel(
@@ -8514,9 +8518,9 @@ void main() {
 
       // The briefing sheet is already fully visible after a single pump — no
       // slide transition under reduced motion.
-      await tester.tap(find.text('Alpha'));
+      await tester.tap(find.text('Ember'));
       await tester.pump();
-      expect(findOrionTitle('Outpost Alpha'), findsOneWidget);
+      expect(findOrionTitle('Ember Road'), findsOneWidget);
       expect(find.byTooltip('Start Mission'), findsOneWidget);
 
       // Dismiss without starting the mission.
@@ -8643,7 +8647,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(
-      find.text('Salvage Modules last only for this mission.'),
+      find.text('Field Modules last only for this mission.'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -9000,7 +9004,7 @@ void main() {
     // only an explicit false leaves the stage gate as the sole suppressor.
     await pumpMountedMission(
       tester,
-      mapLabel: 'Relay',
+      mapLabel: 'Rail Yard',
       progressStore: progressStore,
       firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: false),
     );
@@ -9095,7 +9099,7 @@ void main() {
   testWidgets(
     'a committed Alpha result with no guide record suppresses the tutorial',
     (tester) async {
-      // The player cleared Outpost Alpha before the guide flag existed, so
+      // The player cleared Ember Road before the guide flag existed, so
       // a never-written guide store resolves the flag through campaign
       // progress: no record + an Alpha result means completed.
       final progressStore = await storeWithResults({
@@ -9133,7 +9137,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsNothing,
     );
     final tile = tester.widget<ListTile>(
@@ -9332,7 +9336,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(guideStore.completed, isFalse);
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Done'));
@@ -9408,7 +9412,7 @@ void main() {
         ),
         findsOneWidget,
         reason:
-            'Outpost Alpha wave 1 still clears for ${wave.clearBonus} '
+            'Ember Road wave 1 still clears for ${wave.clearBonus} '
             'mid-wave; the readout must keep showing that reward',
       );
     },
@@ -9943,7 +9947,7 @@ void main() {
   group('squad launch persistence (HPA-922 task 6)', () {
     Future<void> openBriefing(
       WidgetTester tester, {
-      String mapLabel = 'Alpha',
+      String mapLabel = 'Ember',
     }) async {
       await tester.ensureVisible(find.text(mapLabel));
       await tester.tap(find.text(mapLabel));
@@ -10599,13 +10603,13 @@ void main() {
       expect(store.scrip, 500);
 
       // The failed write offered exit; committed progress still locks
-      // Nebula Relay — the uncommitted win never advanced the aggregate.
-      await tester.tap(find.byTooltip('World Map (Unsaved)'));
+      // Frozen Rail Yard — the uncommitted win never advanced the aggregate.
+      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Relay'));
-      await tester.tap(find.text('Relay'));
+      await tester.ensureVisible(find.text('Rail Yard'));
+      await tester.tap(find.text('Rail Yard'));
       await tester.pumpAndSettle();
-      expect(find.text('Nebula Relay is locked.'), findsOneWidget);
+      expect(find.text('Frozen Rail Yard is locked.'), findsOneWidget);
 
       // The next write — the launch-time squad draft — must compose on
       // the committed aggregate: the squad delta lands WITHOUT the failed
@@ -10672,7 +10676,7 @@ void main() {
         expect(store.progress.resultFor('outpost-alpha'), victory);
         expect(store.scrip, 1550);
 
-        await tester.tap(find.byTooltip('World Map').last);
+        await tester.tap(find.byTooltip('Patrol Map').last);
         await tester.pumpAndSettle();
 
         // Write 2 — the squad draft — fails: nothing from it may advance.
@@ -10908,7 +10912,7 @@ void main() {
 /// cover them and nothing more.
 Future<OrionDefenseGame> pumpMountedMission(
   WidgetTester tester, {
-  String mapLabel = 'Alpha',
+  String mapLabel = 'Ember',
   String actionLabel = 'Start Mission',
   CampaignProgressStore? progressStore,
   FirstMissionGuideStore? firstMissionGuideStore,

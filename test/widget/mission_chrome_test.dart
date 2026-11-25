@@ -214,17 +214,18 @@ void main() {
                 groups: [
                   WavePreviewGroup(
                     enemyCount: 18,
-                    label: 'Swarm Drones',
+                    label: 'Crawlers',
                     traits: {EnemyTrait.swarm},
                   ),
                   WavePreviewGroup(
                     enemyCount: 1,
-                    label: 'Relay Breaker',
+                    label: 'Gatebreaker',
                     traits: {
                       EnemyTrait.armored,
                       EnemyTrait.shielded,
                       EnemyTrait.heavy,
                     },
+                    boss: GameBalance.relayBreaker,
                   ),
                 ],
               ),
@@ -252,7 +253,7 @@ void main() {
         ),
       );
       for (final finder in [
-        find.bySemanticsLabel('Relay Breaker'),
+        find.bySemanticsLabel('Gatebreaker'),
         find.textContaining('BOSS'),
       ]) {
         final rect = tester.getRect(finder.first);
@@ -294,17 +295,18 @@ void main() {
             groups: [
               WavePreviewGroup(
                 enemyCount: 18,
-                label: 'Swarm Drones',
+                label: 'Crawlers',
                 traits: {EnemyTrait.swarm},
               ),
               WavePreviewGroup(
                 enemyCount: 1,
-                label: 'Relay Breaker',
+                label: 'Gatebreaker',
                 traits: {
                   EnemyTrait.armored,
                   EnemyTrait.shielded,
                   EnemyTrait.heavy,
                 },
+                boss: GameBalance.relayBreaker,
               ),
             ],
             recommendedTowerTypes: const [
@@ -338,7 +340,7 @@ void main() {
     scrollState.position.jumpTo(scrollState.position.maxScrollExtent);
     await tester.pump();
     final cta = tester.getRect(find.text('START WAVE'));
-    final lastChip = tester.getRect(find.text('Reinforced Armor'));
+    final lastChip = tester.getRect(find.text('Reinforced Plating'));
     // Recommended counters render as squad members: Ren carries the
     // gravity-well style and sits last in squad order.
     final lastCounter = tester.getRect(find.text('Ren'));
@@ -448,7 +450,7 @@ void main() {
     addTearDown(tester.view.reset);
     final preview = commandDeckPreview(
       groups: [
-        WavePreviewGroup(enemyCount: 8, label: 'Drones', traits: const {}),
+        WavePreviewGroup(enemyCount: 8, label: 'Walkers', traits: const {}),
         WavePreviewGroup(enemyCount: 8, label: 'Shielded', traits: const {}),
         WavePreviewGroup(enemyCount: 12, label: 'Swarm', traits: const {}),
       ],
@@ -480,7 +482,7 @@ void main() {
       addTearDown(tester.view.reset);
       final preview = commandDeckPreview(
         groups: [
-          WavePreviewGroup(enemyCount: 8, label: 'Drones', traits: const {}),
+          WavePreviewGroup(enemyCount: 8, label: 'Walkers', traits: const {}),
           WavePreviewGroup(enemyCount: 8, label: 'Shielded', traits: const {}),
           WavePreviewGroup(enemyCount: 12, label: 'Swarm', traits: const {}),
         ],
@@ -554,10 +556,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('BOSS'), findsOneWidget);
-    expect(find.text('ARMORED'), findsOneWidget);
+    expect(find.text('SCRAP-PLATED'), findsOneWidget);
     expect(find.text('x1'), findsOneWidget);
     expect(find.text('x10'), findsOneWidget);
-    for (final label in ['BOSS', 'ARMORED', 'x1', 'x10']) {
+    for (final label in ['BOSS', 'SCRAP-PLATED', 'x1', 'x10']) {
       final rect = tester.getRect(find.text(label));
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(360));
@@ -1198,7 +1200,9 @@ void main() {
         tester.state<ScrollableState>(scrollable).position.axisDirection,
         AxisDirection.down,
       );
-      for (final label in ['BOSS', 'x10', 'ARMORED']) {
+      // At 3x the leading-trait picker front-loads the trait that fits
+      // ('BRUTE'); 'SCRAP-PLATED' stays reachable one scroll away.
+      for (final label in ['BOSS', 'x10', 'BRUTE']) {
         expect(find.text(label), findsOneWidget);
         _expectWithinViewport(tester, find.text(label), const Size(360, 640));
         final bounds = tester.getRect(find.text(label));
@@ -1208,7 +1212,7 @@ void main() {
         expect(bounds.left, greaterThanOrEqualTo(viewport.left));
         expect(bounds.right, lessThanOrEqualTo(viewport.right));
       }
-      for (final label in ['x1', 'HEAVY']) {
+      for (final label in ['x1', 'SCRAP-PLATED']) {
         final text = find.text(label);
         expect(text, findsOneWidget);
         await tester.ensureVisible(text);
@@ -1475,7 +1479,7 @@ void main() {
     final credits = tester.getRect(
       find.byKey(const ValueKey('mission-status-credits')),
     );
-    final worldMap = tester.getRect(find.byTooltip('World Map'));
+    final worldMap = tester.getRect(find.byTooltip('Patrol Map'));
     expect(
       credits.bottom,
       lessThanOrEqualTo(worldMap.top),
@@ -1502,7 +1506,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(MissionStatusHud), findsOneWidget);
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
     expect(find.byType(AcquiredRunModuleControl), findsOneWidget);
     expect(find.byType(NextWaveScanner), findsOneWidget);
 
@@ -1513,7 +1517,7 @@ void main() {
     final dockTop = tester.getTopLeft(find.byType(MissionCommandDock)).dy;
     expect(toastBottom, lessThanOrEqualTo(dockTop));
 
-    final worldMapTop = tester.getTopLeft(find.byTooltip('World Map')).dy;
+    final worldMapTop = tester.getTopLeft(find.byTooltip('Patrol Map')).dy;
     expect(worldMapTop, greaterThanOrEqualTo(dockTop));
 
     // The idle dock hosts pacing plus the primary action.
@@ -2074,7 +2078,7 @@ void main() {
     await tester.pump();
 
     // Idle with no panel expanded: World Map is present.
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
     // Expanding the scanner keeps the dock's World Map action available.
     await tester.tap(find.byTooltip('Expand next-wave scanner'));
@@ -2083,7 +2087,7 @@ void main() {
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Collapse next-wave scanner'));
     await tester.pumpAndSettle();
@@ -2097,7 +2101,7 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Collapse acquired modules'));
     await tester.pumpAndSettle();
@@ -2105,7 +2109,7 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsNothing,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('a scanner-preview reset keeps the modules panel expanded', (
@@ -2135,7 +2139,7 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
     // A new scanner preview must not collapse the modules panel.
     await tester.pumpWidget(
@@ -2154,7 +2158,7 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('a module-list reset keeps the scanner panel expanded', (
@@ -2181,7 +2185,7 @@ void main() {
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
 
     // A changed module list must not collapse the scanner.
     await tester.pumpWidget(
@@ -2200,7 +2204,7 @@ void main() {
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('World Map'), findsOneWidget);
+    expect(find.byTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('landscape viewports render the same tree without overflow', (
@@ -2366,7 +2370,7 @@ void main() {
     );
     await tester.pump();
 
-    final mapRect = tester.getRect(find.byTooltip('World Map'));
+    final mapRect = tester.getRect(find.byTooltip('Patrol Map'));
     final scannerRect = tester.getRect(
       find.byKey(const ValueKey('next-wave-scanner-collapsed')),
     );
@@ -2378,7 +2382,7 @@ void main() {
       reason: 'World Map belongs in the dock, clear of the top board cells.',
     );
     // The shell is icon-scale: no label text beside the map glyph.
-    expect(find.text('World Map'), findsNothing);
+    expect(find.text('Patrol Map'), findsNothing);
   });
 
   // Semantic contracts migrated from the deleted ReactorButton: the World
@@ -2404,10 +2408,10 @@ void main() {
             ),
           );
 
-          final rect = tester.getRect(find.byTooltip('World Map'));
+          final rect = tester.getRect(find.byTooltip('Patrol Map'));
           expect(rect.width, greaterThanOrEqualTo(48));
           expect(rect.height, greaterThanOrEqualTo(48));
-          await tester.tap(find.byTooltip('World Map'));
+          await tester.tap(find.byTooltip('Patrol Map'));
           expect(opens, 1);
 
           // The Tooltip must not duplicate the explicit Semantics label, or
@@ -2418,11 +2422,11 @@ void main() {
           final handle = tester.ensureSemantics();
           try {
             await tester.pump();
-            expect(find.bySemanticsLabel('World Map'), findsOneWidget);
+            expect(find.bySemanticsLabel('Patrol Map'), findsOneWidget);
             expect(
-              tester.getSemantics(find.bySemanticsLabel('World Map')),
+              tester.getSemantics(find.bySemanticsLabel('Patrol Map')),
               matchesSemantics(
-                label: 'World Map',
+                label: 'Patrol Map',
                 tooltip: '',
                 isButton: true,
                 hasEnabledState: true,
@@ -2456,7 +2460,7 @@ void main() {
         final handle = tester.ensureSemantics();
         try {
           await tester.pump();
-          final data = tester.getSemantics(find.bySemanticsLabel('World Map'));
+          final data = tester.getSemantics(find.bySemanticsLabel('Patrol Map'));
           // ignore: deprecated_member_use
           tester.binding.pipelineOwner.semanticsOwner!.performAction(
             data.id,
@@ -2483,9 +2487,9 @@ void main() {
         try {
           await tester.pump();
           expect(
-            tester.getSemantics(find.bySemanticsLabel('World Map')),
+            tester.getSemantics(find.bySemanticsLabel('Patrol Map')),
             matchesSemantics(
-              label: 'World Map',
+              label: 'Patrol Map',
               tooltip: '',
               isButton: true,
               hasEnabledState: true,
@@ -2502,14 +2506,14 @@ void main() {
 
   group('world map reachability (HPA-699)', () {
     Future<void> expectWorldMapEnabled(WidgetTester tester) async {
-      expect(find.byTooltip('World Map'), findsOneWidget);
+      expect(find.byTooltip('Patrol Map'), findsOneWidget);
       final handle = tester.ensureSemantics();
       try {
         await tester.pump();
         expect(
-          tester.getSemantics(find.bySemanticsLabel('World Map')),
+          tester.getSemantics(find.bySemanticsLabel('Patrol Map')),
           matchesSemantics(
-            label: 'World Map',
+            label: 'Patrol Map',
             isButton: true,
             hasEnabledState: true,
             isEnabled: true,
@@ -2525,12 +2529,12 @@ void main() {
       final handle = tester.ensureSemantics();
       try {
         await tester.pump();
-        final chip = find.bySemanticsLabel('World Map');
+        final chip = find.bySemanticsLabel('Patrol Map');
         if (chip.evaluate().isEmpty) return;
         expect(
           tester.getSemantics(chip.first),
           matchesSemantics(
-            label: 'World Map',
+            label: 'Patrol Map',
             isButton: true,
             hasEnabledState: true,
             isEnabled: false,
@@ -2560,7 +2564,7 @@ void main() {
       await tester.pump();
 
       await expectWorldMapEnabled(tester);
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pump();
       expect(mapTaps, 1);
     });
@@ -2589,7 +2593,7 @@ void main() {
           findsOneWidget,
         );
         await expectWorldMapEnabled(tester);
-        await tester.tap(find.byTooltip('World Map'));
+        await tester.tap(find.byTooltip('Patrol Map'));
         await tester.pump();
         expect(mapTaps, 1);
       },
@@ -2624,7 +2628,7 @@ void main() {
       await tester.pump();
 
       await expectWorldMapEnabled(tester);
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pump();
       expect(mapTaps, 1);
     });
@@ -2646,7 +2650,7 @@ void main() {
       await tester.pump();
 
       await expectNoWorldMapExit(tester);
-      final chip = find.byTooltip('World Map');
+      final chip = find.byTooltip('Patrol Map');
       if (chip.evaluate().isNotEmpty) {
         await tester.tap(chip, warnIfMissed: false);
         await tester.pump();
@@ -2671,7 +2675,7 @@ void main() {
       await tester.pump();
 
       await expectNoWorldMapExit(tester);
-      final chip = find.byTooltip('World Map');
+      final chip = find.byTooltip('Patrol Map');
       if (chip.evaluate().isNotEmpty) {
         await tester.tap(chip, warnIfMissed: false);
         await tester.pump();

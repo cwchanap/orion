@@ -107,7 +107,7 @@ class MissionReportPanel extends StatelessWidget {
           onPressed: onReplay,
         ),
         _MissionAction(
-          label: 'World Map',
+          label: 'Patrol Map',
           icon: Icons.map,
           onPressed: onReturnToMap,
           tonal: true,
@@ -121,7 +121,7 @@ class MissionReportPanel extends StatelessWidget {
     return switch (content.saveState) {
       MissionSaveState.saving || null => [
         _MissionAction(label: replayLabel, icon: Icons.replay),
-        _MissionAction(label: 'World Map', icon: Icons.map, tonal: true),
+        _MissionAction(label: 'Patrol Map', icon: Icons.map, tonal: true),
       ],
       MissionSaveState.saved => [
         _MissionAction(
@@ -130,7 +130,7 @@ class MissionReportPanel extends StatelessWidget {
           onPressed: onReplay,
         ),
         _MissionAction(
-          label: 'World Map',
+          label: 'Patrol Map',
           icon: Icons.map,
           onPressed: onReturnToMap,
           tonal: true,
@@ -143,7 +143,7 @@ class MissionReportPanel extends StatelessWidget {
           onPressed: onRetrySave,
         ),
         _MissionAction(
-          label: 'World Map (Unsaved)',
+          label: 'Patrol Map (Unsaved)',
           icon: Icons.map,
           onPressed: onReturnToMap,
           tonal: true,
@@ -284,7 +284,7 @@ class _ReportBody extends StatelessWidget {
         if (content.didWin) ...[
           Center(
             child: OrionText.micro(
-              'SECTOR SECURED',
+              'ROUTE SECURED',
               size: 11,
               color: outcomeColor,
             ),
@@ -341,7 +341,7 @@ class _ReportBody extends StatelessWidget {
                     art: null,
                   ),
                   (
-                    label: 'CREDITS',
+                    label: 'GOLD',
                     value: '${snapshot.gold}',
                     color: uiTheme.creditGold,
                     icon: Icons.hexagon,

@@ -7,14 +7,14 @@ enum GamePhase { build, wave, won, lost }
 enum RunMode { mission, endless }
 
 enum TowerType {
-  laser('Laser'),
-  rocket('Rocket'),
-  cryo('Cryo'),
-  railgun('Railgun'),
-  ionChain('Ion Chain'),
-  nanite('Nanite'),
-  gravityWell('Gravity Well'),
-  droneBay('Drone Bay');
+  laser('Direct Fire'),
+  rocket('Fire Blast'),
+  cryo('Frost'),
+  railgun('Piercing Shot'),
+  ionChain('Chain Lightning'),
+  nanite('Corrosion'),
+  gravityWell('Gravity Field'),
+  droneBay('Scrap Drones');
 
   const TowerType(this.label);
   final String label;
@@ -176,7 +176,7 @@ enum Character {
     role: 'Storm chain gunner',
     bio:
         'A self-taught engineer whose relay coils arc lightning across '
-        'whole packs of drones.',
+        'whole packs of attackers.',
     signature: TowerSpecialization.stormRelay,
     signatureName: 'Live Wire',
   ),
@@ -255,11 +255,11 @@ enum Character {
 }
 
 enum EnemyTrait {
-  armored('Armored'),
-  shielded('Shielded'),
-  swarm('Swarm'),
-  regen('Regen'),
-  heavy('Heavy');
+  armored('Scrap-plated'),
+  shielded('Ice-shelled'),
+  swarm('Crawlers'),
+  regen('Regrowing'),
+  heavy('Brute');
 
   const EnemyTrait(this.label);
   final String label;
@@ -277,15 +277,15 @@ enum StageModifier {
 }
 
 enum EnemyArchetype {
-  basicDrone('Drones'),
-  basicEliteDrone('Elite Drones'),
-  armoredDrone('Armored Drones'),
-  shieldedDrone('Shielded Drones'),
-  swarmDrone('Swarm Drones'),
-  regenDrone('Regen Drones'),
-  heavyDrone('Heavy Drones'),
-  armoredHeavyDrone('Armored Heavy Drones'),
-  regenHeavyDrone('Regen Heavy Drones');
+  basicDrone('Walkers'),
+  basicEliteDrone('Elite Walkers'),
+  armoredDrone('Scrap-plated Walkers'),
+  shieldedDrone('Ice-shelled Walkers'),
+  swarmDrone('Crawlers'),
+  regenDrone('Regrowing Walkers'),
+  heavyDrone('Brutes'),
+  armoredHeavyDrone('Scrap-plated Brutes'),
+  regenHeavyDrone('Regrowing Brutes');
 
   const EnemyArchetype(this.label);
   final String label;
@@ -307,8 +307,8 @@ enum TowerTargetingMode {
   strongest('Strongest'),
   weakest('Weakest'),
   closest('Closest'),
-  shielded('Shielded'),
-  armored('Armored');
+  shielded('Ice-shelled'),
+  armored('Scrap-plated');
 
   const TowerTargetingMode(this.label);
   final String label;
@@ -732,11 +732,16 @@ class WavePreviewGroup {
     required this.enemyCount,
     required this.label,
     required Set<EnemyTrait> traits,
+    this.boss,
   }) : traits = Set.unmodifiable(traits);
 
   final int enemyCount;
   final String label;
   final Set<EnemyTrait> traits;
+
+  /// The catalog boss this group deploys, or null for ordinary groups.
+  /// Boss identity is carried structurally — display labels never decide it.
+  final BossDefinition? boss;
 }
 
 class WavePreview {
@@ -760,11 +765,12 @@ class WavePreview {
   final List<TowerType> recommendedTowerTypes;
   final double enemyHealthMultiplier;
 
-  /// Groups whose label matches a [GameBalance.bosses] entry. The one shared
-  /// boss predicate: the scanner's boss cards and the contextual boss-tip
-  /// resolution both read this getter, so they can never drift apart.
+  /// Groups that deploy a catalog boss. The one shared boss predicate:
+  /// the scanner's boss cards and the contextual boss-tip resolution both
+  /// read this getter, so they can never drift apart. Identity comes from
+  /// [WavePreviewGroup.boss], never from matching display labels.
   Iterable<WavePreviewGroup> get bossGroups =>
-      groups.where((g) => GameBalance.bosses.any((b) => b.name == g.label));
+      groups.where((g) => g.boss != null);
 }
 
 /// A deployed squad member (HPA-922). Identity is the [Character] plus its
@@ -1002,25 +1008,26 @@ final class RunModuleDefinition {
       'All members gain ${percent(rangeMultiplier - 1)} range.',
     RunModuleId.emergencySalvage => 'Gain $immediateGold gold immediately.',
     RunModuleId.cryoReservoir =>
-      'Cryo slows last ${number(slowDurationBonus)} seconds longer.',
+      'Frost slows last ${number(slowDurationBonus)} seconds longer.',
     RunModuleId.rocketFusing =>
-      'Rocket splash grows ${percent(splashRadiusMultiplier - 1)}; '
+      'Fire Blast splash grows ${percent(splashRadiusMultiplier - 1)}; '
           'damage drops ${percent(1 - damageMultiplier)}.',
     RunModuleId.relayCalibration =>
       'All members gain ${percent(rangeMultiplier - 1)} range; '
           'attack interval drops ${percent(1 - fireIntervalMultiplier)}.',
-    RunModuleId.relayArc => 'Ion Chain arcs to $chainCountBonus more target.',
+    RunModuleId.relayArc =>
+      'Chain Lightning arcs to $chainCountBonus more target.',
     RunModuleId.salvagedDrones =>
       'Drone attacks deal ${percent(damageMultiplier - 1)} more damage.',
     RunModuleId.foundryNanites =>
-      'Nanite impact and corrosion damage rise '
+      'Corrosion impact and corrosion damage rise '
           '${percent(damageMultiplier - 1)}.',
     RunModuleId.auroraFocus =>
-      'Laser attack interval drops ${percent(1 - fireIntervalMultiplier)}.',
+      'Direct Fire attack interval drops ${percent(1 - fireIntervalMultiplier)}.',
     RunModuleId.siegeRounds =>
-      'Railgun shots pierce $pierceCountBonus more target.',
+      'Piercing Shot projectiles pierce $pierceCountBonus more target.',
     RunModuleId.gravityEcho =>
-      'Gravity Well field radius grows ${percent(fieldRadiusMultiplier - 1)}.',
+      'Gravity Field radius grows ${percent(fieldRadiusMultiplier - 1)}.',
   };
 }
 
@@ -1033,7 +1040,7 @@ const runModuleCatalog = <RunModuleDefinition>[
   ),
   RunModuleDefinition(
     id: RunModuleId.overclockRelay,
-    title: 'Overclock Relay',
+    title: 'Quickened Hands',
     fireIntervalMultiplier: 0.85,
     damageMultiplier: 0.92,
   ),
@@ -1044,55 +1051,55 @@ const runModuleCatalog = <RunModuleDefinition>[
   ),
   RunModuleDefinition(
     id: RunModuleId.emergencySalvage,
-    title: 'Emergency Salvage',
+    title: 'Emergency Supplies',
     immediateGold: 90,
   ),
   RunModuleDefinition(
     id: RunModuleId.cryoReservoir,
-    title: 'Cryo Reservoir',
+    title: 'Deep Rime',
     tower: TowerType.cryo,
     slowDurationBonus: 0.60,
   ),
   RunModuleDefinition(
     id: RunModuleId.rocketFusing,
-    title: 'Rocket Fusing',
+    title: 'Wide Flame',
     tower: TowerType.rocket,
     splashRadiusMultiplier: 1.25,
     damageMultiplier: 0.90,
   ),
   RunModuleDefinition(
     id: RunModuleId.relayCalibration,
-    title: 'Relay Calibration',
+    title: 'Watch Training',
     rangeMultiplier: 1.08,
     fireIntervalMultiplier: 0.92,
   ),
   RunModuleDefinition(
     id: RunModuleId.relayArc,
-    title: 'Relay Arc',
+    title: 'Forked Lightning',
     tower: TowerType.ionChain,
     chainCountBonus: 1,
   ),
   RunModuleDefinition(
     id: RunModuleId.salvagedDrones,
-    title: 'Salvaged Drones',
+    title: 'Scrap Workshop',
     tower: TowerType.droneBay,
     damageMultiplier: 1.20,
   ),
   RunModuleDefinition(
     id: RunModuleId.foundryNanites,
-    title: 'Foundry Nanites',
+    title: 'Corrosive Serum',
     tower: TowerType.nanite,
     damageMultiplier: 1.20,
   ),
   RunModuleDefinition(
     id: RunModuleId.auroraFocus,
-    title: 'Aurora Focus',
+    title: 'Steady Aim',
     tower: TowerType.laser,
     fireIntervalMultiplier: 0.88,
   ),
   RunModuleDefinition(
     id: RunModuleId.siegeRounds,
-    title: 'Siege Rounds',
+    title: 'Piercing Rounds',
     tower: TowerType.railgun,
     pierceCountBonus: 1,
   ),
@@ -1303,7 +1310,7 @@ class GameBalance {
   );
 
   static const BossDefinition relayBreaker = BossDefinition(
-    name: 'Relay Breaker',
+    name: 'Gatebreaker',
     sprite: BossSprite.relayBreaker,
     health: 640,
     speed: 46,
@@ -1321,7 +1328,7 @@ class GameBalance {
     ),
   );
   static const BossDefinition shieldMatriarch = BossDefinition(
-    name: 'Shield Matriarch',
+    name: 'Rime Matriarch',
     sprite: BossSprite.shieldMatriarch,
     health: 520,
     speed: 50,
@@ -1331,7 +1338,7 @@ class GameBalance {
     shieldHealth: 200,
   );
   static const BossDefinition swarmQueen = BossDefinition(
-    name: 'Swarm Queen',
+    name: 'Brood Mother',
     sprite: BossSprite.swarmQueen,
     health: 480,
     speed: 52,
@@ -1341,7 +1348,7 @@ class GameBalance {
     regenPerSecond: 4.0,
   );
   static const BossDefinition armoredExcavator = BossDefinition(
-    name: 'Armored Excavator',
+    name: 'Scrap Colossus',
     sprite: BossSprite.armoredExcavator,
     health: 700,
     speed: 44,
@@ -1351,7 +1358,7 @@ class GameBalance {
     armorReduction: 0.45,
   );
   static const BossDefinition regenWarden = BossDefinition(
-    name: 'Regen Warden',
+    name: 'Thawless Warden',
     sprite: BossSprite.regenWarden,
     health: 560,
     speed: 48,
@@ -1361,7 +1368,7 @@ class GameBalance {
     regenPerSecond: 6.0,
   );
   static const BossDefinition siegeCarrier = BossDefinition(
-    name: 'Siege Carrier',
+    name: 'Corpse Hauler',
     sprite: BossSprite.siegeCarrier,
     health: 800,
     speed: 42,
@@ -1371,7 +1378,7 @@ class GameBalance {
     armorReduction: 0.35,
   );
   static const BossDefinition singularityCore = BossDefinition(
-    name: 'Singularity Core',
+    name: 'The Frost Heart',
     sprite: BossSprite.singularityCore,
     health: 900,
     speed: 40,
@@ -1572,6 +1579,9 @@ class GameBalance {
           enemyCount: group.enemyCount,
           label: _enemyLabelForStats(group.enemyStats),
           traits: _orderedTraitsForStats(group.enemyStats),
+          boss: group.enemyStats is BossDefinition
+              ? group.enemyStats as BossDefinition
+              : null,
         ),
     ];
     final traits = _orderedTraitsForWave(wave);
@@ -1640,18 +1650,10 @@ class GameBalance {
       return EnemyArchetype.regenHeavyDrone.label;
     }
 
-    final adjectives = [
-      for (final trait in EnemyTrait.values)
-        if (stats.hasTrait(trait)) _traitAdjective(trait),
-    ];
-    if (adjectives.isEmpty) {
-      return 'Drones';
-    }
-    return '${adjectives.join(' ')} Drones';
-  }
-
-  static String _traitAdjective(EnemyTrait trait) {
-    return trait.label;
+    // Custom stats (test fixtures, endless variants) keep a stable generic
+    // label; a shipped wave must never reach this fallback (see the
+    // shipped-catalog sweep in game_balance_test.dart).
+    return 'Frostbitten';
   }
 
   static List<TowerType> _recommendedTowerTypes(

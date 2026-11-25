@@ -15,7 +15,7 @@ final class RandomModuleOfferPicker implements ModuleOfferPicker {
   @override
   List<RunModuleId> pick(List<RunModuleId> candidates, {required int count}) {
     if (count < 0 || candidates.length < count) {
-      throw StateError('Not enough eligible Salvage Modules.');
+      throw StateError('Not enough eligible Field Modules.');
     }
     final shuffled = List<RunModuleId>.of(candidates)..shuffle(_random);
     return List.unmodifiable(shuffled.take(count));

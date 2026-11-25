@@ -208,7 +208,7 @@ void main() {
       final game = OrionDefenseGame(squad: testGameSquad);
 
       expect(game.stage, OrionCampaign.stageOne);
-      expect(game.snapshot.stageName, 'Outpost Alpha');
+      expect(game.snapshot.stageName, 'Ember Road');
     });
 
     test('onLoad loads all sprite sheets including the boss sheet', () async {
@@ -353,7 +353,7 @@ void main() {
       final game = OrionDefenseGame(squad: testGameSquad, stage: stage);
 
       expect(game.stage, stage);
-      expect(game.snapshot.stageName, 'Nebula Relay');
+      expect(game.snapshot.stageName, 'Frozen Rail Yard');
       expect(game.snapshot.missionWaveTotal, 8);
     });
 
@@ -810,13 +810,13 @@ void main() {
         // placeTower while pending reaches the placement path and is denied
         // with the pendingModuleDraft placement message.
         game.placeTower(testCharacterFor(TowerType.laser));
-        expect(game.snapshot.feedback, 'Choose a Salvage Module first.');
+        expect(game.snapshot.feedback, 'Choose a Field Module first.');
 
         game.startWave();
-        expect(game.snapshot.feedback, 'Choose a Salvage Module first.');
+        expect(game.snapshot.feedback, 'Choose a Field Module first.');
 
         game.setTargetingMode(TowerTargetingMode.strongest);
-        expect(game.snapshot.feedback, 'Choose a Salvage Module first.');
+        expect(game.snapshot.feedback, 'Choose a Field Module first.');
 
         // Tapping while pending does not change the selection: the buildable
         // cell stays selected and no tower is selected.

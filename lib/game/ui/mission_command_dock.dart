@@ -716,7 +716,7 @@ class _WaveStatusStrip extends StatelessWidget {
       ),
     );
     final bonusBadge = Semantics(
-      label: 'Clear bonus $bonus credits',
+      label: 'Clear bonus $bonus gold',
       excludeSemantics: true,
       child: Container(
         key: const ValueKey('mission-clear-bonus'),

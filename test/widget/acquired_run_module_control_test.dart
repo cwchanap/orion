@@ -93,12 +93,12 @@ void main() {
     expect(find.text('Heavy Caliber'), findsOneWidget);
     expect(find.textContaining('All member damage rises'), findsOneWidget);
     expect(find.text('Universal'), findsOneWidget);
-    expect(find.text('Cryo Reservoir'), findsOneWidget);
-    expect(find.textContaining('Cryo slows last'), findsOneWidget);
-    expect(find.text('Cryo'), findsOneWidget);
-    expect(find.text('Rocket Fusing'), findsOneWidget);
-    expect(find.textContaining('Rocket splash grows'), findsOneWidget);
-    expect(find.text('Rocket'), findsOneWidget);
+    expect(find.text('Deep Rime'), findsOneWidget);
+    expect(find.textContaining('Frost slows last'), findsOneWidget);
+    expect(find.text('Frost'), findsOneWidget);
+    expect(find.text('Wide Flame'), findsOneWidget);
+    expect(find.textContaining('Fire Blast splash grows'), findsOneWidget);
+    expect(find.text('Fire Blast'), findsOneWidget);
   });
 
   testWidgets('collapseRequested closes the expansion', (tester) async {

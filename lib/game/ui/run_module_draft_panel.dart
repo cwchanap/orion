@@ -35,7 +35,7 @@ class RunModuleDraftPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OrionTitle(
-            'Salvage Module ${offer.draftNumber} of ${offer.draftTotal}',
+            'Field Module ${offer.draftNumber} of ${offer.draftTotal}',
             textAlign: TextAlign.center,
             color: uiTheme.textPrimary,
           ),

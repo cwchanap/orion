@@ -25,7 +25,7 @@ final Map<FirstMissionGuideStep, String> _copyByStep = {
   FirstMissionGuideStep.upgrade:
       'Tap a deployed member, then Upgrade between waves.',
   FirstMissionGuideStep.salvageModule:
-      'Salvage Modules last only for this mission.',
+      'Field Modules last only for this mission.',
   FirstMissionGuideStep.scanner: 'Check the scanner before the next wave.',
 };
 

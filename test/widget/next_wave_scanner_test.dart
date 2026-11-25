@@ -64,15 +64,15 @@ WavePreview representativePreview() {
     groups: [
       WavePreviewGroup(
         enemyCount: 12,
-        label: 'Armored Drones',
+        label: 'Scrap-plated Walkers',
         traits: {EnemyTrait.armored, EnemyTrait.shielded},
       ),
       WavePreviewGroup(
         enemyCount: 4,
-        label: 'Heavy Drones',
+        label: 'Brutes',
         traits: {EnemyTrait.heavy},
       ),
-      WavePreviewGroup(enemyCount: 6, label: 'Drones', traits: const {}),
+      WavePreviewGroup(enemyCount: 6, label: 'Walkers', traits: const {}),
     ],
     traits: {EnemyTrait.armored, EnemyTrait.shielded, EnemyTrait.heavy},
     clearBonus: 45,
@@ -374,15 +374,16 @@ void main() {
     expect(backgroundTaps, 1);
   });
 
-  testWidgets('Swarm Queen group renders an art-led preview row', (
+  testWidgets('Brood Mother group renders an art-led preview row', (
     tester,
   ) async {
     final bossPreview = commandDeckPreview(
       groups: [
         WavePreviewGroup(
           enemyCount: 1,
-          label: 'Swarm Queen',
+          label: 'Brood Mother',
           traits: {EnemyTrait.swarm},
+          boss: GameBalance.swarmQueen,
         ),
       ],
     );
@@ -390,7 +391,7 @@ void main() {
     await tester.tap(find.byTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Swarm Queen'), findsOneWidget);
+    expect(find.bySemanticsLabel('Brood Mother'), findsOneWidget);
     // The boss card renders because the previewed wave itself is inbound.
     expect(find.text('WAVE 1 · BOSS'), findsOneWidget);
     expect(
@@ -413,14 +414,14 @@ void main() {
     tester,
   ) async {
     // The boss card must stay scoped to what the previewed wave actually
-    // brings — Relay Breaker belongs to the stage finale, not wave 4.
+    // brings — the Gatebreaker belongs to the stage finale, not wave 4.
     await tester.pumpWidget(scannerHost(representativePreview()));
     await tester.tap(find.byTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('12 Armored Drones'), findsOneWidget);
+    expect(find.bySemanticsLabel('12 Scrap-plated Walkers'), findsOneWidget);
     expect(find.textContaining('BOSS'), findsNothing);
-    expect(find.bySemanticsLabel('Relay Breaker'), findsNothing);
+    expect(find.bySemanticsLabel('Gatebreaker'), findsNothing);
   });
 
   testWidgets('mapped trait badges render their atlas descriptors', (
@@ -430,7 +431,7 @@ void main() {
       groups: [
         WavePreviewGroup(
           enemyCount: 4,
-          label: 'Armored Drones',
+          label: 'Scrap-plated Walkers',
           traits: {EnemyTrait.armored},
         ),
       ],
@@ -439,7 +440,7 @@ void main() {
     await tester.tap(find.byTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
-    final mappedTrait = find.bySemanticsLabel('Armored trait');
+    final mappedTrait = find.bySemanticsLabel('Scrap-plated trait');
     expect(mappedTrait, findsOneWidget);
     expect(
       find.descendant(of: mappedTrait, matching: find.byType(OrionAtlasSprite)),
@@ -457,7 +458,7 @@ void main() {
         groups: [
           WavePreviewGroup(
             enemyCount: 8,
-            label: 'Armored Drones',
+            label: 'Scrap-plated Walkers',
             traits: {
               EnemyTrait.armored,
               EnemyTrait.shielded,
@@ -466,7 +467,7 @@ void main() {
               EnemyTrait.swarm,
             },
           ),
-          WavePreviewGroup(enemyCount: 2, label: 'Drones', traits: const {}),
+          WavePreviewGroup(enemyCount: 2, label: 'Walkers', traits: const {}),
         ],
         traits: {
           EnemyTrait.armored,
@@ -496,14 +497,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('8 Armored Drones'), findsOneWidget);
-      expect(find.bySemanticsLabel('2 Drones'), findsOneWidget);
-      expect(find.bySemanticsLabel('Armored trait'), findsOneWidget);
-      expect(find.bySemanticsLabel('Shielded trait'), findsOneWidget);
-      expect(find.bySemanticsLabel('Regeneration trait'), findsOneWidget);
-      expect(find.bySemanticsLabel('Swarm trait'), findsOneWidget);
-      expect(find.bySemanticsLabel('Heavy trait'), findsOneWidget);
-      expect(find.bySemanticsLabel('Clear bonus 45 credits'), findsOneWidget);
+      expect(find.bySemanticsLabel('8 Scrap-plated Walkers'), findsOneWidget);
+      expect(find.bySemanticsLabel('2 Walkers'), findsOneWidget);
+      expect(find.bySemanticsLabel('Scrap-plated trait'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ice-shelled trait'), findsOneWidget);
+      expect(find.bySemanticsLabel('Regrowing trait'), findsOneWidget);
+      expect(find.bySemanticsLabel('Crawlers trait'), findsOneWidget);
+      expect(find.bySemanticsLabel('Brute trait'), findsOneWidget);
+      expect(find.bySemanticsLabel('Clear bonus 45 gold'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Recommended members: Haruto, Mio'),
         findsOneWidget,
@@ -611,7 +612,7 @@ void main() {
       groups: [
         WavePreviewGroup(
           enemyCount: 4,
-          label: 'Armored Drones',
+          label: 'Scrap-plated Walkers',
           traits: {EnemyTrait.armored},
         ),
       ],
@@ -620,7 +621,7 @@ void main() {
     await tester.tap(find.byTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
-    final badge = find.bySemanticsLabel('Armored trait');
+    final badge = find.bySemanticsLabel('Scrap-plated trait');
     expect(badge, findsOneWidget);
     expect(tester.getSize(badge).height, greaterThanOrEqualTo(20));
   });

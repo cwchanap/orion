@@ -385,7 +385,7 @@ void main() {
   testWidgets('committed prior medal and result appears only when present', (
     tester,
   ) async {
-    final bestLine = find.text('Best: Silver • 14 base health');
+    final bestLine = find.text('Best: Silver • 14 hearth health');
 
     await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
     expect(bestLine, findsNothing);
@@ -865,9 +865,7 @@ void main() {
       ),
     );
     expect(scrollbar, findsOneWidget);
-    final blueprint = find.textContaining(
-      'Blueprint locked: Relay Calibration',
-    );
+    final blueprint = find.textContaining('Blueprint locked: Watch Training');
     await tester.drag(scroll, const Offset(0, -250));
     await tester.pumpAndSettle();
     expect(state.position.pixels, greaterThan(0));
@@ -2433,7 +2431,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    // Representative scene 1b state: Outpost Alpha briefing, fresh run (no
+    // Representative scene 1b state: Ember Road briefing, fresh run (no
     // committed result), real fonts so the evidence shows true text metrics
     // rather than Ahem blocks.
     await loadRealFonts();

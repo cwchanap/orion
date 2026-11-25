@@ -41,7 +41,7 @@ class OrionApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Orion',
+      title: 'Last Hearth',
       theme: orionThemeData,
       home: const OrionGamePage(),
     );

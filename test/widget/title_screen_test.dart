@@ -118,7 +118,7 @@ void _expectWithinHorizontalBounds(WidgetTester tester, double width) {
 void _expectWordmarkIntact(WidgetTester tester) {
   final wordmark = find.descendant(
     of: find.byType(OrionTitleView),
-    matching: find.text('ORION'),
+    matching: find.text('LAST HEARTH'),
   );
   expect(wordmark, findsNWidgets(2));
   for (final element in wordmark.evaluate()) {
@@ -245,7 +245,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final shortcutRects = [
-        for (final tooltip in ['Sectors', 'Camp', 'Codex', 'Settings'])
+        for (final tooltip in ['Routes', 'Camp', 'Codex', 'Settings'])
           tester.getRect(
             find.descendant(
               of: find.byTooltip(tooltip),
@@ -258,8 +258,8 @@ void main() {
         expect(rect.width, greaterThanOrEqualTo(48));
         expect(rect.height, greaterThanOrEqualTo(48));
       }
-      final kicker = tester.getRect(find.text('SPACE TOWER DEFENSE'));
-      final wordmark = tester.getRect(find.text('ORION').first);
+      final kicker = tester.getRect(find.text('CAMP ORION // THE WATCH'));
+      final wordmark = tester.getRect(find.text('LAST HEARTH').first);
       expect(kicker.bottom, lessThanOrEqualTo(wordmark.top));
       final card = find.byKey(const ValueKey('title-campaign-card'));
       expect(
@@ -283,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(OrionTitleView), findsOneWidget);
-      expect(find.text('SECTOR MAP'), findsNothing);
+      expect(find.text('PATROL MAP'), findsNothing);
       expect(find.byTooltip('Start Wave'), findsNothing);
     });
 
@@ -303,7 +303,7 @@ void main() {
       final card = find.byKey(const ValueKey('title-campaign-card'));
       expect(card, findsOneWidget);
       expect(
-        find.descendant(of: card, matching: find.text('OUTPOST ALPHA')),
+        find.descendant(of: card, matching: find.text('EMBER ROAD')),
         findsOneWidget,
       );
 
@@ -314,7 +314,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('stage-briefing')),
-          matching: findOrionTitle('Outpost Alpha'),
+          matching: findOrionTitle('Ember Road'),
         ),
         findsOneWidget,
       );
@@ -337,13 +337,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('stage-briefing')),
-          matching: findOrionTitle('Salvage Rift'),
+          matching: findOrionTitle('Sunken Depot'),
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('a fully cleared campaign replaces Continue with Sectors', (
+    testWidgets('a fully cleared campaign replaces Continue with Routes', (
       tester,
     ) async {
       final store = await _storeWithResults(
@@ -355,20 +355,20 @@ void main() {
       expect(find.text('Continue'), findsNothing);
       final cta = find.byKey(const ValueKey('title-primary-cta'));
       expect(
-        find.descendant(of: cta, matching: find.text('Sectors')),
+        find.descendant(of: cta, matching: find.text('Routes')),
         findsOneWidget,
       );
       await tester.tap(cta);
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
     });
 
-    testWidgets('the Sectors shortcut opens the world map', (tester) async {
+    testWidgets('the Routes shortcut opens the patrol map', (tester) async {
       await tester.pumpWidget(titleGamePage());
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Sectors'));
+      await tester.tap(find.byTooltip('Routes'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
     });
 
     testWidgets('the Camp shortcut opens the camp roster', (tester) async {
@@ -516,7 +516,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: card, matching: find.text('SALVAGE RIFT')),
+        find.descendant(of: card, matching: find.text('SUNKEN DEPOT')),
         findsOneWidget,
       );
 
@@ -542,7 +542,7 @@ void main() {
       expect(
         find.descendant(
           of: card,
-          matching: findOrionTitle('All sectors cleared'),
+          matching: findOrionTitle('All routes cleared'),
         ),
         findsOneWidget,
       );
@@ -568,9 +568,9 @@ void main() {
 
         expectMedals();
 
-        await tester.tap(find.byTooltip('Sectors'));
+        await tester.tap(find.byTooltip('Routes'));
         await tester.pumpAndSettle();
-        expect(find.text('SECTOR MAP'), findsOneWidget);
+        expect(find.text('PATROL MAP'), findsOneWidget);
         expectMedals();
 
         await tester.tap(find.byTooltip('Camp'));
@@ -608,7 +608,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(find.byTooltip('Sectors'));
+        await tester.tap(find.byTooltip('Routes'));
         await tester.pumpAndSettle();
         expect(find.text('17/21'), findsOneWidget);
         expect(
@@ -630,7 +630,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final tooltip in const ['Sectors', 'Camp', 'Codex', 'Settings']) {
+      for (final tooltip in const ['Routes', 'Camp', 'Codex', 'Settings']) {
         final rect = tester.getRect(
           find.descendant(
             of: find.byTooltip(tooltip),
@@ -675,10 +675,10 @@ void main() {
       await tester.tap(find.widgetWithText(OrionPrimaryButton, 'Done'));
       await tester.pumpAndSettle();
 
-      final sectorsRect = inkRect('Sectors');
+      final sectorsRect = inkRect('Routes');
       await tester.tapAt(Offset(sectorsRect.center.dx, sectorsRect.top + 1));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
     });
 
     testWidgets('the Settings shortcut does not fire from its edges while a '

@@ -83,7 +83,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Recall member?'),
-        content: Text('Recover ${widget.refund} credits.'),
+        content: Text('Recover ${widget.refund} gold.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

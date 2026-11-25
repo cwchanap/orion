@@ -397,9 +397,9 @@ void main() {
           .toSet();
 
       // Style aliases shared by several members return all of them.
-      expect(hits('Cryo'), {Character.jin, Character.rin});
-      expect(hits('Ion Chain'), {Character.kaito});
-      expect(hits('Gravity Well'), {Character.ren});
+      expect(hits('Frost'), {Character.jin, Character.rin});
+      expect(hits('Chain Lightning'), {Character.kaito});
+      expect(hits('Gravity Field'), {Character.ren});
       // A playable specialization label finds the member it belongs to.
       expect(hits('Deep Freeze'), {Character.jin});
     });

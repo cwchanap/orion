@@ -147,7 +147,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                   title: const Text('Replay Tutorial'),
                   subtitle: _isReplayConfirmed
                       ? const Text(
-                          'Tutorial will replay on your next Outpost Alpha run.',
+                          'Tutorial will replay on your next Ember Road run.',
                         )
                       : null,
                   enabled: canReplay,
@@ -157,7 +157,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    'Clears every cleared sector, medal, and blueprint.',
+                    'Clears every cleared route, medal, and blueprint.',
                     style: OrionTypography.microLabel(
                       size: 10,
                       color: uiTheme.textMuted,

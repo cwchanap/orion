@@ -85,17 +85,25 @@ void main() {
 
     final queen = WavePreviewGroup(
       enemyCount: 1,
-      label: 'Swarm Queen',
+      label: 'Brood Mother',
       traits: {EnemyTrait.swarm, EnemyTrait.regen},
+      boss: GameBalance.swarmQueen,
+    );
+    // A coincident label alone never promotes an ordinary group to a boss:
+    // identity is the carried boss object, not display copy.
+    final impostor = WavePreviewGroup(
+      enemyCount: 6,
+      label: GameBalance.swarmQueen.name,
+      traits: const {},
     );
     final heavy = WavePreviewGroup(
       enemyCount: 4,
-      label: 'Heavy Drones',
+      label: 'Brutes',
       traits: {EnemyTrait.heavy},
     );
     final basic = WavePreviewGroup(
       enemyCount: 8,
-      label: 'Drones',
+      label: 'Walkers',
       traits: const {},
     );
 
@@ -110,6 +118,7 @@ void main() {
         imageHeight: 200,
       ),
     );
+    expect(OrionArt.previewGroup(impostor).fileName, GameSpriteSheet.fileName);
     expect(
       OrionArt.previewGroup(
         heavy,

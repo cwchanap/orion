@@ -1002,7 +1002,7 @@ class _CodexViewState extends State<CodexView> {
       out.add(('vs Shield', 'x${decimal(s.shieldDamageMultiplier)}'));
     }
     if (s.armorDamageMultiplier != 1) {
-      out.add(('vs Armored', 'x${decimal(s.armorDamageMultiplier)}'));
+      out.add(('vs Scrap-plated', 'x${decimal(s.armorDamageMultiplier)}'));
     }
     if (s.slowedDamageMultiplier != 1) {
       out.add(('vs Slowed', 'x${number(s.slowedDamageMultiplier)}'));

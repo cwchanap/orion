@@ -86,7 +86,7 @@ void main() {
       greaterThan(0),
     );
     expect(
-      tester.getRect(find.byTooltip('World Map')).bottom,
+      tester.getRect(find.byTooltip('Patrol Map')).bottom,
       lessThanOrEqualTo(640),
     );
   });
@@ -109,7 +109,7 @@ void main() {
 
     expect(find.text('Saving result…'), findsOneWidget);
     expect(find.text('Replay Mission'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
 
     final replayButton = tester.widget<TextButton>(
       find.descendant(
@@ -119,7 +119,7 @@ void main() {
     );
     final mapButton = tester.widget<TextButton>(
       find.descendant(
-        of: find.byTooltip('World Map'),
+        of: find.byTooltip('Patrol Map'),
         matching: find.byType(TextButton),
       ),
     );
@@ -145,10 +145,10 @@ void main() {
 
     expect(find.text('Saved.'), findsOneWidget);
     expect(find.text('Replay Mission'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Replay Mission'));
-    await tester.tap(find.byTooltip('World Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(replayed, isTrue);
     expect(returned, isTrue);
   });
@@ -169,11 +169,11 @@ void main() {
 
     expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
     expect(find.text('Retry Save'), findsOneWidget);
-    expect(find.text('World Map (Unsaved)'), findsOneWidget);
+    expect(find.text('Patrol Map (Unsaved)'), findsOneWidget);
     expect(find.text('Replay Mission'), findsNothing);
 
     await tester.tap(find.byTooltip('Retry Save'));
-    await tester.tap(find.byTooltip('World Map (Unsaved)'));
+    await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
     expect(retried, isTrue);
     expect(returned, isTrue);
   });
@@ -197,14 +197,14 @@ void main() {
       _expectNoOverflow(collect.errors);
       _expectWholeStageName(tester);
       _expectWholeMedalCriteria(tester);
-      _expectWholeStats(tester, ['HULL', 'WAVES', 'CREDITS']);
+      _expectWholeStats(tester, ['HULL', 'WAVES', 'GOLD']);
       _expectWholeStats(tester, ['20/20', '8/8', '120']);
       expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
       await _expectAction(tester, const Size(360, 640), 'Retry Save', true);
       await _expectAction(
         tester,
         const Size(360, 640),
-        'World Map (Unsaved)',
+        'Patrol Map (Unsaved)',
         true,
       );
       expect(retried, isTrue);
@@ -235,11 +235,11 @@ void main() {
         _expectNoOverflow(collect.errors);
         _expectWholeStageName(tester);
         _expectWholeMedalCriteria(tester);
-        _expectWholeStats(tester, const ['HULL', 'WAVES', 'CREDITS']);
+        _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
         _expectWholeStats(tester, const ['20/20', '8/8', '120']);
         expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
         await _expectAction(tester, size, 'Retry Save', true);
-        await _expectAction(tester, size, 'World Map (Unsaved)', true);
+        await _expectAction(tester, size, 'Patrol Map (Unsaved)', true);
         expect(retried, isTrue);
         expect(returned, isTrue);
       });
@@ -261,15 +261,15 @@ void main() {
         collect.restore();
         _expectNoOverflow(collect.errors);
         _expectWholeStageName(tester);
-        _expectWholeWords(tester, 'SECTOR SECURED');
+        _expectWholeWords(tester, 'ROUTE SECURED');
         _expectWholeWords(tester, 'VICTORY');
         _expectWholeMedalCriteria(tester);
-        _expectWholeStats(tester, const ['HULL', 'WAVES', 'CREDITS']);
+        _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
         _expectWholeStats(tester, const ['20/20', '8/8', '120']);
         expect(find.text('Saved.'), findsOneWidget);
         expect(find.text('New first-clear result'), findsOneWidget);
         await _expectAction(tester, size, 'Replay Mission', true);
-        await _expectAction(tester, size, 'World Map', true);
+        await _expectAction(tester, size, 'Patrol Map', true);
         expect(replayed, isTrue);
         expect(returned, isTrue);
       });
@@ -293,11 +293,11 @@ void main() {
         _expectNoOverflow(collect.errors);
         _expectWholeStageName(tester);
         _expectWholeWords(tester, 'MISSION FAILED');
-        _expectWholeStats(tester, const ['HULL', 'WAVES', 'CREDITS']);
+        _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
         _expectWholeStats(tester, const ['0/20', '5/8', '120']);
         _expectWholeWords(tester, 'MISSION DETAILS');
         await _expectAction(tester, size, 'Retry', true);
-        await _expectAction(tester, size, 'World Map', true);
+        await _expectAction(tester, size, 'Patrol Map', true);
         expect(retried, isTrue);
         expect(returned, isTrue);
       });
@@ -327,7 +327,7 @@ void main() {
         'Replay Mission',
         false,
       );
-      await _expectAction(tester, const Size(360, 640), 'World Map', false);
+      await _expectAction(tester, const Size(360, 640), 'Patrol Map', false);
     });
 
     testWidgets('endless saved report keeps whole exits at 3x text, 360x640', (
@@ -349,12 +349,12 @@ void main() {
       _expectNoOverflow(collect.errors);
       _expectWholeStageName(tester);
       _expectWholeWords(tester, 'ENDLESS RUN OVER');
-      _expectWholeStats(tester, const ['HULL', 'WAVES', 'CREDITS']);
+      _expectWholeStats(tester, const ['HULL', 'WAVES', 'GOLD']);
       _expectWholeStats(tester, const ['0/20', '8', '120']);
       expect(find.text('Saved.'), findsOneWidget);
       expect(find.text('New best! Previous: 5 waves'), findsOneWidget);
       await _expectAction(tester, const Size(360, 640), 'Replay Endless', true);
-      await _expectAction(tester, const Size(360, 640), 'World Map', true);
+      await _expectAction(tester, const Size(360, 640), 'Patrol Map', true);
       expect(replayed, isTrue);
       expect(returned, isTrue);
     });
@@ -475,7 +475,7 @@ void main() {
           await tester.pumpAndSettle();
           final footer = tester.getRect(
             find.ancestor(
-              of: find.text('World Map'),
+              of: find.text('Patrol Map'),
               matching: find.byType(OrionPrimaryButton),
             ),
           );
@@ -529,7 +529,9 @@ void main() {
       _expectNoOverflow(collect.errors);
       final footer = tester.getRect(
         find.ancestor(
-          of: find.text(name == 'failed' ? 'World Map (Unsaved)' : 'World Map'),
+          of: find.text(
+            name == 'failed' ? 'Patrol Map (Unsaved)' : 'Patrol Map',
+          ),
           matching: find.byType(OrionPrimaryButton),
         ),
       );
@@ -554,10 +556,10 @@ void main() {
 
     expect(find.text('MISSION FAILED'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Retry'));
-    await tester.tap(find.byTooltip('World Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(retried, isTrue);
     expect(returned, isTrue);
   });
@@ -589,7 +591,7 @@ void main() {
     await _pumpPanel(tester, _victoryContent(MissionSaveState.saved));
 
     await _openDetails(tester);
-    expect(find.text('No Salvage Modules acquired'), findsOneWidget);
+    expect(find.text('No Field Modules acquired'), findsOneWidget);
   });
 
   testWidgets('optional reward fact renders its title and detail', (
@@ -635,7 +637,7 @@ void main() {
       );
 
       expect(find.text('Replay Mission'), findsOneWidget);
-      expect(find.text('World Map'), findsOneWidget);
+      expect(find.text('Patrol Map'), findsOneWidget);
 
       final replayButton = tester.widget<TextButton>(
         find.descendant(
@@ -645,7 +647,7 @@ void main() {
       );
       final mapButton = tester.widget<TextButton>(
         find.descendant(
-          of: find.byTooltip('World Map'),
+          of: find.byTooltip('Patrol Map'),
           matching: find.byType(TextButton),
         ),
       );
@@ -683,7 +685,7 @@ void main() {
     );
 
     expect(find.text('Replay Mission'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
 
     // Verify the action buttons are physically reachable within the viewport,
     // not merely present in the widget tree.
@@ -695,7 +697,7 @@ void main() {
     );
     final mapRect = tester.getRect(
       find.descendant(
-        of: find.byTooltip('World Map'),
+        of: find.byTooltip('Patrol Map'),
         matching: find.byType(TextButton),
       ),
     );
@@ -771,9 +773,9 @@ void main() {
     expect(_resultArt('reactor_rim_ui/results/defeat.png'), findsNothing);
 
     expect(find.byIcon(Icons.emoji_events_rounded), findsOneWidget);
-    expect(find.text('SECTOR SECURED'), findsOneWidget);
-    expect(findOrionTitle('Outpost Alpha'), findsOneWidget);
-    expect(find.text('Gold medal • Base 20/20'), findsOneWidget);
+    expect(find.text('ROUTE SECURED'), findsOneWidget);
+    expect(findOrionTitle('Ember Road'), findsOneWidget);
+    expect(find.text('Gold medal • Hearth 20/20'), findsOneWidget);
     expect(find.text('New first-clear result'), findsOneWidget);
     expect(find.text('Saved.'), findsOneWidget);
 
@@ -787,7 +789,7 @@ void main() {
 
     // Current state-appropriate actions.
     expect(find.text('Replay Mission'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('loss shows the defeat banner and keeps Retry + World Map', (
@@ -813,13 +815,13 @@ void main() {
     expect(_resultArt('reactor_rim_ui/results/victory.png'), findsNothing);
     expect(find.byIcon(Icons.workspace_premium), findsNothing);
     expect(find.text('MISSION FAILED'), findsOneWidget);
-    expect(findOrionTitle('Outpost Alpha'), findsOneWidget);
+    expect(findOrionTitle('Ember Road'), findsOneWidget);
     expect(find.text('Reached Wave 5/8'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Retry'));
-    await tester.tap(find.byTooltip('World Map'));
+    await tester.tap(find.byTooltip('Patrol Map'));
     expect(retried, isTrue);
     expect(returned, isTrue);
   });
@@ -875,7 +877,7 @@ void main() {
 
       expect(find.text('HULL'), findsOneWidget);
       expect(find.text('WAVES'), findsOneWidget);
-      expect(find.text('CREDITS'), findsOneWidget);
+      expect(find.text('GOLD'), findsOneWidget);
       // Medal points were the removed R&D economy: no fourth reward tile or
       // medal-point copy may surface on an endless debrief.
       expect(find.textContaining('R&D'), findsNothing);
@@ -907,10 +909,10 @@ void main() {
       // 'Replay Endless' — 'Replay Mission' belongs to the finite mission.
       expect(find.text('Replay Endless'), findsOneWidget);
       expect(find.text('Replay Mission'), findsNothing);
-      expect(find.text('World Map'), findsOneWidget);
+      expect(find.text('Patrol Map'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Replay Endless'));
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       expect(replayed, isTrue);
       expect(returned, isTrue);
     });
@@ -952,7 +954,7 @@ void main() {
       );
       final mapButton = tester.widget<TextButton>(
         find.descendant(
-          of: find.byTooltip('World Map'),
+          of: find.byTooltip('Patrol Map'),
           matching: find.byType(TextButton),
         ),
       );
@@ -974,12 +976,12 @@ void main() {
 
       expect(find.text('Save failed — best 5 waves kept.'), findsOneWidget);
       expect(find.text('Retry Save'), findsOneWidget);
-      expect(find.text('World Map (Unsaved)'), findsOneWidget);
+      expect(find.text('Patrol Map (Unsaved)'), findsOneWidget);
       expect(find.text('Replay Mission'), findsNothing);
       expect(find.text('Replay Endless'), findsNothing);
 
       await tester.tap(find.byTooltip('Retry Save'));
-      await tester.tap(find.byTooltip('World Map (Unsaved)'));
+      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
       expect(retried, isTrue);
       expect(returned, isTrue);
     });
@@ -1073,12 +1075,12 @@ void main() {
       findsOneWidget,
     );
     expect(_resultArt('reactor_rim_ui/results/victory.png'), findsOneWidget);
-    expect(find.text('SECTOR SECURED'), findsOneWidget);
-    expect(findOrionTitle('Outpost Alpha'), findsOneWidget);
+    expect(find.text('ROUTE SECURED'), findsOneWidget);
+    expect(findOrionTitle('Ember Road'), findsOneWidget);
     expect(find.text('New first-clear result'), findsOneWidget);
     expect(find.text('Saved.'), findsOneWidget);
     expect(find.text('Replay Mission'), findsOneWidget);
-    expect(find.text('World Map'), findsOneWidget);
+    expect(find.text('Patrol Map'), findsOneWidget);
 
     await tester.runAsync(
       () => warmSceneImages(tester.element(find.byType(MissionReportPanel)), [
@@ -1144,7 +1146,7 @@ void main() {
       final art = tester.getRect(
         find.byKey(const ValueKey('mission-report-result-art')),
       );
-      final title = tester.getRect(findOrionTitle('Outpost Alpha'));
+      final title = tester.getRect(findOrionTitle('Ember Road'));
       expect(art.top, 0);
       expect(art.width, 390);
       expect(art.height, greaterThanOrEqualTo(300));
@@ -1255,7 +1257,7 @@ void main() {
           wavesCleared: 4,
         ),
         stageId: 'outpost-alpha',
-        stageName: 'Outpost Alpha',
+        stageName: 'Ember Road',
         didWin: false,
         outcomeText: 'Survived 4 waves',
         moduleIds: const [],
@@ -1303,7 +1305,7 @@ void main() {
         onReplay: () {},
         onReturnToMap: () {},
       );
-      await expectShared('World Map', primary: true);
+      await expectShared('Patrol Map', primary: true);
       await expectShared('Replay Mission', primary: false);
 
       await _pumpPanel(
@@ -1313,7 +1315,7 @@ void main() {
         onReturnToMap: () {},
       );
       await expectShared('Retry', primary: false);
-      await expectShared('World Map', primary: true);
+      await expectShared('Patrol Map', primary: true);
 
       await _pumpPanel(
         tester,
@@ -1322,7 +1324,7 @@ void main() {
         onReturnToMap: () {},
       );
       await expectShared('Retry Save', primary: false);
-      await expectShared('World Map (Unsaved)');
+      await expectShared('Patrol Map (Unsaved)');
 
       await _pumpPanel(
         tester,
@@ -1341,7 +1343,7 @@ void main() {
         onReturnToMap: () {},
       );
 
-      for (final label in ['Replay Mission', 'World Map']) {
+      for (final label in ['Replay Mission', 'Patrol Map']) {
         final button = find.ancestor(
           of: find.text(label),
           matching: find.byType(OrionPrimaryButton),
@@ -1401,10 +1403,10 @@ void main() {
       expect(find.text('0'), findsOneWidget);
       expect(find.text('No result to save.'), findsOneWidget);
       expect(find.text('Replay Endless'), findsOneWidget);
-      expect(find.text('World Map'), findsOneWidget);
+      expect(find.text('Patrol Map'), findsOneWidget);
 
       await tester.tap(find.text('Replay Endless'));
-      await tester.tap(find.text('World Map'));
+      await tester.tap(find.text('Patrol Map'));
       expect(replayed, isTrue);
       expect(returned, isTrue);
     });
@@ -1426,9 +1428,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Continue'), findsNothing);
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
     });
 
@@ -1452,7 +1454,7 @@ void main() {
       await tester.pumpAndSettle();
       await fixtures.startStageFromBriefing(
         tester,
-        mapLabel: 'Core',
+        mapLabel: 'Cold Heart',
         actionLabel: 'Replay Mission',
       );
       await fixtures.publishVictory(
@@ -1463,9 +1465,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Continue'), findsNothing);
-      await tester.tap(find.byTooltip('World Map'));
+      await tester.tap(find.byTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('SECTOR MAP'), findsOneWidget);
+      expect(find.text('PATROL MAP'), findsOneWidget);
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
     });
 
@@ -1510,7 +1512,7 @@ void main() {
             reason: 'the blueprint reward still renders while the save runs',
           );
 
-          for (final label in ['Replay Mission', 'World Map']) {
+          for (final label in ['Replay Mission', 'Patrol Map']) {
             final button = find.ancestor(
               of: find.text(label),
               matching: find.byType(OrionPrimaryButton),
@@ -1543,7 +1545,7 @@ void main() {
         );
         expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
         expect(find.text('Retry Save'), findsOneWidget);
-        expect(find.text('World Map (Unsaved)'), findsOneWidget);
+        expect(find.text('Patrol Map (Unsaved)'), findsOneWidget);
         expect(find.text('Replay Mission'), findsNothing);
 
         final panel = rewardsCard(tester);
@@ -1579,7 +1581,7 @@ void main() {
           ),
         );
         expect(
-          find.text('Saved best retained: Gold • 20 base health'),
+          find.text('Saved best retained: Gold • 20 hearth health'),
           findsOneWidget,
         );
         // HPA-923: a retained best still credits the run's Scrip award, so
@@ -1748,7 +1750,7 @@ void main() {
             'Replay Mission',
             true,
           );
-          await _expectAction(tester, const Size(320, 568), 'World Map', true);
+          await _expectAction(tester, const Size(320, 568), 'Patrol Map', true);
           expect(replayed, isTrue);
           expect(returned, isTrue);
         },
@@ -1840,7 +1842,7 @@ GameSnapshot _syntheticSnapshot({
   int? missionWaveTotal = 8,
   int wavesCleared = 0,
   GamePhase phase = GamePhase.won,
-  String stageName = 'Outpost Alpha',
+  String stageName = 'Ember Road',
 }) {
   return commandDeckSnapshot(
     phase: phase,
@@ -1852,7 +1854,7 @@ GameSnapshot _syntheticSnapshot({
     wavesCleared: wavesCleared,
     stageId: 'outpost-alpha',
     stageName: stageName,
-    stageLabel: 'Alpha',
+    stageLabel: 'Ember',
     unlockedTowerTypes: const [TowerType.laser, TowerType.cryo],
     acquiredRunModules: modules,
   );
@@ -1862,7 +1864,7 @@ MissionReportContent _victoryContent(
   MissionSaveState saveState, {
   List<RunModuleId> moduleIds = const [],
   List<MissionRewardFact> rewards = const [],
-  String stageName = 'Outpost Alpha',
+  String stageName = 'Ember Road',
 }) {
   return projectVictoryReport(
     snapshot: _syntheticSnapshot(modules: moduleIds, stageName: stageName),
@@ -1877,9 +1879,9 @@ MissionReportContent _victoryContentNullSaveState() {
   return MissionReportContent(
     snapshot: _syntheticSnapshot(),
     stageId: 'outpost-alpha',
-    stageName: 'Outpost Alpha',
+    stageName: 'Ember Road',
     didWin: true,
-    outcomeText: 'Gold medal • Base 20/20',
+    outcomeText: 'Gold medal • Hearth 20/20',
     comparisonText: 'New first-clear result',
     moduleIds: const [],
     emptyModulesText: 'No Salvage Modules acquired',
@@ -2027,11 +2029,11 @@ void _expectWholeWords(WidgetTester tester, String text) {
 }
 
 void _expectWholeStageName(WidgetTester tester) {
-  if (find.text('OUTPOST ALPHA').evaluate().isNotEmpty) {
-    _expectWholeWords(tester, 'OUTPOST ALPHA');
+  if (find.text('EMBER ROAD').evaluate().isNotEmpty) {
+    _expectWholeWords(tester, 'EMBER ROAD');
   } else {
-    _expectWholeWords(tester, 'OUTPOST');
-    _expectWholeWords(tester, 'ALPHA');
+    _expectWholeWords(tester, 'EMBER');
+    _expectWholeWords(tester, 'ROAD');
   }
 }
 

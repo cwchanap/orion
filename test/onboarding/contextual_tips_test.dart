@@ -9,20 +9,26 @@ WavePreview _preview({int waveNumber = 7, List<WavePreviewGroup>? groups}) {
   return WavePreview(
     waveNumber: waveNumber,
     missionWaveTotal: 8,
-    groups: groups ?? [_group('Armored Drones'), _group('Regen Heavy Drones')],
+    groups:
+        groups ?? [_group('Scrap-plated Walkers'), _group('Regrowing Brutes')],
     traits: const {},
     clearBonus: 95,
     recommendedTowerTypes: const [TowerType.laser],
   );
 }
 
-/// The finale preview of Outpost Alpha: ordinary groups plus the boss.
+/// The finale preview of Ember Road: ordinary groups plus the boss.
 WavePreview _bossPreview({int waveNumber = 8}) {
   return _preview(
     waveNumber: waveNumber,
     groups: [
-      _group('Basic Drones', count: 6),
-      _group('Relay Breaker', count: 1),
+      _group('Walkers', count: 6),
+      WavePreviewGroup(
+        enemyCount: 1,
+        label: 'Gatebreaker',
+        traits: const {},
+        boss: GameBalance.relayBreaker,
+      ),
     ],
   );
 }
@@ -127,25 +133,38 @@ void main() {
   });
 
   group('WavePreview.bossGroups', () {
-    test('matches groups whose label is a GameBalance boss', () {
-      final bossName = GameBalance.bosses.first.name;
-      final preview = _preview(groups: [_group(bossName), _group('Drones')]);
+    test(
+      'an ordinary group whose label coincides with a boss name is not a boss',
+      () {
+        final bossName = GameBalance.bosses.first.name;
+        final preview = _preview(groups: [_group(bossName), _group('Walkers')]);
 
-      expect(preview.bossGroups.map((g) => g.label), [bossName]);
-    });
+        expect(preview.bossGroups, isEmpty);
+      },
+    );
 
-    test('keeps ordinary labels out', () {
-      expect(_bossPreview().bossGroups.map((g) => g.label), ['Relay Breaker']);
+    test('keeps ordinary groups out and reports the carried boss', () {
+      expect(_bossPreview().bossGroups.map((g) => g.label), ['Gatebreaker']);
       expect(_preview().bossGroups, isEmpty);
     });
 
-    test('stays in sync with the scanner-facing boss roster', () {
-      // Every boss roster name must match some group label predicate-wise:
-      // the scanner cards and the boss tip share this one getter, so a
-      // renamed boss changes both together or neither.
+    test('carries every scanner-facing boss identity explicitly', () {
+      // Boss identity is structural: every catalog boss resolves when the
+      // group carries it, whatever the display copy says — the scanner
+      // cards and the boss tip share this one getter, so a renamed boss
+      // changes both together or neither.
       for (final boss in GameBalance.bosses) {
-        final preview = _preview(groups: [_group(boss.name, count: 1)]);
-        expect(preview.bossGroups, isNotEmpty, reason: boss.name);
+        final preview = _preview(
+          groups: [
+            WavePreviewGroup(
+              enemyCount: 1,
+              label: 'Arbitrary display copy',
+              traits: const {},
+              boss: boss,
+            ),
+          ],
+        );
+        expect(preview.bossGroups.single.boss, same(boss), reason: boss.name);
       }
     });
   });

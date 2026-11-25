@@ -606,7 +606,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                   title: 'BEST RESULT',
                                   detail:
                                       'Best: ${result.medal.label} • '
-                                      '${result.bestBaseHealth} base health',
+                                      '${result.bestBaseHealth} hearth health',
                                 ),
                                 const SizedBox(height: 7),
                                 _BriefingIntelRow(
@@ -776,7 +776,7 @@ class _BriefingIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final sector = OrionCampaign.stages.indexWhere((s) => s.id == stage.id) + 1;
+    final route = OrionCampaign.stages.indexWhere((s) => s.id == stage.id) + 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -789,9 +789,9 @@ class _BriefingIdentity extends StatelessWidget {
           spacing: 8,
           runSpacing: 6,
           children: [
-            if (sector > 0)
+            if (route > 0)
               OrionText.micro(
-                'SECTOR ${sector.toString().padLeft(2, '0')}',
+                'ROUTE ${route.toString().padLeft(2, '0')}',
                 color: accent,
                 size: 11,
               ),
@@ -834,7 +834,7 @@ class _BriefingThreatProfile extends StatelessWidget {
         art: OrionArt.previewGroup(
           WavePreviewGroup(
             enemyCount: threat.enemies,
-            label: 'Drones',
+            label: 'Walkers',
             traits: const {},
           ),
         ),

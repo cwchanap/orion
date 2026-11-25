@@ -1433,7 +1433,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   String _placementMessage(PlacementFailure? failure) {
     return switch (failure) {
       PlacementFailure.invalidPhase => 'Deploy members between waves.',
-      PlacementFailure.pendingModuleDraft => 'Choose a Salvage Module first.',
+      PlacementFailure.pendingModuleDraft => 'Choose a Field Module first.',
       PlacementFailure.offBoard => 'Select a cell on the board.',
       PlacementFailure.pathBlocked => 'Cannot build on the enemy path.',
       PlacementFailure.occupied => 'That cell already has a member.',
@@ -1446,7 +1446,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
   String? _draftBlockMessage() => _session.pendingRunModuleOffer == null
       ? null
-      : 'Choose a Salvage Module first.';
+      : 'Choose a Field Module first.';
 
   String _upgradeMessage(PlacedTower tower) {
     if (_session.phase != GamePhase.build) {

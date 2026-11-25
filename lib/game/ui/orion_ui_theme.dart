@@ -280,14 +280,14 @@ const orionPipEmpty = Color(0xFF2A3A48);
 
 const orionRouteDim = Color(0xFF5F7487);
 
-const orionWordmarkMid = Color(0xFFDDf8FF);
+const orionWordmarkMid = Color(0xFFFFE9C2);
 
-const orionWordmarkLip = Color(0xE604283C);
+const orionWordmarkLip = Color(0xE65A2A0A);
 
 const orionWordmarkFill = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
-  colors: [Color(0xFFFFFFFF), orionWordmarkMid, Color(0xFF46E6FF)],
+  colors: [Color(0xFFFFFFFF), orionWordmarkMid, Color(0xFFFF9A1F)],
   stops: [0, .45, 1],
 );
 

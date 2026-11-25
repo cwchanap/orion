@@ -522,7 +522,7 @@ class _SectorHeader extends StatelessWidget {
                 shadows: [Shadow(color: uiTheme.voidBlack, blurRadius: 6)],
               ),
               OrionTitle(
-                'Sector Map',
+                'Patrol Map',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textScaler: MediaQuery.textScalerOf(
@@ -589,7 +589,7 @@ class _SectorHeader extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    fullySecured ? 'ALL SECTORS SECURED' : 'CAMPAIGN COMPLETE',
+                    fullySecured ? 'ALL ROUTES SECURED' : 'CAMPAIGN COMPLETE',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: OrionTypography.microLabel(
@@ -1444,7 +1444,7 @@ class _MissionDestination extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'SECTOR ${sectorNumber.toString().padLeft(2, '0')} / $qualifier',
+                          'ROUTE ${sectorNumber.toString().padLeft(2, '0')} / $qualifier',
                           // Two clamped lines, not one unclamped: at 3x system
                           // text the single line ellipsized the qualifier (the
                           // informative part) inside the ~110px column.

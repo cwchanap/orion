@@ -27,12 +27,17 @@ const _tipSquad = [
   Character.tetsuo,
 ];
 
-/// Alpha's finale preview: ordinary groups plus the Relay Breaker boss.
+/// Ember Road's finale preview: ordinary groups plus the Gatebreaker.
 WavePreview _bossPreview({int waveNumber = 8}) => commandDeckPreview(
   waveNumber: waveNumber,
   groups: [
-    WavePreviewGroup(enemyCount: 6, label: 'Basic Drones', traits: const {}),
-    WavePreviewGroup(enemyCount: 1, label: 'Relay Breaker', traits: const {}),
+    WavePreviewGroup(enemyCount: 6, label: 'Walkers', traits: const {}),
+    WavePreviewGroup(
+      enemyCount: 1,
+      label: 'Gatebreaker',
+      traits: const {},
+      boss: GameBalance.relayBreaker,
+    ),
   ],
 );
 
@@ -486,7 +491,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsOneWidget,
     );
     expect(await store.loadSeenTips(), isEmpty);
@@ -496,7 +501,7 @@ void main() {
     // again (the Relay run itself is not guide-eligible).
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    await harness.startStageFromBriefing(tester, mapLabel: 'Relay');
+    await harness.startStageFromBriefing(tester, mapLabel: 'Rail Yard');
     await tester.pump();
     await tester.pump();
 
@@ -593,7 +598,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsOneWidget,
     );
     // The clear landed after the in-flight ack — the acknowledged tip can
@@ -626,7 +631,7 @@ void main() {
     // The sheet never confirms, and the previously persisted seen set is
     // restored rather than left cleared behind a reported failure.
     expect(
-      find.text('Tutorial will replay on your next Outpost Alpha run.'),
+      find.text('Tutorial will replay on your next Ember Road run.'),
       findsNothing,
     );
     expect(await store.loadSeenTips(), {ContextualTip.bossWave});
@@ -664,7 +669,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Tutorial will replay on your next Outpost Alpha run.'),
+        find.text('Tutorial will replay on your next Ember Road run.'),
         findsNothing,
       );
       expect(
@@ -1126,7 +1131,7 @@ void main() {
       (tester) async {
         final store = InMemoryFirstMissionGuideStore(completed: true);
         await pumpMap(tester, guideStore: store);
-        await openBriefing(tester, 'Relay');
+        await openBriefing(tester, 'Rail Yard');
 
         expect(find.text(modifierCopy), findsOneWidget);
         expect(find.text('Got it'), findsOneWidget);
@@ -1145,7 +1150,7 @@ void main() {
       // A fresh campaign: Alpha's briefing offers Start Mission.
       final store = InMemoryFirstMissionGuideStore(completed: true);
       await pumpMap(tester, guideStore: store, results: const {});
-      await openBriefing(tester, 'Alpha');
+      await openBriefing(tester, 'Ember');
 
       expect(find.text(modifierCopy), findsNothing);
       expect(find.text('Got it'), findsNothing);
@@ -1158,13 +1163,13 @@ void main() {
       await pumpMap(tester, guideStore: store);
 
       // Dismiss without Got it.
-      await openBriefing(tester, 'Relay');
+      await openBriefing(tester, 'Rail Yard');
       expect(find.text(modifierCopy), findsOneWidget);
       await dismissBriefing(tester);
       expect(await store.loadSeenTips(), isEmpty);
 
       // Reopen: still unseen.
-      await openBriefing(tester, 'Relay');
+      await openBriefing(tester, 'Rail Yard');
       expect(find.text(modifierCopy), findsOneWidget);
 
       // Launch without Got it: starting the mission is not an
@@ -1175,7 +1180,7 @@ void main() {
       expect(await store.loadSeenTips(), isEmpty);
       await tester.tap(find.byKey(const ValueKey('world-map-action')));
       await tester.pumpAndSettle();
-      await openBriefing(tester, 'Relay');
+      await openBriefing(tester, 'Rail Yard');
       expect(find.text(modifierCopy), findsOneWidget);
 
       // A full page remount ("restart") still shows it.
@@ -1189,7 +1194,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openBriefing(tester, 'Relay');
+      await openBriefing(tester, 'Rail Yard');
       expect(find.text(modifierCopy), findsOneWidget);
       expect(await store.loadSeenTips(), isEmpty);
     });
@@ -1204,7 +1209,7 @@ void main() {
         );
         await store.setCompleted(true);
         await pumpMap(tester, guideStore: store);
-        await openBriefing(tester, 'Relay');
+        await openBriefing(tester, 'Rail Yard');
         expect(find.text(modifierCopy), findsOneWidget);
 
         await tester.tap(find.text('Got it'));
@@ -1218,7 +1223,7 @@ void main() {
 
         // Reopen: the acknowledged tip stays suppressed.
         await dismissBriefing(tester);
-        await openBriefing(tester, 'Relay');
+        await openBriefing(tester, 'Rail Yard');
         expect(find.text(modifierCopy), findsNothing);
         expect(find.byType(ContextualTipCallout), findsNothing);
 
@@ -1233,7 +1238,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await openBriefing(tester, 'Relay');
+        await openBriefing(tester, 'Rail Yard');
         expect(find.text(modifierCopy), findsNothing);
       },
     );
@@ -1265,7 +1270,7 @@ void main() {
         'independently tappable', (tester) async {
       final store = InMemoryFirstMissionGuideStore(completed: true);
       await pumpMap(tester, guideStore: store, textScaleFactor: 1.3);
-      await openBriefing(tester, 'Relay');
+      await openBriefing(tester, 'Rail Yard');
 
       expect(find.text(modifierCopy), findsOneWidget);
       expectBubbleClearOfControls(tester);
