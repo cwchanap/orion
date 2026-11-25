@@ -60,11 +60,11 @@ enum TowerSpecialization {
     TowerSpecialization.lanceRailgun =>
       'Maximum pierce — punches through the most targets in a line.',
     TowerSpecialization.magneticRailgun =>
-      'Trades pierce for bonus damage versus armored enemies.',
+      'Trades pierce for bonus damage versus Scrap-plated enemies.',
     TowerSpecialization.stormRelay =>
       'The longest chain lightning, jumping to the most targets.',
     TowerSpecialization.overloadRelay =>
-      'Trades chain count for bonus damage versus shielded enemies.',
+      'Trades chain count for bonus damage versus Ice-shelled enemies.',
     TowerSpecialization.dissolverNanites =>
       'Peak corrosion and armor shred to strip the heaviest plating.',
     TowerSpecialization.replicatorNanites =>

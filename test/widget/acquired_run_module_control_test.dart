@@ -70,7 +70,7 @@ void main() {
     try {
       await tester.pumpWidget(controlHost(_threeModules));
 
-      final node = find.bySemanticsLabel(RegExp('Acquired modules: 3'));
+      final node = find.bySemanticsLabel(RegExp('Field Modules acquired: 3'));
       expect(node, findsOneWidget);
       final data = tester.getSemantics(node).getSemanticsData();
       expect(data.flagsCollection.isButton, isTrue);

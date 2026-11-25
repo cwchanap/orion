@@ -2210,7 +2210,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
         title: 'Scrip pending',
-        detail: '${grouped(award)} Scrip credits after this result is saved.',
+        detail: '${grouped(award)} Scrip after this result is saved.',
       ),
       MissionSaveState.saved => MissionRewardFact(
         title: 'Scrip credited: ${grouped(award)}',

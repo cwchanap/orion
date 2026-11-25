@@ -176,6 +176,27 @@ void main() {
         );
       }
     });
+
+    test('counter prose names the canonical trait labels', () {
+      // The enemy classes are Scrap-plated / Ice-shelled; the mechanical
+      // armor/shield stat words stay but the retired adjective names do
+      // not. A swap back to 'armored'/'shielded' fails here.
+      final armored = CodexData.enemies
+          .firstWhere((e) => e.archetype == EnemyArchetype.armoredDrone)
+          .roleDescription;
+      expect(armored, contains('versus Scrap-plated enemies'));
+      expect(armored, isNot(contains('armored enemies')));
+      final shieldDamage = CodexData.effects
+          .firstWhere((e) => e.id == 'shieldDamage')
+          .description;
+      expect(shieldDamage, contains("Ice-shelled enemies' shields"));
+      expect(shieldDamage, isNot(contains('shielded enemies')));
+      final armorShred = CodexData.effects
+          .firstWhere((e) => e.id == 'armorShred')
+          .description;
+      expect(armorShred, contains("a Scrap-plated enemy's damage reduction"));
+      expect(armorShred, isNot(contains('armored enemy')));
+    });
   });
 
   group('traits', () {

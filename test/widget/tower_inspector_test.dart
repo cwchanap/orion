@@ -587,11 +587,9 @@ void main() {
         'tower-upgrade-preview',
         'SHOT SPEED 420 → 460',
       );
-      // The taller targeting grid (two-column wrap under the longer
-      // canonical labels) pushes the preview below the initial fold; it
-      // must still be fully renderable, never clipped.
-      await tester.ensureVisible(lastStatFinder);
-      await tester.pumpAndSettle();
+      // The upgrade preview must fit the initial fold: on opening, the
+      // whole sheet — targeting grid, stat row and preview — reads without
+      // scrolling at compact width.
       final lastStat = tester.getRect(lastStatFinder);
       expect(lastStat.bottom, lessThanOrEqualTo(viewport.bottom));
       expect(find.byKey(const ValueKey('tower-upgrade')), findsOneWidget);
@@ -1093,6 +1091,33 @@ void main() {
       );
     });
 
+    testWidgets('targeting tooltips and semantics use the canonical traits', (
+      tester,
+    ) async {
+      const tower = PlacedTower(
+        id: 7,
+        character: Character.haruto,
+        position: GridPosition(2, 3),
+      );
+      await pumpSheet(tester, tower: tower);
+
+      // The trait classes are Ice-shelled / Scrap-plated; the tooltips and
+      // semantics must carry the canonical labels, never 'shielded' or
+      // 'armored'.
+      expect(
+        find.byTooltip('Target Ice-shelled enemies first'),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip('Target Scrap-plated enemies first'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Target shielded enemies first'), findsNothing);
+      expect(find.byTooltip('Target armored enemies first'), findsNothing);
+      expect(find.bySemanticsLabel('Ice-shelled'), findsOneWidget);
+      expect(find.bySemanticsLabel('Scrap-plated'), findsOneWidget);
+    });
+
     testWidgets('all six targeting modes form a visible three-by-two grid', (
       tester,
     ) async {
@@ -1154,17 +1179,12 @@ void main() {
           rows.last.add(entry);
         }
       }
-      // The longer canonical trait labels ('Ice-shelled', 'Scrap-plated')
-      // wrap the grid to two columns of three rows; every cell must still
-      // sit inside the inspector in enum reading order, fully tappable.
-      expect(
-        rows.fold(0, (total, row) => total + row.length),
-        TowerTargetingMode.values.length,
-        reason: 'every targeting mode renders in the grid',
-      );
+      // The canonical trait labels fit the original compact geometry: the
+      // six modes still form a 3-by-2 grid in enum reading order.
+      expect(rows, hasLength(2), reason: 'a 3-by-2 grid has two rows');
       final ordered = <TowerTargetingMode>[];
       for (final row in rows) {
-        expect(row, isNotEmpty, reason: 'no empty grid rows');
+        expect(row, hasLength(3), reason: 'each grid row has three cells');
         row.sort((a, b) => a.value.left.compareTo(b.value.left));
         ordered.addAll(row.map((entry) => entry.key));
       }
