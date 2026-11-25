@@ -35,7 +35,15 @@ class TowerInspector extends StatelessWidget {
     final tower = snapshot.selectedTower;
     if (tower == null) return const SizedBox.shrink();
 
-    final maxHeight = math.min(480.0, MediaQuery.sizeOf(context).height * .78);
+    final size = MediaQuery.sizeOf(context);
+    final base = math.min(480.0, size.height * .78);
+    // The fixed band keeps the board visible at 1x text; at larger scales
+    // the header/footer chrome grows, so the band grows with the requested
+    // text instead of clipping it (capped below full-screen).
+    final maxHeight = math.min(
+      math.max(base, base * MediaQuery.textScalerOf(context).scale(1)),
+      size.height * .9,
+    );
     final uiTheme = OrionUiTheme.of(context);
     final canMutate = snapshot.phase == GamePhase.build;
     return FocusScope(
@@ -827,7 +835,7 @@ class _TargetingCell extends StatelessWidget {
             borderRadius: radius,
             onTap: enabled ? onTap : null,
             child: Container(
-              height: 48,
+              constraints: const BoxConstraints(minHeight: 48),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: radius,
@@ -846,35 +854,46 @@ class _TargetingCell extends StatelessWidget {
                       ]
                     : null,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                // A selected wide canonical label ('Scrap-plated') scales
-                // its row to the cell instead of wrapping the grid to two
-                // columns or ellipsizing the trait name.
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (selected) ...[
-                      Icon(Icons.check, size: 12, color: uiTheme.systemCyan),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(
+              // The selection badge overlays the cell corner instead of
+              // riding inside the label row: the label keeps its requested
+              // size (wrapping to the cell width at large text scales) and
+              // the cell grows with it instead of shrinking the type.
+              padding: selected
+                  ? const EdgeInsets.fromLTRB(6, 16, 6, 2)
+                  : const EdgeInsets.symmetric(horizontal: 6),
+              child: selected
+                  ? Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Center(
+                          child: Text(
+                            mode.label,
+                            style: OrionTypography.microLabel(
+                              size: 11,
+                              color: enabled
+                                  ? uiTheme.systemCyan
+                                  : uiTheme.textDim,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 2,
+                          right: 4,
+                          child: Icon(
+                            Icons.check,
+                            size: 12,
+                            color: uiTheme.systemCyan,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
                       mode.label,
-                      maxLines: 1,
                       style: OrionTypography.microLabel(
                         size: 11,
-                        color: !enabled
-                            ? uiTheme.textDim
-                            : selected
-                            ? uiTheme.systemCyan
-                            : uiTheme.textMuted,
+                        color: !enabled ? uiTheme.textDim : uiTheme.textMuted,
                       ),
                     ),
-                  ],
-                ),
-              ),
             ),
           ),
         ),
