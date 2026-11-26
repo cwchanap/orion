@@ -1,0 +1,36 @@
+# HPA-926 Task 4 — 390×844 mobile/touch run: build provenance (SHA-256 fingerprinted)
+
+- Branch: docs/hpa-926-last-hearth-retheme
+- HEAD at build + run: 1fd8f5fd295d77e3c4f987a8cc51c32693ee0817 (clean tree, `git status --porcelain` empty)
+- Build command: `flutter build web --release`, completed 2026-11-26 ~03:46 UTC (exit 0, 101.5s)
+- Served at http://127.0.0.1:8081 (`python3 -m http.server 8081 --bind 127.0.0.1 --directory build/web`, log
+  `.superpowers/sdd/2026-11-23-hpa-926-last-hearth-retheme/web-server-390touch.log`); curl 200 for `/` (1,543 B)
+  and `/main.dart.js` (3,217,020 B) before navigation.
+- Pre-run fingerprints (2026-11-26 03:44:22 UTC) and post-run fingerprints (2026-11-26 06:05:21 UTC) are
+  identical — SHA-256 identity, not byte-size equality:
+
+| file | sha256 (pre-run == post-run) |
+| --- | --- |
+| build/web/main.dart.js | 4931e9d7acd9ac7dd214cad1ac8f4d107c75e6107a651fb8039bdd06a92bb066 |
+| build/web/flutter_bootstrap.js | 79cce25095544e3a3f3adb8edd4eed81fd9c7a79d153a1727c2e0f415a6ee923 |
+| build/web/version.json | ebe84ce21f2ed688be4c89c0fef45b6d206f7bafbf33ac67b1f15defcb53f587 |
+| build/web/index.html | 1582a3d47997b37318377da0c5518846d9d0cee1f495c85edad449a8dd042e40 |
+| build/web/manifest.json | 31187ceab4d8da13b6d2dd24edb21d810ea03a37c1be96b02af8a219f27d26fe |
+| build/web/assets/AssetManifest.bin | 7d94bdb18653757fb89119b775ac793918077eb97cf9d3ec4484ea683a3d97af |
+| build/web/assets/AssetManifest.bin.json | 60c77bea5c52db3a5af7a4f46bb321a8b967e556145cac81668d272ff384c979 |
+| build/web/assets/FontManifest.json | 437b29c2b04c1e77e4cac3d048e5cebf65bc39309a5888c95a3cb190b83fc112 |
+
+- pubspec.lock: drifted once during the rebuild under the local Flutter 3.50 SDK; diff verified as the
+  documented tooling-only pattern (clock 1.1.2→1.1.3, new transitive listen 1.0.1, stack_trace 1.12.1→1.12.2,
+  test_api 0.7.12→0.7.14, vector_math 2.4.2→2.4.4, dart floor >=3.13.0-0) and restored before the run
+  (md5 47731c2932437f40493eef47ca71cd54 == committed lockfile). No churn after the run.
+- Browser: official chrome-devtools-mcp v1.13.0 daemon, session id 926f11ad (hexadecimal, distinct from the
+  untouched session 926abcdef), headless, `--executable-path=/home/opc/.cache/puppeteer/chrome/linux_arm-157.0.8103.78/chrome-linux-arm64/chrome`
+  (Chrome for Testing 157.0.8103.78), `--experimental-vision`, `--no-usage-statistics`, filesystem root =
+  task SDD dir, socket /tmp/chrome-devtools-mcp-926f11ad-1000/server.sock, started 2026-11-26T03:45:11Z.
+  Daemon + its browser stopped after the run; session 926abcdef and the gateway daemons untouched.
+- Page 2 created from about:blank in isolated browser context `hpa926-touch390` (no cookies/storage);
+  `emulate 2 --viewport "390x844x1,mobile,touch"` set BEFORE navigation → `{"deviceScaleFactor":1,
+  "isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}`; in-page verification
+  `{"w":390,"h":844,"dpr":1,"maxTouch":1}` (headless quirk: `navigator.userAgentData.mobile` stays false on
+  desktop builds while hasTouch/maxTouchPoints are active).

@@ -1,0 +1,51 @@
+# HPA-926 Task 4 — first-trigger audio network records (Chrome MCP, raw)
+# Runtime: chrome-devtools-mcp session 926f11ad, page 2 (isolatedContext hpa926-touch390, clean profile),
+# served build sha256 4931e9d7… (see touch390-build-provenance.txt). All counts are scoped to THIS runtime.
+# The five evidence cues were never prefetched: the pre-trigger media sweep (03:47:27Z, saved as
+# pretrigger-media.json in the task SDD mcp-raw/) lists only boot-time pool/stinger warm files — zero
+# scrip_gain/flare_launch/recruit_reveal/level_up requests (grep over the full runtime request list: empty).
+
+## scrip_gain.wav — first-clear payout, FIRST AND ONLY TRIGGER (reqid 356)
+Raw `get_network_request 2 --reqid 356` extract:
+  ## Request http://127.0.0.1:8081/assets/assets/audio/scrip_gain.wav
+  Status: 206
+  Request Headers: range: bytes=0- ; referer: http://127.0.0.1:8081/
+  Response Headers:
+    content-length: 132344
+    date: Thu, 26 Nov 2026 05:29:11 GMT
+    content-type: audio/x-wav
+    last-modified: Thu, 26 Nov 2026 03:44:18 GMT
+    server: SimpleHTTP Python/3.15.2
+    content-range: bytes 0-132343/132344
+Association: fetched 1 s after the victory panel image (victory.png 05:29:10) while the first-clear
+report showed "Scrip credited: 1,025" (Silver 18/20). Media-type sweep of the whole runtime
+(mcp-raw/postclear-media.json, reqids 1–356): exactly one scrip_gain.wav request. Server log agrees:
+"GET /assets/assets/audio/scrip_gain.wav HTTP/1.1" 200 at 05:29:11.
+
+## flare_launch.wav + exactly the selected reveal — paid single flare (reqids 367/368)
+Raw `get_network_request 2 --reqid 367` (flare_launch.wav):
+  Status: 206 ; range: bytes=0- ; date: Thu, 26 Nov 2026 05:35:52 GMT
+  content-length: 66194 ; content-type: audio/x-wav
+  content-range: bytes 0-66193/66194
+Raw `get_network_request 2 --reqid 368` (recruit_reveal.wav):
+  Status: 206 ; range: bytes=0- ; date: Thu, 26 Nov 2026 05:35:52 GMT
+  content-length: 45026 ; content-type: audio/x-wav
+  content-range: bytes 0-45025/45026
+Association: flare fired 05:35:48 ("FIRE FLARE · 100", wallet 1,025→925); result screen 05:35:52
+showed "Rin Fuyutsuki, rank C, new recruit" (normal reveal → recruit_reveal.wav;
+recruit_reveal_rare.wav has ZERO requests in this runtime). Server log agrees (both files at 05:35:52).
+No duplicate/absent reveals: roster then showed "3 OF 12 RECRUITED".
+
+## level_up.wav — character level purchase (reqid 383)
+Raw `get_network_request 2 --reqid 383`:
+  Status: 206 ; range: bytes=0- ; date: Thu, 26 Nov 2026 05:38:09 GMT
+  content-length: 116468 ; content-type: audio/x-wav
+  content-range: bytes 0-116467/116468
+Association: LEVEL UP · 60 pressed 05:38:07 on Haruto's sheet (LV 1→2, wallet 925→865).
+Server log agrees ("200" at 05:38:09).
+
+## Scope note
+All first-trigger counts are scoped to THIS browser runtime (single continuous page session, 03:45–05:45
+UTC). Failed mission attempts earlier in the same runtime fetched clear.wav/defeat.wav stingers (visible in
+mcp-raw/postclear-media.json) but none of the five evidence cues — scrip_gain.wav first appears only at the
+victory payout, flare/reveal only at the paid flare, level_up only at the purchase.
