@@ -1,0 +1,42 @@
+# HPA-926 Task 4 — SFX-off cold-cache check (full Chrome MCP media log of the muted runtime)
+# Setup: same isolated browser context hpa926-touch390, same fingerprinted build; page RELOADED at
+# ~05:47 UTC ⇒ fresh Dart runtime ⇒ cold in-process audio cache (HTTP cache of the context stays warm —
+# and see the visibility proof below). Settings switch "Sound Effects" verified `checked` on boot
+# (persisted ON), then toggled OFF (switch lost `checked`; Music stayed `checked`), sheet closed with Done.
+# Action: Camp → Mio character sheet → LEVEL UP · 60. Action definitely fired: LV 1→2/40, wallet 865→905.
+# SFX re-enabled afterwards (switch verified `checked` again).
+
+# Complete `list_network_requests 2 --resourceTypes media` of the muted runtime (raw JSON saved as
+# mcp-raw/muted-media.json in the task SDD dir) — every audio request of that runtime:
+reqid 445  206  fire_laser.wav
+reqid 446  206  music_map.wav
+reqid 450  206  fire_rocket.wav
+reqid 452  206  fire_cryo.wav
+reqid 454  206  fire_railgun.wav
+reqid 456  206  fire_ion_chain.wav
+reqid 458  206  fire_nanite.wav
+reqid 460  206  fire_gravity_well.wav
+reqid 462  206  fire_drone_bay.wav
+reqid 464  206  impact_splash.wav
+reqid 466  206  impact_chain.wav
+reqid 468  206  impact_pierce.wav
+reqid 470  206  enemy_destroyed.wav
+reqid 472  206  core_hit.wav
+
+Total: 14 audio requests — the boot-time eager warm (music + 13 combat pool clips, independent of the SFX
+toggle by design, lib/game/feedback/game_feedback.dart constructor) — and ZERO requests for level_up.wav,
+scrip_gain.wav, flare_launch.wav, recruit_reveal.wav, recruit_reveal_rare.wav.
+
+# Why absence is meaningful here (cache visibility, not just server silence)
+1. The MCP network log of this same browser records cache-served audio: the primary run's media log contains
+   repeated `304` revalidation entries for cached files (e.g. clear.wav reqids 77/82/89…, victory.wav reqid
+   354 at 05:29:11) — requests served from cache after revalidation DO appear in the log.
+2. In THIS muted runtime the log demonstrably records audio fetches (the 14 entries above, fetched fresh as
+   206 range requests). level_up.wav is not in the in-process cache of the fresh runtime, so a non-gated
+   emit would have issued a new range fetch like these — exactly as it did one runtime earlier (reqid 383,
+   05:38:09) for the identical unmuted action.
+3. Therefore zero log entries + a verified state change (LV 2, wallet −60) ⇒ `_emit` gated before any load,
+   matching lib/game/feedback/game_feedback.dart:326–330.
+Residual limitation: a memory-cache hit WITHOUT revalidation would not appear in any network log; that case
+does not apply to the cue files in a fresh runtime (no in-process copy to hit), but it is why "no request"
+is stated as "no load attempt" rather than "no playback".
