@@ -10731,8 +10731,13 @@ void main() {
     group('transaction cues are best effort (HPA-926)', () {
       // The best-effort guard debugPrints a failing cue by design. Capture
       // only that expected line — asserting it proves the guard logged —
-      // and forward every other message to the real debugPrint.
-      List<String> captureCueFailurePrints() {
+      // and forward every other message to the real debugPrint. The swap
+      // must be undone before the test body returns (finally, so error
+      // paths restore too): the test binding verifies the foundation debug
+      // variables right after the body, before addTearDown callbacks run.
+      Future<void> captureCueFailurePrints(
+        Future<void> Function(List<String> failures) body,
+      ) async {
         final failures = <String>[];
         final original = debugPrint;
         debugPrint = (String? message, {int? wrapWidth}) {
@@ -10743,160 +10748,176 @@ void main() {
           }
           original(message, wrapWidth: wrapWidth);
         };
-        addTearDown(() => debugPrint = original);
-        return failures;
+        try {
+          await body(failures);
+        } finally {
+          debugPrint = original;
+        }
       }
 
       testWidgets('a throwing launch cue still commits and reveals the pack', (
         tester,
       ) async {
-        final cueFailures = captureCueFailurePrints();
-        final store = _TestCampaignProgressStore(scrip: 1240);
-        final feedback = _CueCountingFeedback(throwOn: 'flareLaunched');
-        await tester.pumpWidget(
-          testGamePage(
-            progressStore: store,
-            flareRandom: _ScriptedRandom([6740, 0]),
-            gameFeedback: feedback,
-          ),
-        );
-        await tester.pumpAndSettle();
-        await openFlare(tester);
+        await captureCueFailurePrints((cueFailures) async {
+          final store = _TestCampaignProgressStore(scrip: 1240);
+          final feedback = _CueCountingFeedback(throwOn: 'flareLaunched');
+          await tester.pumpWidget(
+            testGamePage(
+              progressStore: store,
+              flareRandom: _ScriptedRandom([6740, 0]),
+              gameFeedback: feedback,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await openFlare(tester);
 
-        await tester.tap(fireButton(1));
-        await tester.pumpAndSettle();
+          await tester.tap(fireButton(1));
+          await tester.pumpAndSettle();
 
-        // The throw happened after the payload validated (attempt counted);
-        // the purchase still charged, saved and revealed — not rejected.
-        expect(feedback.flareLaunchedCalls, 1);
-        expect(store.saveCalls, 1);
-        expect(store.scrip, 1140);
-        expect(store.ownedLevels[Character.sayo], 1);
-        expect(find.text('1 FLARE FIRED'), findsOneWidget);
-        expect(feedback.recruitRevealedNormalCalls, 1);
-        expect(find.text('Could not fire flare.'), findsNothing);
-        expect(find.text('Could not save campaign progress.'), findsNothing);
-        // The guard logged the contained throw, exactly once.
-        expect(cueFailures, hasLength(1));
-        expect(
-          cueFailures.single,
-          contains('flareLaunched feedback cue failed'),
-        );
+          // The throw happened after the payload validated (attempt counted);
+          // the purchase still charged, saved and revealed — not rejected.
+          expect(feedback.flareLaunchedCalls, 1);
+          expect(store.saveCalls, 1);
+          expect(store.scrip, 1140);
+          expect(store.ownedLevels[Character.sayo], 1);
+          expect(find.text('1 FLARE FIRED'), findsOneWidget);
+          expect(feedback.recruitRevealedNormalCalls, 1);
+          expect(find.text('Could not fire flare.'), findsNothing);
+          expect(find.text('Could not save campaign progress.'), findsNothing);
+          // The guard logged the contained throw, exactly once.
+          expect(cueFailures, hasLength(1));
+          expect(
+            cueFailures.single,
+            contains('flareLaunched feedback cue failed'),
+          );
+        });
       });
 
       testWidgets('a throwing reveal cue cannot turn a commit into a failure', (
         tester,
       ) async {
-        final cueFailures = captureCueFailurePrints();
-        final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
-        final feedback = _CueCountingFeedback(throwOn: 'recruitRevealed');
-        await tester.pumpWidget(
-          testGamePage(
-            progressStore: store,
-            flareRandom: _ScriptedRandom([6740, 0]),
-            gameFeedback: feedback,
-          ),
-        );
-        await tester.pumpAndSettle();
-        await openFlare(tester);
+        await captureCueFailurePrints((cueFailures) async {
+          final store = _TestCampaignProgressStore(
+            scrip: 1240,
+            delaySaves: true,
+          );
+          final feedback = _CueCountingFeedback(throwOn: 'recruitRevealed');
+          await tester.pumpWidget(
+            testGamePage(
+              progressStore: store,
+              flareRandom: _ScriptedRandom([6740, 0]),
+              gameFeedback: feedback,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await openFlare(tester);
 
-        await tester.tap(fireButton(1));
-        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
-        store.saveCompletions[0].complete();
-        await tester.pumpAndSettle();
+          await tester.tap(fireButton(1));
+          await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+          store.saveCompletions[0].complete();
+          await tester.pumpAndSettle();
 
-        // The commit already reached disk and published its result: the
-        // synchronous throw from the cue must not report a persistence
-        // failure or un-charge the pack.
-        expect(feedback.recruitRevealedCalls, 1);
-        expect(store.saveCalls, 1);
-        expect(store.scrip, 1140);
-        expect(store.ownedLevels[Character.sayo], 1);
-        expect(find.text('1 FLARE FIRED'), findsOneWidget);
-        expect(find.text('Could not save campaign progress.'), findsNothing);
-        expect(cueFailures, hasLength(1));
-        expect(
-          cueFailures.single,
-          contains('recruitRevealed feedback cue failed'),
-        );
+          // The commit already reached disk and published its result: the
+          // synchronous throw from the cue must not report a persistence
+          // failure or un-charge the pack.
+          expect(feedback.recruitRevealedCalls, 1);
+          expect(store.saveCalls, 1);
+          expect(store.scrip, 1140);
+          expect(store.ownedLevels[Character.sayo], 1);
+          expect(find.text('1 FLARE FIRED'), findsOneWidget);
+          expect(find.text('Could not save campaign progress.'), findsNothing);
+          expect(cueFailures, hasLength(1));
+          expect(
+            cueFailures.single,
+            contains('recruitRevealed feedback cue failed'),
+          );
+        });
       });
 
       testWidgets('a throwing level cue leaves the purchase committed', (
         tester,
       ) async {
-        final cueFailures = captureCueFailurePrints();
-        final store = _TestCampaignProgressStore(
-          ownedLevels: const {Character.haruto: 4, Character.mio: 1},
-          squad: const [Character.haruto, Character.mio],
-          scrip: 500,
-        );
-        final feedback = _CueCountingFeedback(throwOn: 'characterLeveledUp');
-        await tester.pumpWidget(
-          testGamePage(progressStore: store, gameFeedback: feedback),
-        );
-        await tester.pumpAndSettle();
-        await openSheet(tester, Character.haruto);
+        await captureCueFailurePrints((cueFailures) async {
+          final store = _TestCampaignProgressStore(
+            ownedLevels: const {Character.haruto: 4, Character.mio: 1},
+            squad: const [Character.haruto, Character.mio],
+            scrip: 500,
+          );
+          final feedback = _CueCountingFeedback(throwOn: 'characterLeveledUp');
+          await tester.pumpWidget(
+            testGamePage(progressStore: store, gameFeedback: feedback),
+          );
+          await tester.pumpAndSettle();
+          await openSheet(tester, Character.haruto);
 
-        await tester.tap(find.byKey(const ValueKey('level-up-button')));
-        await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('level-up-button')));
+          await tester.pumpAndSettle();
 
-        expect(feedback.characterLeveledUpCalls, 1);
-        expect(store.saveCalls, 1);
-        expect(store.ownedLevels[Character.haruto], 5);
-        expect(store.scrip, 320);
-        expect(find.text('LV 5 / 40'), findsOneWidget);
-        expect(find.text('Could not save campaign progress.'), findsNothing);
-        expect(cueFailures, hasLength(1));
-        expect(
-          cueFailures.single,
-          contains('characterLeveledUp feedback cue failed'),
-        );
+          expect(feedback.characterLeveledUpCalls, 1);
+          expect(store.saveCalls, 1);
+          expect(store.ownedLevels[Character.haruto], 5);
+          expect(store.scrip, 320);
+          expect(find.text('LV 5 / 40'), findsOneWidget);
+          expect(find.text('Could not save campaign progress.'), findsNothing);
+          expect(cueFailures, hasLength(1));
+          expect(
+            cueFailures.single,
+            contains('characterLeveledUp feedback cue failed'),
+          );
+        });
       });
 
       testWidgets('a throwing award cue keeps the committed payout', (
         tester,
       ) async {
-        final cueFailures = captureCueFailurePrints();
-        final store = _TestCampaignProgressStore(
-          progress: _progressWithResults({'outpost-alpha'}),
-          scrip: 300,
-        );
-        final feedback = _CueCountingFeedback(throwOn: 'scripGained');
-        OrionDefenseGame? game;
-        await tester.pumpWidget(
-          testGamePage(
-            progressStore: store,
-            onGameCreated: (created) => game = created,
-            gameFeedback: feedback,
-          ),
-        );
-        await tester.pumpAndSettle();
-        await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+        await captureCueFailurePrints((cueFailures) async {
+          final store = _TestCampaignProgressStore(
+            progress: _progressWithResults({'outpost-alpha'}),
+            scrip: 300,
+          );
+          final feedback = _CueCountingFeedback(throwOn: 'scripGained');
+          OrionDefenseGame? game;
+          await tester.pumpWidget(
+            testGamePage(
+              progressStore: store,
+              onGameCreated: (created) => game = created,
+              gameFeedback: feedback,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
-        await publishVictory(
-          tester,
-          game!,
-          result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
-        );
-        await tester.pumpAndSettle();
+          await publishVictory(
+            tester,
+            game!,
+            result: const StageResult(
+              medal: StageMedal.gold,
+              bestBaseHealth: 20,
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        // The win write committed and credited the 150 replay award; the
-        // cue throw must not flip the report into a save failure.
-        // (The unchanged starter squad queues no launch write.)
-        expect(feedback.scripGainedCalls, 1);
-        expect(store.saveCalls, 1);
-        expect(store.scrip, 450);
-        expect(find.text('Saved.'), findsOneWidget);
-        expect(find.text('Save failed — progress unchanged.'), findsNothing);
-        expect(find.byTooltip('Retry Save'), findsNothing);
-        // The throw also cannot corrupt or skip persistence: the result
-        // on disk is the expected new replay result, not the seeded one.
-        expect(
-          store.progress.resultFor('outpost-alpha'),
-          const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
-        );
-        expect(cueFailures, hasLength(1));
-        expect(cueFailures.single, contains('scripGained feedback cue failed'));
+          // The win write committed and credited the 150 replay award; the
+          // cue throw must not flip the report into a save failure.
+          // (The unchanged starter squad queues no launch write.)
+          expect(feedback.scripGainedCalls, 1);
+          expect(store.saveCalls, 1);
+          expect(store.scrip, 450);
+          expect(find.text('Saved.'), findsOneWidget);
+          expect(find.text('Save failed — progress unchanged.'), findsNothing);
+          expect(find.byTooltip('Retry Save'), findsNothing);
+          // The throw also cannot corrupt or skip persistence: the result
+          // on disk is the expected new replay result, not the seeded one.
+          expect(
+            store.progress.resultFor('outpost-alpha'),
+            const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+          );
+          expect(cueFailures, hasLength(1));
+          expect(
+            cueFailures.single,
+            contains('scripGained feedback cue failed'),
+          );
+        });
       });
     });
   });
