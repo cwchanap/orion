@@ -6,10 +6,22 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/main.dart' as orion;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _globalAudioChannel = MethodChannel('xyz.luan/audioplayers.global');
 
 void main() {
+  setUp(() {
+    // These tests boot the real app, which constructs the default
+    // SharedPreferences-backed stores. Without a mock the plugin channel has
+    // no test handler, so every boot throws a MissingPluginException whose
+    // settlement races the test end; under full-suite load it can land after
+    // the test completed and fail it late (not reproducible in isolation).
+    // Mocking here makes the boot deterministic; no assertion below relies
+    // on the preference read failing.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   tearDown(() {
     // Restore the permissive global stub installed by flutter_test_config.
     TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
