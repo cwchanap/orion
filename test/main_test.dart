@@ -14,11 +14,11 @@ void main() {
   setUp(() {
     // These tests boot the real app, which constructs the default
     // SharedPreferences-backed stores. Without a mock the plugin channel has
-    // no test handler, so every boot throws a MissingPluginException whose
-    // settlement races the test end; under full-suite load it can land after
-    // the test completed and fail it late (not reproducible in isolation).
-    // Mocking here makes the boot deterministic; no assertion below relies
-    // on the preference read failing.
+    // no test handler, so booting throws a MissingPluginException. One late
+    // full-suite failure was observed where that exception settled after the
+    // test completed (an isolated run passed); the exact settlement race is
+    // inferred from those facts, not captured. Mocking here makes the boot
+    // deterministic; no assertion below relies on the preference read failing.
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
