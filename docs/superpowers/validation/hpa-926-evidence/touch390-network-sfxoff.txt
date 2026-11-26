@@ -1,4 +1,15 @@
 # HPA-926 Task 4 — SFX-off cold-cache check (full Chrome MCP media log of the muted runtime)
+#
+# *** ERRATUM (fix round 3, 2026-11-26) — read before citing this record ***
+# 1. The "wallet 865→905" line below is NOT established by captured evidence: no captured record fixes the
+#    pre-purchase wallet. 965→905 would fit the −60 debit, but the starting value is unknown. Do not cite 865.
+# 2. The earlier conclusion "zero requests ⇒ no load attempt" is WITHDRAWN as network-evidence proof: the
+#    browser HTTP cache of this same context was warm (level_up.wav had been cached as reqid 383 one runtime
+#    earlier), and a load served from browser/memory cache without revalidation would not appear in ANY network
+#    log. This record proves only that no audio request reached the network layer in the captured log.
+# 3. The required controlled same-cue, same-cache repeat (SFX-off and SFX-on purchases under
+#    Cache-Control: no-store, with before/after wallet capture) remained OPEN as of this record's date.
+# The raw request lines below are unmodified extracts.
 # Setup: same isolated browser context hpa926-touch390, same fingerprinted build; page RELOADED at
 # ~05:47 UTC ⇒ fresh Dart runtime ⇒ cold in-process audio cache (HTTP cache of the context stays warm —
 # and see the visibility proof below). Settings switch "Sound Effects" verified `checked` on boot
@@ -35,8 +46,10 @@ scrip_gain.wav, flare_launch.wav, recruit_reveal.wav, recruit_reveal_rare.wav.
    206 range requests). level_up.wav is not in the in-process cache of the fresh runtime, so a non-gated
    emit would have issued a new range fetch like these — exactly as it did one runtime earlier (reqid 383,
    05:38:09) for the identical unmuted action.
-3. Therefore zero log entries + a verified state change (LV 2, wallet −60) ⇒ `_emit` gated before any load,
-   matching lib/game/feedback/game_feedback.dart:326–330.
+3. Therefore zero log entries + a verified state change (LV 2, wallet −60) matched the implementation's
+   emit gate (lib/game/feedback/game_feedback.dart:326–330) — BUT see erratum items 2–3 in the header:
+   this chain is an inference, not network proof; a browser-cache hit without revalidation is not excluded
+   by this log, so "no load attempt" is not established here.
 Residual limitation: a memory-cache hit WITHOUT revalidation would not appear in any network log; that case
 does not apply to the cue files in a fresh runtime (no in-process copy to hit), but it is why "no request"
 is stated as "no load attempt" rather than "no playback".

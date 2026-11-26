@@ -1,4 +1,8 @@
 # HPA-926 Task 4 — first-trigger audio network records (Chrome MCP, raw)
+# *** ERRATUM (fix round 3, 2026-11-26): the section heading "FIRST AND ONLY TRIGGER" below is snapshot-
+#     scoped, not runtime-scoped: the server access log shows a SECOND scrip_gain.wav fetch at 05:58:30
+#     (a 304 revalidation) BEFORE the ~06:00 page reload that ended the captured snapshot. Read the
+#     scrip_gain claim as "first occurrence in the captured pre-reload snapshot". Raw extracts unmodified.
 # Runtime: chrome-devtools-mcp session 926f11ad, page 2 (isolatedContext hpa926-touch390, clean profile),
 # served build sha256 4931e9d7… (see touch390-build-provenance.txt). All counts are scoped to THIS runtime.
 # The five evidence cues were never prefetched: the pre-trigger media sweep (03:47:27Z, saved as
