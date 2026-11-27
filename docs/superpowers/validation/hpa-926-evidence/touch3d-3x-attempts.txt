@@ -24,3 +24,21 @@ RUN G: wave_start 22:14:14, clear 22:14:58 (w1, 20/20); ... reached wave 7/8 (fa
 RUN H: wave_start 22:54:17, clear 22:54:36 (w1 20/20); w2 22:57:36-22:58:xx; ... wave_start 23:15:10 w7, clear 23:15:45 (13/20);
 wave_start 23:17:12 w8 BOSS -> victory.png 23:18:08 + victory.wav 23:18:12 (MISSION VICTORY, Clear medal, Scrip +1000).
 REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49:09 + victory.wav 23:49:13 (Silver, 19/20, Scrip +125).
+
+## RUN I (2026-11-27 02:53–03:43 UTC) — fresh isolated context hpa926-touch3d-3xi, genuine touch input, 3× — DEFEAT at wave 7
+# Same daemon (926d0c3a), NEW page/context (clean profile 0/21 medals verified), same no-store origin :8084, same fingerprinted bundle.
+# Deploys: Haruto cell (~218,258 center, proven-family position), Mio cell (~263,450, right of the mid stretch, covers lower band with LS range).
+# Chronology (UTC): w1 START ~03:12 -> cleared 20/20; Haruto t2 (114->44 ✓); w2 -> cleared 15/20 (5 leaked at 3x with tier-1 Mio);
+#   module 1 = Long Sight. Mio t2 (124->24 ✓, radial opened after ~45s interaction-settle); w3/w4 cleared 15/20 (zero leaks);
+#   module 2 = Heavy Caliber; Mio t3 (202->52 ✓, recall +231, signature applied); w5 (CRAWLERS x20 + BRUTE x4) cleared 15/20 (zero leaks);
+#   w6 cleared 15/20 (zero leaks); module 3 = Quickened Hands (gold 858);
+#   w7 (28 foes incl. ICE-SHELLED x12) -> MISSION FAILED 0/20, 7/8 waves (touch3di-3x-loss-w7.jpg).
+# BLOCKER RECORD — Haruto upgrade radial: 17 genuine touch attempts across every documented-successful pattern
+#   (first-tap, second-tap same-pixel, dock-card path, scanner-reset + 45s settle, bare dispatchTouchEvent) —
+#   cell selection always worked (accurate or shifted hits both observed); the radial rendered ZERO times for Haruto,
+#   while Mio's radial opened twice with the deselect->settle->first-tap pattern (touch3di-h-radial-blocked.jpg =
+#   positive cell-selection + negative radial; touch3di-mio-t3.jpg = Mio t3 landed 202->52). Pre-banner radial
+#   (wave-2 build, before any Modules chip) DID open first-tap (i17) — the block began after the first module
+#   banner appeared, reproducing the round-2 symptom under touch input for Haruto while Mio remained openable.
+#   Transient board non-paint frames also observed 3x after taps (recovered on next repaint).
+# Rounds 2-3 total: SEVEN genuine-input 3x attempts (A-F + I), all defeats. 3x victory + replay remains OPEN.
