@@ -296,6 +296,13 @@ void main() {
 
     expect(find.text('Max'), findsOneWidget);
     expect(find.byKey(const ValueKey('tower-upgrade')), findsNothing);
+    // The tier-3 header names the member's canonical signature, not the
+    // legacy specialization label.
+    expect(
+      find.textContaining('Tier 3 • ${tower.character.signatureName}'),
+      findsOneWidget,
+    );
+    expect(find.textContaining(tower.character.signature.label), findsNothing);
     for (final specialization in GameBalance.specializationsFor(tower.type)) {
       expect(
         find.byKey(ValueKey('tower-specialization-${specialization.name}')),
@@ -362,12 +369,19 @@ void main() {
     // no free choice, only the member's signature applied at tier 3.
     expect(find.text('SIGNATURE - TIER 3'), findsOneWidget);
 
-    // The signature panel names the member's one fixed signature.
+    // The signature panel names the member's one fixed signature by its
+    // canonical character signature name — never the legacy specialization
+    // label — and keeps the role sentence.
     final panel = find.byKey(
       ValueKey('tower-signature-${tower.character.signature.name}'),
     );
     expect(panel, findsOneWidget);
-    expect(find.textContaining(tower.character.signature.label), findsWidgets);
+    expect(find.textContaining(tower.character.signatureName), findsWidgets);
+    expect(
+      find.textContaining(tower.character.signature.label),
+      findsNothing,
+      reason: 'the legacy specialization label must stay off the panel',
+    );
 
     // The tier-2->3 upgrade action carries the signature price.
     await tester.ensureVisible(find.byKey(const ValueKey('tower-upgrade')));
@@ -831,8 +845,9 @@ void main() {
         expect(
           find.bySemanticsLabel(
             RegExp(
-              "^Jin's signature ${Character.jin.signatureName}: "
-              '${RegExp.escape(Character.jin.signature.label)}',
+              "^Jin's signature: "
+              '${RegExp.escape(Character.jin.signatureName)} — '
+              '${RegExp.escape(Character.jin.signature.role)}\$',
             ),
           ),
           findsOneWidget,

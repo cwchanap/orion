@@ -1393,7 +1393,7 @@ void main() {
         );
         expect(
           tester.getSemantics(destination).hint,
-          contains('${scenario.expected} starting hull'),
+          contains('${scenario.expected} Hearth health'),
         );
       }
     } finally {

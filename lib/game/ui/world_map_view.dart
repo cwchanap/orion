@@ -1406,7 +1406,7 @@ class _MissionDestination extends StatelessWidget {
         label: 'Briefing for ${stage.name}',
         hint:
             '$qualifier. ${stage.waves.length} waves. '
-            '$startingHull starting hull.'
+            '$startingHull Hearth health.'
             '${modifierTitles.isEmpty ? '' : ' Modifiers: ${modifierTitles.join(', ')}.'}',
         enabled: onStageSelected != null,
         excludeSemantics: true,

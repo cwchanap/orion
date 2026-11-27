@@ -605,6 +605,10 @@ void main() {
   });
 
   for (final (viewport, scale) in [
+    // 1.0 and 1.5x keep the threat figures in the compact three-across row;
+    // above 1.5x they reflow into full-width rows.
+    (const Size(320, 568), 1.0),
+    (const Size(320, 568), 1.5),
     (const Size(320, 568), 2.0),
     (const Size(320, 568), 3.0),
     (const Size(320, 568), 4.0),
@@ -621,13 +625,15 @@ void main() {
           textScaler: TextScaler.linear(scale),
         );
 
+        // Canonical trait vocabulary (EnemyTrait labels, uppercased by the
+        // sheet) — the legacy ARMORED/SHIELDED shorthand is banned here.
         for (final label in [
           'WAVES',
           'HEARTH',
           'START',
           'HOSTILES',
-          'ARMORED',
-          'SHIELDED',
+          'SCRAP-PLATED',
+          'ICE-SHELLED',
         ]) {
           final paragraph = tester.renderObject<RenderParagraph>(
             find.text(label),

@@ -637,8 +637,9 @@ void main() {
           GridPosition(2, 1),
           GridPosition(3, 1),
         ];
-        // One marker-free straight cell; the endpoint markers cover only the
-        // cap cells at this cell size.
+        // A straight cell between the caps; the endpoint markers overlap
+        // only its outer edges (~100px of the right edge at this cell
+        // size), so the scan still samples mostly marker-free road.
         final cellImage = await renderBoardRegion(
           pathCells,
           Rect.fromLTWH(2 * cell, cell, cell, cell),
@@ -647,14 +648,16 @@ void main() {
           format: ImageByteFormat.rawRgba,
         );
 
-        // The deleted lane's chevron paint: 0xBF46E6FF (0x59 while a placement
-        // preview is active), round caps/joins. Every color it can produce —
-        // composited over road or snow, doubled where the V's lines overlap,
-        // or anti-aliased halfway to its background — is strongly
-        // cyan-dominant (green and blue far above red); the shipped snow-road
-        // tile never exceeds g−r = 33 anywhere (its road is blue-gray, its
-        // snow near-white), so a dominance threshold separates art from
-        // chevron paint on both sides.
+        // The deleted lane's chevron paint: 0xBF46E6FF (round caps/joins).
+        // This render has no placement preview active, so the paint tested
+        // here is the full-alpha variant, whose compositions stay strongly
+        // cyan-dominant (green and blue far above red). The dimmer
+        // placement-preview variant (0x5946E6FF) can fall below the
+        // dominance cutoff at partial coverage (g−r ≈ 28), so the threshold
+        // is calibrated against the paint this test actually renders; the
+        // shipped snow-road tile never exceeds g−r = 33 anywhere (its road
+        // is blue-gray, its snow near-white), so the threshold still
+        // separates art from the active-run chevron paint on both sides.
         bool readsAsChevron(int r, int g, int b) =>
             b - r >= 55 && g - r >= 45 && b >= g - 8;
 
