@@ -34,9 +34,15 @@ $ grep -c level_up web-server-nostore.log  ->  0
 #   [ERRATUM (fix round 5, 2026-11-27): this erratum supersedes BOTH bare "no fetches" statements in
 #   this file — the raw leg-A line above AND the round-4 timestamp note's "NO fetches between" argument
 #   (see the correction in the leg-A header). The statements as written claimed more than the cited logs
-#   show (ordinary fetches existed in the window; silence is not a clock). The further categorical inference
-#   that no cache could have served the cue without a network request is also withdrawn: no-store excludes
-#   HTTP-cache service for the captured responses, but historical service-worker state is not ruled out below.]
+#   show (ordinary fetches existed in the window; silence is not a clock).]
+#   [ERRATUM (final-review fix wave, 2026-11-27): the further inference in the round-5 erratum that "in
+#   this no-store record the cue could not have been served from a cache without a network request" is
+#   ALSO withdrawn as a categorical cache claim. The supported observations are exactly: zero OFF-leg
+#   cue GETs in the server log and the preserved browser request spans, and two ON-leg GETs answered
+#   HTTP 200 with cache-control: no-store. no-store governs HTTP-cache WRITING of the captured
+#   responses; the record cannot exclude unevidenced or historical serving mechanisms (see the
+#   service-worker scope note below), and "no cache path is evidenced" — not "none could exist" — is
+#   the supported conclusion.]
 # grep -c level_up after leg A -> 0
 
 ## LEG B — SFX-ON positive control (Sound Effects toggled back ON, verified by screenshot), fresh runtime B (second reload)
@@ -89,13 +95,16 @@ $ grep -c level_up web-server-nostore.log  ->  0
 # show that the app itself did not register a worker on this origin and that none is registered or
 # controlling now — but they do NOT rule out a worker registered by other means during the pair and
 # unregistered before the next-day probes (unregistration also does not immediately release
-# already-controlled clients). [Round-6 correction: the earlier "no path by which one could have been
-# present" was categorical and is withdrawn.] Combined with `Cache-Control: no-store` on every
-# captured response (headers above; responses marked no-store are not written to the HTTP or memory
-# cache), no evidence of any cache path that could invisibly serve the cue remains. Residual proof
-# limit: the historical runtime state itself is unobtainable, so the conclusion is "no cache path is
-# evidenced"; a service worker registered by other means during the pair is not ruled out, and no categorical
-# impossibility claim is made.
+# already-controlled clients). Every CAPTURED response carried cache-control: no-store (headers above),
+# so the recorded responses were not written to the HTTP cache, and the server log plus the preserved
+# browser request spans show no OFF-leg cue request. [SCOPE CORRECTION (final-review fix wave,
+# 2026-11-27; round-6 scope retained, 2026-12-02): the earlier closing claim that "the probe and the
+# bootstrap source together show no path by which one could have been present" and that "the only known
+# mechanisms are excluded" is withdrawn — these records do not exclude historical worker state, nor do
+# they guarantee that every attempted load reached the server (a load absorbed before the network layer
+# would appear in neither log). The supported conclusion is exactly: no OFF-cue GET was observed, the
+# two ON fetches were HTTP 200 with no-store captured headers, and no cache path is EVIDENCED by these
+# records — not a categorical impossibility claim. Audibility is not claimed.]
 #
 # Scope notes: these records cover the browser/CDP environment used for the pair; audibility is NOT
 # claimed (SFX-off means no sound should have played — HPA-927 owns decodability).
