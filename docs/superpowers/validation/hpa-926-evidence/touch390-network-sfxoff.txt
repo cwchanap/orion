@@ -9,6 +9,15 @@
 #    log. This record proves only that no audio request reached the network layer in the captured log.
 # 3. The required controlled same-cue, same-cache repeat (SFX-off and SFX-on purchases under
 #    Cache-Control: no-store, with before/after wallet capture) remained OPEN as of this record's date.
+# 4. (added fix round 4, 2026-11-27) The setup prose below says the page was "RELOADED at ~05:47 UTC";
+#    that time is not supported by any captured record. The server access log (web-server-390touch.log
+#    in the task dir, lines ~197-226) pins this muted runtime's reload at 06:00:57-06:01:18 UTC (304
+#    revalidation of the document + the 14-entry boot set, matching muted-media.json exactly), and the
+#    Camp portrait fetches at 06:03:13 precede the purchase. Read "reloaded ~06:00:57 UTC" for the
+#    "~05:47" figure.
+# 5. (added fix round 4, 2026-11-27) The "Why absence is meaningful here" section at the bottom is the
+#    original (withdrawn) inference chain, kept verbatim as historical raw text; erratum items 2-3
+#    above supersede it. Do not cite points 1-2 of that section as proof.
 # The raw request lines below are unmodified extracts.
 # Setup: same isolated browser context hpa926-touch390, same fingerprinted build; page RELOADED at
 # ~05:47 UTC ⇒ fresh Dart runtime ⇒ cold in-process audio cache (HTTP cache of the context stays warm —

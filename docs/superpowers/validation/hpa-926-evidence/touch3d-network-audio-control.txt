@@ -18,6 +18,12 @@ $ grep -c level_up web-server-nostore.log  ->  0
 # Wallet after: 940 (-60). Mio LV.2/40. Screenshots: touch3d-mio-lv1-prepurchase.jpg / touch3d-sfxoff-after.jpg
 # Audio requests around the purchase (server log):
   (none — the log window contains no audio fetches at all this runtime)
+#   [ERRATUM (fix round 4, 2026-11-27): the line above overstates the window. The leg-A window
+#   23:19:43–23:24:26 DOES contain ordinary fetches: boot audio at 23:19:45–52 (confirm/clear/victory/
+#   defeat/fire_laser/music_map + the 13-clip combat warm set) and Camp art fetches at 23:22:48–23:23:15
+#   (web-server-nostore.log). The supported claim is narrower: ZERO `level_up.wav` GETs — and zero
+#   fetches of the other four cue files — in the window, while ordinary resources visibly fetched.
+#   The verification addendum at the end of this file carries the exact records.]
 # grep -c level_up after leg A -> 0
 
 ## LEG B — SFX-ON positive control (Sound Effects toggled back ON, verified by screenshot), fresh runtime B (second reload)
@@ -27,3 +33,44 @@ $ grep -c level_up web-server-nostore.log  ->  0
 127.0.0.1 - - [26/Nov/2026 23:25:39] "GET /assets/assets/audio/level_up.wav HTTP/1.1" 200 -
 # Wallet after: 880 (-60). Haruto LV.2/40. Screenshots: touch3d-haruto-lv1.jpg / touch3d-sfxon-after.jpg
 # grep -c level_up after leg B -> 2 (both HTTP 200, at the exact purchase moment; first level_up fetches of the session)
+
+## Verification addendum (fix round 4, 2026-11-27) — captured response headers, per-runtime
+## visibility and service-worker status for the SAME pair (extracted live from the pair page's
+## still-inspectable browser network log via MCP get_network_request/list_network_requests on
+## daemon session 926d0c3a, page 3, preserved-request mode; raw JSON kept in the task dir's
+## mcp-raw/touch3d-*.json files). These records were extracted AFTER the pair ran; they are
+## labeled as such and were matched to the pair by URL, status and response Date headers.
+#
+# --- Captured response headers (exact, from get_network_request) ---
+# reqid 348  GET /  200  date: Thu, 26 Nov 2026 23:19:43 GMT   cache-control: no-store
+#            content-length: 1543  content-type: text/html      (leg-A reload document)
+# reqid 363  GET /assets/assets/audio/confirm.wav  200  date: ...23:19:45 GMT  cache-control: no-store
+#            content-length: 13184  content-type: audio/x-wav   (leg-A boot audio)
+# reqid 368  GET /assets/assets/audio/music_map.wav  200  date: ...23:19:45 GMT cache-control: no-store
+#            content-length: 882044  content-type: audio/x-wav  (leg-A boot audio, Music ON)
+# reqid 502  GET /assets/assets/audio/level_up.wav  200  date: ...23:25:38 GMT  cache-control: no-store
+#            content-length: 116468  content-type: audio/x-wav  (leg-B positive control, 1st fetch)
+# reqid 503  GET /assets/assets/audio/level_up.wav  200  date: ...23:25:39 GMT  cache-control: no-store
+#            content-length: 116468  content-type: audio/x-wav  (leg-B positive control, 2nd fetch;
+#            request headers: range: bytes=0-, referer/origin same-origin 127.0.0.1:8084)
+# The two leg-B browser records (502/503) match the server log's two GETs at 23:25:38/23:25:39.
+#
+# --- Per-runtime complete visibility ---
+# Leg-A runtime = browser reqids 348–424 (document, bootstrap, canvaskit, main.dart.js, fonts,
+# images, boot audio set 363–398, Camp portraits 400–424): NO cue-file request anywhere in the span;
+# the next preserved record after 424 is reqid 425 = the leg-B reload (GET /, 200, date 23:24:26,
+# cache-control: no-store). Leg-B runtime = reqids 425+: boot set (confirm 440 ... core_hit 475),
+# Camp portraits 477–501, then level_up 502+503 at the purchase — no cue prefetch (level_up appears
+# only at the purchase moment). Server log agrees for both windows.
+#
+# --- Service-worker status (live probe 2026-11-27, both game pages on this origin) ---
+# navigator.serviceWorker.getRegistrations() = 0; navigator.serviceWorker.controller = null;
+# origin http://127.0.0.1:8084. The bundle ships flutter_service_worker.js, but flutter_bootstrap.js
+# only calls the deprecated loader path that REUSES an existing registration (never registers on a
+# fresh origin), so no service worker ever existed here. With `Cache-Control: no-store` on every
+# response (verified in the captured headers above and in no-store-server.py) and zero registered
+# service workers, no browser-cache or service-worker path could invisibly serve the cue in these
+# runtimes: absence of a fetch record reflects no fetch.
+#
+# Scope notes: these records cover the browser/CDP environment used for the pair; audibility is NOT
+# claimed (SFX-off means no sound should have played — HPA-927 owns decodability).

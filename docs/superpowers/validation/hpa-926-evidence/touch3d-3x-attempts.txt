@@ -1,6 +1,9 @@
 # Fix-round-3 3× defeat dossier — wave/clear chronology from the no-store server log (UTC)
 # wave_start = wave begins; clear.wav = wave cleared; victory.wav = mission won. All runs at 390x844 mobile/touch emulation,
 # real touchscreen events (Input.dispatchTouchEvent through cdp-touch.js; Emulation.setEmitTouchEventsForMouse verified non-functional via the neutral-page probe).
+#   [ERRATUM (fix round 4, 2026-11-27): that "all runs" claim holds only for THIS file's own session (runs E/F/G/H/I). The
+#   fix-round-2 runs referenced in the "Prior 3x defeats" section below (A/B/C/D) used CDP MOUSE events under touch emulation
+#   (Input.dispatchMouseEvent via click_at), not touchscreen events. See also the terminal ERRATA block.]
 #   [verification note 2026-11-27, live re-probe on the same daemon's neutral page: the setting is ACCEPTED and a CDP mouse
 #   press IS converted to touch events (window.__touchProbe records pointerdown pointerType=touch + touchstart), but the
 #   Input.dispatchMouseEvent CDP call never returns while the setting is enabled, so the conversion path cannot drive the
@@ -14,12 +17,20 @@
 
 22:03:53 wave_start  (F w1)   22:04:15 clear (F w1, hearth 16/20 — 4 leaked at 3x with proven-position run)
 22:10:38 wave_start  (F w2)   (hearth 8/20 after w2 — 8 leaked; run F died in w3)
+#   [ERRATUM (fix round 4, 2026-11-27): 22:10:38 is wave 3's start, not wave 2's. Server log + action log:
+#   F w2 START 22:08:28, cleared 22:08:57 (hearth 8/20 belongs to that w2 clear), Heavy Caliber confirm 22:09:41,
+#   w3 START 22:10:38, defeat.wav 22:11:00 — mission failed mid-wave 3, consistent with the defeat screen 3/8.]
 (F's w3 was started; no later clear — mission failed mid-wave 3; touch3d-3x-loss-w3.jpg)
 
 ## Prior 3× defeats (fix round 2, same acceptance requirement, documented in the report/round-2 evidence):
 runs A (lost wave 8 boss), B (lost wave 5), C/D (lost/abandoned by wave 4-5) — see mcp-raw/touch3x-actions.log + the round-2 report section.
+#   [ERRATUM (fix round 4, 2026-11-27): A and B were 3x defeats via CDP mouse events. C was a 1x run abandoned at the
+#   wave-7 build (not a defeat). D was an early fix-round-3 touch attempt whose outcome was never captured (the action
+#   log ends mid-run); it does not establish a defeat.]
 
 ## 对照 1× wins this session (same input path, same build, same profile):
+#   [ERRATUM (fix round 4, 2026-11-27): this heading is wrong for RUN G — G was a 1x DEFEAT at wave 7 (see its own line
+#   below). The 1x wins this session are RUN H's first clear + Silver replay.]
 RUN G: wave_start 22:14:14, clear 22:14:58 (w1, 20/20); ... reached wave 7/8 (failed 16->0 in w7 with 4 early leaks banked).
 RUN H: wave_start 22:54:17, clear 22:54:36 (w1 20/20); w2 22:57:36-22:58:xx; ... wave_start 23:15:10 w7, clear 23:15:45 (13/20);
 wave_start 23:17:12 w8 BOSS -> victory.png 23:18:08 + victory.wav 23:18:12 (MISSION VICTORY, Clear medal, Scrip +1000).
@@ -33,6 +44,10 @@ REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49
 #   module 2 = Heavy Caliber; Mio t3 (202->52 ✓, recall +231, signature applied); w5 (CRAWLERS x20 + BRUTE x4) cleared 15/20 (zero leaks);
 #   w6 cleared 15/20 (zero leaks); module 3 = Quickened Hands (gold 858);
 #   w7 (28 foes incl. ICE-SHELLED x12) -> MISSION FAILED 0/20, 7/8 waves (touch3di-3x-loss-w7.jpg).
+#   [ERRATUM (fix round 4, 2026-11-27): two chronology corrections against mcp-raw/touch3di-actions.log + the server log:
+#   (1) wave 1 STARTED at 03:03:50.987Z (server wave_start.wav 03:03:50), not "~03:12";
+#   (2) the module/Mio-t3 order above is transposed — Mio t3 was purchased at 03:27:36 (wave-4 BUILD, before wave-4
+#   START at 03:28:04); Heavy Caliber was confirmed at 03:28:46 (wave-5 build, AFTER wave 4).]
 # BLOCKER RECORD — Haruto upgrade radial: 17 genuine touch attempts across every documented-successful pattern
 #   (first-tap, second-tap same-pixel, dock-card path, scanner-reset + 45s settle, bare dispatchTouchEvent) —
 #   cell selection always worked (accurate or shifted hits both observed); the radial rendered ZERO times for Haruto,
@@ -42,3 +57,17 @@ REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49
 #   banner appeared, reproducing the round-2 symptom under touch input for Haruto while Mio remained openable.
 #   Transient board non-paint frames also observed 3x after taps (recovered on next repaint).
 # Rounds 2-3 total: SEVEN genuine-input 3x attempts (A-F + I), all defeats. 3x victory + replay remains OPEN.
+#   [ERRATA (fix round 4, 2026-11-27) — corrected inventory and cause wording:
+#   1. "SEVEN genuine-input 3x attempts (A-F + I), all defeats" is wrong on three counts. A/B were 3x attempts but used
+#      CDP mouse events (genuine browser hit-testing, not touchscreen). C was a 1x abandonment. D's outcome was never
+#      captured. The completed 3x defeats are A, B (mouse) + E, F, I (touch) — five. Run H is a complete 1x win loop,
+#      not a defeat.
+#   2. The "block began after the first module banner" / member-asymmetric radial account in the BLOCKER RECORD is an
+#      observed session symptom, NOT an established cause: Haruto did upgrade post-module in runs E/H and the replay, so
+#      different members/coordinates/UI states do not isolate the banner, and run I's defeat (wave-7 breach at hearth
+#      15/20) was not shown to be caused by the missed upgrade.
+#   3. Fix-round-4 diagnostic: the deterministic widget fixture test/widget/tower_radial_post_offer_diagnostic_test.dart
+#      reproduces the ring-visible/no-radial signature purely from a tap landing on a NEIGHBOURING cell, and shows the
+#      radial opens at the app's own anchor with the Modules chip present; the run-I screenshots themselves show the
+#      board re-layouts between build phases (i17 vs i23 vs i47). No production radial defect is established; the
+#      session symptom is consistent with coordinate drift across those re-layouts.]
