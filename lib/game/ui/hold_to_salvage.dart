@@ -113,9 +113,10 @@ class _HoldToSalvageState extends State<HoldToSalvage>
   /// observes no dependency of the scrollable), so without this check the
   /// hold would stay armed on dead observers while the new position is
   /// dragged beneath the holding finger or by a second finger. The check is
-  /// frame-locked to the hold's own ticker, so a replacement is caught the
-  /// same frame it happens — before any later pointer event can move the
-  /// new position unobserved. The safe repair is to abandon rather than
+  /// frame-locked to the hold's own ticker, so a replacement is caught on
+  /// the hold's next tick — at most one frame after it happens, and never
+  /// in the same frame when that frame's tick already ran before the build
+  /// that replaced the position. The safe repair is to abandon rather than
   /// rebind: retrying a hold costs one press, an unintended recall is a
   /// sale.
   void _verifyEnclosingViewportsUnchanged() {

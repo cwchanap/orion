@@ -157,7 +157,9 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    'Clears every cleared route, medal, and blueprint.',
+                    'Reset wipes the whole profile: recruited members, member '
+                    'levels, squad, route results (medals and blueprints), '
+                    'Endless records, and Scrip.',
                     style: OrionTypography.microLabel(
                       size: 10,
                       color: uiTheme.textMuted,

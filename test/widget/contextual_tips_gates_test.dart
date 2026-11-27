@@ -498,7 +498,10 @@ void main() {
     expect(await store.loadCompleted(), isFalse);
 
     // Re-enter Relay with the same page/store: the boss tip is eligible
-    // again (the Relay run itself is not guide-eligible).
+    // again (the Relay run itself is not guide-eligible). The settings
+    // sheet scrolls; the reset warning's full-profile copy puts Done below
+    // the 360x640 fold, so bring it into view before tapping.
+    await tester.ensureVisible(find.text('Done'));
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await harness.startStageFromBriefing(tester, mapLabel: 'Rail Yard');

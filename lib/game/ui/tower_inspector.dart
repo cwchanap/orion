@@ -92,7 +92,9 @@ class TowerInspector extends StatelessWidget {
                           '(${tower.type.label})'
                     : 'Lv.${tower.characterLevel} • '
                           'Tier ${tower.level} • '
-                          '${tower.specialization!.label}',
+                          // Canonical member signature name — the legacy
+                          // specialization label stays off player surfaces.
+                          '${tower.character.signatureName}',
                 color: uiTheme.textMuted,
                 size: 10,
               ),
@@ -607,7 +609,9 @@ class _ProgressionActions extends StatelessWidget {
           const SizedBox(height: 6),
           _SignaturePanel(
             character: character,
-            body: '${character.signature.label} — ${character.signature.role}',
+            // Canonical member signature name + the shared role sentence —
+            // the legacy specialization label stays off player surfaces.
+            body: '${character.signatureName} — ${character.signature.role}',
           ),
         ],
       );
@@ -636,7 +640,7 @@ class _ProgressionActions extends StatelessWidget {
           const SizedBox(height: 6),
           _SignaturePanel(
             character: character,
-            body: '${character.signature.label} — ${character.signature.role}',
+            body: '${character.signatureName} — ${character.signature.role}',
           ),
         ],
         if (rows.isNotEmpty) ...[
@@ -675,9 +679,7 @@ class _SignaturePanel extends StatelessWidget {
       readOnly: true,
       container: true,
       excludeSemantics: true,
-      label:
-          '${character.displayName}\'s signature '
-          '${character.signatureName}: $body',
+      label: "${character.displayName}'s signature: $body",
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),

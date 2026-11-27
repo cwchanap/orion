@@ -93,6 +93,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reset warning spells out the full profile wipe', (tester) async {
+    await pumpSheet(tester);
+    // The reset replaces the whole persisted save — the warning must name
+    // every category it destroys, not only campaign progress.
+    final warning = find.textContaining('recruited members');
+    expect(warning, findsOneWidget);
+    final text = tester.widget<Text>(warning).data!;
+    for (final category in [
+      'levels',
+      'squad',
+      'route results',
+      'medals',
+      'blueprints',
+      'Endless records',
+      'Scrip',
+    ]) {
+      expect(text, contains(category), reason: 'warning must name $category');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('large-text settings exposes or signals its save action', (
     tester,
   ) async {

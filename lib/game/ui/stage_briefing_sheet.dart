@@ -846,14 +846,16 @@ class _BriefingThreatProfile extends StatelessWidget {
       _ThreatFigure(
         art: OrionArt.trait(EnemyTrait.armored)!,
         value: '${threat.armored}',
-        label: 'ARMORED',
+        // Canonical trait vocabulary (EnemyTrait.label), uppercased to match
+        // the sheet's display style — never the legacy ARMORED shorthand.
+        label: EnemyTrait.armored.label.toUpperCase(),
         color: threat.armored > 0 ? uiTheme.warningOrange : uiTheme.textMuted,
         horizontal: largeText,
       ),
       _ThreatFigure(
         art: OrionArt.trait(EnemyTrait.shielded)!,
         value: '${threat.shielded}',
-        label: 'SHIELDED',
+        label: EnemyTrait.shielded.label.toUpperCase(),
         color: threat.shielded > 0 ? uiTheme.systemViolet : uiTheme.textMuted,
         horizontal: largeText,
       ),
@@ -916,6 +918,17 @@ class _ThreatFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    // The canonical trait labels are longer than the retired ARMORED/
+    // SHIELDED shorthand, so the label scales down (like the value above
+    // it) instead of clipping: text stays whole at every width and scale.
+    Widget scaledLabel() => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: OrionTypography.microLabel(color: uiTheme.textMuted),
+      ),
+    );
     if (horizontal) {
       return Row(
         children: [
@@ -925,12 +938,7 @@ class _ThreatFigure extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: OrionTypography.microLabel(color: uiTheme.textMuted),
-                ),
+                scaledLabel(),
                 Text(
                   value,
                   style: OrionTypography.readout(size: 14, color: color),
@@ -954,12 +962,7 @@ class _ThreatFigure extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: OrionTypography.microLabel(color: uiTheme.textMuted),
-        ),
+        scaledLabel(),
       ],
     );
   }
