@@ -1,0 +1,56 @@
+# Run K (fix round 5, 2026-11-27 04:5x-05:0x UTC) — the round's ONE bounded fresh 3× attempt: DEFEAT mid-wave 4
+#
+# Strategy (deliberately distinct, evidence-based — per the round-5 brief): run J's VALIDATED input method
+# (bare Input.dispatchTouchEvent, no emulation re-assertion, every tap re-derived from the CURRENT screenshot)
+# + run I's cadence and tier order (Emergency-gold discipline, Mio t3 at the wave-4 build) + the E/I-proven
+# "both members tier 2 before wave 3" configuration, and Haruto t3 to be bought before wave 7 (run I's missing
+# piece). Nothing seeded, no engine mutation, no clock changes; ordinary UI only.
+# Environment: daemon 926d0c3a (untouched), NEW page 7 in NEW isolated context hpa926-touch3d-3xk (clean
+# profile: 0/21 medals verified on-screen, touch3dk-clean-profile.jpg), 390x844x1 mobile/touch emulation
+# verified in-page (w:390 h:844 dpr:1 maxTouchPoints:1), same no-store origin :8084, same fingerprinted
+# bundle — served main.dart.js sha256 4931e9d7acd9ac7dd214cad1ac8f4d107c75e6107a651fb8039bdd06a92bb066
+# re-verified pre-run against touch390-build-provenance.txt (curl Content-Length 3,217,020, Cache-Control:
+# no-store). Ordered log: mcp-raw/touch3dk-actions.log (all times UTC).
+#
+# Chronology (3x throughout; speed chip screenshot-verified at k10 = touch3dk-speed3x.jpg):
+#   Title -> briefing (8 waves / 20 hearth / 150 start; k03). Title Continue needed THREE taps (2 misses
+#   logged k01/k02 — the known first-tap quirk, honestly logged).
+#   Deploys: Haruto cell (4,2)-family via tap (218,193) + dock (48,775) 150->100 (k07); Mio cell (5,8)-family
+#   via tap (262,462) + dock (125,775) 100->20 (k09) — run J's exact proven cells.
+#   w1 cleared 13/20 (7 leaked; k11) gold 58 — worse than J's 15/20; no purchase affordable.
+#   w2 cleared 11/20 (2 leaked); FIELD MODULE 1/3 offered Long Sight / Heavy Caliber / Emergency Supplies
+#   (+90 gold) -> took Emergency Supplies to fund the double-t2 w3 gate (k12/k13: gold 252, "Modules 1" chip).
+#   ** DRIFT OBSERVED LIVE ** first Haruto radial tap at J's pre-chip coordinates (218,193) hit the cell ABOVE
+#   him (green build square, no radial; k14 = touch3dk-drift-cell-above-haruto.jpg). Cause visible in the
+#   screenshots: inserting the "Modules 1" chip re-lays out the board ~30px DOWN (k13 vs k05). This is the
+#   run-I "shifted coordinate hits" mechanism, now directly evidenced. Re-derived tap (218,223):
+#   RADIAL OPENED FIRST-TAP POST-MODULE (k15 = touch3dk-radial-open-postmodule.jpg) — with current
+#   coordinates, the chip does not suppress the radial.
+#   Haruto t2 landed 252->182 (-70, radial now Upgrade 120; k16). Mio radial opened first-tap post-module at
+#   re-derived (257,486) (k17); Mio t2 landed 182->82 (-100; k18).
+#   w3 (ICE-SHELLED x10 + x4) cleared 7/20 (4 leaked; k23) — both-t2 config held w3 (E/I evidence) but leaks
+#   continued. START needed one retry tap (logged k21/k22).
+#   Mio t3 at w4 build: 212->62 (-150), signature applied, recall +231 (k25 = touch3dk-mio-t3-landed.jpg) —
+#   matches run I's Mio t3 exactly. START retry needed again (k26/k27).
+#   w4 (SCRAP-PLATED x8 + x4 + ICE-SHELLED x4) -> MISSION FAILED 0/20, 4/8 waves, gold 138
+#   (k28 = touch3dk-3x-loss-w4.jpg): the 8 remaining SCRAP-PLATED overwhelmed Mio t3 + Haruto t2 at 3x with
+#   only 5/20 banked (2 more leaked during the wave).
+#   Patrol map after loss: 0/21 medals, 0 Scrip — the defeat paid and saved nothing
+#   (k29 = touch3dk-map-clean-after-loss.jpg).
+#
+# Outcome: completed 3x DEFEAT at wave 4 (touch). Input honesty: every BOARD interaction landed as intended
+# after per-tap re-derivation (radials included, post-module, with the chip present); the recorded misses were
+# the three title-Continue taps and the two first-START swallows (one retry each, logged). Budget honored:
+# exactly ONE fresh bounded 3x attempt this round; no retries.
+#
+# Corrected inventory after run K (supersedes all earlier counts): completed 3x defeats = A, B (CDP mouse) +
+# pre-D attempt, E, F, I, J, K (CDP touchscreen under emulation, no physical hardware) — EIGHT. C was a 1x
+# abandonment; D's outcome was never captured; run G a 1x defeat; run H a complete 1x win loop. The 390x844
+# mobile/touch 3x first-clear + replay gate REMAINS OPEN and is not claimed.
+#
+# What the round's evidence now establishes about the old radial symptom: the "Modules" chip insertion
+# re-lays out the board downward (~30px at 390x844), so taps aimed at pre-chip coordinates hit neighbouring
+# cells — the run-I signature (selection ring visible, no radial) is fully explained as stale-coordinate
+# drift; with re-derived coordinates, post-module radials opened first-tap for BOTH members in this session.
+# This is live-run corroboration of the round-4/5 fixture finding; it does not claim every historical
+# attempt's misses were drift, and no production change was made.

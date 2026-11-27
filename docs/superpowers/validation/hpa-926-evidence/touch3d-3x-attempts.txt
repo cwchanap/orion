@@ -87,6 +87,8 @@ REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49
 #      run J (fix round 4, touch) — seven; C 1x abandonment; D uncaptured; run G 1x defeat; run H a complete 1x win
 #      loop. The round-4 records count J but not the pre-D attempt ("A, B mouse; E, F, I, J touch" = six); both
 #      counts are superseded by this one.
+#   1c. (fix round 5, same day) Run K (this round's single bounded attempt, touch) lost at wave 4 — the total is
+#      now EIGHT completed 3x defeats (A, B mouse; pre-D, E, F, I, J, K touch). See touch3dk-3x-attempts.txt.
 #   2. The "block began after the first module banner" / member-asymmetric radial account in the BLOCKER RECORD is an
 #      observed session symptom, NOT an established cause: Haruto did upgrade post-module in runs E/H and the replay, so
 #      different members/coordinates/UI states do not isolate the banner, and run I's defeat (wave-7 breach at hearth
