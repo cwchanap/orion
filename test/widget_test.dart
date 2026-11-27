@@ -1518,7 +1518,25 @@ void main() {
     await openResetCampaignDialog(tester);
 
     expect(findOrionTitle('Reset Campaign'), findsOneWidget);
-    expect(find.text('Clear all campaign progress?'), findsOneWidget);
+    // The confirmation must describe the real reset scope — the whole
+    // persisted profile, not just campaign progress.
+    final confirmBody = find.textContaining('whole saved profile');
+    expect(confirmBody, findsOneWidget);
+    final bodyText = tester.widget<Text>(confirmBody).data!;
+    for (final category in [
+      'recruited members',
+      'levels',
+      'squad',
+      'route results',
+      'Endless records',
+      'Scrip',
+    ]) {
+      expect(
+        bodyText,
+        contains(category),
+        reason: 'confirmation must name $category',
+      );
+    }
 
     await tester.tap(find.widgetWithText(TextButton, 'Reset'));
     await tester.pumpAndSettle();

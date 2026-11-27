@@ -2337,7 +2337,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   ),
                   const SizedBox(height: 8),
                   OrionText.micro(
-                    'Clear all campaign progress?',
+                    'Reset wipes the whole saved profile: recruited members, '
+                    'member levels, squad, route results (medals and '
+                    'blueprints), Endless records, and Scrip. This cannot be '
+                    'undone.',
                     color: uiTheme.textMuted,
                     size: 10,
                   ),
