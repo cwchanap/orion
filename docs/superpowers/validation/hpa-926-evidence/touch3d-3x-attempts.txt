@@ -2,8 +2,28 @@
 # wave_start = wave begins; clear.wav = wave cleared; victory.wav = mission won. All runs at 390x844 mobile/touch emulation,
 # real touchscreen events (Input.dispatchTouchEvent through cdp-touch.js; Emulation.setEmitTouchEventsForMouse verified non-functional via the neutral-page probe).
 #   [ERRATUM (fix round 4, 2026-11-27): that "all runs" claim holds only for THIS file's own session (runs E/F/G/H/I). The
-#   fix-round-2 runs referenced in the "Prior 3x defeats" section below (A/B/C/D) used CDP MOUSE events under touch emulation
-#   (Input.dispatchMouseEvent via click_at), not touchscreen events. See also the terminal ERRATA block.]
+#   fix-round-2 runs referenced in the "Prior 3x defeats" section below (A/B/C) used CDP MOUSE events under touch emulation
+#   (Input.dispatchMouseEvent via click_at), not touchscreen events. Run D is NOT in that group: it was an early
+#   touchscreen attempt of this same session (see the "Run D" erratum below). See also the terminal ERRATA block.]
+#   [ERRATUM (fix round 5, 2026-11-27): the fix-round-4 wording above grouped D with the mouse runs — wrong; D was a
+#   touch attempt. Corrected in place rather than left as a contradictory pair.]
+
+## Pre-D attempt (attempt 1 of this session, 2026-11-26 19:13-19:37 UTC) — 3x touch, DEFEAT at wave 4 (corroborated)
+#   [ADDED fix round 5, 2026-11-27: this attempt was missing from every prior inventory. It is reconstructed from
+#   mcp-raw/touch3d-actions.log lines 2-27 (attempt-1 entries end at the 19:36:38 wave-4 START; a header line then
+#   marks "RUN D attempt (attempt 2 of this round)" beginning with a Retry tap at 19:38:26) plus the no-store server
+#   log (web-server-nostore.log). No browser screenshot of the defeat screen was captured; the outcome is
+#   corroborated by the server record, listed here as a defeat on that basis.]
+# Input: touchscreen (Input.dispatchTouchEvent through cdp-touch.js), 390x844 mobile/touch emulation — same
+#   tooling as runs E-I. Speed: 3x, screenshot-verified (shots-touch3d/g08-speed3x.png, mtime 19:21:36 UTC —
+#   between the 19:21:18 speed taps and the 19:21:56 wave-1 START; the 3x chip is visibly active).
+# Chronology (UTC; action log + web-server-nostore.log):
+#   19:21:56 wave_start (w1) -> 19:22:19 clear (w1); 19:31:25-26 Haruto t2 (confirm.wav); 19:32:23 wave_start (w2)
+#   -> 19:33:04 clear (w2); 19:33:48 confirm = module Quickened Hands taken (w3 build); 19:34:32 wave_start (w3)
+#   -> 19:34:53 clear (w3); 19:35:57-58 Mio t2 via radial AFTER the first Modules banner (confirm.wav — a
+#   post-module upgrade that verifiably landed); 19:36:38 wave_start (w4) -> 19:36:47 mission-report-debrief.png +
+#   defeat.png, 19:37:00 defeat.wav = MISSION FAILED mid-wave-4; 19:38:26 Retry = run D begins.
+# Outcome: completed 3x DEFEAT at wave 4 (touch input).
 #   [verification note 2026-11-27, live re-probe on the same daemon's neutral page: the setting is ACCEPTED and a CDP mouse
 #   press IS converted to touch events (window.__touchProbe records pointerdown pointerType=touch + touchstart), but the
 #   Input.dispatchMouseEvent CDP call never returns while the setting is enabled, so the conversion path cannot drive the
@@ -62,6 +82,11 @@ REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49
 #      CDP mouse events (genuine browser hit-testing, not touchscreen). C was a 1x abandonment. D's outcome was never
 #      captured. The completed 3x defeats are A, B (mouse) + E, F, I (touch) — five. Run H is a complete 1x win loop,
 #      not a defeat.
+#   1b. (ADDED fix round 5, 2026-11-27) The pre-D touch attempt above was omitted here and everywhere else. Corrected
+#      totals across all records: completed 3x defeats = A, B (mouse) + pre-D attempt, E, F, I (touch) — six; plus
+#      run J (fix round 4, touch) — seven; C 1x abandonment; D uncaptured; run G 1x defeat; run H a complete 1x win
+#      loop. The round-4 records count J but not the pre-D attempt ("A, B mouse; E, F, I, J touch" = six); both
+#      counts are superseded by this one.
 #   2. The "block began after the first module banner" / member-asymmetric radial account in the BLOCKER RECORD is an
 #      observed session symptom, NOT an established cause: Haruto did upgrade post-module in runs E/H and the replay, so
 #      different members/coordinates/UI states do not isolate the banner, and run I's defeat (wave-7 breach at hearth

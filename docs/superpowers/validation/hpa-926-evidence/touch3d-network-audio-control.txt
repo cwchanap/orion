@@ -9,9 +9,14 @@ $ grep -c level_up web-server-nostore.log  ->  0
 # Wallet before: 1,000 (Scrip credited by the first-clear victory; visible in touch3d-mio-lv1-prepurchase.jpg)
 # Action: Mio Tachibana character sheet -> LEVEL UP · 60  (level 1 -> 2) at 23:23:44.994Z UTC
 #   [timestamp corrected 2026-11-27: originally written "23:33:5x", a typo that would place leg A
-#   AFTER the leg-B control at 23:25:38, which is impossible. mcp-raw/touch3d-actions.log records the
-#   purchase at 23:23:44.994Z and the no-store server log shows NO fetches between the 23:19:45
-#   boot-warm set and the 23:24:26 reload — establishing 23:23:44 as the leg-A purchase time.]
+#   AFTER the leg-B control at 23:25:38, which is impossible. The purchase time rests on
+#   mcp-raw/touch3d-actions.log, which records the LEVEL UP tap at 23:23:44.994Z.]
+#   [timestamp-source correction, fix round 5, 2026-11-27: an earlier version of the note above also
+#   argued from server-log silence ("NO fetches between the 23:19:45 boot-warm set and the 23:24:26
+#   reload") to establish the purchase time. That argument is withdrawn as a timing proof: network
+#   silence cannot by itself timestamp an action, because a cache-served cue would not appear in any
+#   network log. The action-log timestamp 23:23:44.994Z is the purchase time; the server window is
+#   corroboration only that no cue request reached the network layer, not the clock.]
 #   [condition note 2026-11-27: Haptics was OFF in leg A (the logged "haptics back ON" tap at
 #   23:21:44 did not land — shots-touch3d/g147-sfx-off3.png). Haptics remained OFF in leg B
 #   (g151-sfx-on.png), so both legs ran SFX=OFF-target/Music=ON/Haptics=OFF; only the SFX gate differed.]
@@ -24,6 +29,11 @@ $ grep -c level_up web-server-nostore.log  ->  0
 #   (web-server-nostore.log). The supported claim is narrower: ZERO `level_up.wav` GETs — and zero
 #   fetches of the other four cue files — in the window, while ordinary resources visibly fetched.
 #   The verification addendum at the end of this file carries the exact records.]
+#   [ERRATUM (fix round 5, 2026-11-27): this erratum supersedes BOTH bare "no fetches" statements in
+#   this file — the raw leg-A line above AND the round-4 timestamp note's "NO fetches between" argument
+#   (see the correction in the leg-A header). In this no-store record the cue could not have been served
+#   from a cache without a network request, but the statements as written still claimed more than the
+#   cited logs show (ordinary fetches existed in the window; silence is not a clock).]
 # grep -c level_up after leg A -> 0
 
 ## LEG B — SFX-ON positive control (Sound Effects toggled back ON, verified by screenshot), fresh runtime B (second reload)
@@ -63,14 +73,22 @@ $ grep -c level_up web-server-nostore.log  ->  0
 # Camp portraits 477–501, then level_up 502+503 at the purchase — no cue prefetch (level_up appears
 # only at the purchase moment). Server log agrees for both windows.
 #
-# --- Service-worker status (live probe 2026-11-27, both game pages on this origin) ---
-# navigator.serviceWorker.getRegistrations() = 0; navigator.serviceWorker.controller = null;
-# origin http://127.0.0.1:8084. The bundle ships flutter_service_worker.js, but flutter_bootstrap.js
-# only calls the deprecated loader path that REUSES an existing registration (never registers on a
-# fresh origin), so no service worker ever existed here. With `Cache-Control: no-store` on every
-# response (verified in the captured headers above and in no-store-server.py) and zero registered
-# service workers, no browser-cache or service-worker path could invisibly serve the cue in these
-# runtimes: absence of a fetch record reflects no fetch.
+# --- Service-worker status (live probe, both game pages on this origin) ---
+# Probe runs 2026-11-27 (fix round 4, and re-run with raw output preserved in the task dir as
+# mcp-raw/sw-probe-round5-raw.txt, timestamped 04:45-04:46 UTC): navigator.serviceWorker.getRegistrations()
+# = 0; navigator.serviceWorker.controller = null; origin http://127.0.0.1:8084, pages 3 and 4.
+# SCOPE (fix round 5): these are LIVE probes made a day after the pair ran. Contemporaneous
+# service-worker state at the 23:19-23:25 runtimes was not captured and cannot be reconstructed, so
+# this probe alone does not prove no worker ever existed at runtime. What the records DO support:
+# (a) no worker is registered now and none controls either page; (b) the bundle's flutter_bootstrap.js
+# only calls the deprecated loader path that REUSES an existing registration and never registers on a
+# fresh origin (verified in the served bootstrap source); (c) a service-worker cache, if one had ever
+# existed, would still have to be registered to serve — the probe and the bootstrap source together
+# show no path by which one could have been present. Combined with `Cache-Control: no-store` on every
+# captured response (headers above; responses marked no-store are not written to the HTTP or memory
+# cache), no evidence of any cache path that could invisibly serve the cue remains. Residual proof
+# limit: the historical runtime state itself is unobtainable, so the conclusion is "no cache path is
+# evidenced and the only known mechanisms are excluded", not a categorical impossibility claim.
 #
 # Scope notes: these records cover the browser/CDP environment used for the pair; audibility is NOT
 # claimed (SFX-off means no sound should have played — HPA-927 owns decodability).
