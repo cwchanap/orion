@@ -12,7 +12,7 @@ You choose an ordered squad from the characters you own and deploy each member a
 
 1. **Build** — deploy squad members, upgrade them toward their signatures, and retarget. A pre-wave intel panel previews the next wave's Frostbitten, traits, and recommended counters.
 2. **Start wave** — enemies spawn and follow the route's fixed path toward the Hearth.
-3. **Defend** — members auto-target and fire; use pause and 1×/2× speed to manage the fight. After waves 2, 4, and 6 you draft one of three offered **Field Modules** for the rest of the run.
+3. **Defend** — members auto-target and fire; use pause and the 1×/2×/3× speed control to manage the fight. After waves 2, 4, and 6 you draft one of three offered **Field Modules** for the rest of the run.
 4. **Reward** — earn Gold from kills plus a clear bonus, then loop back to Build until all eight waves and the boss are cleared.
 
 Win by clearing the final wave; lose if Hearth health reaches zero.
@@ -42,7 +42,7 @@ The **Patrol Map** has **seven routes**: five main-route patrols and two optiona
 
 ## Combat styles, signatures & enemies
 
-**Eight combat styles** (Direct Fire, Fire Blast, Frost, Piercing Shot, Chain Lightning, Corrosion, Gravity Field, Scrap Drones). Each member is bound to one style and carries a **fixed, character-specific signature** — upgrading them to tier 3 applies it (for example Mio's Dawnbreak). Styles are not interchangeable, and nothing unlocks by wave: the variety comes from the members you draft into your squad.
+**Eight combat styles** (Direct Fire, Fire Blast, Frost, Piercing Shot, Chain Lightning, Corrosion, Gravity Field, Scrap Drones). Each member is bound to one style and carries a **fixed, character-specific signature** — upgrading them to tier 3 applies it (for example Hikari's Dawnbreak). Styles are not interchangeable, and nothing unlocks by wave: the variety comes from the members you draft into your squad.
 
 **Enemy traits** — five traits, each demanding a specific counter:
 
@@ -156,7 +156,11 @@ The pre-commit hook checks Dart formatting and runs `flutter analyze`.
 
 ### Continuous integration
 
-GitHub Actions runs two jobs on pushes to `main` and on pull requests:
+GitHub Actions runs four jobs in `ci.yml` on pushes to `main` and on pull requests:
 
 - `Build & lint`: installs dependencies, checks formatting, runs `flutter analyze`, and builds the web target.
 - `Unit test`: installs dependencies, runs `flutter test --coverage`, and uploads `coverage/lcov.info` to Codecov with GitHub OIDC authentication.
+- `Audio asset contract`: runs the Python asset-contract tests under `scripts/`.
+- `Integration test (Android)`: runs `integration_test` on an Android emulator.
+
+Two additional workflows (`build-android.yml`, `build-ios.yml`) build the Android/iOS debug targets on pushes and PRs targeting `main`, weekly, and on demand.

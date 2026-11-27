@@ -5,7 +5,9 @@
 - HEAD at build + run: pre-split validation head, not reachable on this branch after the split; its app inputs
   (`lib/`, `assets/`, `pubspec.yaml`, `pubspec.lock`) are byte-identical to this branch's
   f9a1e194ee35fdd37f92c7b7ecc8b0545e39e99e (clean tree, `git status --porcelain` empty)
-- Build command: `flutter build web --release`, completed 2026-11-26 ~03:46 UTC (exit 0, 101.5s)
+- Build command: `flutter build web --release`, completed 2026-11-26 03:44 UTC (exit 0, main.dart.js mtime
+  03:44:17; the earlier "~03:46" in this record conflated the post-build fingerprint/daemon/server times —
+  pre-run fingerprints 03:44:22, daemon start 03:45:11)
 - Served at http://127.0.0.1:8081 (`python3 -m http.server 8081 --bind 127.0.0.1 --directory build/web`, log
   `.superpowers/sdd/2026-11-23-hpa-926-last-hearth-retheme/web-server-390touch.log`); curl 200 for `/` (1,543 B)
   and `/main.dart.js` (3,217,020 B) before navigation.
@@ -33,11 +35,9 @@
   lockfile was restored before the run — restoring it did not change the already-compiled bundle. The drift
   is also not purely tooling: vector_math is a Flutter framework dependency — imported across flutter's
   lib (gestures/rendering/material) and compiled into the web bundle — so at least that part of the drift
-  reached the served bundle's compile inputs, and "built from the committed lockfile" is withdrawn. Timestamp caveat: the
-  "pre-run" fingerprints at 03:44:22 UTC precede the recorded ~03:46 build completion, so they may describe
-  the build's output mid-write rather than the finished bundle; the post-run set (06:05:21) is the
-  authoritative identity of the served bundle, and pre == post shows the bundle did not change during the
-  run under either reading.]
+  reached the served bundle's compile inputs, and "built from the committed lockfile" is withdrawn. Timestamp correction: the 03:44:17 main.dart.js mtime places build completion before
+  the 03:44:22 "pre-run" fingerprints; the post-run set (06:05:21) remains the authoritative identity of
+  the served bundle, and pre == post shows the bundle did not change during the run.]
 - Browser: official chrome-devtools-mcp v1.13.0 daemon, session id 926f11ad (hexadecimal, distinct from the
   untouched session 926abcdef), headless, `--executable-path=/home/opc/.cache/puppeteer/chrome/linux_arm-157.0.8103.78/chrome-linux-arm64/chrome`
   (Chrome for Testing 157.0.8103.78), `--experimental-vision`, `--no-usage-statistics`, filesystem root =
