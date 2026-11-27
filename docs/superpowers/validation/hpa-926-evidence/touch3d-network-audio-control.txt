@@ -1,0 +1,29 @@
+# Fix-round-3 controlled same-cue audio pair — raw server chronology
+# Origin: http://127.0.0.1:8084 (no-store-server.py: identical fingerprinted bytes + 'Cache-Control: no-store' on every response)
+# All times UTC from the server access log (web-server-nostore.log). Fresh runtime = navigate_page reload of the game URL (cold in-process audio cache).
+
+## Baseline: level_up.wav fetch count over the ENTIRE session before the control pair
+$ grep -c level_up web-server-nostore.log  ->  0
+
+## LEG A — SFX-OFF (Sound Effects toggle OFF in Settings, verified by screenshot), fresh runtime A
+# Wallet before: 1,000 (Scrip credited by the first-clear victory; visible in touch3d-mio-lv1-prepurchase.jpg)
+# Action: Mio Tachibana character sheet -> LEVEL UP · 60  (level 1 -> 2) at 23:23:44.994Z UTC
+#   [timestamp corrected 2026-11-27: originally written "23:33:5x", a typo that would place leg A
+#   AFTER the leg-B control at 23:25:38, which is impossible. mcp-raw/touch3d-actions.log records the
+#   purchase at 23:23:44.994Z and the no-store server log shows NO fetches between the 23:19:45
+#   boot-warm set and the 23:24:26 reload — establishing 23:23:44 as the leg-A purchase time.]
+#   [condition note 2026-11-27: Haptics was OFF in leg A (the logged "haptics back ON" tap at
+#   23:21:44 did not land — shots-touch3d/g147-sfx-off3.png). Haptics remained OFF in leg B
+#   (g151-sfx-on.png), so both legs ran SFX=OFF-target/Music=ON/Haptics=OFF; only the SFX gate differed.]
+# Wallet after: 940 (-60). Mio LV.2/40. Screenshots: touch3d-mio-lv1-prepurchase.jpg / touch3d-sfxoff-after.jpg
+# Audio requests around the purchase (server log):
+  (none — the log window contains no audio fetches at all this runtime)
+# grep -c level_up after leg A -> 0
+
+## LEG B — SFX-ON positive control (Sound Effects toggled back ON, verified by screenshot), fresh runtime B (second reload)
+# Wallet before: 940. Action: Haruto Sakaki character sheet -> LEVEL UP · 60 (level 1 -> 2)
+# Server log at the purchase moment:
+127.0.0.1 - - [26/Nov/2026 23:25:38] "GET /assets/assets/audio/level_up.wav HTTP/1.1" 200 -
+127.0.0.1 - - [26/Nov/2026 23:25:39] "GET /assets/assets/audio/level_up.wav HTTP/1.1" 200 -
+# Wallet after: 880 (-60). Haruto LV.2/40. Screenshots: touch3d-haruto-lv1.jpg / touch3d-sfxon-after.jpg
+# grep -c level_up after leg B -> 2 (both HTTP 200, at the exact purchase moment; first level_up fetches of the session)
