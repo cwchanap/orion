@@ -38,6 +38,7 @@ class EnemyOverlayRenderer {
     required double radius,
     GameTowerVarietySheet? towerVarietySheet,
     String? name,
+    double? minTopScreenY,
   }) {
     if (!state.shouldRender) {
       return;
@@ -108,10 +109,25 @@ class EnemyOverlayRenderer {
       )..layout();
       // Layout coordinates are relative to the center, while the canvas is
       // local to the component's top-left corner.
-      final position = Offset(
+      var position = Offset(
         radius - tp.width / 2,
         radius + layout.originY - tp.height - 2,
       );
+      // Keep the label inside the board viewport: the widget chrome above
+      // the viewport paints over the unclipped board canvas, so a label
+      // crossing the viewport's top edge would disappear into the HUD band
+      // (bosses spawn on the top path row). Shift it down onto the edge
+      // instead — the opaque chip stays readable over the enemy's own bar.
+      final floor = minTopScreenY;
+      if (floor != null) {
+        final screenTop = transform[5] * position.dy + transform[13];
+        if (screenTop < floor) {
+          position = Offset(
+            position.dx,
+            position.dy + (floor - screenTop) / scale,
+          );
+        }
+      }
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           (position & tp.size).inflate(2 / scale),

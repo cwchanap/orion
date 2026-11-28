@@ -203,5 +203,96 @@ void main() {
         expect(data.getUint8(index + 3), greaterThan(0));
       },
     );
+
+    test('deployed chibi keeps a 40px screen footprint on a scaled-down board '
+        '(320x568 board transform)', () async {
+      // Measured at final head: the 320x568 build board renders at a
+      // ~0.43 board scale (viewport squeezed between HUD and command
+      // dock), cellSize 40 -> radius 11.2. At the old radius*4.2 draw
+      // size the chibi painted ~20px tall on screen — half the approved
+      // reference's smallest chibi row (40px).
+      const boardScale = 0.43;
+      const radius = 11.2;
+      final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
+      final tower = _deployedChibi(Character.hikari, chibi, radius: radius);
+
+      // Rasterize through the same canvas transform the board applies
+      // (translate then scale), socket near the bottom with headroom
+      // above for the enlarged sprite.
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)
+        ..translate(65, 190)
+        ..scale(boardScale);
+      tower.render(canvas);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(130, 200);
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+
+      int chibiTop = -1;
+      int chibiBottom = -1;
+      for (var y = 0; y < 200; y++) {
+        for (var x = 40; x < 95; x++) {
+          final index = (y * 130 + x) * 4;
+          final a = data!.getUint8(index + 3);
+          final r = data.getUint8(index);
+          final g = data.getUint8(index + 1);
+          if (a > 200 && r > 150 && g < 80) {
+            chibiTop = chibiTop < 0 ? y : chibiTop;
+            chibiBottom = y;
+            break;
+          }
+        }
+      }
+      expect(chibiTop, greaterThanOrEqualTo(0), reason: 'chibi not found');
+      final screenExtent = chibiBottom - chibiTop + 1;
+      expect(
+        screenExtent,
+        greaterThanOrEqualTo(40),
+        reason:
+            'compact-board chibi painted $screenExtent px on screen; the '
+            'approved reference\'s smallest chibi row is 40px',
+      );
+    });
+
+    test(
+      'chibi screen floor does not inflate the sprite on an unscaled board',
+      () async {
+        const radius = 11.2;
+        final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
+        final tower = _deployedChibi(Character.hikari, chibi, radius: radius);
+
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder)..translate(65, 190);
+        tower.render(canvas);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(200, 220);
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+
+        int chibiTop = -1;
+        int chibiBottom = -1;
+        for (var y = 0; y < 220; y++) {
+          for (var x = 0; x < 200; x++) {
+            final index = (y * 200 + x) * 4;
+            final a = data!.getUint8(index + 3);
+            final r = data.getUint8(index);
+            final g = data.getUint8(index + 1);
+            if (a > 200 && r > 150 && g < 80) {
+              chibiTop = chibiTop < 0 ? y : chibiTop;
+              chibiBottom = y;
+              break;
+            }
+          }
+        }
+        final screenExtent = chibiBottom - chibiTop + 1;
+        // radius * 4.2 = 47.04 at scale 1 — the floor must not change it.
+        expect(
+          screenExtent,
+          closeTo(radius * 4.2, 2),
+          reason: 'unscaled board chibi must keep its radius*4.2 footprint',
+        );
+      },
+    );
   });
 }

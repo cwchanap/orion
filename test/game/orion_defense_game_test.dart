@@ -204,6 +204,39 @@ void main() {
       },
     );
 
+    test('viewport top propagates to spawned and live enemies', () {
+      // Wave-8 bosses spawn on the top path row and paint their name label
+      // above the overlay stack; the label must know the board viewport's
+      // top edge (the chrome boundary) at spawn time and on every
+      // viewport change, or it renders under the HUD/Modules chrome.
+      final game = OrionDefenseGame(squad: testGameSquad);
+      game.onGameResize(Vector2(360, 640));
+      game.setBoardViewport(const Rect.fromLTWH(20, 80, 320, 360));
+      game.startWave();
+      game.update(.01);
+      game.processLifecycleEvents();
+      final enemies = game.children.whereType<EnemyComponent>().toList();
+      expect(enemies, isNotEmpty);
+      for (final enemy in enemies) {
+        expect(
+          enemy.minTopScreenY,
+          80,
+          reason: 'enemies spawned with a viewport set must carry its top',
+        );
+      }
+
+      game.setBoardViewport(const Rect.fromLTWH(20, 110, 320, 360));
+      for (final enemy in enemies) {
+        expect(
+          enemy.minTopScreenY,
+          110,
+          reason:
+              'live enemies must follow viewport changes (Modules chip '
+              'expansion/collapse moves the top edge mid-wave)',
+        );
+      }
+    });
+
     test('defaults to campaign stage one', () {
       final game = OrionDefenseGame(squad: testGameSquad);
 
