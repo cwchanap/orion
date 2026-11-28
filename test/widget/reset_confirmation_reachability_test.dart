@@ -1,5 +1,6 @@
 import 'package:flame/flame.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
@@ -141,17 +142,88 @@ void main() {
 
     final warning = find.textContaining('whole saved profile');
     expect(warning, findsOneWidget);
-    // The whole warning must be readable: scrolling to it (real gesture
-    // path in production) must bring its top into the viewport.
-    await tester.ensureVisible(warning);
-    await tester.pumpAndSettle();
-    final warningRect = tester.getRect(warning);
+
+    // The whole warning must be readable through the dialog's real scroll
+    // path: a drag gesture must change the scroll offset, and after
+    // scrolling to the end the FINAL sentence must sit fully inside the
+    // scroll viewport's clip (a rect-overlaps-window check cannot see the
+    // clipping, and ensureVisible does not prove a gesture works).
+    final dialog = find.byKey(const ValueKey('reset-campaign-dialog'));
+    final scrollableFinder = find.descendant(
+      of: dialog,
+      matching: find.byType(Scrollable),
+    );
+    final scrollPosition = tester
+        .state<ScrollableState>(scrollableFinder)
+        .position;
     expect(
-      warningRect.overlaps(viewport) && warningRect.top >= viewport.top,
+      scrollPosition.maxScrollExtent,
+      greaterThan(0),
+      reason: 'at 4x text the warning outgrows the dialog and must scroll',
+    );
+
+    final paragraph = tester.renderObject<RenderParagraph>(warning);
+    final plain = paragraph.text.toPlainText();
+    const finalSentence = 'This cannot be undone.';
+    final sentenceStart = plain.indexOf(finalSentence);
+    expect(sentenceStart, greaterThanOrEqualTo(0));
+    final sentenceSelection = TextSelection(
+      baseOffset: sentenceStart,
+      extentOffset: sentenceStart + finalSentence.length,
+    );
+
+    Rect sentenceRect() {
+      final boxes = paragraph.getBoxesForSelection(sentenceSelection);
+      expect(boxes, isNotEmpty);
+      // The paragraph moves with the scroll offset: resolve its origin on
+      // every call so the rect is never stale.
+      final origin = paragraph.localToGlobal(Offset.zero);
+      return Rect.fromLTRB(
+        origin.dx + boxes.first.left,
+        origin.dy + boxes.first.top,
+        origin.dx + boxes.last.right,
+        origin.dy + boxes.last.bottom,
+      );
+    }
+
+    Rect clipRect() => tester.getRect(scrollableFinder);
+
+    // Before scrolling the final sentence is clipped by the viewport.
+    final unscrolled = sentenceRect();
+    final unscrolledClip = clipRect();
+    expect(
+      unscrolled.bottom,
+      greaterThan(unscrolledClip.bottom),
+      reason:
+          'the final warning sentence must start clipped at 4x text '
+          '(otherwise the scroll assertions prove nothing)',
+    );
+
+    // Real scroll gesture on the visible viewport area (the user's finger
+    // lands on the clipped warning region — the raw Text rect center sits
+    // outside the clip at 4x): the drag must move the offset, and reaching
+    // the end must bring the final sentence fully inside the clip.
+    await tester.drag(scrollableFinder, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(
+      scrollPosition.pixels,
+      greaterThan(0),
+      reason: 'a real drag gesture must change the scroll offset',
+    );
+    while (scrollPosition.pixels < scrollPosition.maxScrollExtent) {
+      await tester.drag(scrollableFinder, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+    }
+    final scrolled = sentenceRect();
+    final scrolledClip = clipRect();
+    expect(
+      scrolled.top >= scrolledClip.top &&
+          scrolled.bottom <= scrolledClip.bottom,
       isTrue,
       reason:
-          'warning must be readable inside the viewport '
-          '(was $warningRect)',
+          'the final warning sentence must be fully visible inside the '
+          'scroll viewport after scrolling to the end '
+          '(sentence $scrolled, clip $scrolledClip)',
     );
 
     final cancel = find.widgetWithText(TextButton, 'Cancel');
@@ -247,8 +319,22 @@ void main() {
       expect(tester.takeException(), isNull);
       final warning = find.textContaining('whole saved profile');
       expect(warning, findsOneWidget);
-      // At normal scale the whole warning fits: no scrolling needed.
+      // At normal scale the whole warning fits: the dialog's scrollable has
+      // no scrollable extent at all (scrolling is unnecessary).
       expect(tester.getRect(warning).top, greaterThanOrEqualTo(0));
+      final scrollPosition = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('reset-campaign-dialog')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      expect(
+        scrollPosition.maxScrollExtent,
+        lessThanOrEqualTo(0),
+        reason: 'at normal text scale the warning must fit without scrolling',
+      );
       final cancel = tester.getRect(find.widgetWithText(TextButton, 'Cancel'));
       final reset = tester.getRect(find.widgetWithText(TextButton, 'Reset'));
       expect(cancel.bottom, lessThanOrEqualTo(568));

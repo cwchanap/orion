@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -67,30 +66,14 @@ class TowerComponent extends CircleComponent {
   /// downsample rather than aliasing the approved art.
   final Paint _chibiPaint = Paint()..filterQuality = FilterQuality.medium;
 
-  /// Screen-space floor for the member sprite (the approved reference's
-  /// smallest chibi row). The compact board renders at a ~0.43 transform
-  /// (320x568 squeezes the 8x12 board between HUD and command dock), which
-  /// shrank deployed members to ~20px — under half the reference row.
-  /// Presentation only: the socket ring, targeting and cell taps keep their
-  /// board-scale geometry.
-  static const double minSpriteScreenSize = 40;
-
-  /// Ambient canvas scale (board transform), read the same way
-  /// [EnemyOverlayRenderer] compensates the boss name label.
-  static double _canvasScale(Canvas canvas) {
-    final transform = canvas.getTransform();
-    final rawScale = math.sqrt(
-      transform[0] * transform[0] + transform[1] * transform[1],
-    );
-    return rawScale > 0 ? rawScale : 1.0;
-  }
-
-  /// Draw size for the member art: `radius * 4.2`, floored so its SCREEN
-  /// size never drops below [minSpriteScreenSize] on scaled-down boards.
-  double _memberDrawSize(Canvas canvas, double radius) {
-    final scale = _canvasScale(canvas);
-    return math.max(radius * 4.2, minSpriteScreenSize / scale);
-  }
+  /// Draw size for the member art, in board units: the approved reference
+  /// sheet pins the in-game chibi at 1.0-1.4 board cells (56/48/40px on the
+  /// 40px cell), so the size scales WITH the board transform. A hard
+  /// screen-space floor forced 2.3+ cells at the ~0.43 compact scale:
+  /// vertically adjacent legal placements overlapped, sockets and
+  /// spawn/Hearth markers were buried, and the enlarged sprites resolved
+  /// taps to the cells above them.
+  static const double _memberDrawSizeFactor = 4.2;
 
   double _cooldownRemaining = 0;
 
@@ -136,7 +119,7 @@ class TowerComponent extends CircleComponent {
         canvas,
         position: Vector2(radius, radius),
         // Art can overhang the socket; targeting and placement keep their original geometry.
-        size: Vector2.all(_memberDrawSize(canvas, radius)),
+        size: Vector2.all(radius * _memberDrawSizeFactor),
         anchor: Anchor.bottomCenter,
         overridePaint: _chibiPaint,
       );
@@ -151,7 +134,7 @@ class TowerComponent extends CircleComponent {
         canvas,
         position: Vector2(radius, radius),
         // Art can overhang the socket; targeting and placement keep their original geometry.
-        size: Vector2.all(_memberDrawSize(canvas, radius)),
+        size: Vector2.all(radius * _memberDrawSizeFactor),
         anchor: Anchor.center,
       );
     }

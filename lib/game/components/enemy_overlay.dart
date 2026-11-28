@@ -47,6 +47,54 @@ class EnemyOverlayRenderer {
     final layout = EnemyOverlayLayout.compute(state, radius);
     final centerX = radius;
 
+    // The boss name label must stay inside the board viewport: the widget
+    // chrome above it (mission HUD / Modules chip) paints over the
+    // unclipped board canvas, so a label crossing the viewport's top edge
+    // disappears — wave-8 bosses spawn on the top path row. Production
+    // only ever applies translate + uniform scale (OrionDefenseGame
+    // .renderTree), which is what this compensating read supports. When
+    // the label is clamped down, the whole overlay stack (badges,
+    // health/shield bars) shifts by the same amount so the label plate
+    // never covers the enemy's own bars/badges, and the plate's 2-unit
+    // inflation is included in the clamp so the plate itself stays inside
+    // the viewport.
+    TextPainter? labelPainter;
+    var stackShift = 0.0;
+    var labelScale = 1.0;
+    final label = name;
+    if (label != null) {
+      // The board transform is only read for named (boss) enemies — plain
+      // overlays never clamp, and the canvas may not support getTransform
+      // (recording canvases in tests return null).
+      final transform = canvas.getTransform();
+      final rawScale = math.sqrt(
+        transform[0] * transform[0] + transform[1] * transform[1],
+      );
+      labelScale = rawScale > 0 ? rawScale : 1.0;
+      final scale = labelScale;
+      labelPainter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            color: const Color(0xFFFFFFFF),
+            fontSize: 12 / scale,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final floor = minTopScreenY;
+      if (floor != null) {
+        final labelTop = radius + layout.originY - labelPainter.height - 2;
+        final labelScreenTop = transform[5] * labelTop + transform[13];
+        final deficit = floor - (labelScreenTop - 2);
+        if (deficit > 0) {
+          stackShift = deficit / scale;
+        }
+      }
+    }
+
+    final yBase = radius + stackShift;
+
     _renderStatusRings(canvas, layout: layout, centerX: centerX);
 
     final badgesY = layout.badgesY;
@@ -55,7 +103,7 @@ class EnemyOverlayRenderer {
         canvas,
         badges: state.badges,
         centerX: centerX,
-        y: radius + badgesY,
+        y: yBase + badgesY,
         size: layout.badgeSize,
         gap: layout.badgeGap,
         cornerRadius: layout.badgeCornerRadius,
@@ -69,7 +117,7 @@ class EnemyOverlayRenderer {
       _renderBar(
         canvas,
         centerX: centerX,
-        y: radius + healthBarY,
+        y: yBase + healthBarY,
         width: layout.healthBarWidth,
         height: layout.healthBarHeight,
         ratio: state.healthRatio,
@@ -82,7 +130,7 @@ class EnemyOverlayRenderer {
       _renderBar(
         canvas,
         centerX: centerX,
-        y: radius + shieldBarY,
+        y: yBase + shieldBarY,
         width: layout.shieldBarWidth,
         height: layout.shieldBarHeight,
         ratio: state.shieldRatio,
@@ -90,53 +138,25 @@ class EnemyOverlayRenderer {
       );
     }
 
-    final label = name;
-    if (label != null) {
-      final transform = canvas.getTransform();
-      final rawScale = math.sqrt(
-        transform[0] * transform[0] + transform[1] * transform[1],
-      );
-      final scale = rawScale > 0 ? rawScale : 1.0;
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            color: const Color(0xFFFFFFFF),
-            fontSize: 12 / scale,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+    final painter = labelPainter;
+    if (painter != null) {
       // Layout coordinates are relative to the center, while the canvas is
-      // local to the component's top-left corner.
-      var position = Offset(
-        radius - tp.width / 2,
-        radius + layout.originY - tp.height - 2,
+      // local to the component's top-left corner. The label sits just above
+      // the stack top; when the floor clamps it down, stackShift keeps the
+      // label and the stack together.
+      final position = Offset(
+        radius - painter.width / 2,
+        radius + layout.originY - painter.height - 2 + stackShift,
       );
-      // Keep the label inside the board viewport: the widget chrome above
-      // the viewport paints over the unclipped board canvas, so a label
-      // crossing the viewport's top edge would disappear into the HUD band
-      // (bosses spawn on the top path row). Shift it down onto the edge
-      // instead — the opaque chip stays readable over the enemy's own bar.
-      final floor = minTopScreenY;
-      if (floor != null) {
-        final screenTop = transform[5] * position.dy + transform[13];
-        if (screenTop < floor) {
-          position = Offset(
-            position.dx,
-            position.dy + (floor - screenTop) / scale,
-          );
-        }
-      }
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          (position & tp.size).inflate(2 / scale),
-          Radius.circular(3 / scale),
+          (position & painter.size).inflate(2 / labelScale),
+          Radius.circular(3 / labelScale),
         ),
         _badgeBackgroundPaint,
       );
-      tp.paint(canvas, position);
-      tp.dispose();
+      painter.paint(canvas, position);
+      painter.dispose();
     }
   }
 
