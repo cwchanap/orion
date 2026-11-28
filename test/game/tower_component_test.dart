@@ -204,14 +204,22 @@ void main() {
       },
     );
 
-    test('deployed chibi keeps a 40px screen footprint on a scaled-down board '
-        '(320x568 board transform)', () async {
+    test('deployed chibi keeps the approved reference proportion on a '
+        'scaled-down board (320x568 board transform)', () async {
       // Measured at final head: the 320x568 build board renders at a
       // ~0.43 board scale (viewport squeezed between HUD and command
-      // dock), cellSize 40 -> radius 11.2. At the old radius*4.2 draw
-      // size the chibi painted ~20px tall on screen — half the approved
-      // reference's smallest chibi row (40px).
+      // dock), cellSize 40 -> radius 11.2, one screen cell = ~17.2px.
+      // The approved reference sheet's "in-game size" strip scales each
+      // chibi 56px / 48px / 40px against the board's own 40px cell — i.e.
+      // the chibi is 1.0-1.4 cells tall AT THE BOARD'S NATIVE SCALE. A
+      // hard 40px SCREEN floor instead forced 2.33 cells at compact
+      // scale: adjacent legal placements overlapped, sockets and
+      // spawn/Hearth markers were buried, and visible sprites resolved
+      // taps to other cells. The board-relative size must stay inside
+      // the approved band at every transform, so vertically adjacent
+      // members can never cover more than the art's own overhang.
       const boardScale = 0.43;
+      const cellSize = 40.0;
       const radius = 11.2;
       final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
       final tower = _deployedChibi(Character.hikari, chibi, radius: radius);
@@ -246,17 +254,29 @@ void main() {
       }
       expect(chibiTop, greaterThanOrEqualTo(0), reason: 'chibi not found');
       final screenExtent = chibiBottom - chibiTop + 1;
+      final screenCell = cellSize * boardScale;
       expect(
-        screenExtent,
-        greaterThanOrEqualTo(40),
+        screenExtent / screenCell,
+        lessThanOrEqualTo(1.4),
         reason:
-            'compact-board chibi painted $screenExtent px on screen; the '
-            'approved reference\'s smallest chibi row is 40px',
+            'compact-board chibi painted ${screenExtent / screenCell} cells '
+            'on screen ($screenExtent px at ${(boardScale * 100).toStringAsFixed(0)}% '
+            'scale); the approved reference bounds a chibi at 1.4 cells '
+            '(56px on the 40px cell), so taller sprites overlap adjacent '
+            'legal placements and markers',
+      );
+      expect(
+        screenExtent / screenCell,
+        greaterThanOrEqualTo(1.0),
+        reason:
+            'compact-board chibi painted only ${screenExtent / screenCell} '
+            'cells on screen; the member must stay at least a full cell '
+            'tall to read as the deployed unit',
       );
     });
 
     test(
-      'chibi screen floor does not inflate the sprite on an unscaled board',
+      'chibi keeps its board-relative footprint on an unscaled board',
       () async {
         const radius = 11.2;
         final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
@@ -286,7 +306,7 @@ void main() {
           }
         }
         final screenExtent = chibiBottom - chibiTop + 1;
-        // radius * 4.2 = 47.04 at scale 1 — the floor must not change it.
+        // radius * 4.2 = 47.04 at scale 1 — the approved 1.18-cell proportion.
         expect(
           screenExtent,
           closeTo(radius * 4.2, 2),

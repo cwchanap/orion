@@ -1274,15 +1274,192 @@ void main() {
           );
         },
       );
+
+      test('clamped boss plate stays inside the viewport with bars and badges '
+          'still readable', () async {
+        // Wave-8 bosses spawn on the first path row, ~60 board px below
+        // the viewport's top edge — the HUD/Modules chrome boundary. At
+        // the real compact scale (~0.43, residual probe 2026-11-28) that
+        // leaves ~26 screen px between the floor and the boss center for
+        // the whole overlay stack. Production only ever applies
+        // translate + uniform scale (OrionDefenseGame.renderTree), which
+        // is the transform modeled here. With a shield and trait badges
+        // the stack is at its tallest: label plate, badge row, health
+        // bar, shield bar must ALL stay inside the viewport and remain
+        // painted when the floor clamps the label down.
+        const stats = BossDefinition(
+          name: 'Probe Boss',
+          sprite: BossSprite.relayBreaker,
+          health: 100,
+          speed: 10,
+          baseDamage: 1,
+          goldReward: 1,
+          shieldHealth: 40,
+          traits: {EnemyTrait.shielded, EnemyTrait.heavy},
+        );
+        Future<EnemyComponent> bossAt(double? minTopScreenY) async {
+          final boss = EnemyComponent(
+            enemyId: 1,
+            stats: stats,
+            logic: EnemyLogic(
+              enemyId: 1,
+              stats: stats,
+              waypoints: const [Offset(0, 0), Offset(1000, 0)],
+            ),
+            onKilled: (_) {},
+            onReachedBase: (_) {},
+            // Neutral dark sheet art so the color predicates below only
+            // match overlay pixels, not the boss body.
+            spriteSheet: GameSpriteSheet.fromImage(
+              await _solidImage(1024, 768, 0xFF333333),
+            ),
+            radius: 11,
+          );
+          return boss..minTopScreenY = minTopScreenY;
+        }
+
+        const scale = 0.43;
+        Future<ui.Image> renderBoss(EnemyComponent enemy, double floor) async {
+          final centerY = floor + 60 * scale;
+          final recorder = ui.PictureRecorder();
+          final canvas = ui.Canvas(recorder)
+            ..translate(60 - 11 * scale, centerY - 11 * scale)
+            ..scale(scale);
+          enemy.render(canvas);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(220, 160);
+          picture.dispose();
+          return image;
+        }
+
+        bool isGlyph(int a, int r, int g, int b) =>
+            a > 200 && r > 245 && g > 245 && b > 245;
+        bool closeTo(int a, int r, int g, int b, ui.Color color) =>
+            a > 200 &&
+            (r - (color.r * 255).round()).abs() < 12 &&
+            (g - (color.g * 255).round()).abs() < 12 &&
+            (b - (color.b * 255).round()).abs() < 12;
+        Future<
+          ({int aboveFloor, int glyphs, int health, int shield, int heavyBadge})
+        >
+        scan(ui.Image image, double floor) async {
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          var aboveFloor = 0;
+          var glyphs = 0;
+          var health = 0;
+          var shield = 0;
+          var heavyBadge = 0;
+          for (var y = 0; y < 160; y++) {
+            for (var x = 0; x < 220; x++) {
+              final index = (y * 220 + x) * 4;
+              // rawRgba byte order is R, G, B, A.
+              final a = data!.getUint8(index + 3);
+              final r = data.getUint8(index);
+              final g = data.getUint8(index + 1);
+              final b = data.getUint8(index + 2);
+              if (a > 0 && y < floor) {
+                aboveFloor++;
+              }
+              if (isGlyph(a, r, g, b)) {
+                glyphs++;
+              }
+              if (closeTo(a, r, g, b, const ui.Color(0xFFE35D6A))) {
+                health++;
+              }
+              // Heavy badge fallback is 0xFFFFB84D but at the compact
+              // scale the badge's interior is ~2 screen px — warm
+              // dominance survives the anti-aliased edge against the
+              // dark plate and its white stroke.
+              if (a > 150 && r > 180 && g > 120 && g < 215 && b < 150) {
+                heavyBadge++;
+              }
+              // Shield bar and shielded badge share CombatColors.shield;
+              // at the compact scale both are ~1 screen px tall, so the
+              // predicate is blue-dominance-based to survive anti-aliasing
+              // against the dark plate/sprite behind.
+              if (a > 100 && b > 110 && b > r + 60) {
+                shield++;
+              }
+            }
+          }
+          return (
+            aboveFloor: aboveFloor,
+            glyphs: glyphs,
+            health: health,
+            shield: shield,
+            heavyBadge: heavyBadge,
+          );
+        }
+
+        void expectAllReadable(
+          ({int aboveFloor, int glyphs, int health, int shield, int heavyBadge})
+          counts,
+          double floor,
+        ) {
+          expect(
+            counts.aboveFloor,
+            0,
+            reason:
+                '${counts.aboveFloor} overlay pixels painted above the '
+                'viewport floor $floor — the plate inflation and the '
+                'clamped label push chrome-covered pixels past the edge',
+          );
+          expect(
+            counts.glyphs,
+            greaterThan(20),
+            reason: 'the boss name must stay readable below the floor',
+          );
+          expect(
+            counts.health,
+            greaterThan(8),
+            reason:
+                'the health bar must stay visible under the clamped '
+                'label, not covered by its plate',
+          );
+          expect(
+            counts.shield,
+            greaterThan(6),
+            reason:
+                'shield bar and shielded badge must stay visible '
+                'under the clamped label',
+          );
+          expect(
+            counts.heavyBadge,
+            greaterThan(1),
+            reason:
+                'the heavy badge interior (~2 px at the compact scale) '
+                'must stay painted under the clamped label — 0 would '
+                'mean the label plate covers it',
+          );
+        }
+
+        // Spawn floor (HUD/Modules chrome edge): everything readable.
+        final spawned = await renderBoss(await bossAt(20), 20);
+        expectAllReadable(await scan(spawned, 20), 20);
+        spawned.dispose();
+
+        // Modules chip expands mid-wave: the floor drops and the label
+        // (and with it the whole overlay stack) must shift down while
+        // staying readable and inside the viewport.
+        final expanded = await renderBoss(await bossAt(45), 45);
+        expectAllReadable(await scan(expanded, 45), 45);
+        expanded.dispose();
+      });
     });
   });
 }
 
 Future<ui.Image> _blankImage(int width, int height) async {
+  return _solidImage(width, height, 0xFFFFFFFF);
+}
+
+Future<ui.Image> _solidImage(int width, int height, int argb) async {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawRect(
     ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-    ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+    ui.Paint()..color = ui.Color(argb),
   );
   final picture = recorder.endRecording();
   final image = await picture.toImage(width, height);
