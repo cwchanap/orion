@@ -2336,17 +2336,33 @@ class _OrionGamePageState extends State<OrionGamePage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  OrionText.micro(
-                    'Reset wipes the whole saved profile: recruited members, '
-                    'member levels, squad, route results (medals and '
-                    'blueprints), Endless records, and Scrip. This cannot be '
-                    'undone.',
-                    color: uiTheme.textMuted,
-                    size: 10,
+                  // Flexible + scrollable, not a bare Text: at large text
+                  // scales the warning outgrows the dialog (320x568 at 4x
+                  // reported RenderFlex overflow) and pushed the actions
+                  // off-screen. Scrolling keeps the whole warning readable
+                  // with Cancel/Reset always visible; at normal scales the
+                  // text fits and nothing scrolls.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: OrionText.micro(
+                        'Reset wipes the whole saved profile: recruited members, '
+                        'member levels, squad, route results (medals and '
+                        'blueprints), Endless records, and Scrip. This cannot be '
+                        'undone.',
+                        color: uiTheme.textMuted,
+                        size: 10,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // Wrap, not a fixed Row: at large text scales two
+                  // TextButtons outgrow the dialog width (Reset's hit target
+                  // landed off-screen at 320x568 with 4x text). Wrapping
+                  // keeps both actions inside the dialog; at 1x they still
+                  // fit on one end-aligned line, unchanged.
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
                     children: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(false),

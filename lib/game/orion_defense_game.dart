@@ -225,6 +225,12 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     if (viewport.isEmpty || viewport == _boardViewport) return false;
     _boardViewport = viewport;
     _updateBoardTransform();
+    // Boss name labels clamp to the viewport's top edge (the chrome
+    // boundary above the board); live enemies must follow chip/HUD
+    // expansion and collapse mid-wave.
+    for (final enemy in _activeEnemyComponents.values) {
+      enemy.minTopScreenY = viewport.top;
+    }
     return true;
   }
 
@@ -1116,6 +1122,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       radius: bossDef == null ? 11 : 20,
       priority: 20,
     );
+    enemy.minTopScreenY = _boardViewport?.top;
     _nextEnemyId += 1;
     _activeEnemyComponents[enemy.enemyId] = enemy;
     add(enemy);
@@ -1163,6 +1170,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       onReachedBase: _handleEnemyReachedBase,
       priority: 20,
     );
+    enemy.minTopScreenY = _boardViewport?.top;
     _nextEnemyId += 1;
     _activeEnemyComponents[enemy.enemyId] = enemy;
     add(enemy);

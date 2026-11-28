@@ -142,6 +142,8 @@ Future<void> _showCard(WidgetTester tester, Character character) async {
 }
 
 void main() {
+  _campCardContrastTests();
+
   testWidgets('roster renders all twelve characters in enum order', (
     tester,
   ) async {
@@ -1229,6 +1231,227 @@ void main() {
       art: OrionArt.scene(OrionSceneArt.camp),
       viewports: const [Size(320, 568), Size(390, 844)],
       pump: (viewport) => _pumpCamp(tester, viewport: viewport),
+    );
+  });
+}
+
+/// WCAG 2.x contrast ratio between two opaque colors.
+double _contrastRatio(ui.Color a, ui.Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final lighter = la > lb ? la : lb;
+  final darker = la > lb ? lb : la;
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/// Composites [foreground] at [alpha] over an opaque [backdrop] — the
+/// worst-case art pixel behind a scrim layer.
+ui.Color _composite(ui.Color foreground, double alpha, ui.Color backdrop) {
+  int comp(ui.Color color, int channel) => switch (channel) {
+    0 => (color.r * 255.0).round(),
+    1 => (color.g * 255.0).round(),
+    _ => (color.b * 255.0).round(),
+  };
+  return ui.Color.fromARGB(
+    255,
+    (comp(foreground, 0) * alpha + comp(backdrop, 0) * (1 - alpha)).round(),
+    (comp(foreground, 1) * alpha + comp(backdrop, 1) * (1 - alpha)).round(),
+    (comp(foreground, 2) * alpha + comp(backdrop, 2) * (1 - alpha)).round(),
+  );
+}
+
+BoxDecoration? _nearestDecoration(WidgetTester tester, Finder finder) {
+  final start = tester.element(finder);
+  // The start widget itself, then its ancestors, nearest first.
+  if (start.widget is Container || start.widget is DecoratedBox) {
+    final widget = start.widget;
+    if (widget is Container && widget.decoration is BoxDecoration) {
+      return widget.decoration as BoxDecoration;
+    }
+    if (widget is DecoratedBox && widget.decoration is BoxDecoration) {
+      return widget.decoration as BoxDecoration;
+    }
+  }
+  BoxDecoration? decoration;
+  start.visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is Container && widget.decoration is BoxDecoration) {
+      decoration = widget.decoration as BoxDecoration;
+      return false;
+    }
+    if (widget is DecoratedBox && widget.decoration is BoxDecoration) {
+      decoration = widget.decoration as BoxDecoration;
+      return false;
+    }
+    return true;
+  });
+  return decoration;
+}
+
+void _campCardContrastTests() {
+  group('camp card readability on bright art (HPA-926 residual)', () {
+    // Pure white stands in for the worst-case portrait pixel behind the
+    // badges and text: the shipped art includes snow-white coats.
+    final white = const ui.Color(0xFFFFFFFF);
+    final theme = OrionUiTheme.dark;
+
+    for (final (owned, character, squad) in [
+      (false, Character.hikari, <Character>[]),
+      (true, Character.haruto, [Character.haruto]),
+    ]) {
+      final cardKind = owned ? 'owned' : 'locked';
+      testWidgets('$cardKind card rank badge paints full-strength on any art', (
+        tester,
+      ) async {
+        await _pumpCamp(
+          tester,
+          ownedLevels: owned
+              ? const {Character.haruto: 7}
+              : const <Character, int>{},
+          squad: squad,
+          viewport: const Size(320, 568),
+        );
+        await _showCard(tester, character);
+
+        final rankColor = character.rank.orionColor(theme);
+        final badgeText = find.descendant(
+          of: _card(character),
+          matching: find.text(character.rank.label),
+        );
+        expect(badgeText, findsOneWidget);
+
+        // The letter must sit on a solid rank chip, like the approved
+        // reference; a rank-tinted translucent chip washes out on bright
+        // portrait pixels.
+        final badgeDecoration = _nearestDecoration(tester, badgeText);
+        expect(
+          badgeDecoration?.color,
+          rankColor,
+          reason:
+              '$cardKind card rank chip must be solid rank color on any art',
+        );
+        // A dark letter on every rank color passes WCAG 4.5:1 (all rank
+        // palette entries are light).
+        final letterStyle = tester.widget<Text>(badgeText).style!;
+        expect(letterStyle.color, theme.voidBlack);
+        expect(
+          _contrastRatio(theme.voidBlack, rankColor),
+          greaterThanOrEqualTo(4.5),
+        );
+
+        // The badge must render at full strength even on a locked card:
+        // the lock dimming belongs to the art, not to identity chrome
+        // (under the card-level 0.55 opacity even the best chip/letter
+        // pair compresses below 4.5:1).
+        var dimmingOpacity = 1.0;
+        tester.element(badgeText).visitAncestorElements((element) {
+          final widget = element.widget;
+          if (widget is Opacity && widget.opacity < dimmingOpacity) {
+            dimmingOpacity = widget.opacity;
+          }
+          return true;
+        });
+        expect(
+          dimmingOpacity,
+          1.0,
+          reason:
+              '$cardKind card rank badge must not sit under a lock-dim '
+              'Opacity',
+        );
+      });
+    }
+
+    testWidgets('squad tag paints solid violet with a dark letter', (
+      tester,
+    ) async {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.haruto: 7},
+        squad: const [Character.haruto],
+        viewport: const Size(320, 568),
+      );
+      await _showCard(tester, Character.haruto);
+
+      final squadText = find.descendant(
+        of: _card(Character.haruto),
+        matching: find.text('SQUAD'),
+      );
+      expect(squadText, findsOneWidget);
+      final style = tester.widget<Text>(squadText).style!;
+      expect(style.color, theme.voidBlack);
+      final decoration = _nearestDecoration(tester, squadText);
+      expect(decoration?.color, theme.systemViolet);
+      expect(
+        _contrastRatio(theme.voidBlack, theme.systemViolet),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    testWidgets(
+      'locked card name and not-recruited copy read over a dark base',
+      (tester) async {
+        await _pumpCamp(
+          tester,
+          ownedLevels: const <Character, int>{},
+          squad: const <Character>[],
+          viewport: const Size(320, 568),
+        );
+        await _showCard(tester, Character.hikari);
+
+        // The bottom scrim must be near-opaque over its whole height: the
+        // wrapped NOT RECRUITED block rides high enough to reach the top of
+        // the band, over the brightest portrait pixels.
+        final scrimPositioned = find.descendant(
+          of: _card(Character.hikari),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Positioned && widget.height == 54,
+          ),
+        );
+        expect(scrimPositioned, findsOneWidget);
+        final scrimDecoration = _nearestDecoration(
+          tester,
+          find.descendant(
+            of: scrimPositioned,
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        final gradient = scrimDecoration?.gradient as LinearGradient?;
+        expect(gradient, isNotNull);
+        // Effectively opaque: micro labels are muted-only by the kit, so
+        // the base itself must carry the text contrast.
+        expect(gradient!.colors.first, theme.voidBlack.withValues(alpha: 0.95));
+        expect(gradient.colors.last, theme.voidBlack);
+
+        // The locked name reads in the light primary ink; the muted micro
+        // label clears 4.5:1 only because the band is near-opaque.
+        final nameText = find.descendant(
+          of: _card(Character.hikari),
+          matching: find.text('???'),
+        );
+        expect(nameText, findsOneWidget);
+        expect(tester.widget<Text>(nameText).style!.color, theme.textPrimary);
+        final notRecruited = find.descendant(
+          of: _card(Character.hikari),
+          matching: find.text('NOT RECRUITED'),
+        );
+        expect(notRecruited, findsOneWidget);
+        expect(tester.widget<Text>(notRecruited).style!.color, theme.textMuted);
+        final backdrop = _composite(
+          theme.voidBlack,
+          gradient.colors.first.a,
+          white,
+        );
+        expect(
+          _contrastRatio(theme.textPrimary, backdrop),
+          greaterThanOrEqualTo(4.5),
+          reason: '??? must clear WCAG 4.5:1 over the worst-case art',
+        );
+        expect(
+          _contrastRatio(theme.textMuted, backdrop),
+          greaterThanOrEqualTo(4.5),
+          reason: 'NOT RECRUITED must clear WCAG 4.5:1 over the worst-case art',
+        );
+      },
     );
   });
 }

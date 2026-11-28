@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -66,6 +67,31 @@ class TowerComponent extends CircleComponent {
   /// downsample rather than aliasing the approved art.
   final Paint _chibiPaint = Paint()..filterQuality = FilterQuality.medium;
 
+  /// Screen-space floor for the member sprite (the approved reference's
+  /// smallest chibi row). The compact board renders at a ~0.43 transform
+  /// (320x568 squeezes the 8x12 board between HUD and command dock), which
+  /// shrank deployed members to ~20px — under half the reference row.
+  /// Presentation only: the socket ring, targeting and cell taps keep their
+  /// board-scale geometry.
+  static const double minSpriteScreenSize = 40;
+
+  /// Ambient canvas scale (board transform), read the same way
+  /// [EnemyOverlayRenderer] compensates the boss name label.
+  static double _canvasScale(Canvas canvas) {
+    final transform = canvas.getTransform();
+    final rawScale = math.sqrt(
+      transform[0] * transform[0] + transform[1] * transform[1],
+    );
+    return rawScale > 0 ? rawScale : 1.0;
+  }
+
+  /// Draw size for the member art: `radius * 4.2`, floored so its SCREEN
+  /// size never drops below [minSpriteScreenSize] on scaled-down boards.
+  double _memberDrawSize(Canvas canvas, double radius) {
+    final scale = _canvasScale(canvas);
+    return math.max(radius * 4.2, minSpriteScreenSize / scale);
+  }
+
   double _cooldownRemaining = 0;
 
   void updateTower(PlacedTower tower) {
@@ -110,7 +136,7 @@ class TowerComponent extends CircleComponent {
         canvas,
         position: Vector2(radius, radius),
         // Art can overhang the socket; targeting and placement keep their original geometry.
-        size: Vector2.all(radius * 4.2),
+        size: Vector2.all(_memberDrawSize(canvas, radius)),
         anchor: Anchor.bottomCenter,
         overridePaint: _chibiPaint,
       );
@@ -125,7 +151,7 @@ class TowerComponent extends CircleComponent {
         canvas,
         position: Vector2(radius, radius),
         // Art can overhang the socket; targeting and placement keep their original geometry.
-        size: Vector2.all(radius * 4.2),
+        size: Vector2.all(_memberDrawSize(canvas, radius)),
         anchor: Anchor.center,
       );
     }

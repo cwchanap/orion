@@ -21,8 +21,11 @@
 #   w2 cleared 11/20 (2 leaked); FIELD MODULE 1/3 offered Long Sight / Heavy Caliber / Emergency Supplies
 #   (+90 gold) -> took Emergency Supplies to fund the double-t2 w3 gate (k12/k13: gold 252, "Modules 1" chip).
 #   ** DRIFT OBSERVED LIVE ** first Haruto radial tap at J's pre-chip coordinates (218,193) hit the cell ABOVE
-#   him (green build square, no radial; k14 = touch3dk-drift-cell-above-haruto.jpg). Cause visible in the
-#   screenshots: inserting the "Modules 1" chip re-lays out the board ~30px DOWN (k13 vs k05). This is the
+#   him (green build square, no radial; k14 = touch3dk-drift-cell-above-haruto.jpg). Between the pre-chip build
+#   state (k05) and the post-chip build state (k13) the board sat ~30px DOWN — a state-to-state movement
+#   [residual-fix correction 2026-11-28: the earlier "Cause visible in the screenshots: inserting the Modules 1
+#   chip re-lays out the board" attributed a cause; the screenshot pair shows the board moved between the two
+#   states but cannot isolate which chrome change moved it]. This is the
 #   same signature run I recorded, evidenced live IN K — [final-review correction 2026-11-27: the earlier
 #   "now directly evidenced" phrasing claimed too much; K evidences the mechanism in K and does not
 #   establish that run I's misses had this cause, nor isolate the chip as the only cause.] Re-derived tap
@@ -44,10 +47,14 @@
 #   Patrol map after loss: 0/21 medals, 0 Scrip — the defeat paid and saved nothing
 #   (k29 = touch3dk-map-clean-after-loss.jpg).
 #
-# Outcome: completed 3x DEFEAT at wave 4 (touch). Input honesty: every BOARD interaction landed as intended
-# after per-tap re-derivation (radials included, post-module, with the chip present); the recorded misses were
-# the three title-Continue taps, the failed deselect tap and its radial-overlay-swallowed START at w3 (k19),
-# and the first-START swallows at w3/w4 (one retry each; all logged). Budget honored:
+# Outcome: completed 3x DEFEAT at wave 4 (touch). Input honesty: every intended BOARD interaction eventually
+# landed as intended after per-tap re-derivation — [residual-fix correction 2026-11-28: "every BOARD
+# interaction landed" read as a blanket claim; the misses below are part of the board record, including the
+# first post-module Haruto radial tap (k14) that MISSED onto the neighbouring cell and was re-derived] —
+# radials included, post-module, with the chip present; the recorded misses were the three title-Continue
+# taps, the MISSED first post-module radial tap (k14, old coordinates -> neighbouring cell), the failed deselect
+# tap and its radial-overlay-swallowed START at w3 (k19), and the first-START swallows at w3/w4 (one retry
+# each; all logged). Budget honored:
 # exactly ONE fresh bounded 3x attempt this round; no retries.
 #
 # Corrected inventory after run K (supersedes all earlier counts): completed 3x defeats = A, B (CDP mouse) +
@@ -55,12 +62,13 @@
 # abandonment; D's outcome was never captured; run G a 1x defeat; run H a complete 1x win loop. The 390x844
 # mobile/touch 3x first-clear + replay gate REMAINS OPEN and is not claimed.
 #
-# What the round's evidence now establishes about the old radial symptom: in THIS run, the "Modules" chip
-# insertion re-laid out the board downward (~30px at 390x844), so a tap aimed at pre-chip coordinates hit a
-# neighbouring cell, and re-derived coordinates opened the radial. Run K reproduces the run-I signature in K
-# and corroborates the mechanism, but does not establish where every run-I tap landed, does not isolate the
-# chip as the only cause, and leaves run I's member-asymmetric symptom an open session observation; the
-# companion dossier (touch3d-3x-attempts.txt erratum 3) likewise leaves run I's cause open, so "fully
-# explained" is withdrawn. Post-module radials opened first-tap for BOTH members in this session. This is
-# live-run corroboration of the neighbouring-cell finding; it does not claim every historical attempt's
-# misses were drift, and no production change was made.
+# What the round's evidence now establishes about the old radial symptom: in THIS run, between the pre-chip
+# and post-chip build states the board re-laid out downward (~30px at 390x844; the screenshots show the
+# movement, not its cause), and a tap aimed at pre-chip coordinates hit a
+# neighbouring cell, and re-derived coordinates opened the radial — [final-review correction 2026-11-27:
+# the earlier "the run-I signature ... is fully explained as stale-coordinate drift" overstated this; run K
+# reproduces the signature in K and corroborates the mechanism, but does not establish run I's cause or
+# isolate the chip; run I's member-asymmetric symptom remains an open session observation.] Post-module
+# radials opened first-tap for BOTH members in this session. This is live-run corroboration of the
+# neighbouring-cell finding; it does not claim every historical attempt's misses were drift, and no
+# production change was made.

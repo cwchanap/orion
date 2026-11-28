@@ -299,7 +299,9 @@ class _CharacterCard extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: OrionTypography.readout(
         size: 13,
-        color: owned ? uiTheme.textPrimary : uiTheme.textMuted,
+        // Light ink for locked cards too: textMuted cannot reach WCAG
+        // 4.5:1 over the brightest portrait pixels even on the card scrim.
+        color: uiTheme.textPrimary,
       ),
     );
     final levelLine = Text(
@@ -318,22 +320,25 @@ class _CharacterCard extends StatelessWidget {
       button: owned,
       onTap: onTap,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: owned ? 1 : 0.55,
-        child: OrionSurface(
-          key: ValueKey('camp-card-${character.name}'),
-          role: OrionSurfaceRole.card,
-          padding: EdgeInsets.zero,
-          child: InkWell(
-            onTap: onTap,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Locked members read as muted silhouettes: the shared
-                // filter keeps the art's luminance so shapes stay
-                // discernible — srcIn instead flattened these opaque
-                // portraits into an invisible black slab.
-                Positioned.fill(
+      child: OrionSurface(
+        key: ValueKey('camp-card-${character.name}'),
+        role: OrionSurfaceRole.card,
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Locked members read as muted silhouettes: the shared
+              // filter keeps the art's luminance so shapes stay
+              // discernible — srcIn instead flattened these opaque
+              // portraits into an invisible black slab. The lock dimming
+              // belongs to the art only: badges and copy render at full
+              // strength (under a card-level opacity even the best
+              // chip/letter pair compresses below WCAG 4.5:1).
+              Positioned.fill(
+                child: Opacity(
+                  opacity: owned ? 1 : 0.55,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: owned
@@ -350,136 +355,138 @@ class _CharacterCard extends StatelessWidget {
                           ),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 54,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.vertical(
-                          bottom: Radius.circular(12),
-                        ),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            uiTheme.voidBlack.withValues(alpha: 0),
-                            uiTheme.voidBlack.withValues(alpha: 0.88),
-                          ],
-                        ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 54,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(12),
+                      ),
+                      // Near-opaque over the whole band: the wrapped
+                      // NOT RECRUITED copy rides high enough to reach
+                      // the top of the band, over the brightest
+                      // portrait pixels — and micro labels are
+                      // muted-only by the kit, so the base must carry
+                      // the contrast.
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          uiTheme.voidBlack.withValues(alpha: 0.95),
+                          uiTheme.voidBlack,
+                        ],
                       ),
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  right: 6,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      // Rank badge grows with the ambient text scaler so the
-                      // glyph stays painted at 2x instead of clipping inside
-                      // a fixed 20px box.
-                      final rankStyle = OrionTypography.microLabel(
-                        size: 11,
+              ),
+              Positioned(
+                top: 6,
+                left: 6,
+                right: 6,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Rank badge grows with the ambient text scaler so the
+                    // glyph stays painted at 2x instead of clipping inside
+                    // a fixed 20px box.
+                    final rankStyle = OrionTypography.microLabel(
+                      size: 11,
+                      // Solid rank chip like the approved reference;
+                      // every rank color is light, so the dark letter
+                      // clears WCAG 4.5:1 on any of them and any art.
+                      color: uiTheme.voidBlack,
+                    );
+                    final rankBadge = Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 20,
+                        minHeight: 20,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
                         color: rankColor,
-                      );
-                      final rankBadge = Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 20,
-                          minHeight: 20,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: rankColor.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: rankColor.withValues(alpha: .7),
-                            width: 1.2,
-                          ),
-                        ),
-                        child: Text(character.rank.label, style: rankStyle),
-                      );
-                      if (!inSquad) {
-                        return Row(children: [rankBadge]);
-                      }
-                      final squadStyle = OrionTypography.microLabel(
-                        size: 10,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(character.rank.label, style: rankStyle),
+                    );
+                    if (!inSquad) {
+                      return Row(children: [rankBadge]);
+                    }
+                    final squadStyle = OrionTypography.microLabel(
+                      size: 10,
+                      color: uiTheme.voidBlack,
+                    );
+                    final squadBadge = DecoratedBox(
+                      decoration: BoxDecoration(
                         color: uiTheme.systemViolet,
-                      );
-                      final squadBadge = DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: uiTheme.systemViolet.withValues(alpha: .22),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: uiTheme.systemViolet.withValues(alpha: .7),
-                          ),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          // Inherits the ambient text scaler: large-text
-                          // users get a larger tag.
-                          child: Text('SQUAD', maxLines: 1, style: squadStyle),
-                        ),
+                        // Inherits the ambient text scaler: large-text
+                        // users get a larger tag.
+                        child: Text('SQUAD', maxLines: 1, style: squadStyle),
+                      ),
+                    );
+                    // Rank + pill sit side by side only while the row can
+                    // hold both at their real measured widths; below that
+                    // the pill drops to its own right-aligned row instead
+                    // of clipping or ellipsizing.
+                    final rankGlyphWidth = _measureLabel(
+                      context,
+                      character.rank.label,
+                      rankStyle,
+                    );
+                    final rankWidth = rankGlyphWidth + 6 < 20
+                        ? 20.0
+                        : rankGlyphWidth + 6;
+                    final pillWidth =
+                        _measureLabel(context, 'SQUAD', squadStyle) + 10;
+                    if (constraints.maxWidth >= rankWidth + pillWidth + 4) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [rankBadge, squadBadge],
                       );
-                      // Rank + pill sit side by side only while the row can
-                      // hold both at their real measured widths; below that
-                      // the pill drops to its own right-aligned row instead
-                      // of clipping or ellipsizing.
-                      final rankGlyphWidth = _measureLabel(
-                        context,
-                        character.rank.label,
-                        rankStyle,
-                      );
-                      final rankWidth = rankGlyphWidth + 6 < 20
-                          ? 20.0
-                          : rankGlyphWidth + 6;
-                      final pillWidth =
-                          _measureLabel(context, 'SQUAD', squadStyle) + 10;
-                      if (constraints.maxWidth >= rankWidth + pillWidth + 4) {
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [rankBadge, squadBadge],
-                        );
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: rankBadge,
-                          ),
-                          const SizedBox(height: 4),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: squadBadge,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 7,
-                  child: ExcludeSemantics(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
-                      children: [nameLine, levelLine],
-                    ),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: rankBadge,
+                        ),
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: squadBadge,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 7,
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [nameLine, levelLine],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
