@@ -11,6 +11,8 @@ import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/stage_modifier_rules.dart';
 
+import '../support/real_fonts.dart';
+
 void main() {
   group('EnemyComponent', () {
     test(
@@ -1277,6 +1279,11 @@ void main() {
 
       test('clamped boss plate stays inside the viewport with bars and badges '
           'still readable', () async {
+        // Real Roboto: the placeholder test font renders every glyph as a
+        // solid block, which cannot tell a readable label from a white
+        // rectangle (the fixture-capture failure mode called out in
+        // review). Glyph pixels below are production letterforms.
+        await loadRealFonts(withMaterialIcons: false);
         // Wave-8 bosses spawn on the first path row, ~60 board px below
         // the viewport's top edge — the HUD/Modules chrome boundary. At
         // the real compact scale (~0.43, residual probe 2026-11-28) that
