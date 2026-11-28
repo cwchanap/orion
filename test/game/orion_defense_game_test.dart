@@ -237,6 +237,85 @@ void main() {
       }
     });
 
+    test('adjacent members keep their own cells at the compact transform', () {
+      // Real 320x568 compact geometry (residual probe, 2026-11-28): the
+      // board viewport squeezed between the mission HUD and the command
+      // dock renders the 8x12 board at ~0.43 scale. Deployed members must
+      // keep the approved board-relative proportion (1.0-1.4 cells, the
+      // reference sheet's 56/48/40px rows on the 40px cell) so vertically
+      // adjacent LEGAL placements never cover each other's sockets, and
+      // taps on the standing area must resolve to the member's own cell.
+      final game = OrionDefenseGame(squad: testGameSquad);
+      game.onGameResize(Vector2(320, 568));
+      const viewport = Rect.fromLTRB(8, 210, 312, 416); // 206px tall
+      game.setBoardViewport(viewport);
+      const upper = GridPosition(0, 5);
+      const lower = GridPosition(0, 6);
+      game.handleBoardTap(game.boardCellCenter(upper));
+      game.placeTower(testCharacterFor(TowerType.laser));
+      game.handleBoardTap(game.boardCellCenter(lower));
+      game.placeTower(testCharacterFor(TowerType.cryo));
+      game.update(0);
+      game.processLifecycleEvents();
+
+      final towers = game.children.whereType<TowerComponent>().toList()
+        ..sort((a, b) => a.position.y.compareTo(b.position.y));
+      expect(towers, hasLength(2));
+
+      final screenCell =
+          (game.boardCellCenter(lower).dy - game.boardCellCenter(upper).dy)
+              .abs();
+      final scale = screenCell / 40; // one board cell is 40 units
+      final radius = towers.first.radius;
+
+      // Board-relative sprite size stays inside the approved 1.0-1.4 cell
+      // band at the compact scale (the 40px screen floor used to force
+      // 2.33 cells here).
+      final spriteCells = radius * 4.2 * scale / screenCell;
+      expect(
+        spriteCells,
+        lessThanOrEqualTo(1.4),
+        reason: 'compact members must keep the approved board proportion',
+      );
+      expect(spriteCells, greaterThanOrEqualTo(1.0));
+
+      // Socket rings (the members' standing markers) never overlap each
+      // other, and every ring point taps back to the member's own cell.
+      Rect ringRect(TowerComponent tower) {
+        final center = game.boardCellCenter(tower.placedTower.position);
+        return Rect.fromCenter(
+          center: center,
+          width: 2.6 * radius * scale,
+          height: 1.3 * radius * scale,
+        );
+      }
+
+      final upperRing = ringRect(towers[0]);
+      final lowerRing = ringRect(towers[1]);
+      expect(
+        upperRing.overlaps(lowerRing),
+        isFalse,
+        reason: 'adjacent legal members must keep separate standing areas',
+      );
+      for (final tower in towers) {
+        final cell = tower.placedTower.position;
+        final ring = ringRect(tower);
+        for (final point in [
+          ring.center,
+          ring.topLeft,
+          ring.topRight,
+          ring.bottomLeft,
+          ring.bottomRight,
+        ]) {
+          expect(
+            game.boardCellAt(point),
+            cell,
+            reason: 'a tap on the standing area of $cell must stay on $cell',
+          );
+        }
+      }
+    });
+
     test('defaults to campaign stage one', () {
       final game = OrionDefenseGame(squad: testGameSquad);
 
