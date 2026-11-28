@@ -1151,6 +1151,129 @@ void main() {
           expect(() => _renderEnemyToCanvas(enemy), returnsNormally);
         },
       );
+
+      test(
+        'boss name label stays below the viewport top it is given',
+        () async {
+          // Wave-8 bosses spawn on the first path cell (top grid row). At
+          // real compact-board scales their name label paints above the
+          // board viewport's top edge, into the region the mission HUD and
+          // Modules chip cover — the chrome overlays the unclipped Flame
+          // canvas, so the label disappears under it. The component must
+          // keep the label's screen top at or below the floor it is given.
+          const stats = BossDefinition(
+            name: 'Probe Boss',
+            sprite: BossSprite.relayBreaker,
+            health: 100,
+            speed: 10,
+            baseDamage: 1,
+            goldReward: 1,
+          );
+          EnemyComponent bossAt(double? minTopScreenY) => EnemyComponent(
+            enemyId: 1,
+            stats: stats,
+            logic: EnemyLogic(
+              enemyId: 1,
+              stats: stats,
+              waypoints: const [Offset(0, 0), Offset(1000, 0)],
+            ),
+            onKilled: (_) {},
+            onReachedBase: (_) {},
+            radius: 20,
+          )..minTopScreenY = minTopScreenY;
+
+          // Enemy center at screen (60, 60), board scale 1: without the
+          // floor the label paints with its top ~4px above this canvas —
+          // under the 30 mark a real compact viewport reserves for the HUD
+          // band, exactly like a top-row boss under the mission chrome.
+          Future<ui.Image> renderBoss(EnemyComponent enemy) async {
+            final recorder = ui.PictureRecorder();
+            final canvas = ui.Canvas(recorder)
+              ..translate(60 - 20, 60 - 20)
+              ..scale(1);
+            enemy.render(canvas);
+            final picture = recorder.endRecording();
+            final image = await picture.toImage(220, 160);
+            picture.dispose();
+            return image;
+          }
+
+          // Byte-based predicate: ui.Color channels are normalized 0..1
+          // doubles on this SDK, so thresholds must compare raw bytes.
+          bool isLabelPixel(int a, int r, int g, int b) =>
+              a > 200 && r > 245 && g > 245 && b > 245;
+
+          final clamped = await renderBoss(bossAt(30));
+          final clampedData = await clamped.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          clamped.dispose();
+          var aboveFloor = 0;
+          var belowFloor = 0;
+          for (var y = 0; y < 160; y++) {
+            for (var x = 0; x < 220; x++) {
+              final index = (y * 220 + x) * 4;
+              if (!isLabelPixel(
+                clampedData!.getUint8(index + 3),
+                clampedData.getUint8(index),
+                clampedData.getUint8(index + 1),
+                clampedData.getUint8(index + 2),
+              )) {
+                continue;
+              }
+              if (y < 30) {
+                aboveFloor++;
+              } else {
+                belowFloor++;
+              }
+            }
+          }
+          expect(
+            aboveFloor,
+            0,
+            reason:
+                'boss name label painted $aboveFloor px above the given '
+                'viewport-top floor (30); the HUD/Modules chrome covers that '
+                'band over the unclipped board canvas',
+          );
+          expect(
+            belowFloor,
+            greaterThan(0),
+            reason: 'the clamped label must remain painted and readable',
+          );
+
+          // Neutral default: with no floor the label keeps its original
+          // unclamped position above the enemy — full-viewport boards never
+          // push the label under chrome, and nothing else may change.
+          final unfloored = await renderBoss(bossAt(null));
+          final unflooredData = await unfloored.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          unfloored.dispose();
+          var unflooredAbove = 0;
+          for (var y = 0; y < 160; y++) {
+            for (var x = 0; x < 220; x++) {
+              final index = (y * 220 + x) * 4;
+              if (isLabelPixel(
+                    unflooredData!.getUint8(index + 3),
+                    unflooredData.getUint8(index),
+                    unflooredData.getUint8(index + 1),
+                    unflooredData.getUint8(index + 2),
+                  ) &&
+                  y < 30) {
+                unflooredAbove++;
+              }
+            }
+          }
+          expect(
+            unflooredAbove,
+            greaterThan(0),
+            reason:
+                'without a floor the label must keep its original '
+                'unclamped position',
+          );
+        },
+      );
     });
   });
 }

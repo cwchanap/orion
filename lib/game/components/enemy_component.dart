@@ -50,6 +50,12 @@ class EnemyComponent extends CircleComponent {
   EnemyOverlayState? _cachedOverlayState;
   bool _overlayDirty = true;
 
+  /// Screen-space floor (GameWidget-local Y) the boss name label must not
+  /// paint above. The mission HUD/Modules chip overlays the unclipped board
+  /// canvas, so a boss spawned on the top path row would otherwise render
+  /// its label under the chrome. Null keeps the original unclamped layout.
+  double? minTopScreenY;
+
   static final EnemyOverlayRenderer _overlayRenderer = EnemyOverlayRenderer();
 
   static const double spriteExtentFactor =
@@ -191,6 +197,7 @@ class EnemyComponent extends CircleComponent {
       radius: radius,
       towerVarietySheet: towerVarietySheet,
       name: bossDef?.name,
+      minTopScreenY: minTopScreenY,
     );
   }
 
