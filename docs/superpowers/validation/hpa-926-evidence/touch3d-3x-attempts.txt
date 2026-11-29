@@ -98,13 +98,13 @@ REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49
 #      radial opens at the app's own anchor with the Modules chip present; the run-I screenshots themselves show the
 #      board re-layouts between build phases (i17 vs i23 vs i47). No production radial defect is established; the
 #      session symptom is consistent with coordinate drift across those re-layouts.]
-#   [ERRATUM (evidence correction, 2026-12-02) — correcting erratum 3 above: the deleted fixture did NOT show
-#   "the radial opens at the app's own anchor with the Modules chip present" in any real post-offer session, and it
-#   asserted neither a painted-ring result nor post-chip radial opening. Its module-dependent cases injected the
-#   chip at the snapshot layer over a session that never acquired a module, so the chip vanished on the next real
-#   republish and those cases were vacuous. The categorical fixture-based ruling "No production radial defect is
-#   established" is likewise withdrawn: the correct scope is that the fixture neither reproduced nor ruled out a
-#   production defect. What it did establish was pre-module radial open/re-open and upgrade behavior, plus the
-#   neighbouring-cell ring/no-radial signature. The fixture was deleted and replaced by
-#   test/game/post_module_tower_selection_test.dart, a headless game-layer selection/upgrade regression only; it
-#   does not mount the chrome, drive viewport drift, inspect painted rings, or decide run I's cause.]
+#   [ERRATUM (final-review fix wave, 2026-11-27) — correcting erratum 3 above: the deleted fixture asserted NEITHER
+#   a painted-ring result NOR any post-chip radial opening. Its module-dependent cases injected the Modules chip at
+#   the snapshot layer over a session that never acquired a module (the chip vanished on the next real republish),
+#   so "shows the radial opens at the app's own anchor with the Modules chip present" is withdrawn. What the deleted
+#   fixture actually established (residual-round-3 precision, 2026-11-29: selected-cell/radial STATE only — it
+#   asserted NO painted-ring result, NO gold debit, and gave no post-offer browser hit-testing): pre-module
+#   coordinate-tap radial open/re-open and a pre-module radial upgrade action,
+#   plus a neighbouring-cell tap yielding a selection ring with no radial. The fixture has since been deleted and
+#   replaced by the headless real-game regression test/game/post_module_tower_selection_test.dart (headless
+#   selection/upgrade scope only — no mounted-radial or painted-ring coverage, and no claim about run I's cause).]
