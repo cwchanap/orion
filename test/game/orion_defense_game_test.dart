@@ -31,6 +31,7 @@ import 'package:orion/game/rules/run_module_unlocks.dart';
 import 'package:orion/game/ui/mission_chrome.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
 
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
@@ -841,48 +842,189 @@ void main() {
               'member\'s socket ring (its art extends upward, away '
               'from the cell below)',
         );
-        // MEANINGFUL OBSCURED-RING FRACTION FROM THE ACTUAL COMPOSITE
-        // (round-6 rigor, replacing the round-5 synthetic-oval × solo-raster
-        // form): the ring pixels are the REAL 2.2-unit stroke band production
-        // draws, not a synthetic filled oval (whose edge misses the stroke's
-        // outside band); and obscuration is measured IN the two-member
-        // composite frame — a stroke pixel counts as obscured only if the
-        // composite frame differs from the upper member's own SOLO frame
-        // there (the lower member's paint covers it under the real render
-        // order). The old form could not tell whether the ring was painted
-        // over or on top: it intersected the lower member's solo raster with
-        // a filled oval that never modeled the stroke. Measured at the
-        // ~12px Modules pitch: 0.75 — in the real composite the lower
-        // member's art covers three quarters of the upper stroke pixels
-        // visible without it (measured 40 visible stroke px, 30 obscured).
-        final upperStrokeVisible = upperRingStrokeShape
-            .where(upperPixels.contains)
-            .toSet();
-        final upperCompositeChanged = diffPixels(upperFrame, bothFrame);
-        final lowerObscured = upperStrokeVisible
-            .where(upperCompositeChanged.contains)
+        // STROKE-OFF CONTROL OBSCURATION (round-7 rigor, replacing the
+        // round-6 any-change-inside-the-mask form): the old measure counted
+        // ANY pixel change inside the stroke mask between the solo and
+        // composite frames as obscuration — chibi/glow paint inside the
+        // mask counted as "stroke", and a change caused by the backdrop
+        // shifting under the stroke was indistinguishable from the stroke
+        // being covered. The control isolates the stroke's MARGINAL
+        // contribution: the exact production member paint sequence (glow →
+        // 2.2-unit stroke → chibi) is rendered over the real empty board
+        // with and without the stroke, solo and in the two-member
+        // composite; a pixel belongs to the stroke only if toggling the
+        // stroke alone changes the frame with the rest of the scene held
+        // fixed. Exact parity with the real frames (asserted below) binds
+        // the control to production: a suppressed, re-parameterized or
+        // re-ordered production stroke fails parity instead of silently
+        // re-basing the measure on a fiction.
+        Future<ByteData> memberControlFrame(
+          List<TowerComponent> members, {
+          required bool stroke,
+        }) async {
+          final recorder = PictureRecorder();
+          final canvas = Canvas(recorder);
+          emptyGame.renderTree(canvas);
+          for (final tower in members) {
+            canvas.save();
+            canvas.translate(
+              boardTranslation.dx +
+                  (tower.position.x - tower.radius) * boardScale,
+              boardTranslation.dy +
+                  (tower.position.y - tower.radius) * boardScale,
+            );
+            canvas.scale(boardScale);
+            final ringColor = tower.placedTower.character.rank.orionColor(
+              OrionUiTheme.dark,
+            );
+            final ring = Rect.fromCenter(
+              center: Offset(tower.radius, tower.radius),
+              width: tower.radius * 2.6,
+              height: tower.radius * 1.3,
+            );
+            canvas.drawOval(
+              ring,
+              Paint()..color = ringColor.withValues(alpha: 0.22),
+            );
+            if (stroke) {
+              canvas.drawOval(
+                ring,
+                Paint()
+                  ..color = ringColor
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 2.2,
+              );
+            }
+            expect(
+              tower.chibiSprite,
+              isNotNull,
+              reason: 'the control frame needs the loaded chibi sprite',
+            );
+            tower.chibiSprite!.render(
+              canvas,
+              position: Vector2(tower.radius, tower.radius),
+              size: Vector2.all(tower.radius * 4.2),
+              anchor: Anchor.bottomCenter,
+              overridePaint: Paint()..filterQuality = FilterQuality.medium,
+            );
+            canvas.restore();
+          }
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(320, 568);
+          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+          image.dispose();
+          picture.dispose();
+          return data!;
+        }
+
+        // Production render order is child order: the upper-placed member
+        // paints first, so its ring paints UNDER the lower member's art.
+        final renderOrderTowers = bothGame.children
+            .whereType<TowerComponent>()
+            .toList();
+        expect(renderOrderTowers, hasLength(2));
+        expect(
+          renderOrderTowers.first.position.y,
+          lessThan(renderOrderTowers.last.position.y),
+          reason:
+              'the control frames must paint in production child order '
+              '(the upper-placed member first), matching renderTree',
+        );
+        final soloStrokeOn = await memberControlFrame([
+          renderOrderTowers.first,
+        ], stroke: true);
+        final soloStrokeOff = await memberControlFrame([
+          renderOrderTowers.first,
+        ], stroke: false);
+        final bothStrokeOn = await memberControlFrame(
+          renderOrderTowers,
+          stroke: true,
+        );
+        final bothStrokeOff = await memberControlFrame(
+          renderOrderTowers,
+          stroke: false,
+        );
+        expect(
+          diffPixels(soloStrokeOn, upperFrame),
+          hasLength(0),
+          reason:
+              'the control\'s with-stroke solo frame must reproduce the '
+              'REAL production solo frame exactly — otherwise the '
+              'obscuration measure below is attributed to a fiction '
+              'instead of the shipped paint sequence (a suppressed, '
+              're-parameterized or re-ordered stroke fails here)',
+        );
+        expect(
+          diffPixels(bothStrokeOn, bothFrame),
+          hasLength(0),
+          reason:
+              'the control\'s with-stroke composite frame must reproduce '
+              'the REAL two-member frame exactly (same production binding '
+              'as the solo parity check)',
+        );
+        final soloStrokeInk = diffPixels(soloStrokeOff, soloStrokeOn);
+        final bothStrokeInk = diffPixels(bothStrokeOff, bothStrokeOn);
+        final strokeObscured = soloStrokeInk
+            .where((p) => !bothStrokeInk.contains(p))
             .length;
         final obscuredFraction =
-            lowerObscured / math.max(1, upperStrokeVisible.length);
+            strokeObscured / math.max(1, soloStrokeInk.length);
+        // PAINT-ORDER CONTROL: with the paint sequence reversed (the
+        // lower member first, the upper member — stroke included — last)
+        // the whole solo contribution survives. The positive production
+        // fraction is therefore attributed to the REAL render order, not
+        // to mask arithmetic.
+        final onTopStrokeInk = diffPixels(
+          await memberControlFrame(
+            renderOrderTowers.reversed.toList(),
+            stroke: false,
+          ),
+          await memberControlFrame(
+            renderOrderTowers.reversed.toList(),
+            stroke: true,
+          ),
+        );
+        final obscuredIfStrokePaintedLast = soloStrokeInk
+            .where((p) => !onTopStrokeInk.contains(p))
+            .length;
+        expect(
+          obscuredIfStrokePaintedLast,
+          0,
+          reason:
+              'paint-order sensitivity control: when the upper member '
+              'paints LAST its stroke\'s whole solo contribution survives '
+              '(measured 0 obscured) — the production fraction below is '
+              'the covered share under the real order',
+        );
+        expect(
+          soloStrokeInk.length,
+          greaterThan(0),
+          reason:
+              'the real 2.2-unit stroke must contribute ink when the '
+              'member is alone (measured ${soloStrokeInk.length} px); a '
+              'zero set would mean the control never exercised the '
+              'stroke',
+        );
         expect(
           obscuredFraction,
           greaterThan(0),
           reason:
-              'the lower member\'s art does overlap the upper member\'s '
-              'visible ring at this pitch (measured fraction '
-              '${obscuredFraction.toStringAsFixed(2)}) — overlap is real '
-              'and stated, never claimed away',
+              'the lower member\'s art must cover part of the upper '
+              'stroke\'s REAL contribution: measured $strokeObscured of '
+              '${soloStrokeInk.length} solo-contribution px (fraction '
+              '${obscuredFraction.toStringAsFixed(2)}) lose their '
+              'contribution in the two-member composite; the '
+              'reversed-order control measures 0, so this is attributed '
+              'to the real render order, not to mask arithmetic',
         );
         expect(
           obscuredFraction,
-          inExclusiveRange(0.5, 1),
+          lessThan(1),
           reason:
-              'in the ACTUAL two-member composite the lower member\'s art '
-              'covers MOST of the upper ring\'s real-stroke pixels visible '
-              'without it (measured ${obscuredFraction.toStringAsFixed(2)} '
-              'of ${upperStrokeVisible.length} px; the synthetic-oval × '
-              'solo-raster form measured 0.89 and could not see render '
-              'order) — a majority fraction is the meaningful form',
+              'the stroke must not be wholly buried (measured fraction '
+              '${obscuredFraction.toStringAsFixed(2)} — most of its band '
+              'rides outside the lower member\'s opaque paint at this '
+              'pitch)',
         );
 
         // Production touch selection through the game's own input path:
@@ -1028,6 +1170,29 @@ void main() {
           reason:
               'the lower member\'s body-core pixel must also be visibly its '
               'own ink in the composite frame',
+        );
+        // DIFFERENT FROM THE EMPTY BOARD IN BOTH FRAMES (round-7 rigor):
+        // the composite-agreement check above is vacuous if BOTH frames
+        // show bare board at the tap pixel — the pixel must carry the
+        // member's own ink in the solo frame AND in the composite frame.
+        expect(
+          lowerPixels.contains(
+            lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor(),
+          ),
+          isTrue,
+          reason:
+              'the body-core pixel must be painted in the member\'s own '
+              'solo frame (not bare board) — bare board in both frames '
+              'would satisfy the composite-agreement check vacuously',
+        );
+        expect(
+          bothPixels.contains(
+            lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor(),
+          ),
+          isTrue,
+          reason:
+              'the body-core pixel must be painted in the composite frame '
+              '(not bare board)',
         );
         expect(bothGame.boardCellAt(lowerBodyCore), lower);
         bothGame.handleBoardTap(lowerBodyCore);
