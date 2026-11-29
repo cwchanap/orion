@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flame/widgets.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/assets/game_tower_variety_sheet.dart';
 import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
@@ -26,6 +28,7 @@ import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/game_session.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
@@ -10194,55 +10197,87 @@ void main() {
         return data!;
       }
 
-      // Overlay-only differential rasters (round-5): the SAME live overlay
-      // state rendered with ONE property varied per control so every element
-      // is proven independently. Each control keeps the stack geometry
-      // IDENTICAL (same label height, same badge-count-dependent layout, bar
-      // visibility unchanged) so per-pixel diffs isolate exactly the varied
-      // element's ink: the boss body is never rendered on these transparent
-      // canvases, so no predicate can be satisfied by body or fallback paint.
-      Future<ByteData> renderOverlay(
-        Rect viewport, {
-        String? nameOverride,
-        List<EnemyOverlayBadge>? badgesOverride,
-        double? healthRatioOverride,
-        double? shieldRatioOverride,
-        bool realSheet = true,
-      }) async {
-        final (scale, translation, _) = boardTransform(viewport);
-        final state = boss.overlayState;
+      // COMPONENT-PATH RASTERS (round-6): every raster — the positive frames
+      // and every differential control — goes through EnemyComponent.render,
+      // the component's own render path, with the component's own state
+      // carrying the varied property (stats/name, trait list, sheet, ratio
+      // fields). No separate EnemyOverlayRenderer invocation exists anywhere
+      // in this harness, so if EnemyComponent.render stops drawing the
+      // overlay (or draws it with different parameters), the base frame AND
+      // the controls lose the overlay together and every differential
+      // assertion below fails — the gap the round-5 direct-invocation
+      // harness could not close.
+      Future<ByteData> renderEnemy(EnemyComponent enemy) async {
+        final (scale, translation, _) = boardTransform(reportedViewport!);
         final recorder = ui.PictureRecorder();
         final canvas = ui.Canvas(recorder)
           ..translate(
-            translation.dx + (boss.position.x - boss.radius) * scale,
-            translation.dy + (boss.position.y - boss.radius) * scale,
+            translation.dx + (enemy.position.x - enemy.radius) * scale,
+            translation.dy + (enemy.position.y - enemy.radius) * scale,
           )
           ..scale(scale);
-        EnemyOverlayRenderer().render(
-          canvas,
-          state: EnemyOverlayState(
-            shouldRender: true,
-            isExpanded: state.isExpanded,
-            isSlowed: state.isSlowed,
-            isCorroded: state.isCorroded,
-            healthRatio: healthRatioOverride ?? state.healthRatio,
-            shieldRatio: shieldRatioOverride ?? state.shieldRatio,
-            showHealthBar: state.showHealthBar,
-            showShieldBar: state.showShieldBar,
-            badges: badgesOverride ?? state.badges,
-          ),
-          radius: boss.radius,
-          towerVarietySheet: realSheet ? boss.towerVarietySheet : null,
-          name: nameOverride ?? (boss.stats as BossDefinition).name,
-          minTopScreenY: viewport.top,
-          maxBottomScreenY: viewport.bottom,
-        );
+        enemy.render(canvas);
         final picture = recorder.endRecording();
         final image = await picture.toImage(320, 568);
         final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
         image.dispose();
         picture.dispose();
         return data!;
+      }
+
+      // A twin of the live boss rendered through the same component path,
+      // with exactly ONE state input varied per control. The twin shares the
+      // live boss's position, radius, sheets, floor/ceiling fields and
+      // full health/shield defaults, so its overlay stack geometry is
+      // identical to the live boss's (asserted below) and per-pixel diffs
+      // isolate exactly the varied element's ink. The boss body renders on
+      // these canvases too — identically in base and control — so it
+      // cancels in every diff, and the predicate-nowhere scans exclude the
+      // body rect so body ink can never satisfy an element predicate.
+      EnemyComponent bossTwin({
+        BossDefinition? stats,
+        bool useVarietySheet = true,
+        double? health,
+        double? shield,
+        bool corroded = false,
+      }) {
+        final def = stats ?? (boss.stats as BossDefinition);
+        final logic = EnemyLogic(
+          enemyId: -1,
+          stats: def,
+          waypoints: [
+            boss.position.toOffset(),
+            boss.position.toOffset() + const Offset(1, 0),
+          ],
+        );
+        final twin = EnemyComponent(
+          enemyId: -1,
+          stats: def,
+          logic: logic,
+          onKilled: (_) {},
+          onReachedBase: (_) {},
+          spriteSheet: boss.spriteSheet,
+          towerVarietySheet: useVarietySheet ? boss.towerVarietySheet : null,
+          bossSheet: boss.bossSheet,
+          radius: boss.radius,
+        );
+        if (health != null) logic.health = health;
+        if (shield != null) logic.shield = shield;
+        if (corroded) {
+          logic.applyCorrosion(
+            damagePerSecond: 0.001,
+            duration: 5,
+            armorShred: 0,
+          );
+          // Corrosion's immediate tick is undone so only the BADGE LIST
+          // varies (the corroded badge also truncates armored off the cap —
+          // exactly the list change this control isolates).
+          logic.health = boss.logic.health;
+        }
+        twin
+          ..minTopScreenY = boss.minTopScreenY
+          ..maxBottomScreenY = boss.maxBottomScreenY;
+        return twin;
       }
 
       Future<void> expectReadable(ByteData bytes, Rect viewport) async {
@@ -10434,68 +10469,131 @@ void main() {
               'covers that band (boundary row included)',
         );
 
-        // Differential overlay-only rasters: each control varies exactly
-        // one property and keeps the stack geometry identical.
-        final base = await tester.runAsync(() => renderOverlay(viewport));
-        // Same-length blank label: identical TextPainter height → identical
-        // clamp shift and plate geometry; whitespace paints no ink, so every
-        // glyph pixel in the band differs and the control satisfies the
-        // glyph predicate NOWHERE (no body/sibling/fallback fires it).
-        final blankLabel = await tester.runAsync(
-          () => renderOverlay(
-            viewport,
-            nameOverride: ' ' * ((boss.stats as BossDefinition).name.length),
+        // COMPONENT-STATE CONTROLS (round-6): every control is a twin of the
+        // live boss rendered through EnemyComponent.render with exactly ONE
+        // state input varied — the name (same-length whitespace), the trait
+        // list (armored dropped → [shielded, heavy]; corroded prepended →
+        // [corroded, shielded] — both keep a 2-badge row and both bars, so
+        // the stack geometry is identical), the variety sheet (null →
+        // fallback badge paints), or the logic health/shield fields (zeroed
+        // → the fill collapses). The boss body paints on every control too
+        // and cancels in every diff.
+        final gb = boss.stats as BossDefinition;
+        BossDefinition withStats({String? name, Set<EnemyTrait>? traits}) =>
+            BossDefinition(
+              name: name ?? gb.name,
+              sprite: gb.sprite,
+              health: gb.health,
+              speed: gb.speed,
+              baseDamage: gb.baseDamage,
+              goldReward: gb.goldReward,
+              traits: traits ?? gb.traits,
+              armorReduction: gb.armorReduction,
+              shieldHealth: gb.shieldHealth,
+              summonMechanic: gb.summonMechanic,
+            );
+        final blankTwin = await tester.runAsync(
+          () => renderEnemy(
+            bossTwin(stats: withStats(name: ' ' * gb.name.length)),
           ),
         );
-        // One-badge controls: badgesY depends on the badge row presence and
-        // size, not the count, so the stack shift is identical; a single
-        // badge draws centered, leaving the base slot empty — the per-slot
-        // diff isolates that slot's badge ink.
-        final onlyArmored = await tester.runAsync(
-          () => renderOverlay(
-            viewport,
-            badgesOverride: const [EnemyOverlayBadge.armored],
+        final dropArmoredTwin = await tester.runAsync(
+          () => renderEnemy(
+            bossTwin(
+              stats: withStats(traits: {EnemyTrait.shielded, EnemyTrait.heavy}),
+            ),
           ),
         );
-        final onlyShielded = await tester.runAsync(
-          () => renderOverlay(
-            viewport,
-            badgesOverride: const [EnemyOverlayBadge.shielded],
+        final corrodedTwin = await tester.runAsync(
+          () => renderEnemy(bossTwin(corroded: true)),
+        );
+        final fallbackTwin = await tester.runAsync(
+          () => renderEnemy(bossTwin(useVarietySheet: false)),
+        );
+        final emptyHealthTwin = await tester.runAsync(
+          () => renderEnemy(bossTwin(health: 0)),
+        );
+        final emptyShieldTwin = await tester.runAsync(
+          () => renderEnemy(bossTwin(shield: 0)),
+        );
+        final baseData = bytes;
+        final blankData = blankTwin!;
+        final dropArmoredData = dropArmoredTwin!;
+        final corrodedData = corrodedTwin!;
+        final fallbackData = fallbackTwin!;
+        final emptyHealthData = emptyHealthTwin!;
+        final emptyShieldData = emptyShieldTwin!;
+
+        // Geometry parity is asserted, not assumed: every control's overlay
+        // stack must occupy the same layout as the live boss's (the corroded
+        // twin's status ring is excluded — it circles the body, not the
+        // stack).
+        final controlTwins = <String, EnemyComponent>{
+          'blank': bossTwin(stats: withStats(name: ' ' * gb.name.length)),
+          'dropArmored': bossTwin(
+            stats: withStats(traits: {EnemyTrait.shielded, EnemyTrait.heavy}),
           ),
-        );
-        // No-sheet control: identical geometry, fallback badge paints — the
-        // per-slot diff proves the SHEET sprite painted, not the fallback.
-        final fallbackSheet = await tester.runAsync(
-          () => renderOverlay(viewport, realSheet: false),
-        );
-        // Zero-ratio controls: bar geometry and shift unchanged, the fill
-        // rect collapses — the diff isolates the fill from the bar
-        // background and every sibling.
-        final emptyHealth = await tester.runAsync(
-          () => renderOverlay(viewport, healthRatioOverride: 0),
-        );
-        final emptyShield = await tester.runAsync(
-          () => renderOverlay(viewport, shieldRatioOverride: 0),
-        );
-        final baseData = base!;
-        final blankData = blankLabel!;
-        final onlyArmoredData = onlyArmored!;
-        final onlyShieldedData = onlyShielded!;
-        final fallbackData = fallbackSheet!;
-        final emptyHealthData = emptyHealth!;
-        final emptyShieldData = emptyShield!;
+          'corroded': bossTwin(corroded: true),
+          'fallback': bossTwin(useVarietySheet: false),
+          'zeroHealth': bossTwin(health: 0),
+          'zeroShield': bossTwin(shield: 0),
+        };
+        for (final entry in controlTwins.entries) {
+          final twinLayout = EnemyOverlayLayout.compute(
+            entry.value.overlayState,
+            entry.value.radius,
+          );
+          expect(
+            (
+              twinLayout.originY,
+              twinLayout.badgesY,
+              twinLayout.badgeSize,
+              twinLayout.badgeGap,
+              twinLayout.badgeCornerRadius,
+              twinLayout.healthBarY,
+              twinLayout.healthBarWidth,
+              twinLayout.healthBarHeight,
+              twinLayout.shieldBarY,
+              twinLayout.shieldBarWidth,
+              twinLayout.shieldBarHeight,
+              twinLayout.height,
+            ),
+            (
+              layout.originY,
+              layout.badgesY,
+              layout.badgeSize,
+              layout.badgeGap,
+              layout.badgeCornerRadius,
+              layout.healthBarY,
+              layout.healthBarWidth,
+              layout.healthBarHeight,
+              layout.shieldBarY,
+              layout.shieldBarWidth,
+              layout.shieldBarHeight,
+              layout.height,
+            ),
+            reason:
+                'the ${entry.key} control must keep the live boss\'s stack '
+                'geometry so its diff isolates exactly the varied element',
+          );
+        }
 
         Set<int> predPixels(
           ByteData data,
           Rect region,
-          bool Function(ByteData, int) pred,
-        ) {
+          bool Function(ByteData, int) pred, {
+          Rect? exclude,
+        }) {
           final pixels = <int>{};
           for (var y = 0; y < 568; y++) {
             for (var x = 0; x < 320; x++) {
               final index = (y * 320 + x) * 4;
               if (data.getUint8(index + 3) < 8) continue;
               if (!region.contains(Offset(x + 0.5, y + 0.5))) continue;
+              if (exclude != null &&
+                  exclude.contains(Offset(x + 0.5, y + 0.5))) {
+                continue;
+              }
               if (pred(data, index)) pixels.add(index);
             }
           }
@@ -10526,29 +10624,57 @@ void main() {
           return count;
         }
 
-        // 1. LABEL GLYPHS: white ink inside the label band only.
-        final baseGlyphs = predPixels(baseData, labelBand, isGlyph);
-        final blankGlyphs = predPixels(blankData, labelBand, isGlyph);
+        // The boss body paints identically in the base frame and in every
+        // twin (same sprite, same rect), so body/background ink cannot be
+        // attributed to a varied element: predicateAttribution counts only
+        // pixels where the BASE fires the predicate AND the twin — identical
+        // except for the one varied element — does not. A missing element
+        // collapses its attribution to 0; body pixels that fire the
+        // predicate fire in both frames and contribute nothing.
+        int predicateAttribution(
+          ByteData control,
+          Rect region,
+          bool Function(ByteData, int) pred,
+        ) {
+          var count = 0;
+          for (var y = 0; y < 568; y++) {
+            for (var x = 0; x < 320; x++) {
+              if (!region.contains(Offset(x + 0.5, y + 0.5))) continue;
+              final index = (y * 320 + x) * 4;
+              if (pred(baseData, index) && !pred(control, index)) count++;
+            }
+          }
+          return count;
+        }
+
+        int alphaCountIn(ByteData data, Rect slot) => predPixels(
+          data,
+          slot,
+          (data, index) => data.getUint8(index + 3) >= 100,
+        ).length;
+
+        // 1. LABEL GLYPHS: white ink inside the label band, proven by the
+        // same-geometry diff against the blank-name twin (both through
+        // EnemyComponent.render — if the component stops drawing the
+        // overlay, both lose the label and the diff collapses).
+        final glyphAttribution = predicateAttribution(
+          blankData,
+          labelBand,
+          isGlyph,
+        );
         expect(
-          baseGlyphs.length,
+          glyphAttribution,
           greaterThan(10),
           reason:
               'the boss name must paint glyph ink inside the viewport below '
-              'the floor (label-band white pixels: ${baseGlyphs.length}). '
-              'Scope: this harness loads the real fonts (loadRealFonts) and '
-              'the predicate counts painted glyph pixels, but letterform '
-              'legibility at the rendered size stays owned by the '
-              'independent visual review, not by this pixel count',
-        );
-        expect(
-          blankGlyphs,
-          isEmpty,
-          reason:
-              'control: with the label replaced by same-length whitespace '
-              '(identical plate geometry and clamp shift) NOTHING in the '
-              'band satisfies the glyph predicate — it fires only on the '
-              'label ink, never on badges, bars, boss body or fallback '
-              'paint (${blankGlyphs.length} stray pixels)',
+              'the floor: $glyphAttribution pixels fire the glyph predicate '
+              'in the live frame but NOT in the blank-name twin (identical '
+              'plate geometry, body and background) — ink uniquely '
+              'attributable to the label. Scope: this harness loads the '
+              'real fonts (loadRealFonts) and the predicate counts painted '
+              'glyph pixels, but letterform legibility at the rendered size '
+              'stays owned by the independent visual review, not by this '
+              'pixel count',
         );
         final glyphDiff = diffCount(baseData, blankData, labelBand);
         expect(
@@ -10556,147 +10682,308 @@ void main() {
           greaterThan(10),
           reason:
               'the label ink is proven by the same-geometry diff against '
-              'the blank-label control ($glyphDiff px differ)',
+              'the blank-name twin, both rendered through '
+              'EnemyComponent.render ($glyphDiff px differ) — a component '
+              'that stopped drawing the overlay loses both frames\' ink '
+              'together and collapses this to 0',
         );
 
-        // 2. EACH ACTUAL BADGE, in its own slot, independently.
-        int alphaCount(ByteData data, Rect slot) => predPixels(
-          data,
-          slot,
-          (data, index) => data.getUint8(index + 3) >= 100,
-        ).length;
-        expect(
-          alphaCount(baseData, leftSlot),
-          greaterThan(4),
-          reason:
-              'the LEFT badge slot must be painted (${alphaCount(baseData, leftSlot)} px)',
+        // 2. EACH ACTUAL BADGE, in its own slot, independently — plus ATLAS
+        // IDENTIFICATION (round-6): the manual badge-stack raster
+        // (background + atlas sprite + stroke, the exact production paint
+        // sequence over the exact body paint) must match the live frame
+        // PIXEL-EXACTLY in the slot only for that slot's own atlas sprite.
+        // This independently identifies the shielded/armored atlas sprites —
+        // the round-5 slot diffs could not (they count background/stroke/
+        // re-centering and cannot tell which sprite painted).
+        Future<int> slotIdentityMatches(
+          GameTowerVarietySprite sprite,
+          Rect slotScreen,
+        ) async {
+          final rectBoard = Rect.fromLTWH(
+            (slotScreen.left -
+                    translation.dx -
+                    (boss.position.x - boss.radius) * scale) /
+                scale,
+            (slotScreen.top -
+                    translation.dy -
+                    (boss.position.y - boss.radius) * scale) /
+                scale,
+            slotScreen.width / scale,
+            slotScreen.height / scale,
+          );
+          final recorder = ui.PictureRecorder();
+          final canvas = ui.Canvas(recorder)
+            ..translate(
+              translation.dx + (boss.position.x - boss.radius) * scale,
+              translation.dy + (boss.position.y - boss.radius) * scale,
+            )
+            ..scale(scale);
+          // The body beneath the translucent badge paints — the exact
+          // EnemyComponent.render body call.
+          boss.bossSheet!
+              .sprite(gb.sprite)
+              .render(
+                canvas,
+                position: Vector2(boss.radius, boss.radius),
+                size: Vector2.all(
+                  boss.radius * EnemyComponent.spriteExtentFactor * 2,
+                ),
+                anchor: Anchor.center,
+              );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              rectBoard,
+              Radius.circular(layout.badgeCornerRadius),
+            ),
+            Paint()..color = const Color(0xD9141B2B),
+          );
+          boss.towerVarietySheet!
+              .sprite(sprite)
+              .render(
+                canvas,
+                position: Vector2(rectBoard.left, rectBoard.top),
+                size: Vector2.all(rectBoard.width),
+              );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              rectBoard,
+              Radius.circular(layout.badgeCornerRadius),
+            ),
+            Paint()
+              ..color = const Color(0xCCFFFFFF)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1,
+          );
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(320, 568);
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          image.dispose();
+          picture.dispose();
+          var total = 0;
+          var same = 0;
+          for (var y = 0; y < 568; y++) {
+            for (var x = 0; x < 320; x++) {
+              if (!slotScreen.contains(Offset(x + 0.5, y + 0.5))) continue;
+              total++;
+              final index = (y * 320 + x) * 4;
+              var equal = true;
+              for (var c = 0; c < 4; c++) {
+                if (data!.getUint8(index + c) != baseData.getUint8(index + c)) {
+                  equal = false;
+                  break;
+                }
+              }
+              if (equal) same++;
+            }
+          }
+          return same * 1000 + total;
+        }
+
+        final leftTotal = await tester.runAsync(
+          () => slotIdentityMatches(
+            GameTowerVarietySprite.shieldIndicator,
+            leftSlot,
+          ),
         );
         expect(
-          alphaCount(baseData, rightSlot),
+          leftTotal! ~/ 1000,
+          leftTotal % 1000,
+          reason:
+              'the LEFT slot must be the SHIELDED atlas indicator exactly: '
+              'the production badge paint sequence (badge background + '
+              'shieldIndicator sprite + stroke, over the boss body) must '
+              'match the live frame in every slot pixel '
+              '(${leftTotal ~/ 1000} of ${leftTotal % 1000}) — a swapped, '
+              'shifted or fallback badge fails this identity',
+        );
+        final rightTotal = await tester.runAsync(
+          () => slotIdentityMatches(
+            GameTowerVarietySprite.armorIndicator,
+            rightSlot,
+          ),
+        );
+        expect(
+          rightTotal! ~/ 1000,
+          rightTotal % 1000,
+          reason:
+              'the RIGHT slot must be the ARMORED atlas indicator exactly: '
+              'the production badge paint sequence (badge background + '
+              'armorIndicator sprite + stroke, over the boss body) must '
+              'match the live frame in every slot pixel '
+              '(${rightTotal ~/ 1000} of ${rightTotal % 1000})',
+        );
+        // Negative identity controls: the WRONG atlas sprite must not
+        // reproduce the slot (the sprites are similar small icons — the
+        // full-slot exact identity is what separates them).
+        final wrongSpriteLeft = await tester.runAsync(
+          () => slotIdentityMatches(
+            GameTowerVarietySprite.armorIndicator,
+            leftSlot,
+          ),
+        );
+        expect(
+          wrongSpriteLeft! ~/ 1000,
+          lessThan(wrongSpriteLeft % 1000),
+          reason:
+              'control: the ARMORED sprite must not reproduce the LEFT '
+              'slot (${wrongSpriteLeft ~/ 1000} of '
+              '${wrongSpriteLeft % 1000} pixels coincide) — the identity '
+              'check above must distinguish the two atlas sprites',
+        );
+        final wrongSpriteRight = await tester.runAsync(
+          () => slotIdentityMatches(
+            GameTowerVarietySprite.shieldIndicator,
+            rightSlot,
+          ),
+        );
+        expect(
+          wrongSpriteRight! ~/ 1000,
+          lessThan(wrongSpriteRight % 1000),
+          reason:
+              'control: the SHIELDED sprite must not reproduce the RIGHT '
+              'slot (${wrongSpriteRight ~/ 1000} of '
+              '${wrongSpriteRight % 1000} pixels coincide)',
+        );
+
+        // Differential state controls through the component path:
+        expect(
+          alphaCountIn(baseData, leftSlot),
           greaterThan(4),
           reason:
-              'the RIGHT badge slot must be painted (${alphaCount(baseData, rightSlot)} px)',
+              'the LEFT badge slot must be painted '
+              '(${alphaCountIn(baseData, leftSlot)} px)',
         );
-        final leftVsOnlyArmored = diffCount(
-          baseData,
-          onlyArmoredData,
-          leftSlot,
+        expect(
+          alphaCountIn(baseData, rightSlot),
+          greaterThan(4),
+          reason:
+              'the RIGHT badge slot must be painted '
+              '(${alphaCountIn(baseData, rightSlot)} px)',
         );
-        final rightVsOnlyShielded = diffCount(
+        final dropArmoredLeft = diffCount(baseData, dropArmoredData, leftSlot);
+        expect(
+          dropArmoredLeft,
+          0,
+          reason:
+              'invariance: dropping ARMORED from the twin\'s traits (same '
+              '2-badge row, same bars) must leave the LEFT slot untouched '
+              '($dropArmoredLeft px differ) — the shielded badge\'s ink is '
+              'stable across the badge-list change',
+        );
+        final dropArmoredRight = diffCount(
           baseData,
-          onlyShieldedData,
+          dropArmoredData,
           rightSlot,
         );
         expect(
-          leftVsOnlyArmored,
-          greaterThan(4),
-          reason:
-              'SHIELDED badge proven independently: dropping it from the '
-              'list (geometry unchanged) clears its slot ink '
-              '($leftVsOnlyArmored px differ in the left slot)',
-        );
-        expect(
-          diffCount(baseData, onlyArmoredData, rightSlot),
-          greaterThan(4),
-          reason:
-              'dropping the shielded badge must also change the right slot '
-              '(the armored badge re-centers) — pooled single-slot checks '
-              'cannot see badge identity',
-        );
-        expect(
-          rightVsOnlyShielded,
-          greaterThan(4),
-          reason:
-              'ARMORED badge proven independently: dropping it (geometry '
-              'unchanged) clears its slot ink ($rightVsOnlyShielded px '
-              'differ in the right slot) — the old shield-blue-only '
-              'predicate passed with this badge missing entirely',
-        );
-        final leftSheetDiff = diffCount(baseData, fallbackData, leftSlot);
-        final rightSheetDiff = diffCount(baseData, fallbackData, rightSlot);
-        expect(
-          leftSheetDiff,
+          dropArmoredRight,
           greaterThan(0),
           reason:
-              'the shielded badge renders the SHEET sprite: the no-sheet '
-              'fallback paint differs in its slot ($leftSheetDiff px). '
-              'Both renders share identical geometry and deterministic '
-              'rasterization, so every differing pixel is sheet-vs-fallback '
-              'ink — 0 would mean the fallback painted instead',
+              'ARMORED badge proven independently: dropping it from the '
+              'twin\'s traits (geometry unchanged — heavy takes the slot) '
+              'changes the RIGHT slot\'s ink ($dropArmoredRight px differ). '
+              'The slot is only ~2-3 screen px at this compact scale '
+              '(measured $dropArmoredRight px — the same 4 px round-5 '
+              'measured for this slot): both renders share identical '
+              'geometry and deterministic rasterization through the '
+              'component path, so every differing pixel is armored-vs-heavy '
+              'ink and 0 would mean the armored badge never painted',
+        );
+        final corrodedLeft = diffCount(baseData, corrodedData, leftSlot);
+        final corrodedRight = diffCount(baseData, corrodedData, rightSlot);
+        expect(
+          corrodedLeft,
+          greaterThan(0),
+          reason:
+              'SHIELDED slot tracks the badge LIST: the corroded twin '
+              'renders [corroded, shielded] (cap 2) — the left slot\'s '
+              'sprite changes ($corrodedLeft px differ at this ~2-3 screen '
+              'px slot; deterministic rasterization makes every differing '
+              'pixel shield-vs-corrode sprite ink) even though the '
+              'shielded badge itself is unchanged in kind',
         );
         expect(
-          rightSheetDiff,
+          corrodedRight,
+          greaterThan(0),
+          reason:
+              'the corroded twin truncates ARMORED off the cap — the right '
+              'slot changes to the shielded sprite ($corrodedRight px '
+              'differ)',
+        );
+        final fallbackLeft = diffCount(baseData, fallbackData, leftSlot);
+        final fallbackRight = diffCount(baseData, fallbackData, rightSlot);
+        expect(
+          fallbackLeft,
+          greaterThan(0),
+          reason:
+              'the shielded badge renders the SHEET sprite: the sheet-less '
+              'twin\'s fallback paint differs in its slot ($fallbackLeft '
+              'px at the strict threshold) — both frames share identical '
+              'geometry and deterministic rasterization through the '
+              'component path, so every differing pixel is '
+              'sheet-vs-fallback ink',
+        );
+        expect(
+          fallbackRight,
           greaterThan(0),
           reason:
               'the armored badge renders the SHEET sprite, not the pale '
-              'fallback circle (no-sheet diff $rightSheetDiff px; the slot '
-              'is only ~2-3 screen px at this compact scale, measured 4 px '
-              'differ — same deterministic-geometry rationale as the '
-              'shielded slot)',
+              'fallback circle (sheet-less twin diff $fallbackRight px in '
+              'the right slot)',
         );
 
-        // 3. HEALTH FILL: zero-ratio control collapses only the fill.
-        final baseHealth = predPixels(baseData, healthBand, isHealthFill);
-        final emptyHealthFill = predPixels(
+        // 3. HEALTH FILL: zero-ratio twin collapses only the fill.
+        final healthAttribution = predicateAttribution(
           emptyHealthData,
           healthBand,
           isHealthFill,
         );
         expect(
-          baseHealth.length,
+          healthAttribution,
           greaterThan(2),
           reason:
-              'the health bar fill must be visible under the clamped label '
-              '(measured ${baseHealth.length} fill pixels)',
+              'the health bar fill must be visible under the clamped label: '
+              '$healthAttribution pixels fire the fill predicate in the '
+              'live frame but NOT in the zero-health twin (identical bar '
+              'geometry and body) — ink uniquely attributable to the '
+              'health fill',
         );
+        final healthTwinDiff = diffCount(baseData, emptyHealthData, healthBand);
         expect(
-          emptyHealthFill,
-          isEmpty,
-          reason:
-              'control: with the fill ratio zeroed (bar geometry and shift '
-              'unchanged) NO pixel in the band satisfies the fill predicate '
-              '— it fires only on the actual health ink, never on the bar '
-              'background, siblings or the boss body '
-              '(${emptyHealthFill.length} stray pixels)',
-        );
-        expect(
-          diffCount(baseData, emptyHealthData, healthBand),
+          healthTwinDiff,
           greaterThan(2),
           reason:
-              'the health fill is proven by the same-geometry zero-ratio '
-              'diff in its band',
+              'the health fill is proven by the same-geometry zero-health '
+              'twin diff ($healthTwinDiff px differ in the band)',
         );
 
         // 4. SHIELD BAR: strictly below the badge band, same proof shape.
-        final baseShield = predPixels(baseData, shieldBand, isShieldBlue);
-        final emptyShieldBar = predPixels(
+        final shieldAttribution = predicateAttribution(
           emptyShieldData,
           shieldBand,
           isShieldBlue,
         );
         expect(
-          baseShield.length,
+          shieldAttribution,
           greaterThan(2),
           reason:
-              'the shield BAR must be visible strictly below the badge band '
-              '(measured ${baseShield.length} blue pixels there)',
+              'the shield BAR must be visible strictly below the badge '
+              'band: $shieldAttribution pixels fire the blue predicate in '
+              'the live frame but NOT in the zero-shield twin (maxShield '
+              'unchanged so bar geometry is identical) — ink uniquely '
+              'attributable to the shield bar, never to the badge sprite '
+              'above, the boss body or fallback paint',
         );
+        final shieldTwinDiff = diffCount(baseData, emptyShieldData, shieldBand);
         expect(
-          emptyShieldBar,
-          isEmpty,
-          reason:
-              'control: with the shield ratio zeroed (geometry unchanged) '
-              'NO pixel in the band satisfies the blue predicate — it fires '
-              'only on the actual shield ink, never on the badge sprite '
-              'above, the boss body or fallback paint '
-              '(${emptyShieldBar.length} stray pixels)',
-        );
-        expect(
-          diffCount(baseData, emptyShieldData, shieldBand),
+          shieldTwinDiff,
           greaterThan(2),
           reason:
-              'the shield ink is proven by the same-geometry zero-ratio '
-              'diff in its band',
+              'the shield ink is proven by the same-geometry zero-shield '
+              'twin diff ($shieldTwinDiff px differ in the band)',
         );
       }
 

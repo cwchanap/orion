@@ -9,6 +9,7 @@ import 'package:flame/events.dart';
 import 'package:flame/flame.dart';
 import 'package:flutter/material.dart' hide Image;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/assets/game_sprite_sheet.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
@@ -550,7 +551,17 @@ void main() {
           });
         }
 
-        Future<Set<int>> ringShapeFor(OrionDefenseGame game) async {
+        // REAL RING PAINTS (round-6 rigor): the synthetic filled oval is
+        // replaced by the two paints TowerComponent.render actually draws —
+        // the 2.2-unit stroke riding the oval edge (which extends ~1.1 board
+        // units OUTSIDE the oval path, where a filled oval has no ink) and
+        // the alpha-0.22 glow fill inside it. Stroke and glow are rastered
+        // separately so the stroke-clear and obscuration checks use the
+        // actual stroke band.
+        Future<Set<int>> ringPaintShapeFor(
+          OrionDefenseGame game,
+          Paint paint,
+        ) async {
           final towers = game.children.whereType<TowerComponent>().toList()
             ..sort((a, b) => a.position.y.compareTo(b.position.y));
           final tower = towers.first;
@@ -562,23 +573,48 @@ void main() {
                   (tower.position.y - tower.radius) * boardScale,
             );
             canvas.scale(boardScale);
-            // The same oval geometry TowerComponent.render draws (glow fill
-            // covers the oval interior; the stroke rides its edge).
+            // The same oval geometry and paints TowerComponent.render draws
+            // (0x38 = 22% of 255, the glow fill's alpha).
             canvas.drawOval(
               Rect.fromCenter(
                 center: Offset(tower.radius, tower.radius),
                 width: tower.radius * 2.6,
                 height: tower.radius * 1.3,
               ),
-              Paint()..color = const Color(0xFFFFFFFF),
+              paint,
             );
           });
         }
 
         final upperChibiShape = await chibiShapeFor(upperGame);
         final lowerChibiShape = await chibiShapeFor(lowerGame);
-        final upperRingShape = await ringShapeFor(upperGame);
-        final lowerRingShape = await ringShapeFor(lowerGame);
+        final upperRingStrokeShape = await ringPaintShapeFor(
+          upperGame,
+          Paint()
+            ..color = const Color(0xFFFFFFFF)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2,
+        );
+        final upperRingGlowShape = await ringPaintShapeFor(
+          upperGame,
+          Paint()..color = const Color(0x38FFFFFF),
+        );
+        final lowerRingStrokeShape = await ringPaintShapeFor(
+          lowerGame,
+          Paint()
+            ..color = const Color(0xFFFFFFFF)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2,
+        );
+        final lowerRingGlowShape = await ringPaintShapeFor(
+          lowerGame,
+          Paint()..color = const Color(0x38FFFFFF),
+        );
+        // The member's full ring footprint: stroke band ∪ glow fill — the
+        // exclusion shape for body-core taps and the attribution shape for
+        // the member's own paint.
+        final upperRingShape = upperRingStrokeShape.union(upperRingGlowShape);
+        final lowerRingShape = lowerRingStrokeShape.union(lowerRingGlowShape);
         expect(
           upperChibiShape.length,
           greaterThan(60),
@@ -805,24 +841,29 @@ void main() {
               'member\'s socket ring (its art extends upward, away '
               'from the cell below)',
         );
-        // MEANINGFUL OBSCURED-RING FRACTION (round-5 rigor, replacing the
-        // vacuous absolute "<60 px fringe" bound): of the upper ring pixels
-        // the upper member alone leaves visible (ring shape minus its own
-        // chibi), the fraction the LOWER member's paint covers. Measured
-        // with the shipped art at the ~12px Modules pitch: 0.89 — the
-        // lower member's art covers MOST of the visible upper ring there.
-        // That is the honest measured statement: not the zero-overlap the
-        // round-3 fixture claimed, and not a "small fringe" — and it is a
-        // real guard now (a smaller/shifted art drops the fraction, an
-        // enlarged one saturates it to 1.0).
-        final upperVisibleRing = upperRingShape
-            .where((p) => !upperChibiShape.contains(p))
+        // MEANINGFUL OBSCURED-RING FRACTION FROM THE ACTUAL COMPOSITE
+        // (round-6 rigor, replacing the round-5 synthetic-oval × solo-raster
+        // form): the ring pixels are the REAL 2.2-unit stroke band production
+        // draws, not a synthetic filled oval (whose edge misses the stroke's
+        // outside band); and obscuration is measured IN the two-member
+        // composite frame — a stroke pixel counts as obscured only if the
+        // composite frame differs from the upper member's own SOLO frame
+        // there (the lower member's paint covers it under the real render
+        // order). The old form could not tell whether the ring was painted
+        // over or on top: it intersected the lower member's solo raster with
+        // a filled oval that never modeled the stroke. Measured at the
+        // ~12px Modules pitch: 0.75 — in the real composite the lower
+        // member's art covers three quarters of the upper stroke pixels
+        // visible without it (measured 40 visible stroke px, 30 obscured).
+        final upperStrokeVisible = upperRingStrokeShape
+            .where(upperPixels.contains)
             .toSet();
-        final lowerObscured = upperVisibleRing
-            .where(lowerPixels.contains)
+        final upperCompositeChanged = diffPixels(upperFrame, bothFrame);
+        final lowerObscured = upperStrokeVisible
+            .where(upperCompositeChanged.contains)
             .length;
         final obscuredFraction =
-            lowerObscured / math.max(1, upperVisibleRing.length);
+            lowerObscured / math.max(1, upperStrokeVisible.length);
         expect(
           obscuredFraction,
           greaterThan(0),
@@ -836,11 +877,12 @@ void main() {
           obscuredFraction,
           inExclusiveRange(0.5, 1),
           reason:
-              'at the Modules pitch the lower member\'s art covers MOST '
-              'of the upper ring pixels visible without it (measured '
-              '${obscuredFraction.toStringAsFixed(2)}); the old <60px '
-              'bound passed at 20px while 88% of the ring was obscured — '
-              'a majority fraction is the meaningful form',
+              'in the ACTUAL two-member composite the lower member\'s art '
+              'covers MOST of the upper ring\'s real-stroke pixels visible '
+              'without it (measured ${obscuredFraction.toStringAsFixed(2)} '
+              'of ${upperStrokeVisible.length} px; the synthetic-oval × '
+              'solo-raster form measured 0.89 and could not see render '
+              'order) — a majority fraction is the meaningful form',
         );
 
         // Production touch selection through the game's own input path:
@@ -916,13 +958,39 @@ void main() {
           upper,
         );
         expect(
-          upperRingShape.contains(
+          upperRingStrokeShape.contains(
             upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor(),
           ),
           isFalse,
           reason:
-              'the derived body point must be clear of the ring stroke '
-              '(the old fixed offset was not)',
+              'the derived body point must be clear of the REAL 2.2-unit '
+              'ring stroke band (the paint production draws, whose edge '
+              'extends outside the oval path) — the old fixed offset was '
+              'not, and the old synthetic filled oval never modeled the '
+              'stroke outside its edge',
+        );
+        // VISIBLE IN THE COMPOSITE (round-6 rigor): the tap pixel must show
+        // the member's own solo ink in the actual two-member composite —
+        // if the lower member\'s paint covered it there, the composite frame
+        // would differ from the solo frame at this pixel and the tap would
+        // land on the lower member\'s art, not the member being asserted.
+        expect(
+          diffPixels(
+            upperFrame,
+            bothFrame,
+          ).contains(upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor()),
+          isFalse,
+          reason:
+              'the body-core pixel must be visibly the member\'s own ink in '
+              'the two-member composite frame (composite == solo ink there), '
+              'not covered by the other member\'s paint',
+        );
+        expect(
+          bothPixels.contains(
+            upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor(),
+          ),
+          isTrue,
+          reason: 'the body-core pixel is painted in the composite frame',
         );
         expect(
           bothGame.boardCellAt(upperBodyCore),
@@ -941,6 +1009,25 @@ void main() {
           lowerChibiShape,
           lowerRingShape,
           lower,
+        );
+        expect(
+          lowerRingStrokeShape.contains(
+            lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor(),
+          ),
+          isFalse,
+          reason:
+              'the derived body point must be clear of the REAL 2.2-unit '
+              'ring stroke band',
+        );
+        expect(
+          diffPixels(
+            lowerFrame,
+            bothFrame,
+          ).contains(lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor()),
+          isFalse,
+          reason:
+              'the lower member\'s body-core pixel must also be visibly its '
+              'own ink in the composite frame',
         );
         expect(bothGame.boardCellAt(lowerBodyCore), lower);
         bothGame.handleBoardTap(lowerBodyCore);
@@ -1125,9 +1212,109 @@ void main() {
           outsideBoth,
           0,
           reason:
-              'the same-road control isolates marker paint: the diff must '
-              'not leak into road/backdrop ($outsideBoth px outside the '
-              'marker shadow halos)',
+              'the same-road control isolates marker PAINT (shipped sprite '
+              'plus its baked shadow): the diff must not leak into '
+              'road/backdrop ($outsideBoth px outside the marker shadow '
+              'halos). Scope note (round-6): this disk diff alone cannot '
+              'distinguish the sprite draw from the shadow or the control\'s '
+              'own fallback circles — the sprite-only proof follows',
+        );
+
+        // SHIPPED SPRITE INK AT ITS OPAQUE CORE (round-6 rigor): the sprite
+        // is proven SEPARATELY from the baked shadow and the fallback
+        // circles by compositing identity. The exact renderRect call
+        // _renderMarker makes is rastered alone through the verified
+        // transform; where that raster is FULLY OPAQUE, the loaded board
+        // frame must equal the sprite\'s own colors EXACTLY — an opaque
+        // src-over pixel is the source color no matter what (shadow, road)
+        // is beneath, so the shadow cannot produce these colors, and if the
+        // sprite draw is missing those pixels show the blurred shadow tint
+        // instead and the identity collapses to 0. The fallback circles are
+        // unreachable here (the loaded board takes the sprite branch), and
+        // a board that fell back would paint the fallback colors, which the
+        // identity also rejects. At the ~12px compact pitch the downsampled
+        // sprite has only a few fully-opaque pixels (measured: spawn 2, '
+        // hearth 1 — exact, deterministic matches; mutation-verified that '
+        // suppressing only the sprite renderRect fails here).
+        Future<(int, int)> spriteCoreIdentity(
+          GameSprite sprite, {
+          required GridPosition cell,
+          required double outerRadiusFactor,
+        }) async {
+          final rect = Rect.fromCircle(
+            center: loadedBoard.cellCenter(cell),
+            radius: loadedBoard.cellSize * outerRadiusFactor,
+          );
+          final recorder = PictureRecorder();
+          final canvas = Canvas(recorder)
+            ..translate(boardTranslation.dx, boardTranslation.dy)
+            ..scale(boardScale);
+          loadedBoard.spriteSheet!.sprite(sprite).renderRect(canvas, rect);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(320, 568);
+          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+          image.dispose();
+          picture.dispose();
+          var core = 0;
+          var exact = 0;
+          for (var i = 0; i < 320 * 568; i++) {
+            if (data!.getUint8(i * 4 + 3) != 255) continue;
+            core++;
+            final same =
+                data.getUint8(i * 4) == emptyFrame.getUint8(i * 4) &&
+                data.getUint8(i * 4 + 1) == emptyFrame.getUint8(i * 4 + 1) &&
+                data.getUint8(i * 4 + 2) == emptyFrame.getUint8(i * 4 + 2) &&
+                data.getUint8(i * 4 + 3) == emptyFrame.getUint8(i * 4 + 3);
+            if (same) exact++;
+          }
+          return (core, exact);
+        }
+
+        final (spawnCore, spawnExact) = await spriteCoreIdentity(
+          GameSprite.spawnGate,
+          cell: loadedBoard.pathCells.first,
+          outerRadiusFactor: 1.35 / 2,
+        );
+        expect(
+          spawnCore,
+          greaterThan(0),
+          reason:
+              'the shipped spawn-gate sprite must have opaque core pixels '
+              'at this scale (measured $spawnCore) — without them the '
+              'identity proof below would be vacuous',
+        );
+        expect(
+          spawnExact,
+          spawnCore,
+          reason:
+              'every opaque core pixel of the shipped spawn-gate sprite '
+              'must appear with the sprite\'s EXACT color in the loaded '
+              'board frame ($spawnExact of $spawnCore) — a missing sprite '
+              'draw leaves the blurred shadow tint there and collapses '
+              'this to 0; shadow and fallback circles cannot satisfy it '
+              'because neither reproduces the sprite\'s core colors',
+        );
+        final (hearthCore, hearthExact) = await spriteCoreIdentity(
+          GameSprite.baseReactor,
+          cell: loadedBoard.pathCells.last,
+          outerRadiusFactor: 1.45 / 2,
+        );
+        expect(
+          hearthCore,
+          greaterThan(0),
+          reason:
+              'the shipped Hearth '
+              'sprite must have opaque core pixels at this scale '
+              '(measured $hearthCore)',
+        );
+        expect(
+          hearthExact,
+          hearthCore,
+          reason:
+              'every opaque core pixel of the shipped Hearth sprite must '
+              'appear with the sprite\'s EXACT color in the loaded board '
+              'frame ($hearthExact of $hearthCore) — same sprite-only '
+              'sensitivity as the spawn gate',
         );
 
         // Members deployed directly beside the markers must not bury
