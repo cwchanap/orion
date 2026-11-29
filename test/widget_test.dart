@@ -9965,6 +9965,469 @@ void main() {
     });
   }
 
+  testWidgets(
+    'live Gatebreaker stays readable from spawn through the real Modules '
+    'chip expansion — one live enemy across the viewport change',
+    (tester) async {
+      // Final-review round 4 (boss verification): the readability proof
+      // must (a) run ONE live enemy through the real build→wave→Modules
+      // transition instead of constructing a second boss per floor, (b)
+      // use the real loaded sheets/fonts at the production boss radius
+      // under the chrome the live snapshot drives (including the real
+      // wave-phase dock reserve), and (c) classify each overlay element in
+      // its own spatial region — white pixels above the badge band are the
+      // label glyphs (badge strokes are white too and live in the badge
+      // band), blue strictly BELOW the badge band is the shield BAR (blue
+      // inside the band is the shielded badge sprite), and the boundary
+      // row at an integer viewport bottom counts as covered dock area.
+      await loadRealFonts();
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _warmGameImages(tester);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+      });
+
+      const minionStats = EnemyStats(
+        health: 10,
+        speed: 10,
+        baseDamage: 1,
+        goldReward: 5,
+        traits: {},
+      );
+      final game = OrionDefenseGame(
+        stage: StageDefinition(
+          id: 'boss-modules-transition-fixture',
+          name: 'Boss Modules Transition',
+          mapLabel: 'Boss Modules',
+          description: 'Two clearable waves then a near-spawn boss',
+          pathCells: BoardLayout.pathCells,
+          waves: [
+            WaveDefinition(
+              groups: [WaveGroup(enemyCount: 1, enemyStats: minionStats)],
+              clearBonus: 40,
+            ),
+            WaveDefinition(
+              groups: [WaveGroup(enemyCount: 1, enemyStats: minionStats)],
+              clearBonus: 40,
+            ),
+            WaveDefinition(
+              groups: [
+                WaveGroup(enemyCount: 1, enemyStats: GameBalance.relayBreaker),
+              ],
+              clearBonus: 40,
+            ),
+            const WaveDefinition(groups: [], clearBonus: 0),
+          ],
+          mapColumn: 0,
+          mapRow: 0,
+        ),
+      );
+      Rect? reportedViewport;
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: orionThemeData,
+          home: Scaffold(
+            body: SafeArea(
+              child: ValueListenableBuilder<GameSnapshot>(
+                valueListenable: game.stateNotifier,
+                builder: (context, snapshot, _) => Stack(
+                  children: [
+                    Positioned.fill(child: GameWidget(game: game)),
+                    Positioned.fill(
+                      child: MissionChrome(
+                        snapshot: snapshot,
+                        onBoardTapIntercept: (_) => false,
+                        onWorldMap: game.returnToMap,
+                        onStartWave: game.startWave,
+                        onTogglePause: game.togglePause,
+                        onSpeedSelected: game.setSpeedMultiplier,
+                        onToggleAutoStart: game.toggleAutoStart,
+                        onPlaceTower: game.placeTower,
+                        onUpgrade: game.upgradeSelectedTower,
+                        onTargetingChanged: game.setTargetingMode,
+                        onSell: game.sellSelectedTower,
+                        onBoardViewportChanged: (viewport) {
+                          if (!viewport.isEmpty) {
+                            reportedViewport = viewport;
+                            game.setBoardViewport(viewport);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(game.isMounted, isTrue);
+      expect(reportedViewport, isNotNull);
+
+      // Waves 1-2: one weak minion each; wave 2's completion opens the
+      // REAL module draft (GameBalance.moduleDraftWaves), and selecting
+      // through the game's own API acquires the module and shows the chip
+      // — no snapshot injection anywhere.
+      for (var wave = 0; wave < 2; wave++) {
+        game.startWave();
+        await advanceUntil(tester, game, (s) => s.phase == GamePhase.wave);
+        await advanceUntil(
+          tester,
+          game,
+          (s) => game.children.whereType<EnemyComponent>().isNotEmpty,
+        );
+        for (final enemy
+            in game.children.whereType<EnemyComponent>().toList()) {
+          enemy.applyDamage(1e6, bypassArmor: true);
+        }
+        await advanceUntil(tester, game, (s) => s.phase == GamePhase.build);
+      }
+      final offer = game.snapshot.pendingRunModuleOffer;
+      expect(
+        offer,
+        isNotNull,
+        reason: 'wave 2 completion must open the real module draft',
+      );
+      game.selectRunModule(offer!.offerId, offer.moduleIds.first);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('acquired-modules-collapsed')),
+        findsOneWidget,
+        reason: 'the acquired module must show the collapsed chip',
+      );
+
+      // Wave 3: the Gatebreaker spawns at the path start — the near-spawn
+      // top-row scenario the browser sessions could not reach (both were
+      // defeated at wave 7 before the wave-8 boss).
+      game.startWave();
+      await advanceUntil(tester, game, (s) => s.phase == GamePhase.wave);
+      await advanceUntil(
+        tester,
+        game,
+        (s) => game.children.whereType<EnemyComponent>().isNotEmpty,
+      );
+      final boss = game.children.whereType<EnemyComponent>().singleWhere(
+        (enemy) => enemy.stats is BossDefinition,
+      );
+      expect(boss.isAlive, isTrue);
+      expect(boss.radius, 20.0, reason: 'production boss radius');
+      expect(
+        (boss.stats as BossDefinition).name,
+        'Gatebreaker',
+        reason: 'the named boss must carry the real label',
+      );
+      final collapsedViewport = reportedViewport!;
+      expect(
+        boss.minTopScreenY,
+        collapsedViewport.top,
+        reason: 'the live boss carries the real collapsed-chip floor',
+      );
+      expect(boss.maxBottomScreenY, collapsedViewport.bottom);
+
+      Future<ByteData> renderFrame() async {
+        // Rasterize the LIVE boss component through the production
+        // translate+uniform-scale transform (derived from the reported
+        // viewport exactly like _layoutBoard/_updateBoardTransform; its
+        // parity with the game's real transform is asserted below). A
+        // transparent canvas keeps the clip scans overlay-only — the
+        // full-bleed backdrop would otherwise saturate them.
+        final viewport = reportedViewport!;
+        final scale = math.min(
+          1.0,
+          math.min(viewport.width / 320, viewport.height / 480),
+        );
+        final translation = viewport.center - const Offset(160, 240) * scale;
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder)
+          ..translate(
+            translation.dx + (boss.position.x - boss.radius) * scale,
+            translation.dy + (boss.position.y - boss.radius) * scale,
+          )
+          ..scale(scale);
+        boss.render(canvas);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(320, 568);
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        picture.dispose();
+        return data!;
+      }
+
+      // Per-element readability in its own spatial region, derived from
+      // pixels (the amber heavy-badge fallback paint anchors the badge
+      // band rows; everything else classifies relative to that band and
+      // the boss body top — no pooled global counts).
+      void expectReadable(ByteData bytes, Rect viewport) {
+        final floor = viewport.top;
+        final ceiling = viewport.bottom;
+        final scale = math.min(
+          1.0,
+          math.min(viewport.width / 320, viewport.height / 480),
+        );
+        // Parity: the transform derived from the reported viewport must
+        // match the game's real board transform.
+        final bossCellCenter = game.boardCellCenter(
+          BoardLayout.cellAt(
+            boss.position.toOffset(),
+            cellSize: 40,
+            boardOrigin: Offset.zero,
+          )!,
+        );
+        final scaleFromGame =
+            (bossCellCenter.dx - (viewport.center.dx - 160 * scale)) /
+            boss.position.x;
+        expect(
+          scaleFromGame,
+          closeTo(scale, 0.001),
+          reason:
+              'the transform derived from the reported viewport must '
+              'match the game\'s real board transform',
+        );
+        final centerX = bossCellCenter.dx;
+        final centerY = bossCellCenter.dy;
+        final localTop = centerY - boss.radius * scale;
+
+        // Expected element bands, mirroring EnemyOverlayRenderer's clamp
+        // math (the label height comes from the same TextPainter the
+        // harness renders with). The clamped stack legitimately paints
+        // over the boss sprite's transparent top padding, so rows alone
+        // cannot separate body from overlay — the bands do.
+        final layout = EnemyOverlayLayout.compute(
+          boss.overlayState,
+          boss.radius,
+        );
+        final labelPainter = TextPainter(
+          text: TextSpan(
+            text: (boss.stats as BossDefinition).name,
+            style: TextStyle(
+              color: const Color(0xFFFFFFFF),
+              fontSize: 12 / scale,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final clearance = 2 / scale + 1;
+        final labelTopScreen =
+            localTop +
+            (boss.radius + layout.originY - labelPainter.height - clearance) *
+                scale;
+        final stackBottomScreen0 =
+            localTop + (boss.radius + layout.originY + layout.height) * scale;
+        // shiftPx = deficit (floor gap of the plate top) capped by the
+        // viewport bottom, exactly like the renderer.
+        final shiftPx = math.max(
+          0,
+          math.min(floor - (labelTopScreen - 2), ceiling - stackBottomScreen0),
+        );
+        // Non-overlapping element windows: each band runs from its layout
+        // top (padded 2px) to the MIDPOINT of the gap to the next element
+        // below, so the windows can never pool pixels.
+        final badgeTop = centerY + layout.badgesY! * scale + shiftPx;
+        final badgeBottom = badgeTop + layout.badgeSize * scale;
+        final healthTop = centerY + layout.healthBarY! * scale + shiftPx;
+        final healthBottom = healthTop + layout.healthBarHeight * scale;
+        final shieldTop = centerY + layout.shieldBarY! * scale + shiftPx;
+        final shieldBottom = shieldTop + layout.shieldBarHeight * scale;
+        final badgeBand = Rect.fromLTRB(
+          centerX - 24,
+          badgeTop - 2,
+          centerX + 24,
+          (badgeBottom + healthTop) / 2,
+        );
+        final healthBand = Rect.fromLTRB(
+          centerX - 24,
+          (badgeBottom + healthTop) / 2,
+          centerX + 24,
+          (healthBottom + shieldTop) / 2,
+        );
+        final shieldBand = Rect.fromLTRB(
+          centerX - 24,
+          (healthBottom + shieldTop) / 2,
+          centerX + 24,
+          shieldBottom + 2,
+        );
+        final labelBand = Rect.fromLTWH(
+          centerX - 60,
+          labelTopScreen + shiftPx - 2,
+          120,
+          labelPainter.height * scale + 5,
+        );
+        labelPainter.dispose();
+        // The shield BAR sits strictly below the badge band (the bar rows
+        // start after the badge band's bottom edge) — the spatial
+        // separation the element predicates rely on.
+        expect(
+          shieldTop,
+          greaterThan(badgeBottom),
+          reason:
+              'layout order must place the shield bar strictly below the '
+              'badge band so badge-blue and bar-blue never pool',
+        );
+
+        int alpha(int index) => bytes.getUint8(index + 3);
+        int red(int index) => bytes.getUint8(index);
+        int green(int index) => bytes.getUint8(index + 1);
+        int blue(int index) => bytes.getUint8(index + 2);
+        bool isGlyph(int index) =>
+            alpha(index) > 200 &&
+            red(index) > 245 &&
+            green(index) > 245 &&
+            blue(index) > 245;
+        bool isShieldBlue(int index) =>
+            alpha(index) > 100 &&
+            blue(index) > 110 &&
+            blue(index) > red(index) + 60;
+        // The compact-scale bar is ~1.5 SCREEN px tall, so every pixel is
+        // an antialiasing coverage blend of the fill over the dark bar
+        // background (measured interior ≈ (180,81,95) at this scale) — an
+        // exact (0xE3,0x5D,0x6A) match can never fire there. Match the
+        // fill's strongly red-dominant hue instead; muted sprite reds
+        // (r−g < 60) stay excluded.
+        bool isHealthFill(int index) =>
+            alpha(index) > 150 &&
+            red(index) > 140 &&
+            red(index) > green(index) + 60 &&
+            red(index) > blue(index) + 50;
+
+        var aboveFloor = 0;
+        var belowDock = 0;
+        var glyphs = 0;
+        var badgePixels = 0;
+        var badgeBlue = 0;
+        var shieldBar = 0;
+        var health = 0;
+        final bodyRect = Rect.fromCircle(
+          center: Offset(centerX, centerY),
+          radius: boss.radius * 1.75 * scale + 2,
+        );
+        for (var y = 0; y < 568; y++) {
+          for (var x = 0; x < 320; x++) {
+            final index = (y * 320 + x) * 4;
+            final a = alpha(index);
+            if (a < 8) continue;
+            final point = Offset(x + 0.5, y + 0.5);
+            final inBody = bodyRect.contains(point);
+            // Clip checks: overlay pixels outside the viewport bands are
+            // covered by the chrome. The boss body (draw rect) is excluded
+            // — only the clamped overlay carries the floors.
+            if (!inBody && (x - centerX).abs() <= 60) {
+              if (y < floor) aboveFloor++;
+              // The boundary row at an integer ceiling is fully covered by
+              // the dock chrome (y >= ceiling), so it counts — the old
+              // strictly-greater check skipped it.
+              if (y >= ceiling) belowDock++;
+            }
+            if (labelBand.contains(point) && isGlyph(index)) glyphs++;
+            if (badgeBand.contains(point)) {
+              if (a >= 100) badgePixels++;
+              if (x < centerX - 1 && isShieldBlue(index)) badgeBlue++;
+            } else if (healthBand.contains(point)) {
+              if (isHealthFill(index)) health++;
+            } else if (shieldBand.contains(point)) {
+              if (isShieldBlue(index)) shieldBar++;
+            }
+          }
+        }
+
+        expect(
+          aboveFloor,
+          0,
+          reason:
+              '$aboveFloor overlay pixels painted above the viewport floor '
+              '${floor.toStringAsFixed(1)} — the mission HUD/Modules chip '
+              'covers that band over the unclipped board canvas',
+        );
+        expect(
+          belowDock,
+          0,
+          reason:
+              '$belowDock overlay pixels painted at or below the viewport '
+              'bottom ${ceiling.toStringAsFixed(1)} — the command dock '
+              'covers that band (boundary row included)',
+        );
+        expect(
+          glyphs,
+          greaterThan(10),
+          reason:
+              'the boss name must paint inside the viewport below the '
+              'floor (label-band white pixels: $glyphs). Scope: this '
+              'harness loads the real fonts (loadRealFonts) and the '
+              'predicate counts painted glyph pixels, but letterform '
+              'legibility at the rendered size stays owned by the '
+              'independent visual review, not by this pixel count',
+        );
+        expect(
+          badgePixels,
+          greaterThan(2),
+          reason:
+              'the badge band must stay painted under the clamped label '
+              '(measured $badgePixels pixels) — 0 would mean the plate '
+              'covers the badges',
+        );
+        expect(
+          badgeBlue,
+          greaterThan(0),
+          reason:
+              'the shielded BADGE (sheet sprite, blue pixels left of '
+              'center inside the badge band) must stay visible in the '
+              'badge band — spatially separate from the shield bar below',
+        );
+        expect(
+          shieldBar,
+          greaterThan(2),
+          reason:
+              'the shield BAR must stay visible strictly below the badge '
+              'band (measured $shieldBar blue pixels there)',
+        );
+        expect(
+          health,
+          greaterThan(2),
+          reason:
+              'the health bar must stay visible under the clamped label '
+              '(measured $health fill pixels)',
+        );
+      }
+
+      final collapsedFrame = await tester.runAsync(renderFrame);
+      expectReadable(collapsedFrame!, collapsedViewport);
+
+      // The REAL viewport change: expand the chip mid-wave through the
+      // chrome's own control; the game's production wiring re-floors the
+      // SAME live boss.
+      await tester.tap(
+        find.byKey(const ValueKey('acquired-modules-collapsed')),
+      );
+      await tester.pump();
+      await tester.pump();
+      final expandedViewport = reportedViewport!;
+      expect(
+        expandedViewport.top,
+        greaterThan(collapsedViewport.top),
+        reason: 'the expanded Modules panel must lower the real floor',
+      );
+      final bossAfter = game.children.whereType<EnemyComponent>().singleWhere(
+        (enemy) => enemy.stats is BossDefinition,
+      );
+      expect(
+        identical(bossAfter, boss),
+        isTrue,
+        reason:
+            'the readability proof must run the SAME live enemy across '
+            'the viewport change, not a second constructed boss',
+      );
+      expect(bossAfter.minTopScreenY, expandedViewport.top);
+      expect(bossAfter.maxBottomScreenY, expandedViewport.bottom);
+      final expandedFrame = await tester.runAsync(renderFrame);
+      expectReadable(expandedFrame!, expandedViewport);
+    },
+  );
   group('squad launch persistence (HPA-922 task 6)', () {
     Future<void> openBriefing(
       WidgetTester tester, {
