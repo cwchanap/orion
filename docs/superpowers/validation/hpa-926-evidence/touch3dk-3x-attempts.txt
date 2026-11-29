@@ -22,10 +22,12 @@
 #   (+90 gold) -> took Emergency Supplies to fund the double-t2 w3 gate (k12/k13: gold 252, "Modules 1" chip).
 #   ** DRIFT OBSERVED LIVE ** first Haruto radial tap at J's pre-chip coordinates (218,193) hit the cell ABOVE
 #   him (green build square, no radial; k14 = touch3dk-drift-cell-above-haruto.jpg). Between the pre-chip build
-#   state (k05) and the post-chip build state (k13) the board sat ~30px DOWN — a state-to-state movement
+#   state (k05) and the post-chip build state (k13) the board moved down AND re-scaled smaller — a state-to-state change
 #   [residual-round-2 correction 2026-11-28: the pair shows the board moved down AND rendered smaller —
-#   path-start top edge y≈125→≈183, first horizontal path segment ≈170px→≈156px wide (tiles ≈35px→≈31px,
-#   roughly a 0.89–0.92× re-scale) — movement + re-scale, not a pure ~30px translation]
+#   movement + re-scale, not a pure downward translation;
+#   residual-round-5 correction 2026-11-29, re-measured from the raw k05/k13 captures at a fixed probe
+#   column: the path-start top edge sits at y≈127 (k05) → y≈183 (k13) and the pitch re-scales ≈45px→≈40px
+#   (≈0.89×) — no single ~30px displacement figure is supported by the captures]
 #   [residual-round-3 correction 2026-11-29, re-measured from the raw k05/k13 captures with the method
 #   stated: pitch measures ≈45px→≈40px and the re-scale ≈0.89× (0.889 x / 0.887 y); the ≈35px→≈31px tile
 #   figures above were NOT supported by the captures and are withdrawn — see the validation doc's run-K
@@ -71,11 +73,12 @@
 # mobile/touch 3x first-clear + replay gate REMAINS OPEN and is not claimed.
 #
 # What the round's evidence now establishes about the old radial symptom: in THIS run, between the pre-chip
-# and post-chip build states the board re-laid out downward (~30px at 390x844; the screenshots show the
+# and post-chip build states the board re-laid out downward (spawn-edge y≈127→183 at 390x844; the screenshots show the
 # movement, not its cause) [residual-round-2 correction 2026-11-28: moved down AND re-scaled smaller
-# (~0.89–0.92×; see the measured pair figures above), not a pure downward shift; residual-round-3
+# (see the measured pair figures above), not a pure downward shift; residual-round-3
 # correction 2026-11-29: re-measured re-scale ≈0.89× (pitch ≈45px→≈40px), the ≈0.89–0.92× / ≈35→31px
-# figures withdrawn], and a tap aimed at pre-chip coordinates hit a
+# figures withdrawn; residual-round-5 correction 2026-11-29: the earlier "~30px" displacement replaced
+# by the measured spawn-edge y≈127→183] and a tap aimed at pre-chip coordinates hit a
 # neighbouring cell, and re-derived coordinates opened the radial — [final-review correction 2026-11-27:
 # the earlier "the run-I signature ... is fully explained as stale-coordinate drift" overstated this; run K
 # reproduces the signature in K and corroborates the mechanism, but does not establish run I's cause or
