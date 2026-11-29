@@ -210,7 +210,21 @@ void main() {
       greaterThan(0),
       reason: 'a real drag gesture must change the scroll offset',
     );
+    // Bounded convergence: each drag of 2000px must advance the offset; a
+    // dozen iterations reaching maxScrollExtent is far beyond any real
+    // 4x-text dialog, and an unbounded loop would hang on a regression
+    // where the offset stops changing.
+    var dragAttempts = 0;
     while (scrollPosition.pixels < scrollPosition.maxScrollExtent) {
+      expect(
+        dragAttempts,
+        lessThan(12),
+        reason:
+            'the scroll offset stopped advancing before reaching the '
+            'end of the warning (pixels ${scrollPosition.pixels} / '
+            '${scrollPosition.maxScrollExtent} after $dragAttempts drags)',
+      );
+      dragAttempts += 1;
       await tester.drag(scrollableFinder, const Offset(0, -2000));
       await tester.pumpAndSettle();
     }

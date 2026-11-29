@@ -56,6 +56,12 @@ class EnemyComponent extends CircleComponent {
   /// its label under the chrome. Null keeps the original unclamped layout.
   double? minTopScreenY;
 
+  /// Screen-space ceiling (GameWidget-local Y) the overlay stack must not
+  /// paint below: the command dock overlays the viewport's bottom edge, so
+  /// a clamp pushed too far down would park the bars/badges under it. Null
+  /// keeps the original unclamped layout.
+  double? maxBottomScreenY;
+
   static final EnemyOverlayRenderer _overlayRenderer = EnemyOverlayRenderer();
 
   static const double spriteExtentFactor =
@@ -198,6 +204,7 @@ class EnemyComponent extends CircleComponent {
       towerVarietySheet: towerVarietySheet,
       name: bossDef?.name,
       minTopScreenY: minTopScreenY,
+      maxBottomScreenY: maxBottomScreenY,
     );
   }
 

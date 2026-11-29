@@ -1,10 +1,13 @@
 import 'dart:async';
-import 'dart:ui' show Canvas, Image, PictureRecorder, Rect;
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui'
+    show Canvas, Image, PictureRecorder, Rect, Offset, Size, ImageByteFormat;
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/flame.dart';
-import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' hide Image;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
@@ -24,8 +27,11 @@ import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
 import 'package:orion/game/rules/run_module_unlocks.dart';
+import 'package:orion/game/ui/mission_chrome.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import 'package:orion/game/ui/orion_theme_data.dart';
 
+import '../support/command_deck_fixtures.dart';
 import 'game_test_fixtures.dart';
 
 /// Six-member deploy squad for game-level tests — first stand-in per used
@@ -204,11 +210,13 @@ void main() {
       },
     );
 
-    test('viewport top propagates to spawned and live enemies', () {
+    test('viewport bounds propagate to spawned and live enemies', () {
       // Wave-8 bosses spawn on the top path row and paint their name label
       // above the overlay stack; the label must know the board viewport's
       // top edge (the chrome boundary) at spawn time and on every
-      // viewport change, or it renders under the HUD/Modules chrome.
+      // viewport change, or it renders under the HUD/Modules chrome. The
+      // bottom edge is the paired bound: the command dock overlays it, so
+      // a clamp pushed too far down would park the stack under the dock.
       final game = OrionDefenseGame(squad: testGameSquad);
       game.onGameResize(Vector2(360, 640));
       game.setBoardViewport(const Rect.fromLTWH(20, 80, 320, 360));
@@ -223,6 +231,11 @@ void main() {
           80,
           reason: 'enemies spawned with a viewport set must carry its top',
         );
+        expect(
+          enemy.maxBottomScreenY,
+          440,
+          reason: 'enemies spawned with a viewport set must carry its bottom',
+        );
       }
 
       game.setBoardViewport(const Rect.fromLTWH(20, 110, 320, 360));
@@ -233,6 +246,11 @@ void main() {
           reason:
               'live enemies must follow viewport changes (Modules chip '
               'expansion/collapse moves the top edge mid-wave)',
+        );
+        expect(
+          enemy.maxBottomScreenY,
+          470,
+          reason: 'live enemies must follow viewport bottom changes too',
         );
       }
     });
@@ -315,6 +333,365 @@ void main() {
         }
       }
     });
+
+    testWidgets(
+      'adjacent members at the real Modules build layout: rendered art '
+      'stays bounded, markers stay visible, body taps resolve by cell',
+      (tester) async {
+        // Render-based evidence at the REAL build-phase Modules layout
+        // (scanner + acquired-module chip reserves measured from the real
+        // MissionChrome at 320x568), with REAL chibi art and the game's own
+        // input mapping. The board-relative chibi is 1.0-1.4 cells tall
+        // with its feet on the socket, so a member's head overhangs the
+        // cell above by design — this test pins that overhang to the
+        // approved band, proves the neighbour's standing area and the
+        // spawn/Hearth markers survive it, and records honestly which cell
+        // a tap on the overhanging head resolves to (cell-based input is
+        // preserved: pixel-ownership hit-testing would make the cell above
+        // a deployed member impossible to select for placement).
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final viewports = <Rect>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: orionThemeData,
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  Positioned.fill(
+                    child: MissionChrome(
+                      snapshot: commandDeckSnapshot(
+                        nextWavePreview: commandDeckPreview(),
+                        acquiredRunModules: const [RunModuleId.heavyCaliber],
+                      ),
+                      onBoardTapIntercept: (_) => false,
+                      onWorldMap: () {},
+                      onStartWave: () {},
+                      onTogglePause: () {},
+                      onSpeedSelected: (_) {},
+                      onToggleAutoStart: () {},
+                      onPlaceTower: (_) {},
+                      onUpgrade: () {},
+                      onTargetingChanged: (_) {},
+                      onSell: () {},
+                      onBoardViewportChanged: viewports.add,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        final viewport = viewports.last;
+        expect(viewport.isEmpty, isFalse);
+
+        await tester.runAsync(() async {
+          Future<ByteData> frame(OrionDefenseGame game) async {
+            final recorder = PictureRecorder();
+            game.renderTree(Canvas(recorder));
+            final picture = recorder.endRecording();
+            final image = await picture.toImage(320, 568);
+            final data = await image.toByteData(
+              format: ImageByteFormat.rawRgba,
+            );
+            image.dispose();
+            return data!;
+          }
+
+          Future<OrionDefenseGame> gameWith(
+            List<(GridPosition, TowerType)> deploys,
+          ) async {
+            final game = OrionDefenseGame(squad: testGameSquad);
+            game.onGameResize(Vector2(320, 568));
+            game.setBoardViewport(viewport);
+            for (final (cell, style) in deploys) {
+              game.handleBoardTap(game.boardCellCenter(cell));
+              game.placeTower(testCharacterFor(style));
+            }
+            game.update(0);
+            game.processLifecycleEvents();
+            // Deselect so no selection ring lands in any frame.
+            game.handleBoardTap(const Offset(4, 560));
+            // The marker-shadow bake is asynchronous; force it to complete
+            // so every frame renders the fully settled board.
+            for (final board in game.children.whereType<BoardComponent>()) {
+              await board.ensureMarkerShadows();
+            }
+            return game;
+          }
+
+          const upper = GridPosition(1, 5);
+          const lower = GridPosition(1, 6);
+          final emptyGame = await gameWith(const []);
+          final upperGame = await gameWith(const [(upper, TowerType.laser)]);
+          final lowerGame = await gameWith(const [(lower, TowerType.cryo)]);
+          final bothGame = await gameWith(const [
+            (upper, TowerType.laser),
+            (lower, TowerType.cryo),
+          ]);
+
+          final emptyFrame = await frame(emptyGame);
+          final upperFrame = await frame(upperGame);
+          final lowerFrame = await frame(lowerGame);
+          final bothFrame = await frame(bothGame);
+
+          final screenPitch =
+              (emptyGame.boardCellCenter(lower).dy -
+                      emptyGame.boardCellCenter(upper).dy)
+                  .abs();
+          expect(screenPitch, greaterThan(0));
+
+          // Per-member painted-pixel sets: pixels that differ from the
+          // empty board (real chibi art + socket ring at the real scale).
+          Set<int> diffPixels(ByteData base, ByteData other) {
+            final pixels = <int>{};
+            for (var i = 0; i < 320 * 568; i++) {
+              if (base.getUint8(i * 4 + 3) != other.getUint8(i * 4 + 3) ||
+                  (base.getUint8(i * 4) - other.getUint8(i * 4)).abs() > 2 ||
+                  (base.getUint8(i * 4 + 1) - other.getUint8(i * 4 + 1)).abs() >
+                      2 ||
+                  (base.getUint8(i * 4 + 2) - other.getUint8(i * 4 + 2)).abs() >
+                      2) {
+                pixels.add(i);
+              }
+            }
+            return pixels;
+          }
+
+          final upperPixels = diffPixels(emptyFrame, upperFrame);
+          final lowerPixels = diffPixels(emptyFrame, lowerFrame);
+          final bothPixels = diffPixels(emptyFrame, bothFrame);
+          expect(
+            upperPixels.length,
+            greaterThan(40),
+            reason: 'the member must be visibly painted at the compact scale',
+          );
+          expect(lowerPixels.length, greaterThan(40));
+          expect(bothPixels, containsAll(upperPixels));
+          expect(bothPixels, containsAll(lowerPixels));
+
+          int topRow(Set<int> pixels) =>
+              pixels.map((p) => p ~/ 320).reduce(math.min);
+          int bottomRow(Set<int> pixels) =>
+              pixels.map((p) => p ~/ 320).reduce(math.max);
+
+          final upperCenterY = bothGame.boardCellCenter(upper).dy;
+          final upperBandTop = upperCenterY - screenPitch / 2;
+          final upperArt = topRow(upperPixels);
+
+          // Approved board-relative proportion at this layout: the art is
+          // 1.0-1.4 cells tall (feet on the socket, head overhanging the
+          // cell above — the reference sheet's 56/48/40px rows).
+          final upperExtentCells =
+              (bottomRow(upperPixels) - upperArt + 1) / screenPitch;
+          // PAINTED extent (the 512px chibi source carries transparent
+          // padding, so painted pixels run smaller than the radius*4.2
+          // DRAW extent pinned by the computed proportion test): the band
+          // keeps the art visible while catching the removed 40px screen
+          // floor, which painted ~2.3 cells here.
+          expect(
+            upperExtentCells,
+            inExclusiveRange(0.4, 1.45),
+            reason:
+                'member art painted $upperExtentCells cells tall at the '
+                'Modules compact layout; board-relative art stays inside '
+                'the approved 1.0-1.4-cell draw band and visibly clear of '
+                'the old 2.3-cell screen floor',
+          );
+          final upperSpillRows = upperBandTop - upperArt;
+          // The chibi source's transparent padding keeps PAINTED pixels
+          // under a full cell at the approved board-relative draw size, so
+          // the body stays inside its own cell band (the removed 40px
+          // screen floor painted ~2.3 cells and buried the cells above).
+          expect(
+            upperSpillRows,
+            lessThanOrEqualTo(0),
+            reason:
+                'painted body top ($upperArt) must stay inside its '
+                'own cell band (band top $upperBandTop): measured '
+                '${-upperSpillRows} px of headroom inside the cell; '
+                'positive values would mean the body overhangs into the '
+                'cell above',
+          );
+
+          // The LOWER member's standing area (its ring) must be free of the
+          // upper member's art: adjacent legal placements keep separate
+          // sockets.
+          final lowerCenter = bothGame.boardCellCenter(lower);
+          final towerRadius = bothGame.children
+              .whereType<TowerComponent>()
+              .first
+              .radius;
+          final lowerRing = Rect.fromCenter(
+            center: lowerCenter,
+            width: 2.6 * towerRadius * (screenPitch / 40),
+            height: 1.3 * towerRadius * (screenPitch / 40),
+          );
+          var upperPixelsInLowerRing = 0;
+          for (final pixel in upperPixels) {
+            final point = Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5);
+            if (lowerRing.contains(point)) upperPixelsInLowerRing++;
+          }
+          expect(
+            upperPixelsInLowerRing,
+            0,
+            reason:
+                'adjacent legal members must keep separate standing '
+                'areas — the upper member\'s art may not cover the lower '
+                'member\'s socket ring',
+          );
+
+          // Body taps through the game's own input mapping: a tap on each
+          // member's visible body core resolves to that member's cell.
+          final upperBodyCore = Offset(
+            bothGame.boardCellCenter(upper).dx,
+            upperCenterY + screenPitch * 0.25,
+          );
+          expect(
+            bothGame.boardCellAt(upperBodyCore),
+            upper,
+            reason:
+                'a tap on the member\'s standing body must select the '
+                'member\'s own cell',
+          );
+          final lowerBodyCore = Offset(
+            lowerCenter.dx,
+            lowerCenter.dy + screenPitch * 0.25,
+          );
+          expect(bothGame.boardCellAt(lowerBodyCore), lower);
+
+          // Input evidence through the game's own mapping: EVERY painted
+          // pixel of each member resolves to that member's own cell. At
+          // the approved board-relative proportion the painted body fits
+          // inside its cell, so the r2-era signature "a body tap selects
+          // the cell above" does NOT manifest in the rendered layout —
+          // visible members are selectable through their full painted
+          // body.
+          var upperOffCellPixels = 0;
+          for (final pixel in upperPixels) {
+            final point = Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5);
+            if (bothGame.boardCellAt(point) != upper) upperOffCellPixels++;
+          }
+          expect(
+            upperOffCellPixels,
+            0,
+            reason:
+                '$upperOffCellPixels painted pixels of the upper '
+                'member resolve to a different cell — visible body pixels '
+                'must be selectable as their own cell',
+          );
+          var lowerOffCellPixels = 0;
+          for (final pixel in lowerPixels) {
+            final point = Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5);
+            if (bothGame.boardCellAt(point) != lower) lowerOffCellPixels++;
+          }
+          expect(
+            lowerOffCellPixels,
+            0,
+            reason:
+                '$lowerOffCellPixels painted pixels of the lower '
+                'member resolve to a different cell',
+          );
+
+          // Spawn and Hearth markers stay visible with members deployed
+          // beside them: a member at (0,2) stands directly below the spawn
+          // gate (0,1) and a member at (6,10) directly left of the Hearth
+          // (7,10) — the approved overhang may cover some marker pixels
+          // but must not bury the markers (majority of each marker disk
+          // unchanged vs the empty board).
+          final markersGame = await gameWith(const [
+            (GridPosition(0, 2), TowerType.laser),
+            (GridPosition(6, 10), TowerType.cryo),
+          ]);
+          final markersFrame = await frame(markersGame);
+          double markerCoverage(GridPosition markerCell, double radiusUnits) {
+            final center = markersGame.boardCellCenter(markerCell);
+            final radius = radiusUnits * (screenPitch / 40);
+            var diskPixels = 0;
+            var changed = 0;
+            for (
+              var y = (center.dy - radius).ceil();
+              y <= (center.dy + radius).floor();
+              y++
+            ) {
+              for (
+                var x = (center.dx - radius).ceil();
+                x <= (center.dx + radius).floor();
+                x++
+              ) {
+                if (math.sqrt(
+                      math.pow(x + 0.5 - center.dx, 2) +
+                          math.pow(y + 0.5 - center.dy, 2),
+                    ) >
+                    radius) {
+                  continue;
+                }
+                diskPixels++;
+                final index = y * 320 + x;
+                if (emptyFrame.getUint8(index * 4 + 3) !=
+                        markersFrame.getUint8(index * 4 + 3) ||
+                    (emptyFrame.getUint8(index * 4) -
+                                markersFrame.getUint8(index * 4))
+                            .abs() >
+                        2 ||
+                    (emptyFrame.getUint8(index * 4 + 1) -
+                                markersFrame.getUint8(index * 4 + 1))
+                            .abs() >
+                        2 ||
+                    (emptyFrame.getUint8(index * 4 + 2) -
+                                markersFrame.getUint8(index * 4 + 2))
+                            .abs() >
+                        2) {
+                  changed++;
+                }
+              }
+            }
+            return changed / diskPixels;
+          }
+
+          // Spawn marker sprite radius factor is 1.35/2 cells; the Hearth
+          // sprite is 1.45/2 cells (BoardComponent._markerSpecs).
+          final spawnCovered = markerCoverage(
+            const GridPosition(0, 1),
+            40 * 1.35 / 2,
+          );
+          expect(
+            spawnCovered,
+            lessThan(0.5),
+            reason:
+                'a member standing directly below the spawn gate covers '
+                '$spawnCovered of the marker disk; the approved overhang '
+                'must not bury the spawn marker',
+          );
+          final hearthCovered = markerCoverage(
+            const GridPosition(7, 10),
+            40 * 1.45 / 2,
+          );
+          expect(
+            hearthCovered,
+            lessThan(0.5),
+            reason:
+                'a member standing beside the Hearth covers '
+                '$hearthCovered of the marker disk; the approved overhang '
+                'must not bury the Hearth marker',
+          );
+
+          for (final game in [
+            emptyGame,
+            upperGame,
+            lowerGame,
+            bothGame,
+            markersGame,
+          ]) {
+            game.stateNotifier.dispose();
+          }
+        });
+      },
+    );
 
     test('defaults to campaign stage one', () {
       final game = OrionDefenseGame(squad: testGameSquad);
