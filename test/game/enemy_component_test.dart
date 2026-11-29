@@ -1752,7 +1752,10 @@ void main() {
             for (var x = 0; x < 160; x++) {
               if (data!.getUint8((y * 160 + x) * 4 + 3) == 0) continue;
               if (y < floor) aboveFloor++;
-              if (y > ceiling) belowCeiling++;
+              // The boundary row at an integer ceiling is fully covered by
+              // the dock chrome (y >= ceiling), so it counts — the old
+              // strictly-greater check skipped it.
+              if (y >= ceiling) belowCeiling++;
             }
           }
           return (aboveFloor: aboveFloor, belowCeiling: belowCeiling);
@@ -1841,7 +1844,8 @@ void main() {
             if (data!.getUint8((y * 160 + x) * 4 + 3) == 0) continue;
             painted++;
             if (y < floor) aboveFloor++;
-            if (y > ceiling) belowCeiling++;
+            // Integer ceiling: the boundary row counts (see the cap test).
+            if (y >= ceiling) belowCeiling++;
           }
         }
         expect(painted, greaterThan(100), reason: 'overlay must be painted');

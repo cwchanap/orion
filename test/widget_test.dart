@@ -10131,19 +10131,53 @@ void main() {
       );
       expect(boss.maxBottomScreenY, collapsedViewport.bottom);
 
-      Future<ByteData> renderFrame() async {
-        // Rasterize the LIVE boss component through the production
-        // translate+uniform-scale transform (derived from the reported
-        // viewport exactly like _layoutBoard/_updateBoardTransform; its
-        // parity with the game's real transform is asserted below). A
-        // transparent canvas keeps the clip scans overlay-only — the
-        // full-bleed backdrop would otherwise saturate them.
-        final viewport = reportedViewport!;
+      // TRUE board transform (round-5): the old fixture derived translate +
+      // scale from the viewport alone, assuming a zero board origin — which
+      // silently mismatches the game's real layout (_layoutBoard offsets the
+      // board origin and reserves dock height) and was never verified in Y
+      // (the old parity check divided X deltas only, which cannot see a
+      // wrong translation on either axis). The transform is now taken from
+      // the game's OWN public mapping and verified at an independent far
+      // probe on BOTH axes before any raster uses it.
+      (double, Offset, double) boardTransform(Rect viewport) {
+        final gameSize = game.size;
+        final cellSize = (gameSize.x / BoardLayout.columns)
+            .clamp(0, gameSize.y / BoardLayout.rows)
+            .toDouble();
         final scale = math.min(
           1.0,
-          math.min(viewport.width / 320, viewport.height / 480),
+          math.min(
+            viewport.width / (BoardLayout.columns * cellSize),
+            viewport.height / (BoardLayout.rows * cellSize),
+          ),
         );
-        final translation = viewport.center - const Offset(160, 240) * scale;
+        final translation =
+            game.boardCellCenter(const GridPosition(0, 0)) -
+            Offset(cellSize / 2, cellSize / 2) * scale;
+        // BOTH-AXES verification (X and Y) at the far Hearth-cell probe.
+        final far = game.boardCellCenter(const GridPosition(7, 10));
+        final predicted = Offset(
+          7.5 * cellSize * scale + translation.dx,
+          10.5 * cellSize * scale + translation.dy,
+        );
+        expect(
+          (far - predicted).distance,
+          lessThan(0.01),
+          reason:
+              'the raster transform must reproduce the game\'s own mapping '
+              'on both axes — X and Y (the old check verified scale through '
+              'X deltas only)',
+        );
+        return (scale, translation, cellSize);
+      }
+
+      Future<ByteData> renderFrame() async {
+        // Rasterize the LIVE boss component through the verified transform
+        // (from the game's real layout + mapping, both axes). A transparent
+        // canvas keeps the clip scans overlay-only — the full-bleed backdrop
+        // would otherwise saturate them.
+        final viewport = reportedViewport!;
+        final (scale, translation, _) = boardTransform(viewport);
         final recorder = ui.PictureRecorder();
         final canvas = ui.Canvas(recorder)
           ..translate(
@@ -10160,45 +10194,100 @@ void main() {
         return data!;
       }
 
-      // Per-element readability in its own spatial region, derived from
-      // pixels (the amber heavy-badge fallback paint anchors the badge
-      // band rows; everything else classifies relative to that band and
-      // the boss body top — no pooled global counts).
-      void expectReadable(ByteData bytes, Rect viewport) {
+      // Overlay-only differential rasters (round-5): the SAME live overlay
+      // state rendered with ONE property varied per control so every element
+      // is proven independently. Each control keeps the stack geometry
+      // IDENTICAL (same label height, same badge-count-dependent layout, bar
+      // visibility unchanged) so per-pixel diffs isolate exactly the varied
+      // element's ink: the boss body is never rendered on these transparent
+      // canvases, so no predicate can be satisfied by body or fallback paint.
+      Future<ByteData> renderOverlay(
+        Rect viewport, {
+        String? nameOverride,
+        List<EnemyOverlayBadge>? badgesOverride,
+        double? healthRatioOverride,
+        double? shieldRatioOverride,
+        bool realSheet = true,
+      }) async {
+        final (scale, translation, _) = boardTransform(viewport);
+        final state = boss.overlayState;
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder)
+          ..translate(
+            translation.dx + (boss.position.x - boss.radius) * scale,
+            translation.dy + (boss.position.y - boss.radius) * scale,
+          )
+          ..scale(scale);
+        EnemyOverlayRenderer().render(
+          canvas,
+          state: EnemyOverlayState(
+            shouldRender: true,
+            isExpanded: state.isExpanded,
+            isSlowed: state.isSlowed,
+            isCorroded: state.isCorroded,
+            healthRatio: healthRatioOverride ?? state.healthRatio,
+            shieldRatio: shieldRatioOverride ?? state.shieldRatio,
+            showHealthBar: state.showHealthBar,
+            showShieldBar: state.showShieldBar,
+            badges: badgesOverride ?? state.badges,
+          ),
+          radius: boss.radius,
+          towerVarietySheet: realSheet ? boss.towerVarietySheet : null,
+          name: nameOverride ?? (boss.stats as BossDefinition).name,
+          minTopScreenY: viewport.top,
+          maxBottomScreenY: viewport.bottom,
+        );
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(320, 568);
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        picture.dispose();
+        return data!;
+      }
+
+      Future<void> expectReadable(ByteData bytes, Rect viewport) async {
         final floor = viewport.top;
         final ceiling = viewport.bottom;
-        final scale = math.min(
-          1.0,
-          math.min(viewport.width / 320, viewport.height / 480),
-        );
-        // Parity: the transform derived from the reported viewport must
-        // match the game's real board transform.
-        final bossCellCenter = game.boardCellCenter(
+        final (scale, translation, cellSize) = boardTransform(viewport);
+        // The boss center must map identically through the raster transform
+        // and the game's own mapping — again on BOTH axes (the Y leg is the
+        // verification the old fixture lacked).
+        final centerX = translation.dx + boss.position.x * scale;
+        final centerY = translation.dy + boss.position.y * scale;
+        final cellProbe = game.boardCellCenter(
           BoardLayout.cellAt(
             boss.position.toOffset(),
-            cellSize: 40,
+            cellSize: cellSize,
             boardOrigin: Offset.zero,
           )!,
         );
-        final scaleFromGame =
-            (bossCellCenter.dx - (viewport.center.dx - 160 * scale)) /
-            boss.position.x;
         expect(
-          scaleFromGame,
-          closeTo(scale, 0.001),
+          (Offset(centerX, centerY) - cellProbe).distance,
+          lessThan(0.01),
           reason:
-              'the transform derived from the reported viewport must '
-              'match the game\'s real board transform',
+              'the live boss center must land at the same screen point '
+              'through the raster transform and the game\'s own mapping, '
+              'X and Y alike',
         );
-        final centerX = bossCellCenter.dx;
-        final centerY = bossCellCenter.dy;
         final localTop = centerY - boss.radius * scale;
+
+        // The live boss's ACTUAL badge list: at the normal (non-inspected)
+        // cap the shielded+heavy+armored trait set renders exactly
+        // [shielded, armored] — heavy is truncated. Each is proven
+        // independently below; nothing may pool.
+        expect(
+          boss.overlayState.badges,
+          [EnemyOverlayBadge.shielded, EnemyOverlayBadge.armored],
+          reason:
+              'Gatebreaker carries shielded+armored+heavy traits, and the '
+              'normal badge cap renders exactly [shielded, armored] — the '
+              'old band anchored on an amber heavy fallback the live boss '
+              'never paints',
+        );
 
         // Expected element bands, mirroring EnemyOverlayRenderer's clamp
         // math (the label height comes from the same TextPainter the
-        // harness renders with). The clamped stack legitimately paints
-        // over the boss sprite's transparent top padding, so rows alone
-        // cannot separate body from overlay — the bands do.
+        // harness renders with).
         final layout = EnemyOverlayLayout.compute(
           boss.overlayState,
           boss.radius,
@@ -10226,21 +10315,12 @@ void main() {
           0,
           math.min(floor - (labelTopScreen - 2), ceiling - stackBottomScreen0),
         );
-        // Non-overlapping element windows: each band runs from its layout
-        // top (padded 2px) to the MIDPOINT of the gap to the next element
-        // below, so the windows can never pool pixels.
         final badgeTop = centerY + layout.badgesY! * scale + shiftPx;
         final badgeBottom = badgeTop + layout.badgeSize * scale;
         final healthTop = centerY + layout.healthBarY! * scale + shiftPx;
         final healthBottom = healthTop + layout.healthBarHeight * scale;
         final shieldTop = centerY + layout.shieldBarY! * scale + shiftPx;
         final shieldBottom = shieldTop + layout.shieldBarHeight * scale;
-        final badgeBand = Rect.fromLTRB(
-          centerX - 24,
-          badgeTop - 2,
-          centerX + 24,
-          (badgeBottom + healthTop) / 2,
-        );
         final healthBand = Rect.fromLTRB(
           centerX - 24,
           (badgeBottom + healthTop) / 2,
@@ -10253,13 +10333,30 @@ void main() {
           centerX + 24,
           shieldBottom + 2,
         );
-        final labelBand = Rect.fromLTWH(
+        // The label band ends exactly at the badge band's top edge — the old
+        // +5px bottom padding overlapped the badge strokes, which are white
+        // and satisfy the glyph predicate.
+        final labelBand = Rect.fromLTRB(
           centerX - 60,
           labelTopScreen + shiftPx - 2,
-          120,
-          labelPainter.height * scale + 5,
+          centerX + 60,
+          badgeTop - 2,
         );
         labelPainter.dispose();
+        // Per-badge slot rects straight from the layout the renderer uses
+        // (badges draw left→right from the centered row start).
+        final badgeCount = boss.overlayState.badges.length;
+        final slotSize = layout.badgeSize * scale;
+        final slotGap = layout.badgeGap * scale;
+        final rowStartX =
+            centerX - (badgeCount * slotSize + (badgeCount - 1) * slotGap) / 2;
+        final leftSlot = Rect.fromLTWH(rowStartX, badgeTop, slotSize, slotSize);
+        final rightSlot = Rect.fromLTWH(
+          rowStartX + slotSize + slotGap,
+          badgeTop,
+          slotSize,
+          slotSize,
+        );
         // The shield BAR sits strictly below the badge band (the bar rows
         // start after the badge band's bottom edge) — the spatial
         // separation the element predicates rely on.
@@ -10272,37 +10369,37 @@ void main() {
         );
 
         int alpha(int index) => bytes.getUint8(index + 3);
-        int red(int index) => bytes.getUint8(index);
-        int green(int index) => bytes.getUint8(index + 1);
-        int blue(int index) => bytes.getUint8(index + 2);
-        bool isGlyph(int index) =>
-            alpha(index) > 200 &&
-            red(index) > 245 &&
-            green(index) > 245 &&
-            blue(index) > 245;
-        bool isShieldBlue(int index) =>
-            alpha(index) > 100 &&
-            blue(index) > 110 &&
-            blue(index) > red(index) + 60;
+        // Every element predicate takes the raster it evaluates — the
+        // control rasters must be judged by their own bytes, never by the
+        // live frame's (a closure over `bytes` here silently classified
+        // control pixels with the live frame's ink).
+        bool isGlyph(ByteData data, int index) =>
+            data.getUint8(index + 3) > 200 &&
+            data.getUint8(index) > 245 &&
+            data.getUint8(index + 1) > 245 &&
+            data.getUint8(index + 2) > 245;
+        bool isShieldBlue(ByteData data, int index) =>
+            data.getUint8(index + 3) > 100 &&
+            data.getUint8(index + 2) > 110 &&
+            data.getUint8(index + 2) > data.getUint8(index) + 60;
         // The compact-scale bar is ~1.5 SCREEN px tall, so every pixel is
         // an antialiasing coverage blend of the fill over the dark bar
-        // background (measured interior ≈ (180,81,95) at this scale) — an
-        // exact (0xE3,0x5D,0x6A) match can never fire there. Match the
-        // fill's strongly red-dominant hue instead; muted sprite reds
+        // background — an exact (0xE3,0x5D,0x6A) match can never fire
+        // there. Match the fill's strongly red-dominant hue instead (the
+        // scale-1.0 isolation control in the round-4 cycle proved the
+        // renderer's paints are opaque and correct); muted sprite reds
         // (r−g < 60) stay excluded.
-        bool isHealthFill(int index) =>
-            alpha(index) > 150 &&
-            red(index) > 140 &&
-            red(index) > green(index) + 60 &&
-            red(index) > blue(index) + 50;
+        bool isHealthFill(ByteData data, int index) =>
+            data.getUint8(index + 3) > 150 &&
+            data.getUint8(index) > 140 &&
+            data.getUint8(index) > data.getUint8(index + 1) + 60 &&
+            data.getUint8(index) > data.getUint8(index + 2) + 50;
 
+        // Clip checks on the FULL live raster: overlay pixels outside the
+        // viewport bands are covered by the chrome; the boss body (draw
+        // rect) is excluded — only the clamped overlay carries the floors.
         var aboveFloor = 0;
         var belowDock = 0;
-        var glyphs = 0;
-        var badgePixels = 0;
-        var badgeBlue = 0;
-        var shieldBar = 0;
-        var health = 0;
         final bodyRect = Rect.fromCircle(
           center: Offset(centerX, centerY),
           radius: boss.radius * 1.75 * scale + 2,
@@ -10310,32 +10407,16 @@ void main() {
         for (var y = 0; y < 568; y++) {
           for (var x = 0; x < 320; x++) {
             final index = (y * 320 + x) * 4;
-            final a = alpha(index);
-            if (a < 8) continue;
+            if (alpha(index) < 8) continue;
             final point = Offset(x + 0.5, y + 0.5);
-            final inBody = bodyRect.contains(point);
-            // Clip checks: overlay pixels outside the viewport bands are
-            // covered by the chrome. The boss body (draw rect) is excluded
-            // — only the clamped overlay carries the floors.
-            if (!inBody && (x - centerX).abs() <= 60) {
+            if (!bodyRect.contains(point) && (x - centerX).abs() <= 60) {
               if (y < floor) aboveFloor++;
               // The boundary row at an integer ceiling is fully covered by
-              // the dock chrome (y >= ceiling), so it counts — the old
-              // strictly-greater check skipped it.
+              // the dock chrome (y >= ceiling), so it counts.
               if (y >= ceiling) belowDock++;
-            }
-            if (labelBand.contains(point) && isGlyph(index)) glyphs++;
-            if (badgeBand.contains(point)) {
-              if (a >= 100) badgePixels++;
-              if (x < centerX - 1 && isShieldBlue(index)) badgeBlue++;
-            } else if (healthBand.contains(point)) {
-              if (isHealthFill(index)) health++;
-            } else if (shieldBand.contains(point)) {
-              if (isShieldBlue(index)) shieldBar++;
             }
           }
         }
-
         expect(
           aboveFloor,
           0,
@@ -10352,51 +10433,275 @@ void main() {
               'bottom ${ceiling.toStringAsFixed(1)} — the command dock '
               'covers that band (boundary row included)',
         );
+
+        // Differential overlay-only rasters: each control varies exactly
+        // one property and keeps the stack geometry identical.
+        final base = await tester.runAsync(() => renderOverlay(viewport));
+        // Same-length blank label: identical TextPainter height → identical
+        // clamp shift and plate geometry; whitespace paints no ink, so every
+        // glyph pixel in the band differs and the control satisfies the
+        // glyph predicate NOWHERE (no body/sibling/fallback fires it).
+        final blankLabel = await tester.runAsync(
+          () => renderOverlay(
+            viewport,
+            nameOverride: ' ' * ((boss.stats as BossDefinition).name.length),
+          ),
+        );
+        // One-badge controls: badgesY depends on the badge row presence and
+        // size, not the count, so the stack shift is identical; a single
+        // badge draws centered, leaving the base slot empty — the per-slot
+        // diff isolates that slot's badge ink.
+        final onlyArmored = await tester.runAsync(
+          () => renderOverlay(
+            viewport,
+            badgesOverride: const [EnemyOverlayBadge.armored],
+          ),
+        );
+        final onlyShielded = await tester.runAsync(
+          () => renderOverlay(
+            viewport,
+            badgesOverride: const [EnemyOverlayBadge.shielded],
+          ),
+        );
+        // No-sheet control: identical geometry, fallback badge paints — the
+        // per-slot diff proves the SHEET sprite painted, not the fallback.
+        final fallbackSheet = await tester.runAsync(
+          () => renderOverlay(viewport, realSheet: false),
+        );
+        // Zero-ratio controls: bar geometry and shift unchanged, the fill
+        // rect collapses — the diff isolates the fill from the bar
+        // background and every sibling.
+        final emptyHealth = await tester.runAsync(
+          () => renderOverlay(viewport, healthRatioOverride: 0),
+        );
+        final emptyShield = await tester.runAsync(
+          () => renderOverlay(viewport, shieldRatioOverride: 0),
+        );
+        final baseData = base!;
+        final blankData = blankLabel!;
+        final onlyArmoredData = onlyArmored!;
+        final onlyShieldedData = onlyShielded!;
+        final fallbackData = fallbackSheet!;
+        final emptyHealthData = emptyHealth!;
+        final emptyShieldData = emptyShield!;
+
+        Set<int> predPixels(
+          ByteData data,
+          Rect region,
+          bool Function(ByteData, int) pred,
+        ) {
+          final pixels = <int>{};
+          for (var y = 0; y < 568; y++) {
+            for (var x = 0; x < 320; x++) {
+              final index = (y * 320 + x) * 4;
+              if (data.getUint8(index + 3) < 8) continue;
+              if (!region.contains(Offset(x + 0.5, y + 0.5))) continue;
+              if (pred(data, index)) pixels.add(index);
+            }
+          }
+          return pixels;
+        }
+
+        int diffCount(ByteData a, ByteData b, Rect region) {
+          var count = 0;
+          for (var y = 0; y < 568; y++) {
+            for (var x = 0; x < 320; x++) {
+              if (!region.contains(Offset(x + 0.5, y + 0.5))) continue;
+              final index = (y * 320 + x) * 4;
+              final aA = a.getUint8(index + 3);
+              final bA = b.getUint8(index + 3);
+              if ((aA - bA).abs() > 8 ||
+                  (aA > 8 || bA > 8) &&
+                      ((a.getUint8(index) - b.getUint8(index)).abs() > 8 ||
+                          (a.getUint8(index + 1) - b.getUint8(index + 1))
+                                  .abs() >
+                              8 ||
+                          (a.getUint8(index + 2) - b.getUint8(index + 2))
+                                  .abs() >
+                              8)) {
+                count++;
+              }
+            }
+          }
+          return count;
+        }
+
+        // 1. LABEL GLYPHS: white ink inside the label band only.
+        final baseGlyphs = predPixels(baseData, labelBand, isGlyph);
+        final blankGlyphs = predPixels(blankData, labelBand, isGlyph);
         expect(
-          glyphs,
+          baseGlyphs.length,
           greaterThan(10),
           reason:
-              'the boss name must paint inside the viewport below the '
-              'floor (label-band white pixels: $glyphs). Scope: this '
-              'harness loads the real fonts (loadRealFonts) and the '
-              'predicate counts painted glyph pixels, but letterform '
+              'the boss name must paint glyph ink inside the viewport below '
+              'the floor (label-band white pixels: ${baseGlyphs.length}). '
+              'Scope: this harness loads the real fonts (loadRealFonts) and '
+              'the predicate counts painted glyph pixels, but letterform '
               'legibility at the rendered size stays owned by the '
               'independent visual review, not by this pixel count',
         );
         expect(
-          badgePixels,
-          greaterThan(2),
+          blankGlyphs,
+          isEmpty,
           reason:
-              'the badge band must stay painted under the clamped label '
-              '(measured $badgePixels pixels) — 0 would mean the plate '
-              'covers the badges',
+              'control: with the label replaced by same-length whitespace '
+              '(identical plate geometry and clamp shift) NOTHING in the '
+              'band satisfies the glyph predicate — it fires only on the '
+              'label ink, never on badges, bars, boss body or fallback '
+              'paint (${blankGlyphs.length} stray pixels)',
+        );
+        final glyphDiff = diffCount(baseData, blankData, labelBand);
+        expect(
+          glyphDiff,
+          greaterThan(10),
+          reason:
+              'the label ink is proven by the same-geometry diff against '
+              'the blank-label control ($glyphDiff px differ)',
+        );
+
+        // 2. EACH ACTUAL BADGE, in its own slot, independently.
+        int alphaCount(ByteData data, Rect slot) => predPixels(
+          data,
+          slot,
+          (data, index) => data.getUint8(index + 3) >= 100,
+        ).length;
+        expect(
+          alphaCount(baseData, leftSlot),
+          greaterThan(4),
+          reason:
+              'the LEFT badge slot must be painted (${alphaCount(baseData, leftSlot)} px)',
         );
         expect(
-          badgeBlue,
+          alphaCount(baseData, rightSlot),
+          greaterThan(4),
+          reason:
+              'the RIGHT badge slot must be painted (${alphaCount(baseData, rightSlot)} px)',
+        );
+        final leftVsOnlyArmored = diffCount(
+          baseData,
+          onlyArmoredData,
+          leftSlot,
+        );
+        final rightVsOnlyShielded = diffCount(
+          baseData,
+          onlyShieldedData,
+          rightSlot,
+        );
+        expect(
+          leftVsOnlyArmored,
+          greaterThan(4),
+          reason:
+              'SHIELDED badge proven independently: dropping it from the '
+              'list (geometry unchanged) clears its slot ink '
+              '($leftVsOnlyArmored px differ in the left slot)',
+        );
+        expect(
+          diffCount(baseData, onlyArmoredData, rightSlot),
+          greaterThan(4),
+          reason:
+              'dropping the shielded badge must also change the right slot '
+              '(the armored badge re-centers) — pooled single-slot checks '
+              'cannot see badge identity',
+        );
+        expect(
+          rightVsOnlyShielded,
+          greaterThan(4),
+          reason:
+              'ARMORED badge proven independently: dropping it (geometry '
+              'unchanged) clears its slot ink ($rightVsOnlyShielded px '
+              'differ in the right slot) — the old shield-blue-only '
+              'predicate passed with this badge missing entirely',
+        );
+        final leftSheetDiff = diffCount(baseData, fallbackData, leftSlot);
+        final rightSheetDiff = diffCount(baseData, fallbackData, rightSlot);
+        expect(
+          leftSheetDiff,
           greaterThan(0),
           reason:
-              'the shielded BADGE (sheet sprite, blue pixels left of '
-              'center inside the badge band) must stay visible in the '
-              'badge band — spatially separate from the shield bar below',
+              'the shielded badge renders the SHEET sprite: the no-sheet '
+              'fallback paint differs in its slot ($leftSheetDiff px). '
+              'Both renders share identical geometry and deterministic '
+              'rasterization, so every differing pixel is sheet-vs-fallback '
+              'ink — 0 would mean the fallback painted instead',
         );
         expect(
-          shieldBar,
-          greaterThan(2),
+          rightSheetDiff,
+          greaterThan(0),
           reason:
-              'the shield BAR must stay visible strictly below the badge '
-              'band (measured $shieldBar blue pixels there)',
+              'the armored badge renders the SHEET sprite, not the pale '
+              'fallback circle (no-sheet diff $rightSheetDiff px; the slot '
+              'is only ~2-3 screen px at this compact scale, measured 4 px '
+              'differ — same deterministic-geometry rationale as the '
+              'shielded slot)',
+        );
+
+        // 3. HEALTH FILL: zero-ratio control collapses only the fill.
+        final baseHealth = predPixels(baseData, healthBand, isHealthFill);
+        final emptyHealthFill = predPixels(
+          emptyHealthData,
+          healthBand,
+          isHealthFill,
         );
         expect(
-          health,
+          baseHealth.length,
           greaterThan(2),
           reason:
-              'the health bar must stay visible under the clamped label '
-              '(measured $health fill pixels)',
+              'the health bar fill must be visible under the clamped label '
+              '(measured ${baseHealth.length} fill pixels)',
+        );
+        expect(
+          emptyHealthFill,
+          isEmpty,
+          reason:
+              'control: with the fill ratio zeroed (bar geometry and shift '
+              'unchanged) NO pixel in the band satisfies the fill predicate '
+              '— it fires only on the actual health ink, never on the bar '
+              'background, siblings or the boss body '
+              '(${emptyHealthFill.length} stray pixels)',
+        );
+        expect(
+          diffCount(baseData, emptyHealthData, healthBand),
+          greaterThan(2),
+          reason:
+              'the health fill is proven by the same-geometry zero-ratio '
+              'diff in its band',
+        );
+
+        // 4. SHIELD BAR: strictly below the badge band, same proof shape.
+        final baseShield = predPixels(baseData, shieldBand, isShieldBlue);
+        final emptyShieldBar = predPixels(
+          emptyShieldData,
+          shieldBand,
+          isShieldBlue,
+        );
+        expect(
+          baseShield.length,
+          greaterThan(2),
+          reason:
+              'the shield BAR must be visible strictly below the badge band '
+              '(measured ${baseShield.length} blue pixels there)',
+        );
+        expect(
+          emptyShieldBar,
+          isEmpty,
+          reason:
+              'control: with the shield ratio zeroed (geometry unchanged) '
+              'NO pixel in the band satisfies the blue predicate — it fires '
+              'only on the actual shield ink, never on the badge sprite '
+              'above, the boss body or fallback paint '
+              '(${emptyShieldBar.length} stray pixels)',
+        );
+        expect(
+          diffCount(baseData, emptyShieldData, shieldBand),
+          greaterThan(2),
+          reason:
+              'the shield ink is proven by the same-geometry zero-ratio '
+              'diff in its band',
         );
       }
 
       final collapsedFrame = await tester.runAsync(renderFrame);
-      expectReadable(collapsedFrame!, collapsedViewport);
+      await expectReadable(collapsedFrame!, collapsedViewport);
 
       // The REAL viewport change: expand the chip mid-wave through the
       // chrome's own control; the game's production wiring re-floors the
@@ -10425,7 +10730,7 @@ void main() {
       expect(bossAfter.minTopScreenY, expandedViewport.top);
       expect(bossAfter.maxBottomScreenY, expandedViewport.bottom);
       final expandedFrame = await tester.runAsync(renderFrame);
-      expectReadable(expandedFrame!, expandedViewport);
+      await expectReadable(expandedFrame!, expandedViewport);
     },
   );
   group('squad launch persistence (HPA-922 task 6)', () {

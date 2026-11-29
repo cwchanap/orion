@@ -477,6 +477,117 @@ void main() {
                 .abs();
         expect(screenPitch, greaterThan(0));
 
+        // Affine board transform derived from the game's OWN public mapping
+        // (screen = board * scale + translation, probed via boardCellCenter).
+        // Every direct element raster below renders through this verified
+        // transform, so its pixels are comparable with the game frames.
+        const fixtureSize = Size(320, 568);
+        final fixtureCellSize = (fixtureSize.width / BoardLayout.columns)
+            .clamp(0, fixtureSize.height / BoardLayout.rows)
+            .toDouble();
+        final boardScale = screenPitch / fixtureCellSize;
+        final boardTranslation =
+            emptyGame.boardCellCenter(const GridPosition(0, 0)) -
+            Offset(fixtureCellSize / 2, fixtureCellSize / 2) * boardScale;
+        final farProbe = emptyGame.boardCellCenter(const GridPosition(7, 10));
+        final farPredicted = Offset(
+          7.5 * fixtureCellSize * boardScale + boardTranslation.dx,
+          10.5 * fixtureCellSize * boardScale + boardTranslation.dy,
+        );
+        expect(
+          (farProbe - farPredicted).distance,
+          lessThan(0.01),
+          reason:
+              'the derived transform must reproduce the game\'s own '
+              'mapping at an independent probe (both axes)',
+        );
+
+        Future<Set<int>> rasterShape(void Function(Canvas) paint) async {
+          final recorder = PictureRecorder();
+          final canvas = Canvas(recorder);
+          paint(canvas);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(320, 568);
+          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+          image.dispose();
+          picture.dispose();
+          final pixels = <int>{};
+          for (var i = 0; i < 320 * 568; i++) {
+            if (data!.getUint8(i * 4 + 3) > 8) pixels.add(i);
+          }
+          return pixels;
+        }
+
+        // Chibi-only and ring-only shapes: the EXACT paints
+        // TowerComponent.render performs, rendered alone on a transparent
+        // canvas through the verified transform. These isolate the member's
+        // chibi paint from its socket ring (and from markers/backdrop).
+        Future<Set<int>> chibiShapeFor(OrionDefenseGame game) async {
+          final towers = game.children.whereType<TowerComponent>().toList()
+            ..sort((a, b) => a.position.y.compareTo(b.position.y));
+          final tower = towers.first;
+          expect(
+            tower.chibiSprite,
+            isNotNull,
+            reason: 'the chibi-only raster needs the loaded sprite',
+          );
+          return rasterShape((canvas) {
+            canvas.translate(
+              boardTranslation.dx +
+                  (tower.position.x - tower.radius) * boardScale,
+              boardTranslation.dy +
+                  (tower.position.y - tower.radius) * boardScale,
+            );
+            canvas.scale(boardScale);
+            // The same sprite render call TowerComponent.render makes.
+            tower.chibiSprite!.render(
+              canvas,
+              position: Vector2(tower.radius, tower.radius),
+              size: Vector2.all(tower.radius * 4.2),
+              anchor: Anchor.bottomCenter,
+              overridePaint: Paint()..filterQuality = FilterQuality.medium,
+            );
+          });
+        }
+
+        Future<Set<int>> ringShapeFor(OrionDefenseGame game) async {
+          final towers = game.children.whereType<TowerComponent>().toList()
+            ..sort((a, b) => a.position.y.compareTo(b.position.y));
+          final tower = towers.first;
+          return rasterShape((canvas) {
+            canvas.translate(
+              boardTranslation.dx +
+                  (tower.position.x - tower.radius) * boardScale,
+              boardTranslation.dy +
+                  (tower.position.y - tower.radius) * boardScale,
+            );
+            canvas.scale(boardScale);
+            // The same oval geometry TowerComponent.render draws (glow fill
+            // covers the oval interior; the stroke rides its edge).
+            canvas.drawOval(
+              Rect.fromCenter(
+                center: Offset(tower.radius, tower.radius),
+                width: tower.radius * 2.6,
+                height: tower.radius * 1.3,
+              ),
+              Paint()..color = const Color(0xFFFFFFFF),
+            );
+          });
+        }
+
+        final upperChibiShape = await chibiShapeFor(upperGame);
+        final lowerChibiShape = await chibiShapeFor(lowerGame);
+        final upperRingShape = await ringShapeFor(upperGame);
+        final lowerRingShape = await ringShapeFor(lowerGame);
+        expect(
+          upperChibiShape.length,
+          greaterThan(60),
+          reason:
+              'the shipped chibi must have painted coverage at this scale '
+              '(${upperChibiShape.length} px) — an empty shape means the '
+              'sprite never rendered',
+        );
+
         // Per-member painted-pixel sets: pixels that differ from the
         // empty board (shipped chibi art + socket ring at the real
         // scale).
@@ -498,6 +609,21 @@ void main() {
         final upperPixels = diffPixels(emptyFrame, upperFrame);
         final lowerPixels = diffPixels(emptyFrame, lowerFrame);
         final bothPixels = diffPixels(emptyFrame, bothFrame);
+
+        // Load guard: the sheet-less control must genuinely render a
+        // different board (road tiles vs flat paint) — if the shipped
+        // sheets silently failed to load, the loaded frames would equal
+        // this fallback and every loaded-art claim below would be void.
+        // This is a coarse canary; the isolated marker diff below is the
+        // per-marker paint proof.
+        expect(
+          diffPixels(fallbackFrame, emptyFrame).length,
+          greaterThan(500),
+          reason:
+              'the loaded board must paint the shipped road/marker art, '
+              'not the sheet-less fallback',
+        );
+
         expect(
           upperPixels.length,
           greaterThan(40),
@@ -509,13 +635,98 @@ void main() {
         expect(bothPixels, containsAll(upperPixels));
         expect(bothPixels, containsAll(lowerPixels));
 
+        // CHIBI ISOLATION (round-5 rigor): the member's diff-vs-empty set
+        // alone cannot distinguish "chibi painted" from "only the socket
+        // ring painted" — the ring alone clears the old >40 bound (mutation:
+        // chibi suppressed still measured 56 px). These assertions compare
+        // the member set against the chibi-only and ring-only rasters so a
+        // missing chibi paint fails:
+        // - most of the chibi-only shape must actually be painted by the
+        //   member (measured 1.00; chibi-suppressed mutation measured 0.12);
+        // - almost everything the member paints must be explained by its
+        //   own chibi or its own ring — nothing may leak in from markers,
+        //   road or backdrop (measured ~9% AA residue; mutation 43%);
+        // - the chibi must visibly paint inside its own cell (measured
+        //   38/36 px), not only above it.
+        int pixelsInBoth(Set<int> a, Set<int> b) {
+          final small = a.length <= b.length ? a : b;
+          final big = identical(small, a) ? b : a;
+          return small.where(big.contains).length;
+        }
+
+        final upperChibiCovered = pixelsInBoth(upperPixels, upperChibiShape);
+        final lowerChibiCovered = pixelsInBoth(lowerPixels, lowerChibiShape);
+        expect(
+          upperChibiCovered / upperChibiShape.length,
+          greaterThan(0.6),
+          reason:
+              'the shipped chibi must actually be painted by the member '
+              'frame (${(upperChibiCovered / upperChibiShape.length).toStringAsFixed(2)} of the '
+              'chibi-only shape covered) — a socket-only render would sit '
+              'near the 0.12 the suppressed-chibi mutation measures',
+        );
+        expect(
+          lowerChibiCovered / lowerChibiShape.length,
+          greaterThan(0.6),
+          reason:
+              'the shipped chibi must actually be painted by the member '
+              'frame (${(lowerChibiCovered / lowerChibiShape.length).toStringAsFixed(2)} of the '
+              'chibi-only shape covered)',
+        );
+        final upperUnexplained = upperPixels
+            .where((p) => !upperChibiShape.contains(p))
+            .where((p) => !upperRingShape.contains(p))
+            .length;
+        final lowerUnexplained = lowerPixels
+            .where((p) => !lowerChibiShape.contains(p))
+            .where((p) => !lowerRingShape.contains(p))
+            .length;
+        expect(
+          upperUnexplained / upperPixels.length,
+          lessThan(0.2),
+          reason:
+              'everything the member paints must be its own chibi or its '
+              'own socket ring (unexplained share ${(upperUnexplained / upperPixels.length).toStringAsFixed(2)}, '
+              'measured AA residue ~0.09; markers/backdrop leaking in would '
+              'push this up, as the 0.43 mutation shows)',
+        );
+        expect(
+          lowerUnexplained / lowerPixels.length,
+          lessThan(0.2),
+          reason:
+              'everything the member paints must be its own chibi or its '
+              'own socket ring (unexplained share ${(lowerUnexplained / lowerPixels.length).toStringAsFixed(2)})',
+        );
+        Rect ownCellRect(GridPosition cell) => Rect.fromCenter(
+          center: emptyGame.boardCellCenter(cell),
+          width: screenPitch,
+          height: screenPitch,
+        );
+        int pixelsInRect(Set<int> pixels, Rect rect) => pixels
+            .where((p) => rect.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)))
+            .length;
+        expect(
+          pixelsInRect(upperChibiShape, ownCellRect(upper)),
+          greaterThan(24),
+          reason:
+              'the shipped chibi must visibly paint inside its own cell '
+              '(measured 38 px at this pitch), not only in the overhang '
+              'band above',
+        );
+        expect(
+          pixelsInRect(lowerChibiShape, ownCellRect(lower)),
+          greaterThan(24),
+          reason:
+              'the shipped chibi must visibly paint inside its own cell '
+              '(measured 36 px at this pitch)',
+        );
+
         int topRow(Set<int> pixels) =>
             pixels.map((p) => p ~/ 320).reduce(math.min);
         int bottomRow(Set<int> pixels) =>
             pixels.map((p) => p ~/ 320).reduce(math.max);
 
         final upperCenterY = bothGame.boardCellCenter(upper).dy;
-        final lowerCenter = bothGame.boardCellCenter(lower);
         final upperBandTop = upperCenterY - screenPitch / 2;
         final upperArt = topRow(upperPixels);
 
@@ -567,14 +778,14 @@ void main() {
         // Each member's painted pixels inside the OTHER member's socket
         // ring rect: adjacent legal placements keep separate standing
         // areas — the lower member's overhanging head may enter the
-        // upper member's CELL BAND but must not cover its ring.
+        // upper member's CELL BAND but the members' RINGS never overlap
+        // each other (measured 0 px both directions at this pitch).
         final towerRadius = bothTowers.first.radius;
         Rect ringRect(GridPosition cell) => Rect.fromCenter(
           center: bothGame.boardCellCenter(cell),
           width: 2.6 * towerRadius * (screenPitch / 40),
           height: 1.3 * towerRadius * (screenPitch / 40),
         );
-        final upperRing = ringRect(upper);
         final lowerRing = ringRect(lower);
         int pixelsIn(Set<int> pixels, Rect rect) {
           var count = 0;
@@ -594,22 +805,42 @@ void main() {
               'member\'s socket ring (its art extends upward, away '
               'from the cell below)',
         );
-        // MEASURED with the shipped art at the ~12px Modules pitch:
-        // the lower member\'s head fringes the upper ring\'s bounding
-        // box (31 px measured) — the zero-overlap form of this
-        // assertion held only for the tiny fallback circle the
-        // round-3 fixture rendered. The board-relative proportion is
-        // scale-invariant; the final-review visual pass itself
-        // recorded the 320 pair as "small/tightly stacked". Pin the
-        // measured fringe; do not claim zero overlap.
+        // MEANINGFUL OBSCURED-RING FRACTION (round-5 rigor, replacing the
+        // vacuous absolute "<60 px fringe" bound): of the upper ring pixels
+        // the upper member alone leaves visible (ring shape minus its own
+        // chibi), the fraction the LOWER member's paint covers. Measured
+        // with the shipped art at the ~12px Modules pitch: 0.89 — the
+        // lower member's art covers MOST of the visible upper ring there.
+        // That is the honest measured statement: not the zero-overlap the
+        // round-3 fixture claimed, and not a "small fringe" — and it is a
+        // real guard now (a smaller/shifted art drops the fraction, an
+        // enlarged one saturates it to 1.0).
+        final upperVisibleRing = upperRingShape
+            .where((p) => !upperChibiShape.contains(p))
+            .toSet();
+        final lowerObscured = upperVisibleRing
+            .where(lowerPixels.contains)
+            .length;
+        final obscuredFraction =
+            lowerObscured / math.max(1, upperVisibleRing.length);
         expect(
-          pixelsIn(lowerPixels, upperRing),
-          lessThan(60),
+          obscuredFraction,
+          greaterThan(0),
           reason:
-              'the lower member\'s head fringe in the upper ring\'s '
-              'bounding box stays a small measured fringe (${pixelsIn(lowerPixels, upperRing)} px) '
-              'of the shipped art at the compact pitch — not the old '
-              'floor\'s full-ring burial',
+              'the lower member\'s art does overlap the upper member\'s '
+              'visible ring at this pitch (measured fraction '
+              '${obscuredFraction.toStringAsFixed(2)}) — overlap is real '
+              'and stated, never claimed away',
+        );
+        expect(
+          obscuredFraction,
+          inExclusiveRange(0.5, 1),
+          reason:
+              'at the Modules pitch the lower member\'s art covers MOST '
+              'of the upper ring pixels visible without it (measured '
+              '${obscuredFraction.toStringAsFixed(2)}); the old <60px '
+              'bound passed at 20px while 88% of the ring was obscured — '
+              'a majority fraction is the meaningful form',
         );
 
         // Production touch selection through the game's own input path:
@@ -632,9 +863,66 @@ void main() {
               'a socket tap on $lower must select Mio through the '
               'production input path',
         );
-        final upperBodyCore = Offset(
-          bothGame.boardCellCenter(upper).dx,
-          upperCenterY - screenPitch * 0.2,
+        // BODY-CORE TAPS FROM ACTUAL CHIBI PIXELS (round-5 rigor): the old
+        // fixed "center − 0.2·pitch" offset could land on the ring stroke's
+        // antialiasing (the old point DOES sit inside the ring shape at this
+        // pitch — measured). The tap point is now derived from the chibi-only
+        // raster: a painted chibi pixel inside the member's own cell that is
+        // NOT part of the ring shape — then the production input path must
+        // map it to the member's own cell and select that member.
+        Offset chibiBodyPoint(
+          Set<int> chibiShape,
+          Set<int> ringShape,
+          GridPosition own,
+        ) {
+          final cell = ownCellRect(own);
+          final candidates = chibiShape
+              .where((p) => !ringShape.contains(p))
+              .where(
+                (p) => cell.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)),
+              )
+              .toList();
+          expect(
+            candidates,
+            isNotEmpty,
+            reason:
+                'the shipped chibi must paint visible body pixels inside '
+                '$own clear of the ring stroke',
+          );
+          final mx =
+              candidates.map((p) => p % 320 + 0.5).reduce((a, b) => a + b) /
+              candidates.length;
+          final my =
+              candidates.map((p) => p ~/ 320 + 0.5).reduce((a, b) => a + b) /
+              candidates.length;
+          var best = candidates.first;
+          var bestD = double.infinity;
+          for (final p in candidates) {
+            final d = math.sqrt(
+              math.pow(p % 320 + 0.5 - mx, 2) +
+                  math.pow(p ~/ 320 + 0.5 - my, 2),
+            );
+            if (d < bestD) {
+              bestD = d;
+              best = p;
+            }
+          }
+          return Offset(best % 320 + 0.5, best ~/ 320 + 0.5);
+        }
+
+        final upperBodyCore = chibiBodyPoint(
+          upperChibiShape,
+          upperRingShape,
+          upper,
+        );
+        expect(
+          upperRingShape.contains(
+            upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor(),
+          ),
+          isFalse,
+          reason:
+              'the derived body point must be clear of the ring stroke '
+              '(the old fixed offset was not)',
         );
         expect(
           bothGame.boardCellAt(upperBodyCore),
@@ -649,9 +937,10 @@ void main() {
               'a tap on Haruto\'s visible body must select Haruto '
               '(production path)',
         );
-        final lowerBodyCore = Offset(
-          lowerCenter.dx,
-          lowerCenter.dy - screenPitch * 0.2,
+        final lowerBodyCore = chibiBodyPoint(
+          lowerChibiShape,
+          lowerRingShape,
+          lower,
         );
         expect(bothGame.boardCellAt(lowerBodyCore), lower);
         bothGame.handleBoardTap(lowerBodyCore);
@@ -735,82 +1024,110 @@ void main() {
               'browser signature; retained deliberately, not a defect',
         );
 
-        // Markers: the loaded game renders the SHIPPED marker sprites —
-        // the marker disks differ substantially from the fallback
-        // circles the sheet-less control renders.
-        double diskChangedFraction(
-          GridPosition markerCell,
-          double radiusUnits,
-        ) {
-          final center = emptyGame.boardCellCenter(markerCell);
-          final radius = radiusUnits * (screenPitch / 40);
-          var diskPixels = 0;
-          var changed = 0;
-          for (
-            var y = (center.dy - radius).ceil();
-            y <= (center.dy + radius).floor();
-            y++
-          ) {
-            for (
-              var x = (center.dx - radius).ceil();
-              x <= (center.dx + radius).floor();
-              x++
-            ) {
-              if (math.sqrt(
-                    math.pow(x + 0.5 - center.dx, 2) +
-                        math.pow(y + 0.5 - center.dy, 2),
-                  ) >
-                  radius) {
-                continue;
-              }
-              diskPixels++;
-              final index = y * 320 + x;
-              if (fallbackFrame.getUint8(index * 4 + 3) !=
-                      emptyFrame.getUint8(index * 4 + 3) ||
-                  (fallbackFrame.getUint8(index * 4) -
-                              emptyFrame.getUint8(index * 4))
-                          .abs() >
-                      2 ||
-                  (fallbackFrame.getUint8(index * 4 + 1) -
-                              emptyFrame.getUint8(index * 4 + 1))
-                          .abs() >
-                      2 ||
-                  (fallbackFrame.getUint8(index * 4 + 2) -
-                              emptyFrame.getUint8(index * 4 + 2))
-                          .abs() >
-                      2) {
-                changed++;
-              }
-            }
+        // Markers: ISOLATED marker paint (round-5 rigor). The old
+        // loaded-vs-fallback disk diff also changed road tiles and backdrop
+        // (measured: 63%/78% of the disk's changed pixels lay OUTSIDE the
+        // marker sprite's shape), so a missing marker paint was masked by
+        // the road. The control renders the SAME loaded road tiles and
+        // backdrop through the same transform with NO marker sheet — the
+        // frame diff is then marker paint (sprite + baked shadow) and
+        // nothing else: measured 242/298 px inside the two disks and 0
+        // outside their inflated shadow halos. If the loaded board failed
+        // to paint a marker (it would fall back to the control's own
+        // state), the diff collapses to ~0 and these fail.
+        final loadedBoard = emptyGame.children
+            .whereType<BoardComponent>()
+            .first;
+        final markerControl = BoardComponent(
+          cellSize: loadedBoard.cellSize,
+          pathCells: loadedBoard.pathCells,
+          spriteSheet: null,
+          pathTiles: loadedBoard.pathTiles,
+        );
+        final controlFrame = await (() async {
+          final recorder = PictureRecorder();
+          final canvas = Canvas(recorder);
+          // Same renderTree order as the game: full-bleed backdrop, then
+          // the transformed board — otherwise the backdrop difference
+          // swamps the diff.
+          for (final backdrop
+              in emptyGame.children.whereType<BoardBackdropComponent>()) {
+            backdrop.renderTree(canvas);
           }
-          return changed / diskPixels;
+          canvas
+            ..translate(boardTranslation.dx, boardTranslation.dy)
+            ..scale(boardScale);
+          markerControl.render(canvas);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(320, 568);
+          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+          image.dispose();
+          picture.dispose();
+          return data!;
+        })();
+        final markerDiff = <int>{};
+        for (var i = 0; i < 320 * 568; i++) {
+          if (controlFrame.getUint8(i * 4 + 3) !=
+                  emptyFrame.getUint8(i * 4 + 3) ||
+              (controlFrame.getUint8(i * 4) - emptyFrame.getUint8(i * 4))
+                      .abs() >
+                  2 ||
+              (controlFrame.getUint8(i * 4 + 1) -
+                          emptyFrame.getUint8(i * 4 + 1))
+                      .abs() >
+                  2 ||
+              (controlFrame.getUint8(i * 4 + 2) -
+                          emptyFrame.getUint8(i * 4 + 2))
+                      .abs() >
+                  2) {
+            markerDiff.add(i);
+          }
         }
-
-        // Spawn marker sprite radius factor is 1.35/2 cells; the Hearth
-        // sprite is 1.45/2 cells (BoardComponent._markerSpecs).
-        final spawnSpriteChanged = diskChangedFraction(
-          const GridPosition(0, 1),
-          40 * 1.35 / 2,
+        Rect markerDisk(GridPosition cell, double radiusUnits) =>
+            Rect.fromCircle(
+              center: emptyGame.boardCellCenter(cell),
+              radius: radiusUnits * screenPitch,
+            );
+        final spawnDisk = markerDisk(const GridPosition(0, 1), 1.35 / 2);
+        final hearthDisk = markerDisk(const GridPosition(7, 10), 1.45 / 2);
+        // Shadow halo: sigma 12/16 board units * cellSize/46.75 scale to
+        // ~10/13 screen px; inflate generously and require NOTHING outside.
+        final spawnHalo = spawnDisk.inflate(14);
+        final hearthHalo = hearthDisk.inflate(14);
+        int diffIn(Rect rect) => markerDiff
+            .where((p) => rect.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)))
+            .length;
+        expect(
+          diffIn(spawnDisk),
+          greaterThan(40),
+          reason:
+              'the spawn marker disk must contain the isolated marker-paint '
+              'diff (measured ${diffIn(spawnDisk)} px; a missing marker '
+              'paint collapses this to ~0 — the round-3 gap this guards)',
         );
         expect(
-          spawnSpriteChanged,
-          greaterThan(0.25),
+          diffIn(hearthDisk),
+          greaterThan(40),
           reason:
-              'the spawn marker disk renders the shipped sprite '
-              '($spawnSpriteChanged of the disk differs from the '
-              'fallback circle) — proving the marker art is actually '
-              'loaded and rendered, the round-3 gap',
+              'the Hearth marker disk must contain the isolated '
+              'marker-paint diff (measured ${diffIn(hearthDisk)} px)',
         );
-        final hearthSpriteChanged = diskChangedFraction(
-          const GridPosition(7, 10),
-          40 * 1.45 / 2,
-        );
+        final outsideBoth = markerDiff
+            .where(
+              (p) => !spawnHalo.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)),
+            )
+            .where(
+              (p) =>
+                  !hearthHalo.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)),
+            )
+            .length;
         expect(
-          hearthSpriteChanged,
-          greaterThan(0.25),
+          outsideBoth,
+          0,
           reason:
-              'the Hearth marker disk renders the shipped sprite '
-              '($hearthSpriteChanged differs from the fallback)',
+              'the same-road control isolates marker paint: the diff must '
+              'not leak into road/backdrop ($outsideBoth px outside the '
+              'marker shadow halos)',
         );
 
         // Members deployed directly beside the markers must not bury
@@ -821,6 +1138,35 @@ void main() {
           (GridPosition(0, 2), Character.haruto),
           (GridPosition(6, 10), Character.mio),
         ], loaded: true);
+        // BOTH marker-side placements must actually have landed (round-5
+        // rigor): with no towers placed the old coverage bound passed
+        // vacuously (nothing changed → ~0 coverage). The snapshot's
+        // deployed positions and the live components are asserted first.
+        final markersTowers =
+            markersGame.children.whereType<TowerComponent>().toList()
+              ..sort((a, b) => a.position.y.compareTo(b.position.y));
+        expect(markersTowers, hasLength(2));
+        expect(markersTowers[0].placedTower.position, const GridPosition(0, 2));
+        expect(
+          markersTowers[1].placedTower.position,
+          const GridPosition(6, 10),
+        );
+        expect(
+          markersGame.snapshot.placedTowers.map((t) => t.position).toSet(),
+          {const GridPosition(0, 2), const GridPosition(6, 10)},
+          reason:
+              'both marker-side deploys must exist in the session snapshot '
+              'before the burial coverage claim is meaningful',
+        );
+        for (final tower in markersTowers) {
+          expect(
+            tower.chibiSprite,
+            isNotNull,
+            reason:
+                '${tower.placedTower.character.name} must carry the '
+                'shipped chibi after onLoad',
+          );
+        }
         final markersFrame = await frame(markersGame);
         double markerCoverage(GridPosition markerCell, double radiusUnits) {
           final center = markersGame.boardCellCenter(markerCell);
