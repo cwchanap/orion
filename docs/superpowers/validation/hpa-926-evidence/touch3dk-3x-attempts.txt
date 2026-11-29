@@ -26,6 +26,10 @@
 #   [residual-round-2 correction 2026-11-28: the pair shows the board moved down AND rendered smaller —
 #   path-start top edge y≈125→≈183, first horizontal path segment ≈170px→≈156px wide (tiles ≈35px→≈31px,
 #   roughly a 0.89–0.92× re-scale) — movement + re-scale, not a pure ~30px translation]
+#   [residual-round-3 correction 2026-11-29, re-measured from the raw k05/k13 captures with the method
+#   stated: pitch measures ≈45px→≈40px and the re-scale ≈0.89× (0.889 x / 0.887 y); the ≈35px→≈31px tile
+#   figures above were NOT supported by the captures and are withdrawn — see the validation doc's run-K
+#   paragraph for the measurement basis]
 #   [residual-fix correction 2026-11-28: the earlier "Cause visible in the screenshots: inserting the Modules 1
 #   chip re-lays out the board" attributed a cause; the screenshot pair shows the board moved between the two
 #   states but cannot isolate which chrome change moved it]. This is the
@@ -69,7 +73,9 @@
 # What the round's evidence now establishes about the old radial symptom: in THIS run, between the pre-chip
 # and post-chip build states the board re-laid out downward (~30px at 390x844; the screenshots show the
 # movement, not its cause) [residual-round-2 correction 2026-11-28: moved down AND re-scaled smaller
-# (~0.89–0.92×; see the measured pair figures above), not a pure downward shift], and a tap aimed at pre-chip coordinates hit a
+# (~0.89–0.92×; see the measured pair figures above), not a pure downward shift; residual-round-3
+# correction 2026-11-29: re-measured re-scale ≈0.89× (pitch ≈45px→≈40px), the ≈0.89–0.92× / ≈35→31px
+# figures withdrawn], and a tap aimed at pre-chip coordinates hit a
 # neighbouring cell, and re-derived coordinates opened the radial — [final-review correction 2026-11-27:
 # the earlier "the run-I signature ... is fully explained as stale-coordinate drift" overstated this; run K
 # reproduces the signature in K and corroborates the mechanism, but does not establish run I's cause or
