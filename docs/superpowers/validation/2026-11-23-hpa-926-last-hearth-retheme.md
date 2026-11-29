@@ -481,3 +481,69 @@ Mutation RED/GREEN:
 - `flutter analyze --no-pub` → "No issues found!" (five dead-code warnings from the interrupted session's leftovers removed first)
 - `dart format` applied to the three touched test files; `--set-exit-if-changed` clean.
 - Measurement harness: an untracked scratch test measured the pinned bounds (1.00 coverage / 0.124 suppressed-mutant / 38·36 in-cell / 0.893 obscured fraction / 242·298·0 marker diff / old-offset-in-ring), then was **deleted**; its printed values are quoted in the assertion reasons.
+
+## Residual round 6 (2026-11-30, HEAD `3c6b70e`) — composite-frame adjacency on the real ring stroke, sprite-core marker identity, component-path boss controls with atlas-slot identification, evidence corrections, honest natural 3× defeat N
+
+Test-only + tracked-evidence corrections; `git diff lib/` is empty for the whole cycle (no production defect was reproduced). `pubspec.lock` SHA-256 `d888eec9…` unchanged.
+
+### Finding 1 — adjacency composite rigor (mutation-verified)
+
+The round-5 obscured-ring measurement intersected a SYNTHETIC filled oval with the lower member's SOLO paint; it could not tell whether the upper ring was painted over or on top, and the filled oval never modeled the real 2.2-unit stroke that rides the oval edge (~1.1 board units OUTSIDE the path). The assertions in `test/game/orion_defense_game_test.dart` now:
+
+- raster the REAL ring paints through the verified transform — the 2.2-unit stroke band and the alpha-0.22 glow fill separately — instead of a synthetic oval;
+- measure obscuration FROM THE ACTUAL TWO-MEMBER COMPOSITE: a stroke pixel counts as obscured only if the composite frame differs from the upper member's own solo frame there (the lower member's paint covers it under the real render order). Measured at the ≈12px Modules pitch: **0.75** (40 visible stroke px, 30 obscured) — the synthetic-oval × solo form measured 0.89 and could not see render order;
+- prove body-core taps are derived from loaded chibi pixels, clear of the REAL stroke band (the stroke shape, not the filled oval), AND VISIBLE IN THE COMPOSITE (the composite frame equals the member's solo ink at the tap pixel — the lower member's art does not cover it);
+- isolate the shipped marker SPRITE from the baked shadow and the fallback circles by compositing identity: the exact `renderRect` call rastered alone; where that raster is fully opaque the loaded board frame must equal the sprite's colors EXACTLY (measured spawn 2/2, hearth 1/1 opaque core px — few at this scale, deterministic; the same-road control diff remains as the marker-PAINT presence check with its scope honestly noted as sprite∪shadow). A missing sprite draw collapses the identity to 0; shadow/fallback cannot reproduce the sprite's core colors.
+
+Mutation RED/GREEN (mutation → focused run → RED observed → revert → `git diff --stat lib/` empty):
+
+| Mut | Change | Observed RED | GREEN after revert |
+| --- | --- | --- | --- |
+| M1 | production chibi paint suppressed (`tower_component.dart`) | chibi coverage **0.169 (< 0.6)** | +140 all passed |
+| M2′ | ONLY the marker sprite `renderRect` suppressed — baked shadow still drawn (`board_component.dart`) | spawn core identity **0 of 2 exact** (shadow paint alone left the disk diff nonzero — the round-5 gap this closes) | +140 all passed |
+| M3 | second marker-side placement skipped (test-side) | `hasLength(2)` failed | +140 all passed |
+| M4b | body point derived from ring pixels instead of chibi pixels (test-side) | stroke-clear got **true (expected false)** | +140 all passed |
+
+Both marker-side placements, cell-based input, board-relative scale, the honest head-overhang signature and the 390 re-fit reconciliation test are unchanged; no arbitrary 40px floor reintroduced. A scratch measurement harness calibrated the bounds and was deleted after use.
+
+### Finding 2 — boss live paint through the component's own render path (mutation-verified)
+
+The round-5 harness rendered its POSITIVE ink rasters (and controls) through a separate `EnemyOverlayRenderer` invocation with name/bounds/shouldRender supplied by the test — it could pass if `EnemyComponent.render` stopped drawing the overlay. The harness in `test/widget_test.dart` now renders EVERY raster — the positive frames and every control — through `EnemyComponent.render` (the component's own render path), with the varied property carried by the component's own state: a same-length whitespace name (stats twin), the trait list (armored dropped → [shielded, heavy]; corrosion prepended → [corroded, shielded], both keeping the 2-badge row and both bars), the variety sheet (null → fallback badge paints), and the logic health/shield fields (zeroed → the fill collapses). Stack-geometry parity for every control is ASSERTED (layout-field tuple equality), not assumed. The boss body paints identically on every canvas, so diffs cancel it; element predicates are judged differentially (pixels firing in the live frame but not in the one-property-varied twin), so body/background ink cannot be attributed to a varied element.
+
+ATLAS IDENTIFICATION (the round-5 review's "badge raster does not independently identify shielded/armored atlas sprites"): the production badge paint sequence (badge background + atlas sprite + stroke, over the exact body paint — all translucent stack paints composite over the body, so the body must be in the reference) is rastered at each slot rect and must match the live frame PIXEL-EXACTLY in every slot pixel for that slot's own sprite (measured 16/16 collapsed and expanded), with negative controls (the WRONG atlas sprite) required not to reproduce the slot.
+
+Mutation RED/GREEN:
+
+| Mut | Change | Observed RED | GREEN after revert |
+| --- | --- | --- | --- |
+| MA | `EnemyComponent.render` stops calling the overlay renderer | glyph attribution **0 (< 10)** | +229 all passed |
+| MB | shielded/armored atlas sprites swapped (`enemy_overlay.dart`) | LEFT slot identity **7 of 16 exact** | +229 all passed |
+
+The live single-boss build→wave→Modules transition, identity assertion, real chrome, both floor states, both-axes transform verification and the `>=` viewport-bottom bound are unchanged; the fixture-vs-device floor limitation stays documented in the round-4 "Honest limits" section.
+
+### Finding 3 — evidence corrections (paragraph-level; raw logs untouched)
+
+- The r3 320 Modules board regime figures corrected everywhere: ≈96px is the board's WIDTH across eight columns; the twelve-row board is ≈144px TALL at ≈12px pitch — the same ≈143.5px extent the fixture viewport renders — so the claimed size contrast with the ≈143.5px fixture does not exist. Corrected in `validation.md` (round-4 limits + round-5 summary) and the ignored `residual-round4-report.md` erratum and `residual-round5-report.md` line (verified against the raw `r3-320-modules-adjacent-a.png`).
+- Ignored `r3-capture-provenance.txt`: the claim that "a mid-session swap is excluded … by the no-store server log" is corrected — the log records requests/statuses/timestamps, not response bytes per boot/frame, so it shows the same origin was asked under no-store but cannot by itself exclude a mid-session byte swap either.
+- The contradictory "one three-tap window at a radial button" lead-in for L/M removed from `validation.md` (it implied three failed taps; the corrected facts below it stand: the first (103,303) tap bought Mio t2, only the two later Haruto probes missed below HIS button). The ignored `residual-round4-report.md` wording that still described the taps collectively as below the button is corrected in place.
+- `validation.md` briefing caption (panel-14 table): no longer claims the SCRIP REWARD triptych or the ordered squad strip for `390-briefing.jpg` — verified by inspection that the committed 390 briefing captures (`390-briefing.jpg`, `touch390-briefing.jpg`, `r2-390-briefing-traits.jpg`, `r3-390-briefing-traits.jpg`) all end at the DEPLOY CTA, so the below-fold band is not claimed from them.
+- Sweep of tracked validation/evidence for the stale figures finds only correction text.
+
+### Findings 4–5 — honest natural 3× attempt: defeat N at wave 7; near-spawn boss + Modules browser capture CANNOT VERIFY
+
+This cycle DID attempt the natural browser run (unlike round 5's deferral), through normal gameplay/hit-testing only:
+
+- **Provenance:** fresh release build from this tree (`flutter build web --release`; `lib/` zero working-tree diff); `build/web/main.dart.js` SHA-256 `647617db54223f9712781507457b3b51d816bdd2401b3b314c600b100412eaef` — byte-identical to the r3 served bundle (all commits since 63f7f03 are test/docs-only), full table in the task dir `r6-build-fingerprint.txt`. Own isolated no-store server :8096 (pid in `r6-web-server.pid`, log `r6-web-server.log`) and own isolated Chrome for Testing 157.0.8103.78 headless, fresh profile `/tmp/r6-chrome-9242`, port 9242 (pid `r6-chrome.pid`, log `r6-chrome.log`); 390×844 dpr-1 mobile + touch emulation pinned per invocation; in-page metrics verified `{"w":390,"h":844,"dpr":1,"touch":1}`; in-page `fetch('main.dart.js') → SHA-256` returned `647617db…` (a later response from the same origin — the same scope limits stated in the round-3 section apply; the server log records requests/statuses, not per-frame bytes). Every step timestamped in `r6-actions-390.txt` with per-shot md5s; settled-output and stale-frame discipline as prior rounds (stale compositor frames observed and worked around — frames re-shot until they changed, and wave state always confirmed from fresh frames).
+- **Chronology (all through real taps):** title → map → briefing → DEPLOY → tutorial skipped → Haruto (1,4) + Mio (1,5) deployed → 3× on the exposed speed control → waves 1–2 cleared → Emergency Supplies taken → **Haruto t2 via his radial (304→234)** → **Haruto t3 via his radial (234→114)** → **Mio t2 via her radial (114→14)** (one START tap missed after an upgrade sequence and was retried — logged) → wave 3 cleared (14→192) → **Mio t3 via her radial (192→42)** → wave 4 cleared; Long Sight taken (42→267 at the wave-5 build) → wave 5 cleared (267→519) → wave 6 cleared; Heavy Caliber taken (→824 at the wave-7 build) → **wave 7 breached the hearth: MISSION FAILED 0/20 at 7/8 waves** ([`r6-3x-w7-defeat.jpg`](hpa-926-evidence/r6-3x-w7-defeat.jpg); mid-run states: wave-4 live [`r6-3x-w4-live.jpg`](hpa-926-evidence/r6-3x-w4-live.jpg), wave-6 build at 17/20 with both members t3 [`r6-3x-w6-build.jpg`](hpa-926-evidence/r6-3x-w6-build.jpg)). Per the standing instruction, no gameplay/balance defect is inferred from the loss.
+- **Near-spawn wave-8 boss + Modules in a real browser: CANNOT VERIFY** — the run was defeated at wave 7, the eleventh completed 3× defeat (A, B mouse; pre-D, E, F, I, J, K, L, M, N touch-emulated). The only prior wave-8 reaches were run A (3× defeat at wave 8) and run H (1× win); no winning 3× trajectory to the wave-8 spawn is demonstrated, and no further attempt fit this cycle's budget after the fixture rebuilds, four+two mutation runs and the full-suite passes. Engine/widget evidence remains supplementary; no browser acceptance is claimed.
+- **Combined 390×844 hit-tested touch 3× first-clear + replay gate: OPEN** — not passed, not waived; Android/remote CI unverified.
+
+### Commands (pinned SDK `/tmp/hpa926-flutter-3.47.9`, final bytes of this cycle)
+
+- `flutter test --no-pub test/game/orion_defense_game_test.dart` → **+140 All tests passed!**
+- `flutter test --no-pub test/game/enemy_component_test.dart` → **+44 All tests passed!** (combined run: +184)
+- `flutter test --no-pub test/widget_test.dart` → **+229 All tests passed!**
+- `flutter test --no-pub` (full suite) → **+2071 All tests passed!**
+- `flutter analyze --no-pub` → "No issues found!"
+- `dart format` applied to the two touched test files; `sha256sum pubspec.lock` → `d888eec9…` (unchanged).
+- Scratch harnesses (board measurements, widget calibration) were untracked, used, and **deleted**; their printed values are quoted in the assertion reasons.
