@@ -9763,7 +9763,10 @@ void main() {
       final localBounds = <String, Rect>{
         'name': Rect.fromLTWH(
           radius - namePainter.width / 2,
-          radius + overlayLayout.originY - namePainter.height - 2,
+          // The label clears its 2px plate inflation plus the badges'
+          // full 1-unit stroke (clearance 2/scale + 1; this raster is at
+          // scale 1) — see EnemyOverlayRenderer.
+          radius + overlayLayout.originY - namePainter.height - 3,
           namePainter.width,
           namePainter.height,
         ).inflate(2),

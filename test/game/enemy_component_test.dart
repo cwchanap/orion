@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_boss_sheet.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
@@ -10,7 +12,10 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/stage_modifier_rules.dart';
+import 'package:orion/game/ui/mission_chrome.dart';
+import 'package:orion/game/ui/orion_theme_data.dart';
 
+import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 
 void main() {
@@ -1277,182 +1282,579 @@ void main() {
         },
       );
 
-      test('clamped boss plate stays inside the viewport with bars and badges '
-          'still readable', () async {
-        // Real Roboto: the placeholder test font renders every glyph as a
-        // solid block, which cannot tell a readable label from a white
-        // rectangle (the fixture-capture failure mode called out in
-        // review). Glyph pixels below are production letterforms.
-        await loadRealFonts(withMaterialIcons: false);
-        // Wave-8 bosses spawn on the first path row, ~60 board px below
-        // the viewport's top edge — the HUD/Modules chrome boundary. At
-        // the real compact scale (~0.43, residual probe 2026-11-28) that
-        // leaves ~26 screen px between the floor and the boss center for
-        // the whole overlay stack. Production only ever applies
-        // translate + uniform scale (OrionDefenseGame.renderTree), which
-        // is the transform modeled here. With a shield and trait badges
-        // the stack is at its tallest: label plate, badge row, health
-        // bar, shield bar must ALL stay inside the viewport and remain
-        // painted when the floor clamps the label down.
-        const stats = BossDefinition(
-          name: 'Probe Boss',
-          sprite: BossSprite.relayBreaker,
-          health: 100,
-          speed: 10,
-          baseDamage: 1,
-          goldReward: 1,
-          shieldHealth: 40,
-          traits: {EnemyTrait.shielded, EnemyTrait.heavy},
-        );
-        Future<EnemyComponent> bossAt(double? minTopScreenY) async {
-          final boss = EnemyComponent(
-            enemyId: 1,
-            stats: stats,
-            logic: EnemyLogic(
+      testWidgets(
+        'clamped boss plate stays inside the real 320x568 wave viewport '
+        'with every element readable through Modules expansion',
+        (tester) async {
+          // Real Roboto: the placeholder test font renders every glyph as a
+          // solid block, which cannot tell a readable label from a white
+          // rectangle (the fixture-capture failure mode called out in
+          // review). Glyph pixels below are production letterforms.
+          await loadRealFonts(withMaterialIcons: false);
+          // Floors and transform are MEASURED from the real MissionChrome
+          // at the product compact size 320x568 in the wave phase with the
+          // Modules chip present: first the collapsed HUD-only floor, then
+          // the expanded-panel floor — the actual viewport change the boss
+          // must survive mid-wave (the panel re-measures the board viewport
+          // on expansion). Wave-8 bosses spawn on the first path cell,
+          // 60 board px below the board's top edge. The transform below is
+          // production's translate + uniform scale (OrionDefenseGame
+          // .renderTree), derived from the measured viewport exactly like
+          // _layoutBoard/_updateBoardTransform derive it (cellSize 40 on a
+          // 320x568 game size; the (568-480-176) origin term clamps to 0).
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final viewports = <Rect>[];
+          Future<void> pumpChrome() async {
+            await tester.pumpWidget(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: orionThemeData,
+                home: Scaffold(
+                  body: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: MissionChrome(
+                          snapshot: commandDeckSnapshot(
+                            phase: GamePhase.wave,
+                            acquiredRunModules: const [
+                              RunModuleId.heavyCaliber,
+                            ],
+                          ),
+                          onBoardTapIntercept: (_) => false,
+                          onWorldMap: () {},
+                          onStartWave: () {},
+                          onTogglePause: () {},
+                          onSpeedSelected: (_) {},
+                          onToggleAutoStart: () {},
+                          onPlaceTower: (_) {},
+                          onUpgrade: () {},
+                          onTargetingChanged: (_) {},
+                          onSell: () {},
+                          onBoardViewportChanged: viewports.add,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+          }
+
+          await pumpChrome();
+          final collapsed = viewports.last;
+          await tester.tap(
+            find.byKey(const ValueKey('acquired-modules-collapsed')),
+          );
+          await pumpChrome();
+          final expanded = viewports.last;
+          expect(
+            expanded.top,
+            greaterThan(collapsed.top),
+            reason:
+                'the expanded Modules panel must move the real board '
+                'viewport floor mid-wave',
+          );
+          // Sanity: the measured wave viewport must be a genuinely compact
+          // board (well below the full 480-unit height) — this is the real
+          // chrome's own wave-phase measurement, not a hand-picked floor.
+          expect(collapsed.top, greaterThan(0));
+          expect(collapsed.height, lessThan(480));
+          expect(collapsed.height, greaterThan(200));
+
+          const stats = BossDefinition(
+            name: 'Probe Boss',
+            sprite: BossSprite.relayBreaker,
+            health: 100,
+            speed: 10,
+            baseDamage: 1,
+            goldReward: 1,
+            shieldHealth: 40,
+            traits: {EnemyTrait.shielded, EnemyTrait.heavy},
+          );
+          Future<EnemyComponent> bossAt(Rect viewport) async {
+            final boss = EnemyComponent(
               enemyId: 1,
               stats: stats,
-              waypoints: const [Offset(0, 0), Offset(1000, 0)],
-            ),
-            onKilled: (_) {},
-            onReachedBase: (_) {},
-            // Neutral dark sheet art so the color predicates below only
-            // match overlay pixels, not the boss body.
-            spriteSheet: GameSpriteSheet.fromImage(
-              await _solidImage(1024, 768, 0xFF333333),
-            ),
-            radius: 11,
-          );
-          return boss..minTopScreenY = minTopScreenY;
-        }
+              logic: EnemyLogic(
+                enemyId: 1,
+                stats: stats,
+                waypoints: const [Offset(0, 0), Offset(1000, 0)],
+              ),
+              onKilled: (_) {},
+              onReachedBase: (_) {},
+              // Neutral dark sheet art so the color predicates below only
+              // match overlay pixels, not the boss body.
+              spriteSheet: GameSpriteSheet.fromImage(
+                await _solidImage(1024, 768, 0xFF333333),
+              ),
+              radius: 20, // production boss radius (OrionDefenseGame)
+            );
+            return boss
+              ..minTopScreenY = viewport.top
+              ..maxBottomScreenY = viewport.bottom;
+          }
 
+          Future<ui.Image> renderBoss(
+            EnemyComponent enemy,
+            Rect viewport,
+          ) async {
+            final scale = math.min(
+              1.0,
+              math.min(viewport.width / 320, viewport.height / 480),
+            );
+            final translation =
+                viewport.center - const Offset(160, 240) * scale;
+            // Spawn cell (0,1) center = board (20, 60); the component's
+            // local center (radius, radius) sits on the board position, so
+            // the canvas maps local (0,0) to board (0, 40) on screen.
+            final topLeft = translation + const Offset(0, 40) * scale;
+            final recorder = ui.PictureRecorder();
+            final canvas = ui.Canvas(recorder)
+              ..translate(topLeft.dx, topLeft.dy)
+              ..scale(scale);
+            enemy.render(canvas);
+            final picture = recorder.endRecording();
+            final image = await picture.toImage(320, 568);
+            picture.dispose();
+            return image;
+          }
+
+          // Per-element pixel predicates (bytes, not ui.Color — channels
+          // are normalized doubles on this SDK). Heavy-badge amber anchors
+          // the badge band; shielded-badge blue inside that band is the
+          // BADGE, blue below it is the shield BAR — separated spatially
+          // because both share CombatColors.shield.
+          bool isGlyph(int a, int r, int g, int b) =>
+              a > 200 && r > 245 && g > 245 && b > 245;
+          bool isHealthFill(int a, int r, int g, int b) =>
+              a > 200 &&
+              (r - 0xE3).abs() < 12 &&
+              (g - 0x5D).abs() < 12 &&
+              (b - 0x6A).abs() < 12;
+          bool isShieldBlue(int a, int r, int g, int b) =>
+              a > 100 && b > 110 && b > r + 60;
+          bool isHeavyAmber(int a, int r, int g, int b) =>
+              a > 150 && r > 180 && g > 120 && g < 215 && b < 150;
+
+          Future<void> expectAllReadable(ui.Image image, Rect viewport) async {
+            final data = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            final bytes = data!;
+            int alpha(int index) => bytes.getUint8(index + 3);
+            int red(int index) => bytes.getUint8(index);
+            int green(int index) => bytes.getUint8(index + 1);
+            int blue(int index) => bytes.getUint8(index + 2);
+            final floor = viewport.top;
+            final ceiling = viewport.bottom;
+            // Pass 1: locate the badge band from the heavy-badge amber
+            // rows (both badges share the badge row's vertical extent).
+            var heavyBadge = 0;
+            var badgeTopRow = -1;
+            var badgeBottomRow = -1;
+            for (var y = 0; y < 568; y++) {
+              for (var x = 0; x < 320; x++) {
+                final index = (y * 320 + x) * 4;
+                if (isHeavyAmber(
+                  alpha(index),
+                  red(index),
+                  green(index),
+                  blue(index),
+                )) {
+                  heavyBadge++;
+                  badgeTopRow = badgeTopRow < 0 ? y : badgeTopRow;
+                  badgeBottomRow = y;
+                }
+              }
+            }
+            // Pass 2: classify every element against the located band.
+            var aboveFloor = 0;
+            var belowDock = 0;
+            var glyphs = 0;
+            var health = 0;
+            var shieldBadge = 0;
+            var shieldBar = 0;
+            for (var y = 0; y < 568; y++) {
+              for (var x = 0; x < 320; x++) {
+                final index = (y * 320 + x) * 4;
+                // rawRgba byte order is R, G, B, A.
+                final a = alpha(index);
+                final r = red(index);
+                final g = green(index);
+                final b = blue(index);
+                if (a > 0) {
+                  if (y < floor) aboveFloor++;
+                  if (y > ceiling) belowDock++;
+                }
+                if (isGlyph(a, r, g, b)) glyphs++;
+                if (isHealthFill(a, r, g, b)) health++;
+                if (isShieldBlue(a, r, g, b)) {
+                  if (y >= badgeTopRow && y <= badgeBottomRow) {
+                    shieldBadge++;
+                  } else {
+                    shieldBar++;
+                  }
+                }
+              }
+            }
+            expect(
+              aboveFloor,
+              0,
+              reason:
+                  '$aboveFloor overlay pixels painted above the viewport '
+                  'floor ${floor.toStringAsFixed(1)} — the plate inflation '
+                  'and the clamped label push chrome-covered pixels past '
+                  'the edge',
+            );
+            expect(
+              belowDock,
+              0,
+              reason:
+                  '$belowDock overlay pixels painted below the viewport '
+                  'bottom ${ceiling.toStringAsFixed(1)} — the command dock '
+                  'chrome covers that band over the unclipped board canvas',
+            );
+            expect(
+              glyphs,
+              greaterThan(20),
+              reason: 'the boss name must stay readable below the floor',
+            );
+            expect(
+              heavyBadge,
+              greaterThan(1),
+              reason:
+                  'the heavy badge interior (~2 px at the compact scale) '
+                  'must stay painted under the clamped label — 0 would '
+                  'mean the label plate covers it',
+            );
+            expect(
+              shieldBadge,
+              greaterThan(0),
+              reason:
+                  'the shielded BADGE must stay visible in the badge band '
+                  '(blue pixels between the heavy badge rows), separately '
+                  'from the shield bar',
+            );
+            expect(
+              shieldBar,
+              greaterThan(6),
+              reason:
+                  'the shield BAR must stay visible below the badge band '
+                  'under the clamped label',
+            );
+            expect(
+              health,
+              greaterThan(8),
+              reason:
+                  'the health bar must stay visible under the clamped '
+                  'label, not covered by its plate',
+            );
+          }
+
+          // Rasterization needs real async (toImage), so the frame work
+          // runs inside the tester's runAsync escape hatch.
+          await tester.runAsync(() async {
+            // Collapsed HUD floor: everything readable inside the viewport.
+            final spawned = await renderBoss(
+              await bossAt(collapsed),
+              collapsed,
+            );
+            await expectAllReadable(spawned, collapsed);
+            spawned.dispose();
+
+            // Modules chip expands mid-wave: the REAL floor drops and the
+            // label (and with it the whole overlay stack) must shift down
+            // while staying readable and inside the viewport.
+            final expandedBoss = await bossAt(expanded);
+            final expandedFrame = await renderBoss(expandedBoss, expanded);
+            await expectAllReadable(expandedFrame, expanded);
+            expandedFrame.dispose();
+          });
+        },
+      );
+      test(
+        'the label plate never paints into the badge row at compact scale',
+        () async {
+          // The plate inflates by 2 SCREEN px, i.e. 2/scale BOARD units;
+          // the fixed 2-board-unit label gap let the inflated plate overlap
+          // the badge row (and the badges' 1-unit stroke) by ~1.1 screen px
+          // at the compact ~0.43 board scale. Named vs unnamed renders of
+          // the SAME overlay state differ ONLY by the label plate + glyphs,
+          // so the raster diff pins exactly where the plate paints: not one
+          // changed pixel may fall inside the badge band (both badges share
+          // badgesY/badgeSize, so the band covers them and their strokes).
+          await loadRealFonts(withMaterialIcons: false);
+          const radius = 20.0; // production boss radius (OrionDefenseGame)
+          const scale = 0.43; // measured compact board scale (320x568)
+          final state = EnemyOverlayState(
+            shouldRender: true,
+            isExpanded: false,
+            isSlowed: false,
+            isCorroded: false,
+            healthRatio: 1,
+            shieldRatio: 1,
+            showHealthBar: true,
+            showShieldBar: true,
+            badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
+          );
+          final layout = EnemyOverlayLayout.compute(state, radius);
+          final renderer = EnemyOverlayRenderer();
+
+          Future<ui.Image> render({required String? name}) async {
+            final recorder = ui.PictureRecorder();
+            // Enemy center at screen (80, 90): canvas maps the component's
+            // local (radius, radius) center onto it, then the board scale.
+            final canvas = ui.Canvas(recorder)
+              ..translate(80 - radius * scale, 90 - radius * scale)
+              ..scale(scale);
+            renderer.render(canvas, state: state, radius: radius, name: name);
+            final picture = recorder.endRecording();
+            final image = await picture.toImage(160, 160);
+            picture.dispose();
+            return image;
+          }
+
+          final named = await render(name: 'Probe Boss');
+          final unnamed = await render(name: null);
+          final namedData = await named.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          final unnamedData = await unnamed.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          named.dispose();
+          unnamed.dispose();
+
+          // Badge band in screen rows; a raster row y spans [y, y+1), so it
+          // intersects the band iff y+1 > top && y < bottom. The assertion
+          // core starts at the first FULLY inside row so the plate may end
+          // in the same pixel row the band starts in without false alarm.
+          final badgeTop = 90 + layout.badgesY! * scale;
+          final badgeBottom = 90 + (layout.badgesY! + layout.badgeSize) * scale;
+          final firstFullBadgeRow = badgeTop.ceil();
+          expect(
+            firstFullBadgeRow + 1,
+            lessThanOrEqualTo(badgeBottom.ceil()),
+            reason:
+                'badge band must span at least two pixel rows at this scale',
+          );
+
+          var platePixelsInBadgeBand = 0;
+          var platePixelsAboveBadgeBand = 0;
+          for (var y = 0; y < 160; y++) {
+            for (var x = 0; x < 160; x++) {
+              final index = (y * 160 + x) * 4;
+              final delta = (
+                a:
+                    (namedData!.getUint8(index + 3) -
+                            unnamedData!.getUint8(index + 3))
+                        .abs(),
+                r: (namedData.getUint8(index) - unnamedData.getUint8(index))
+                    .abs(),
+                g:
+                    (namedData.getUint8(index + 1) -
+                            unnamedData.getUint8(index + 1))
+                        .abs(),
+                b:
+                    (namedData.getUint8(index + 2) -
+                            unnamedData.getUint8(index + 2))
+                        .abs(),
+              );
+              final changed =
+                  delta.a > 2 || delta.r > 2 || delta.g > 2 || delta.b > 2;
+              if (!changed) continue;
+              if (y >= firstFullBadgeRow && y < badgeBottom.ceil()) {
+                platePixelsInBadgeBand++;
+              } else if (y < firstFullBadgeRow) {
+                platePixelsAboveBadgeBand++;
+              }
+            }
+          }
+
+          expect(
+            platePixelsAboveBadgeBand,
+            greaterThan(20),
+            reason: 'positive control: the label plate must be painted at all',
+          );
+          expect(
+            platePixelsInBadgeBand,
+            0,
+            reason:
+                'the inflated plate painted $platePixelsInBadgeBand changed '
+                'pixels inside the badge band (rows $firstFullBadgeRow..'
+                '${badgeBottom.ceil()}); at the compact scale the 2-screen-px '
+                'plate inflation exceeds the fixed 2-board-unit label gap and '
+                'covers the top of the boss badges and their stroke',
+          );
+        },
+      );
+
+      test('the clamp caps at the viewport bottom when the viewport cannot '
+          'fit plate and stack', () async {
+        // Extremely short viewport (synthetic extreme, documented limit):
+        // plate + stack are ~30px tall at the compact scale but the
+        // viewport band is only 24px. Both ends cannot be satisfied: the
+        // cap must keep the combat stack (bars/badges) inside the band
+        // and let the name plate cross the floor rather than pushing the
+        // whole stack under the bottom chrome.
+        await loadRealFonts(withMaterialIcons: false);
+        const radius = 20.0;
         const scale = 0.43;
-        Future<ui.Image> renderBoss(EnemyComponent enemy, double floor) async {
-          final centerY = floor + 60 * scale;
+        const floor = 250.0;
+        const ceiling = 274.0;
+        final state = EnemyOverlayState(
+          shouldRender: true,
+          isExpanded: false,
+          isSlowed: false,
+          isCorroded: false,
+          healthRatio: 1,
+          shieldRatio: 1,
+          showHealthBar: true,
+          showShieldBar: true,
+          badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
+        );
+
+        Future<ui.Image> render({required bool capped}) async {
           final recorder = ui.PictureRecorder();
+          // Boss center 60 board px below the floor (spawn row geometry:
+          // board top aligns the viewport top at height-limited scales).
+          final centerY = floor + 60 * scale;
           final canvas = ui.Canvas(recorder)
-            ..translate(60 - 11 * scale, centerY - 11 * scale)
+            ..translate(80 - radius * scale, centerY - radius * scale)
             ..scale(scale);
-          enemy.render(canvas);
+          EnemyOverlayRenderer().render(
+            canvas,
+            state: state,
+            radius: radius,
+            name: 'Probe Boss',
+            minTopScreenY: floor,
+            maxBottomScreenY: capped ? ceiling : null,
+          );
           final picture = recorder.endRecording();
-          final image = await picture.toImage(220, 160);
+          final image = await picture.toImage(160, 320);
           picture.dispose();
           return image;
         }
 
-        bool isGlyph(int a, int r, int g, int b) =>
-            a > 200 && r > 245 && g > 245 && b > 245;
-        bool closeTo(int a, int r, int g, int b, ui.Color color) =>
-            a > 200 &&
-            (r - (color.r * 255).round()).abs() < 12 &&
-            (g - (color.g * 255).round()).abs() < 12 &&
-            (b - (color.b * 255).round()).abs() < 12;
-        Future<
-          ({int aboveFloor, int glyphs, int health, int shield, int heavyBadge})
-        >
-        scan(ui.Image image, double floor) async {
+        Future<({int aboveFloor, int belowCeiling})> scan(
+          ui.Image image,
+        ) async {
           final data = await image.toByteData(
             format: ui.ImageByteFormat.rawRgba,
           );
           var aboveFloor = 0;
-          var glyphs = 0;
-          var health = 0;
-          var shield = 0;
-          var heavyBadge = 0;
-          for (var y = 0; y < 160; y++) {
-            for (var x = 0; x < 220; x++) {
-              final index = (y * 220 + x) * 4;
-              // rawRgba byte order is R, G, B, A.
-              final a = data!.getUint8(index + 3);
-              final r = data.getUint8(index);
-              final g = data.getUint8(index + 1);
-              final b = data.getUint8(index + 2);
-              if (a > 0 && y < floor) {
-                aboveFloor++;
-              }
-              if (isGlyph(a, r, g, b)) {
-                glyphs++;
-              }
-              if (closeTo(a, r, g, b, const ui.Color(0xFFE35D6A))) {
-                health++;
-              }
-              // Heavy badge fallback is 0xFFFFB84D but at the compact
-              // scale the badge's interior is ~2 screen px — warm
-              // dominance survives the anti-aliased edge against the
-              // dark plate and its white stroke.
-              if (a > 150 && r > 180 && g > 120 && g < 215 && b < 150) {
-                heavyBadge++;
-              }
-              // Shield bar and shielded badge share CombatColors.shield;
-              // at the compact scale both are ~1 screen px tall, so the
-              // predicate is blue-dominance-based to survive anti-aliasing
-              // against the dark plate/sprite behind.
-              if (a > 100 && b > 110 && b > r + 60) {
-                shield++;
-              }
+          var belowCeiling = 0;
+          for (var y = 0; y < 320; y++) {
+            for (var x = 0; x < 160; x++) {
+              if (data!.getUint8((y * 160 + x) * 4 + 3) == 0) continue;
+              if (y < floor) aboveFloor++;
+              if (y > ceiling) belowCeiling++;
             }
           }
-          return (
-            aboveFloor: aboveFloor,
-            glyphs: glyphs,
-            health: health,
-            shield: shield,
-            heavyBadge: heavyBadge,
-          );
+          return (aboveFloor: aboveFloor, belowCeiling: belowCeiling);
         }
 
-        void expectAllReadable(
-          ({int aboveFloor, int glyphs, int health, int shield, int heavyBadge})
-          counts,
-          double floor,
-        ) {
-          expect(
-            counts.aboveFloor,
-            0,
-            reason:
-                '${counts.aboveFloor} overlay pixels painted above the '
-                'viewport floor $floor — the plate inflation and the '
-                'clamped label push chrome-covered pixels past the edge',
-          );
-          expect(
-            counts.glyphs,
-            greaterThan(20),
-            reason: 'the boss name must stay readable below the floor',
-          );
-          expect(
-            counts.health,
-            greaterThan(8),
-            reason:
-                'the health bar must stay visible under the clamped '
-                'label, not covered by its plate',
-          );
-          expect(
-            counts.shield,
-            greaterThan(6),
-            reason:
-                'shield bar and shielded badge must stay visible '
-                'under the clamped label',
-          );
-          expect(
-            counts.heavyBadge,
-            greaterThan(1),
-            reason:
-                'the heavy badge interior (~2 px at the compact scale) '
-                'must stay painted under the clamped label — 0 would '
-                'mean the label plate covers it',
-          );
+        final uncapped = await scan(await render(capped: false));
+        expect(
+          uncapped.aboveFloor,
+          0,
+          reason: 'control: the floor clamp itself still holds',
+        );
+        expect(
+          uncapped.belowCeiling,
+          greaterThan(0),
+          reason:
+              'precondition: without a bottom bound the unbounded clamp '
+              'really does push overlay pixels past the viewport bottom '
+              'in this scenario (otherwise the cap assertion proves '
+              'nothing)',
+        );
+
+        final capped = await scan(await render(capped: true));
+        expect(
+          capped.belowCeiling,
+          0,
+          reason:
+              'the shifted stack must stop at the viewport bottom — the '
+              'command dock chrome covers everything below it',
+        );
+        // Documented physical limit, not a guarantee: plate + stack do
+        // not fit into a 24px band, so the plate crosses the floor.
+        expect(
+          capped.aboveFloor,
+          greaterThan(0),
+          reason:
+              'a viewport shorter than plate+stack cannot fit both; the '
+              'cap deliberately keeps the bars/badges inside and lets the '
+              'name plate cross the top floor (documented limit)',
+        );
+      });
+
+      test('a feasible short viewport keeps the whole stack between floor and '
+          'bottom', () async {
+        // Same scenario with a 45px band: plate + stack (~30px) fit, so
+        // the bottom cap must not over-restrict — everything below the
+        // floor and above the ceiling at once.
+        await loadRealFonts(withMaterialIcons: false);
+        const radius = 20.0;
+        const scale = 0.43;
+        const floor = 250.0;
+        const ceiling = 295.0;
+        final state = EnemyOverlayState(
+          shouldRender: true,
+          isExpanded: false,
+          isSlowed: false,
+          isCorroded: false,
+          healthRatio: 1,
+          shieldRatio: 1,
+          showHealthBar: true,
+          showShieldBar: true,
+          badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
+        );
+
+        final recorder = ui.PictureRecorder();
+        final centerY = floor + 60 * scale;
+        final canvas = ui.Canvas(recorder)
+          ..translate(80 - radius * scale, centerY - radius * scale)
+          ..scale(scale);
+        EnemyOverlayRenderer().render(
+          canvas,
+          state: state,
+          radius: radius,
+          name: 'Probe Boss',
+          minTopScreenY: floor,
+          maxBottomScreenY: ceiling,
+        );
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(160, 320);
+        picture.dispose();
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        var aboveFloor = 0;
+        var belowCeiling = 0;
+        var painted = 0;
+        for (var y = 0; y < 320; y++) {
+          for (var x = 0; x < 160; x++) {
+            if (data!.getUint8((y * 160 + x) * 4 + 3) == 0) continue;
+            painted++;
+            if (y < floor) aboveFloor++;
+            if (y > ceiling) belowCeiling++;
+          }
         }
-
-        // Spawn floor (HUD/Modules chrome edge): everything readable.
-        final spawned = await renderBoss(await bossAt(20), 20);
-        expectAllReadable(await scan(spawned, 20), 20);
-        spawned.dispose();
-
-        // Modules chip expands mid-wave: the floor drops and the label
-        // (and with it the whole overlay stack) must shift down while
-        // staying readable and inside the viewport.
-        final expanded = await renderBoss(await bossAt(45), 45);
-        expectAllReadable(await scan(expanded, 45), 45);
-        expanded.dispose();
+        expect(painted, greaterThan(100), reason: 'overlay must be painted');
+        expect(
+          aboveFloor,
+          0,
+          reason: 'feasible band: the plate stays below the floor',
+        );
+        expect(
+          belowCeiling,
+          0,
+          reason: 'feasible band: the stack stays above the bottom',
+        );
       });
     });
   });

@@ -39,6 +39,7 @@ class EnemyOverlayRenderer {
     GameTowerVarietySheet? towerVarietySheet,
     String? name,
     double? minTopScreenY,
+    double? maxBottomScreenY,
   }) {
     if (!state.shouldRender) {
       return;
@@ -72,6 +73,13 @@ class EnemyOverlayRenderer {
       );
       labelScale = rawScale > 0 ? rawScale : 1.0;
       final scale = labelScale;
+      // The plate inflates by 2 SCREEN px = 2/scale BOARD units, so the
+      // label's clearance above the overlay origin must grow as the board
+      // scales down: a fixed 2-unit gap let the inflated plate overlap the
+      // badge row (and its 1-unit stroke) by ~1.1 screen px at the compact
+      // ~0.43 scale. Inflation plus the full stroke keeps the plate clear
+      // of the badges at every supported scale.
+      final clearance = 2 / scale + 1;
       labelPainter = TextPainter(
         text: TextSpan(
           text: label,
@@ -84,11 +92,31 @@ class EnemyOverlayRenderer {
       )..layout();
       final floor = minTopScreenY;
       if (floor != null) {
-        final labelTop = radius + layout.originY - labelPainter.height - 2;
+        final labelTop =
+            radius + layout.originY - labelPainter.height - clearance;
         final labelScreenTop = transform[5] * labelTop + transform[13];
         final deficit = floor - (labelScreenTop - 2);
         if (deficit > 0) {
-          stackShift = deficit / scale;
+          var shift = deficit / scale;
+          final ceiling = maxBottomScreenY;
+          if (ceiling != null) {
+            // Cap the downward shift at the viewport's bottom edge (the
+            // command dock overlays it): the shifted stack's lowest pixel
+            // is the bar stack bottom, at `originY + height` from the
+            // component-local center (`radius + originY + height` in local
+            // coordinates). When the viewport band is shorter than plate +
+            // stack, both ends cannot be satisfied — the cap deliberately
+            // keeps the combat stack (bars/badges) inside and lets the name
+            // plate cross the floor. That residual crossing at extreme
+            // viewport sizes is a documented physical limit, not a
+            // guarantee.
+            final stackBottomScreen =
+                transform[5] * (radius + layout.originY + layout.height) +
+                transform[13];
+            final maxShift = (ceiling - stackBottomScreen) / transform[5];
+            if (shift > maxShift) shift = math.max(0, maxShift);
+          }
+          stackShift = shift;
         }
       }
     }
@@ -142,11 +170,16 @@ class EnemyOverlayRenderer {
     if (painter != null) {
       // Layout coordinates are relative to the center, while the canvas is
       // local to the component's top-left corner. The label sits just above
-      // the stack top; when the floor clamps it down, stackShift keeps the
-      // label and the stack together.
+      // the stack top (clearing its own screen-space plate inflation and
+      // the badges' stroke); when the floor clamps it down, stackShift
+      // keeps the label and the stack together.
       final position = Offset(
         radius - painter.width / 2,
-        radius + layout.originY - painter.height - 2 + stackShift,
+        radius +
+            layout.originY -
+            painter.height -
+            (2 / labelScale + 1) +
+            stackShift,
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
