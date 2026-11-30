@@ -627,7 +627,9 @@ void main() {
 
         // Per-member painted-pixel sets: pixels that differ from the
         // empty board (shipped chibi art + socket ring at the real
-        // scale).
+        // scale). THRESHOLDED: RGB deltas of 1–2 levels per channel are
+        // tolerated so antialiasing rounding cannot flood the sets; the
+        // parity claims below use the byte-exact comparator instead.
         Set<int> diffPixels(ByteData base, ByteData other) {
           final pixels = <int>{};
           for (var i = 0; i < 320 * 568; i++) {
@@ -638,6 +640,24 @@ void main() {
                 (base.getUint8(i * 4 + 2) - other.getUint8(i * 4 + 2)).abs() >
                     2) {
               pixels.add(i);
+            }
+          }
+          return pixels;
+        }
+
+        // BYTE-EXACT comparator (round-8 rigor): any nonzero delta on any
+        // channel counts. A production drift as small as one color level
+        // (e.g. the +2/255 stroke-red mutation, which measured 25 differing
+        // bytes — every one of them inside the old comparator's ±2 tolerance)
+        // must fail the parity claims instead of passing them vacuously.
+        Set<int> exactDiffPixels(ByteData base, ByteData other) {
+          final pixels = <int>{};
+          for (var i = 0; i < 320 * 568; i++) {
+            for (var c = 0; c < 4; c++) {
+              if (base.getUint8(i * 4 + c) != other.getUint8(i * 4 + c)) {
+                pixels.add(i);
+                break;
+              }
             }
           }
           return pixels;
@@ -854,10 +874,13 @@ void main() {
         // with and without the stroke, solo and in the two-member
         // composite; a pixel belongs to the stroke only if toggling the
         // stroke alone changes the frame with the rest of the scene held
-        // fixed. Exact parity with the real frames (asserted below) binds
-        // the control to production: a suppressed, re-parameterized or
+        // fixed. BYTE-EXACT parity with the real frames (asserted below,
+        // measured 0 differing bytes both frames) binds the control to
+        // production: a suppressed, re-color-shifted, re-parameterized or
         // re-ordered production stroke fails parity instead of silently
-        // re-basing the measure on a fiction.
+        // re-basing the measure on a fiction. The marginal-contribution
+        // sets themselves stay THRESHOLDED (±2/channel tolerance) so AA
+        // rounding cannot flood the ink sets.
         Future<ByteData> memberControlFrame(
           List<TowerComponent> members, {
           required bool stroke,
@@ -945,22 +968,25 @@ void main() {
           stroke: false,
         );
         expect(
-          diffPixels(soloStrokeOn, upperFrame),
+          exactDiffPixels(soloStrokeOn, upperFrame),
           hasLength(0),
           reason:
               'the control\'s with-stroke solo frame must reproduce the '
-              'REAL production solo frame exactly — otherwise the '
+              'REAL production solo frame BYTE-EXACTLY (zero differing '
+              'bytes on any channel; measured 0) — otherwise the '
               'obscuration measure below is attributed to a fiction '
               'instead of the shipped paint sequence (a suppressed, '
-              're-parameterized or re-ordered stroke fails here)',
+              'color-shifted, re-parameterized or re-ordered stroke fails '
+              'here; the old ±2/channel comparator let a +2/255 red drift '
+              'pass with 25 differing bytes on the table)',
         );
         expect(
-          diffPixels(bothStrokeOn, bothFrame),
+          exactDiffPixels(bothStrokeOn, bothFrame),
           hasLength(0),
           reason:
               'the control\'s with-stroke composite frame must reproduce '
-              'the REAL two-member frame exactly (same production binding '
-              'as the solo parity check)',
+              'the REAL two-member frame BYTE-EXACTLY (same production '
+              'binding as the solo parity check)',
         );
         final soloStrokeInk = diffPixels(soloStrokeOff, soloStrokeOn);
         final bothStrokeInk = diffPixels(bothStrokeOff, bothStrokeOn);
@@ -969,6 +995,8 @@ void main() {
             .length;
         final obscuredFraction =
             strokeObscured / math.max(1, soloStrokeInk.length);
+        // The fraction is a THRESHOLDED share (±2/channel tolerance): it
+        // attributes the stroke's marginal ink, not byte-exact coverage.
         // PAINT-ORDER CONTROL: with the paint sequence reversed (the
         // lower member first, the upper member — stroke included — last)
         // the whole solo contribution survives. The positive production
@@ -1012,19 +1040,21 @@ void main() {
               'the lower member\'s art must cover part of the upper '
               'stroke\'s REAL contribution: measured $strokeObscured of '
               '${soloStrokeInk.length} solo-contribution px (fraction '
-              '${obscuredFraction.toStringAsFixed(2)}) lose their '
-              'contribution in the two-member composite; the '
-              'reversed-order control measures 0, so this is attributed '
-              'to the real render order, not to mask arithmetic',
+              '${obscuredFraction.toStringAsFixed(2)}, thresholded '
+              'measure) lose their contribution in the two-member '
+              'composite; the reversed-order control measures 0, so this '
+              'is attributed to the real render order, not to mask '
+              'arithmetic',
         );
         expect(
           obscuredFraction,
-          lessThan(1),
+          lessThan(0.5),
           reason:
-              'the stroke must not be wholly buried (measured fraction '
+              'the covered share must stay a MINORITY of the stroke\'s '
+              'own contribution (measured fraction '
               '${obscuredFraction.toStringAsFixed(2)} — most of its band '
               'rides outside the lower member\'s opaque paint at this '
-              'pitch)',
+              'pitch); majority coverage must not pass',
         );
 
         // Production touch selection through the game's own input path:
