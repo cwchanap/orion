@@ -1,0 +1,147 @@
+# Residual round 10 — qualifying combined 3× first-clear + 3× replay victory (runs P and Q)
+
+Acceptance ruling A (user-selected, residual-round-10 brief): **one clean-profile 390×844 hit-tested touch chain
+with a 3× first-clear victory and a 3× replay victory, including saved awards.** This record documents the run
+that satisfies it. Raw log of every input/shoot/eval step (timestamps, per-shot md5+bytes): task-dir
+`r10-actions-390.txt` (gitignored); the steps files `r10-steps-*.json` and `queue/*.json` plus all raw PNGs live
+in the same ignored task dir. Curated frames referenced below are committed beside this file.
+
+## Runtime provenance
+
+- Code state: HEAD `020f78c` (= `1a8bd3a` + docs-only evidence corrections; `git diff lib/ test/` empty).
+  Served `build/web/main.dart.js` sha256 `647617db54223f9712781507457b3b51d816bdd2401b3b314c600b100412eaef`
+  (task-dir `r10-build-fingerprint.txt`; identical to the r3/r6/r7/r8 served bundle). `pubspec.lock` sha256
+  `d888eec9…` unchanged.
+- Server: isolated `no-store-server.py` on `127.0.0.1:8099` serving `build/web` (pid 986454, started 06:59Z).
+- Browser: dedicated Chrome-for-Testing headless shell 157.0.8103.78, CDP `127.0.0.1:9250`, fresh profile
+  `/tmp/r10-chrome-9250` (no other session touched).
+- Chain integrity: ONE `Page.navigate` to `http://127.0.0.1:8099/index.html` at 06:59:46.681Z; the page was
+  never reloaded or re-navigated for the rest of the session — first clear, replay, and the post-replay map all
+  ran in this one chain. In-page viewport probe returned `{"w":390,"h":844,"dpr":1,"touch":1}` at 06:59:51,
+  07:02:03 and 18:14:22.
+- Input: exclusively `Input.dispatchTouchEvent` touchStart/touchEnd taps at viewport coordinates (driver
+  `r10-run.js` / persistent `r10-daemon.js`). No DOM event synthesis, no semantics bypass, no game-state reads,
+  no tuning or balance change of any kind.
+- Speed chip: verified **3×** by frame content repeatedly in both runs — first clear: boot
+  (`r10-speed3x2.png` 07:02:56), wave-3 build (`r10-w3-live.png` 07:16, committed crop
+  `r10-3x-firstclear-w3build-chip3x.jpg`), wave-5 build (`r10-w5-clearu.png` 18:37, committed
+  `r10-3x-firstclear-w5build-chip3x.jpg`), plus the wave-3 radial frame `r10-m-radial-d.png`; replay: deploy
+  build (`r10-r-speed3x.png` 18:54, committed `r10-3x-replay-deploy-chip3x.jpg`) and the wave-8 build strip crop
+  of `r10-r-postw7.png` (committed `r10-3x-replay-w8build-modules3.jpg`).
+
+## Strategy (materially different, evidence-based — brief item 2)
+
+The twelve recorded 3× defeats used the north placement family (1,4)/(1,5) (run B repositioned Mio; run K tried
+(4,2)/(5,8)-family and Mio-t3-at-wave-4). Ember Road's path enters top-left, runs down through two mid-board
+elbows and exits bottom-right; every prior 3× defeat leaked hearth health early (K was 13/20 after wave 1; O
+entered wave 8 at 2/20), so the untried lever chosen was **placement depth + a gold-disciplined upgrade order**:
+
+- **Mio (rocket, end anchor (3,8))** — placed on the final approach segment so leakers die at the last elbow
+  before the hearth, directly addressing the defeats' breach pattern;
+- **Haruto (laser, mid-south (3,5))** — maximum exposure on the long southern corridor;
+- upgrade order H t2 → H t3 → Mio t2 → Mio t3 as gold allows (both at tier 3 = fixed signatures by the wave-5
+  build); module preferences documented before each draft: Emergency Supplies (gold) > Heavy Caliber (damage) >
+  Long Sight (range, completes the set held by both winning 1× runs), else first card.
+
+Both runs executed exactly this plan and won.
+
+## Run P — 3× first-clear victory (Gold, 20/20, no leaks)
+
+- 06:59–07:02 boot: title → Continue → Ember Road → DEPLOY → tutorial skipped. The first deploy block
+  (07:01:01–07:01:14) produced zero state changes (all frames md5 `1907990d…`) — logged as missed inputs, cause
+  not established (the viewport override had reverted; the recovery re-pin at 07:02 restored 390×844). Retried
+  deploys landed: Mio (3,8) then Haruto (3,5), gold 150→20 (`r10-both-deployed2.png`), chip set to 3×.
+- 07:05 wave 1 START (330,662) — cleared; wave 2 — cleared; post-wave-2 draft: **Emergency Supplies** taken
+  (frame-confirmed). Haruto t2 (−70) and t3 (−120) bought in the wave-2/3 build via his radial
+  (`r10-h-t2.png`, `r10-h-t3.png`).
+- Wave 3's first four START taps (07:16:16–07:19:40, all at (330,662)) produced no wave start — each frame
+  logged; cause established afterwards as the button's layout-state shift (below), not dead input. Wave 3
+  started on the 07:17:44 tap and cleared 20/20; wave 4 cleared 20/20; post-wave-4 draft: **Heavy Caliber**
+  taken (`r10-draft2-taken.png`, wave-5 build gold 445).
+- 18:14 Mio t2 (−100, gold 142) and — after the interruption resume — **Mio t3 (−150, gold 295, recall +231,
+  the tier-3 signature marker)** via her radial (`r10-m2-t3.png`).
+- 18:39 wave 5 START — cleared 20/20 (gold 547 at the wave-6 build, `r10-postw5d.png`); wave 6 — cleared;
+  post-wave-6 draft: **Long Sight** taken ("Modules 3", `r10-draft3-taken.png`); wave 7 — cleared 20/20
+  (gold 1323, `r10-postw7.png`, wave-8 build showing the boss preview with 47 foes).
+- 18:51:55 wave 8 START (330,670). **VICTORY panel at 18:52:15** (`r10-postw8b.png`, committed
+  `r10-3x-firstclear-victory.jpg`): Gold medal — Cleared + 10+ Hearth + No Leaks — 20/20, 8/8, 2001 gold,
+  "Saved. New first-clear result", blueprint Watch Training, **"Scrip credited: 1,050"**.
+
+## Run Q — 3× replay victory, same chain (result saved, best medal kept)
+
+- 18:53:22 "Replay Mission" (123,810) → replay build phase (no briefing; frame `r10-replay-build.png` is
+  byte-identical to the fresh-stage boot build `e112fbbe…`, consistent with a fresh run in the same session).
+- 18:54 deploys: Mio (3,8) and Haruto (3,5) again (gold 150→20), **chip re-set to 3× and frame-verified**
+  (`r10-r-speed3x.png`, committed `r10-3x-replay-deploy-chip3x.jpg`).
+- Wave 1 cleared (gold 20→114, `r10-r-postw1.png`); wave 2 cleared; draft-1: **Emergency Supplies** taken
+  (gold 332, `r10-r-draft1-taken.png`); Haruto t2 (−70, `r10-r-ht2.png`) and t3 (−120, `r10-r-ht3.png`)
+  gold-verified; wave 3 cleared (gold 320, `r10-r-postw3.png`); Mio t2+t3 bought through her radial — the
+  purchase tap double-fired (−250 in one logged tap, cause not established; the ring's ✓ and recall +231 in
+  `r10-r-mt2c.png` confirm the intended end state: Mio tier 3, signature applied); wave 4 cleared; draft-2:
+  **Heavy Caliber** taken (`r10-r-draft2-taken.png`); wave 5 cleared (gold 547, `r10-r-postw5.png`); wave 6
+  cleared; draft-3: **Long Sight** taken (`r10-r-postw6.png`, "Modules 3"); wave 7 cleared (gold 1323,
+  `r10-r-postw7.png`, committed `r10-3x-replay-w8build-modules3.jpg` — wave-8 build, boss preview, chip 3×).
+- 19:08:52 wave 8 START (330,668). **VICTORY panel at 19:09:11** (`r10-r-postw8.png`, committed
+  `r10-3x-replay-victory.jpg`): Gold-tier result — Cleared + 10+ Hearth + No Leaks — 20/20, 8/8, 1977 gold,
+  **"Result saved. Best medal unchanged."**, "Saved best retained: Gold · 20 hearth health", "Best medal kept:
+  Gold", **"Scrip credited: 150 — Added to your Scrip wallet"** (= replay base 100 × gold 150%, the same
+  saved-replay-award shape as the round-8 1× replay's +150).
+- 19:10:18 "Patrol Map" (`r10-r-map-after.png`, committed `r10-3x-map-awards-1200scrip.jpg`): **medals 3/21**
+  (Ember Road's three gold badges) and **Scrip wallet 1,200** = 1,050 + 150 — both awards saved and summed;
+  Rail Yard unlocked as next main.
+
+## Ruling A — satisfied
+
+Plan Task 4 bullet and spec §5 as quoted in the round-9 section; ruling A (controller, residual-round-9
+review): one clean-profile 390×844 hit-tested touch chain, 3× first-clear victory plus 3× replay victory,
+including saved awards. Every element is evidenced above: one chain (single navigation 06:59:46Z), clean
+profile (fresh `/tmp/r10-chrome-9250`), 390×844 touch emulation, hit-tested `dispatchTouchEvent` taps only,
+speed chip 3× frame-verified in both runs, both victories with saved awards (victory panels + post-replay map).
+No balance, tuning, save, ID or asset change; no waiver; no defect inferred from any prior loss.
+
+## Input honesty — every logged miss
+
+All misses are in the raw log with before/after frames; none is claimed as dead input, and every intended
+action eventually landed:
+
+1. 07:01 boot deploy block: five taps (two cell selects, two dock taps, two chip taps) — no state change
+   (frames md5-identical); recovered by the 07:02 re-pin + retried deploys.
+2. 07:16–07:19 wave-3/wave-4 START attempts at (330,662): four taps produced no wave start (frames logged);
+   the wave started on the 07:17:44 tap. Afterwards established: the START button paints at y≈688 in
+   banner layouts (the (330,662) taps passed through to the board/out-of-grid instead), while (330,668–670)
+   hits the button in both observed layout states — the later starts used (330,668)/(330,670) and landed
+   first-tap.
+3. 18:21–18:37 radial/deselect probing after the interruption: taps (330,688), (330,662), (60,620), (15,400),
+   (140,200), (330,630), (100,630), (330,150) each either painted a build-cell selection, cleared one, or
+   no-op'd depending on the momentary board layout state — all frame-logged; the stable out-of-grid clear
+   (383,400) (column 8 is outside the 8-column grid in every observed layout) then cleared the selection and
+   the run proceeded.
+4. 18:48–18:50 wave-8 build: the "Boss ahead" contextual tip was up; "Got it" attempts at (343,623) and
+   (345,622) produced no dismissal (frames logged); the tip is a passive callout (source:
+   `onboarding/contextual_tips.dart` — it does not gate wave start), and the wave started normally at
+   (330,670) with the tip visible.
+5. 18:54–19:02 replay: two Mio-upgrade misses ((166,464) and (166,370) — frame-identical, gold unchanged)
+   before the radial recipe was re-derived for the momentary layout; the successful tap double-fired
+   (−250 for t2+t3 in one logged tap, cause not established; end state verified as Mio t3).
+
+## Harness findings (documented, no production change)
+
+- The CDP emulation override (`Emulation.setDeviceMetricsOverride` 390×844) **dies with the DevTools
+  websocket session**: after any driver exit the viewport reverts to the 800×600 window default (in-page
+  probe `{"w":800,"h":600}` at 18:22:05), and taps outside the reverted viewport are dropped by Chrome.
+- Re-asserting the override triggers a resize race: the page re-fits into alternating stable layouts (board
+  grid origin measured at y≈44/76/126/136/184 with cell pitch ≈46.7 across the session), which moved the
+  Flame board and occasionally the Flutter strip between steps. All tap coordinates in the later phases were
+  therefore re-measured from a fresh frame immediately before each action (strip detectors + probe-cell
+  calibration); every layout-dependent miss above is part of the record. This is harness/tooling behavior of
+  the emulated environment — the app re-layouts on resize by design (`_layoutBoard`) — and no app change was
+  made or implied.
+- A persistent single-websocket driver (`r10-daemon.js`, pin once, execute queued steps files) was used from
+  18:31 onward to stop the per-run revert; the two-state flip still occurred spontaneously across idle gaps.
+
+## Commands / code state
+
+- `git diff --stat lib/ test/` → empty (docs+evidence only); `pubspec.lock` sha256 `d888eec9…` unchanged.
+- Last full pinned-SDK suite at this exact `lib/`+`test/` state: round 8's **+2069 All tests passed**
+  (no code bytes changed since; rounds 9–10 are docs/evidence only).
+- Android/remote CI remain unverified (unchanged scope).
