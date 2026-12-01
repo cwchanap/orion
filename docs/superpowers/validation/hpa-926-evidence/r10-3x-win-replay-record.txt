@@ -36,34 +36,43 @@ The twelve recorded 3× defeats used the north placement family (1,4)/(1,5) (run
 elbows and exits bottom-right; every prior 3× defeat leaked hearth health early (K was 13/20 after wave 1; O
 entered wave 8 at 2/20), so the untried lever chosen was **placement depth + a gold-disciplined upgrade order**:
 
-- **Mio (rocket, end anchor (3,8))** — placed on the final approach segment so leakers die at the last elbow
-  before the hearth, directly addressing the defeats' breach pattern;
+- **Mio (rocket, end anchor (3,8))** — placed beside the final approach segment so leakers die at the last
+  elbow before the hearth, directly addressing the defeats' breach pattern;
 - **Haruto (laser, mid-south (3,5))** — maximum exposure on the long southern corridor;
 - upgrade order H t2 → H t3 → Mio t2 → Mio t3 as gold allows (both at tier 3 = fixed signatures by the wave-5
   build); module preferences documented before each draft: Emergency Supplies (gold) > Heavy Caliber (damage) >
   Long Sight (range, completes the set held by both winning 1× runs), else first card.
 
-Both runs executed exactly this plan and won.
+Both runs won. One execution deviation: run P's Mio select tap landed on **(3,7)**, one row above the
+targeted (3,8), while run Q fielded her at (3,8) exactly (see the run chronologies and the input ledger).
 
 ## Run P — 3× first-clear victory (Gold, 20/20, no leaks)
 
 - 06:59–07:02 boot: title → Continue → Ember Road → DEPLOY → tutorial skipped. The first deploy block
   (07:01:01–07:01:14) produced zero state changes (all frames md5 `1907990d…`) — logged as missed inputs, cause
-  not established (the viewport override had reverted; the recovery re-pin at 07:02 restored 390×844). Retried
-  deploys landed: Mio (3,8) then Haruto (3,5), gold 150→20 (`r10-both-deployed2.png`), chip set to 3×.
+  not established (the next driver step was the 07:02:01 re-pin and the following in-page probe read 390×844).
+  Retried deploys landed: Mio (3,7) then Haruto (3,5), gold 150→20 (`r10-both-deployed2.png`), chip set to 3×.
+  P's Mio tower came to rest at **(3,7)**: her post-deploy frame shows it exactly one row above run Q's
+  verified (3,8) in the pixel-identical layout, same column — observed, cause not established.
 - 07:05 wave 1 START (330,662) — cleared; wave 2 — cleared; post-wave-2 draft: **Emergency Supplies** taken
   (frame-confirmed). Haruto t2 (−70) and t3 (−120) bought in the wave-2/3 build via his radial
   (`r10-h-t2.png`, `r10-h-t3.png`).
-- Wave 3's first four START taps (07:16:16–07:19:40, all at (330,662)) produced no wave start — each frame
-  logged; cause established afterwards as the button's layout-state shift (below), not dead input. Wave 3
-  started on the 07:17:44 tap and cleared 20/20; wave 4 cleared 20/20; post-wave-4 draft: **Heavy Caliber**
-  taken (`r10-draft2-taken.png`, wave-5 build gold 445).
-- 18:14 Mio t2 (−100, gold 142) and — after the interruption resume — **Mio t3 (−150, gold 295, recall +231,
-  the tier-3 signature marker)** via her radial (`r10-m2-t3.png`).
-- 18:39 wave 5 START — cleared 20/20 (gold 547 at the wave-6 build, `r10-postw5d.png`); wave 6 — cleared;
+- 07:15:50 Mio t2 (−100, gold 42, `r10-m-t2.png`) bought in the wave-3 build before wave 3 started.
+- Wave 3/4 START taps (07:16:16–07:19:40, all at (330,662)), each frame logged: the 07:16:16 tap started
+  nothing (build state md5-static for 59s, no per-miss cause established); the 07:17:44 tap **started wave 3**
+  (`r10-w3-retry2.png`: 3/8 WAVE ACTIVE, 20/20); the 07:17:49 tap landed mid-wave; the 07:19:36 tap
+  **started wave 4** (`r10-w4-live.png`: 4/8 WAVE ACTIVE); the 07:19:40 tap landed mid-wave. Waves 3 and 4
+  cleared 20/20; post-wave-4 draft: **Heavy Caliber** taken (`r10-draft2-taken.png`, wave-5 build gold 445).
+- 18:14:50 — after the interruption resume — **Mio t3 only (−150, gold 295, recall +231, the tier-3 signature
+  marker)** bought in the wave-5 build via her radial (`r10-m2-t3.png`: 5/8 BUILD).
+- Wave 5 START: three probes at (330,688) (18:26:05, 18:28:38, 18:32:28) started nothing amid the documented
+  viewport reversion/re-fit flips (md5-static watches); the 18:39:43 tap at the freshly measured (330,668)
+  started it — cleared 20/20 (gold 547 at the wave-6 build, `r10-postw5d.png`); wave 6 — cleared;
   post-wave-6 draft: **Long Sight** taken ("Modules 3", `r10-draft3-taken.png`); wave 7 — cleared 20/20
   (gold 1323, `r10-postw7.png`, wave-8 build showing the boss preview with 47 foes).
-- 18:51:55 wave 8 START (330,670). **VICTORY panel at 18:52:15** (`r10-postw8b.png`, committed
+- Wave-8 build: START probes at (330,688) (18:45:23, 18:48:08 ×2, 18:48:50) started nothing (md5-static
+  watches); 18:51:55 wave 8 START (330,670) with the boss tip still visible. **VICTORY panel at 18:52:15**
+  (`r10-postw8b.png`, committed
   `r10-3x-firstclear-victory.jpg`): Gold medal — Cleared + 10+ Hearth + No Leaks — 20/20, 8/8, 2001 gold,
   "Saved. New first-clear result", blueprint Watch Training, **"Scrip credited: 1,050"**.
 
@@ -75,9 +84,12 @@ Both runs executed exactly this plan and won.
   (`r10-r-speed3x.png`, committed `r10-3x-replay-deploy-chip3x.jpg`).
 - Wave 1 cleared (gold 20→114, `r10-r-postw1.png`); wave 2 cleared; draft-1: **Emergency Supplies** taken
   (gold 332, `r10-r-draft1-taken.png`); Haruto t2 (−70, `r10-r-ht2.png`) and t3 (−120, `r10-r-ht3.png`)
-  gold-verified; wave 3 cleared (gold 320, `r10-r-postw3.png`); Mio t2+t3 bought through her radial — the
-  purchase tap double-fired (−250 in one logged tap, cause not established; the ring's ✓ and recall +231 in
-  `r10-r-mt2c.png` confirm the intended end state: Mio tier 3, signature applied); wave 4 cleared; draft-2:
+  gold-verified; wave 3 cleared (gold 320, `r10-r-postw3.png`); Mio t2+t3 bought through her radial in two
+  normal purchases: after two missed taps ((166,464) at 18:59:42.752Z and (166,370) at 19:01:54.481Z — gold
+  unchanged), a five-point cell sweep opened her radial (`r10-r-ms3.png`: 320 gold, the 100-gold tier-2
+  button); the 19:03:24.194Z tap bought tier 2 (−100 → 220 gold, `r10-r-ms4.png`: the radial now offers the
+  150-gold tier-3 button) and the separate 19:04:04.901Z tap bought tier 3 (−150 → 70 gold; `r10-r-mt2c.png`:
+  ✓ max tier, recall +231 — end state Mio tier 3, signature applied); wave 4 cleared; draft-2:
   **Heavy Caliber** taken (`r10-r-draft2-taken.png`); wave 5 cleared (gold 547, `r10-r-postw5.png`); wave 6
   cleared; draft-3: **Long Sight** taken (`r10-r-postw6.png`, "Modules 3"); wave 7 cleared (gold 1323,
   `r10-r-postw7.png`, committed `r10-3x-replay-w8build-modules3.jpg` — wave-8 build, boss preview, chip 3×).
@@ -106,23 +118,32 @@ action eventually landed:
 
 1. 07:01 boot deploy block: five taps (two cell selects, two dock taps, two chip taps) — no state change
    (frames md5-identical); recovered by the 07:02 re-pin + retried deploys.
-2. 07:16–07:19 wave-3/wave-4 START attempts at (330,662): four taps produced no wave start (frames logged);
-   the wave started on the 07:17:44 tap. Afterwards established: the START button paints at y≈688 in
-   banner layouts (the (330,662) taps passed through to the board/out-of-grid instead), while (330,668–670)
-   hits the button in both observed layout states — the later starts used (330,668)/(330,670) and landed
-   first-tap.
+2. 07:16–07:19 wave-3/wave-4 START taps at (330,662), five total, each frame logged: 07:16:16 started nothing
+   (md5-static build watch); 07:17:44 started wave 3 (`r10-w3-retry2.png`); 07:17:49 landed mid-wave;
+   07:19:36 started wave 4 (`r10-w4-live.png`); 07:19:40 landed mid-wave — no per-miss cause established.
+   Later starts needed retries: three wave-5 probes at (330,688) (18:26:05, 18:28:38, 18:32:28) started
+   nothing before (330,668) landed at 18:39:43; the wave-6/wave-7 starts landed first-tap at (330,670); the
+   wave-8 probes at (330,688) (18:45:23, 18:48:08 ×2, 18:48:50) started nothing before (330,670) landed at
+   18:51:55.
 3. 18:21–18:37 radial/deselect probing after the interruption: taps (330,688), (330,662), (60,620), (15,400),
    (140,200), (330,630), (100,630), (330,150) each either painted a build-cell selection, cleared one, or
    no-op'd depending on the momentary board layout state — all frame-logged; the stable out-of-grid clear
    (383,400) (column 8 is outside the 8-column grid in every observed layout) then cleared the selection and
    the run proceeded.
-4. 18:48–18:50 wave-8 build: the "Boss ahead" contextual tip was up; "Got it" attempts at (343,623) and
-   (345,622) produced no dismissal (frames logged); the tip is a passive callout (source:
-   `onboarding/contextual_tips.dart` — it does not gate wave start), and the wave started normally at
-   (330,670) with the tip visible.
-5. 18:54–19:02 replay: two Mio-upgrade misses ((166,464) and (166,370) — frame-identical, gold unchanged)
-   before the radial recipe was re-derived for the momentary layout; the successful tap double-fired
-   (−250 for t2+t3 in one logged tap, cause not established; end state verified as Mio t3).
+4. 18:45–18:50 wave-8 build: the "Boss ahead" contextual tip was up; "Got it" attempts at (343,623),
+   (345,622) and a four-point sweep ((330,618), (355,618), (345,630), (330,628)) produced no dismissal — the
+   tip is visible in every wave-8 build frame — and the (195,583) panel-center tap landed in a re-fit layout,
+   painting a board-cell selection. The control is real in source: `first_mission_guide_callout.dart` renders
+   "Got it" as a TextButton wired to `onDone` → `_acknowledgeContextualTip` (`onboarding/contextual_tips.dart`),
+   and the callout is non-modal (IgnorePointer over empty overlay space — taps reach the game beneath), so it
+   does not gate wave start; the misses are coordinate/layout misses, not a passive control. The wave started
+   normally at (330,670) with the tip visible.
+5. 18:59–19:04 replay: two Mio-upgrade misses ((166,464) at 18:59:42.752Z and (166,370) at 19:01:54.481Z —
+   gold unchanged); a five-point cell sweep then opened her radial (`r10-r-ms3.png`: 320 gold, the 100-gold
+   tier-2 button); the 19:03:24.194Z tap bought tier 2 (−100 → 220 gold, `r10-r-ms4.png`: the 150-gold
+   tier-3 button now offered) and the separate 19:04:04.901Z tap bought tier 3 (−150 → 70 gold,
+   `r10-r-mt2c.png`: ✓ max tier, recall +231) — two normal purchases 40.7s apart, end state verified as
+   Mio t3.
 
 ## Harness findings (documented, no production change)
 
