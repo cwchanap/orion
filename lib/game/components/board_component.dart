@@ -20,6 +20,7 @@ class BoardComponent extends PositionComponent {
     this.selectedCell,
     this.spriteSheet,
     this.pathTiles,
+    this.showsEndpointMarkers = true,
     super.position,
     super.priority,
   }) : assert(pathCells.isNotEmpty, 'BoardComponent requires path cells.'),
@@ -34,6 +35,11 @@ class BoardComponent extends PositionComponent {
   final List<GridPosition> pathCells;
   final GameSpriteSheet? spriteSheet;
   final GamePathTiles? pathTiles;
+
+  /// Endpoint markers cover most of their cells, so render probes at the
+  /// road join are only possible with them off.
+  @visibleForTesting
+  final bool showsEndpointMarkers;
   GridPosition? selectedCell;
   double selectedRange = 0;
 
@@ -136,8 +142,22 @@ class BoardComponent extends PositionComponent {
       if (pathTiles == null) {
         canvas.drawRect(rect, _pathPaint);
       } else {
-        final tile = GamePathTiles.tileForCell(pathCell, pathCells);
-        pathTiles.sprite(tile).renderRect(canvas, rect);
+        final (tile, quarterTurns) = GamePathTiles.placementForCell(
+          pathCell,
+          pathCells,
+        );
+        final sprite = pathTiles.sprite(tile);
+        if (quarterTurns == 0) {
+          sprite.renderRect(canvas, rect);
+        } else {
+          canvas
+            ..save()
+            ..translate(rect.center.dx, rect.center.dy)
+            ..rotate(quarterTurns * math.pi / 2)
+            ..translate(-rect.center.dx, -rect.center.dy);
+          sprite.renderRect(canvas, rect);
+          canvas.restore();
+        }
       }
     }
 
@@ -182,8 +202,10 @@ class BoardComponent extends PositionComponent {
       canvas.drawRect(rect, _selectionStrokePaint);
     }
 
-    for (final spec in _markerSpecs) {
-      _renderMarker(canvas, spec);
+    if (showsEndpointMarkers) {
+      for (final spec in _markerSpecs) {
+        _renderMarker(canvas, spec);
+      }
     }
 
     if (showsPlacementGrid) {

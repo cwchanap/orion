@@ -70,6 +70,68 @@ void main() {
       );
     });
 
+    test('turns endpoint caps toward a vertical route', () {
+      const southbound = [
+        GridPosition(3, 1),
+        GridPosition(3, 2),
+        GridPosition(3, 3),
+      ];
+      expect(GamePathTiles.placementForCell(southbound.first, southbound), (
+        GamePathTile.startCap,
+        1,
+      ));
+      expect(GamePathTiles.placementForCell(southbound.last, southbound), (
+        GamePathTile.endCap,
+        1,
+      ));
+
+      const northbound = [
+        GridPosition(3, 3),
+        GridPosition(3, 2),
+        GridPosition(3, 1),
+      ];
+      expect(GamePathTiles.placementForCell(northbound.first, northbound), (
+        GamePathTile.startCap,
+        3,
+      ));
+      expect(GamePathTiles.placementForCell(northbound.last, northbound), (
+        GamePathTile.endCap,
+        3,
+      ));
+    });
+
+    test('keeps horizontal endpoint caps in their authored orientation', () {
+      const eastbound = [GridPosition(0, 1), GridPosition(1, 1)];
+      expect(GamePathTiles.placementForCell(eastbound.first, eastbound), (
+        GamePathTile.startCap,
+        0,
+      ));
+      expect(GamePathTiles.placementForCell(eastbound.last, eastbound), (
+        GamePathTile.endCap,
+        0,
+      ));
+    });
+
+    test('shipped vertical endpoints meet their neighboring cell', () {
+      // Ember Road arrives at the Hearth from the north.
+      expect(
+        GamePathTiles.placementForCell(
+          const GridPosition(7, 10),
+          BoardLayout.pathCells,
+        ),
+        (GamePathTile.endCap, 1),
+      );
+      // The Cold Heart opens south from its first cell.
+      final coldHeart = OrionCampaign.stageById('singularity-core');
+      expect(
+        GamePathTiles.placementForCell(
+          coldHeart.pathCells.first,
+          coldHeart.pathCells,
+        ),
+        (GamePathTile.startCap, 1),
+      );
+    });
+
     test('uses route order when stage path cells touch out of sequence', () {
       final pathCells = OrionCampaign.stageById('aurora-gate').pathCells;
 

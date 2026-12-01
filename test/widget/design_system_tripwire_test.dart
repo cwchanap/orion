@@ -217,6 +217,7 @@ final class _DartLiteralScanner {
 
   /// Consumes one non-string code character, feeding the directive tail.
   void _writeCode(String c) {
+    if (c == '\n') line += 1;
     _tail.write(c);
     if (c == ';' || c == '{' || c == '}') {
       _inDirective = false;
@@ -376,11 +377,7 @@ final class _DartLiteralScanner {
           ..write(c)
           ..write(source[i + 1]);
         _blankChar(c);
-        if (source[i + 1] == '\n') {
-          line += 1;
-        } else {
-          _blankChar(source[i + 1]);
-        }
+        _blankChar(source[i + 1]);
         i += 2;
         continue;
       }
@@ -391,7 +388,6 @@ final class _DartLiteralScanner {
         _readInterpolation();
         continue;
       }
-      if (c == '\n') line += 1;
       _content.write(c);
       _blankChar(c);
       i += 1;
@@ -437,7 +433,6 @@ final class _DartLiteralScanner {
         }
         braceDepth -= 1;
       }
-      if (c == '\n') line += 1;
       _content.write(c);
       _blankChar(c);
       i += 1;
@@ -746,6 +741,20 @@ void main() {
       expectClean("const s = 'Camp Orion';");
       expectClean("const s = 'ORION // THE WATCH';");
       expectClean("const s = 'The Frost Heart';");
+    });
+
+    test('reports the literal start line across multiline strings', () {
+      final source =
+          "final a = '''\n"
+          "clean\n"
+          "''';\n"
+          "final b = '''\n"
+          "\${1 +\n"
+          "2}''';\n"
+          "const s = 'World Map';";
+      final hits = _vocabularyHits(source);
+      expect(hits, hasLength(1));
+      expect(hits.single.$1, 7);
     });
 
     test('escaped quotes do not end a literal', () {

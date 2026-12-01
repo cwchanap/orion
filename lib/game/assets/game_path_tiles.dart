@@ -71,6 +71,16 @@ class GamePathTiles {
   static GamePathTile tileForCell(
     GridPosition position,
     Iterable<GridPosition> pathCells,
+  ) => placementForCell(position, pathCells).$1;
+
+  /// The tile for [position] plus the clockwise quarter turns to draw it.
+  ///
+  /// Caps are authored opening east (start) and west (end), but a route can
+  /// begin or end vertically; turning the cap keeps its road meeting the
+  /// next cell instead of stopping against snow.
+  static (GamePathTile, int) placementForCell(
+    GridPosition position,
+    Iterable<GridPosition> pathCells,
   ) {
     final orderedPath = pathCells.toList(growable: false);
     final index = orderedPath.indexOf(position);
@@ -85,10 +95,17 @@ class GamePathTiles {
 
     if (neighbors.length == 1) {
       if (index == 0) {
-        return GamePathTile.startCap;
+        return (
+          GamePathTile.startCap,
+          _quarterTurnsToward(position, neighbors.single),
+        );
       }
       if (index == orderedPath.length - 1) {
-        return GamePathTile.endCap;
+        // The end cap opens west, two quarter turns clockwise from east.
+        return (
+          GamePathTile.endCap,
+          (_quarterTurnsToward(position, neighbors.single) - 2) % 4,
+        );
       }
     }
 
@@ -106,26 +123,35 @@ class GamePathTiles {
     );
 
     if (hasEast && hasWest) {
-      return GamePathTile.horizontal;
+      return (GamePathTile.horizontal, 0);
     }
     if (hasNorth && hasSouth) {
-      return GamePathTile.vertical;
+      return (GamePathTile.vertical, 0);
     }
     if (hasNorth && hasEast) {
-      return GamePathTile.cornerNorthEast;
+      return (GamePathTile.cornerNorthEast, 0);
     }
     if (hasNorth && hasWest) {
-      return GamePathTile.cornerNorthWest;
+      return (GamePathTile.cornerNorthWest, 0);
     }
     if (hasSouth && hasEast) {
-      return GamePathTile.cornerSouthEast;
+      return (GamePathTile.cornerSouthEast, 0);
     }
     if (hasSouth && hasWest) {
-      return GamePathTile.cornerSouthWest;
+      return (GamePathTile.cornerSouthWest, 0);
     }
 
     throw StateError(
       'Path cell $position does not map to a supported ordered path tile',
     );
+  }
+
+  /// Clockwise quarter turns from east: 0 = east, 1 = south, 2 = west,
+  /// 3 = north.
+  static int _quarterTurnsToward(GridPosition from, GridPosition to) {
+    if (to.column > from.column) return 0;
+    if (to.row > from.row) return 1;
+    if (to.column < from.column) return 2;
+    return 3;
   }
 }
