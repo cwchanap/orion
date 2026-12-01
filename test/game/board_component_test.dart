@@ -431,13 +431,15 @@ void main() {
 
     Future<Image> renderBoardRegion(
       List<GridPosition> pathCells,
-      Rect region,
-    ) async {
+      Rect region, {
+      bool showsEndpointMarkers = true,
+    }) async {
       final tileSheet = await Flame.images.load(GamePathTiles.fileName);
       final board = BoardComponent(
         cellSize: cell,
         pathCells: pathCells,
         pathTiles: GamePathTiles.fromImage(tileSheet),
+        showsEndpointMarkers: showsEndpointMarkers,
       );
       return _rasterize(region.width.round(), region.height.round(), (canvas) {
         canvas.translate(-region.left, -region.top);
@@ -543,6 +545,59 @@ void main() {
               'lane paint',
         );
       }
+    });
+
+    test('a vertical start cap turns its road into the route join', () async {
+      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
+      const pathCells = [
+        GridPosition(3, 1),
+        GridPosition(3, 2),
+        GridPosition(3, 3),
+      ];
+      // Markers cover the join, so this fixture renders the bare board.
+      final crop = await renderBoardRegion(
+        pathCells,
+        const Rect.fromLTWH(3 * cell, cell, cell, cell),
+        showsEndpointMarkers: false,
+      );
+      final start = pathCells.first;
+      final (tile, quarterTurns) = GamePathTiles.placementForCell(
+        start,
+        pathCells,
+      );
+      expect((tile, quarterTurns), (GamePathTile.startCap, 1));
+      final src = GamePathTiles.sourceRectFor(
+        tile,
+        imageWidth: tileSheet.width.toDouble(),
+        imageHeight: tileSheet.height.toDouble(),
+      );
+      // A +90° draw maps source (x, y) to board (cell - y, x), so the join
+      // at the south edge samples the cap's authored east edge.
+      for (final local in [
+        const Offset(cell / 2, cell - 3), // south join: road
+        const Offset(3, cell / 2), // west edge: snow
+      ]) {
+        final rendered = await _rgbaAt(
+          crop,
+          local.dx.round(),
+          local.dy.round(),
+        );
+        final expected = await _rgbaAt(
+          tileSheet,
+          (src.left + local.dy).round(),
+          (src.top + cell - local.dx).round(),
+        );
+        expect(
+          rendered,
+          expected,
+          reason: 'the start cap must be drawn turned into the route',
+        );
+      }
+      expect(
+        (await _rgbaAt(crop, (cell / 2).round(), cell.round() - 3))[0],
+        lessThan(180),
+        reason: 'the turned cap must keep road, not snow, on the join',
+      );
     });
 
     test('a corner tile paints both joining edges and keeps its outer '
