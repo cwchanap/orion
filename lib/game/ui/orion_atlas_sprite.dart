@@ -227,19 +227,19 @@ abstract final class OrionArt {
 
   static final OrionArtDescriptor _armorIndicator = _varietyDescriptor(
     GameTowerVarietySprite.armorIndicator,
-    semanticLabel: 'Scrap-plated trait',
+    semanticLabel: '${EnemyTrait.armored.label} trait',
     fallbackIcon: Icons.shield_outlined,
   );
 
   static final OrionArtDescriptor _shieldIndicator = _varietyDescriptor(
     GameTowerVarietySprite.shieldIndicator,
-    semanticLabel: 'Ice-shelled trait',
+    semanticLabel: '${EnemyTrait.shielded.label} trait',
     fallbackIcon: Icons.shield,
   );
 
   static final OrionArtDescriptor _regenIndicator = _varietyDescriptor(
     GameTowerVarietySprite.regenIndicator,
-    semanticLabel: 'Regrowing trait',
+    semanticLabel: '${EnemyTrait.regen.label} trait',
     fallbackIcon: Icons.autorenew,
   );
 

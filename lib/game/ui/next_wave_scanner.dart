@@ -573,15 +573,7 @@ class WaveScannerScene extends StatelessWidget {
   }
 }
 
-String _traitSemanticLabel(EnemyTrait trait) {
-  return switch (trait) {
-    EnemyTrait.armored => 'Scrap-plated trait',
-    EnemyTrait.shielded => 'Ice-shelled trait',
-    EnemyTrait.swarm => 'Crawlers trait',
-    EnemyTrait.regen => 'Regrowing trait',
-    EnemyTrait.heavy => 'Brute trait',
-  };
-}
+String _traitSemanticLabel(EnemyTrait trait) => '${trait.label} trait';
 
 class _TraitBadge extends StatelessWidget {
   const _TraitBadge({required this.trait});
