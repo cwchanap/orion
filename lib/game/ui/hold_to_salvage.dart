@@ -54,6 +54,11 @@ class _HoldToSalvageState extends State<HoldToSalvage>
   /// hold is in progress (see [_observeEnclosingViewports]).
   final List<ScrollPosition> _viewportObservers = <ScrollPosition>[];
 
+  /// Pixel offsets aligned with [_viewportObservers]. Layout can correct a
+  /// position without notifying listeners, so identity alone cannot prove
+  /// the control stayed under the finger.
+  final List<double> _viewportPixels = <double>[];
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -80,6 +85,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       position.removeListener(_cancelHoldForViewportMove);
     }
     _viewportObservers.clear();
+    _viewportPixels.clear();
   }
 
   /// A hold is only valid while the control stays put under the holding
@@ -96,6 +102,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       if (state is ScrollableState) {
         state.position.addListener(_cancelHoldForViewportMove);
         _viewportObservers.add(state.position);
+        _viewportPixels.add(state.position.pixels);
       }
       return true;
     });
@@ -128,7 +135,8 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       final state = element is StatefulElement ? element.state : null;
       if (state is ScrollableState) {
         if (observed >= _viewportObservers.length ||
-            !identical(state.position, _viewportObservers[observed])) {
+            !identical(state.position, _viewportObservers[observed]) ||
+            state.position.pixels != _viewportPixels[observed]) {
           unchanged = false;
           return false;
         }
