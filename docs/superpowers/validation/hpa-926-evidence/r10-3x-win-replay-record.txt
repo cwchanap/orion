@@ -65,13 +65,15 @@ targeted (3,8), while run Q fielded her at (3,8) exactly (see the run chronologi
   cleared 20/20; post-wave-4 draft: **Heavy Caliber** taken (`r10-draft2-taken.png`, wave-5 build gold 445).
 - 18:14:50 — after the interruption resume — **Mio t3 only (−150, gold 295, recall +231, the tier-3 signature
   marker)** bought in the wave-5 build via her radial (`r10-m2-t3.png`: 5/8 BUILD).
-- Wave 5 START: three probes at (330,688) (18:26:05, 18:28:38, 18:32:28) started nothing amid the documented
-  viewport reversion/re-fit flips (md5-static watches); the 18:39:43 tap at the freshly measured (330,668)
-  started it — cleared 20/20 (gold 547 at the wave-6 build, `r10-postw5d.png`); wave 6 — cleared;
+- Wave 5 START: five probes at (330,688) (18:26:05.285Z, 18:28:38.869Z, 18:32:28.484Z, 18:35:00.931Z,
+  18:37:06.678Z) started nothing amid the documented viewport reversion/re-fit flips (md5-static watches);
+  the 18:39:43 tap at the freshly measured (330,668) started it — cleared 20/20 (gold 547 at the wave-6
+  build, `r10-postw5d.png`); wave 6 — cleared;
   post-wave-6 draft: **Long Sight** taken ("Modules 3", `r10-draft3-taken.png`); wave 7 — cleared 20/20
   (gold 1323, `r10-postw7.png`, wave-8 build showing the boss preview with 47 foes).
-- Wave-8 build: START probes at (330,688) (18:45:23, 18:48:08 ×2, 18:48:50) started nothing (md5-static
-  watches); 18:51:55 wave 8 START (330,670) with the boss tip still visible. **VICTORY panel at 18:52:15**
+- Wave-8 build: START probes at (330,688) (18:45:23.222Z, 18:48:08.562Z, 18:48:12.106Z, 18:48:50.207Z)
+  started nothing (md5-static watches); 18:51:55 wave 8 START (330,670) with the boss tip still visible.
+  **VICTORY panel at 18:52:15**
   (`r10-postw8b.png`, committed
   `r10-3x-firstclear-victory.jpg`): Gold medal — Cleared + 10+ Hearth + No Leaks — 20/20, 8/8, 2001 gold,
   "Saved. New first-clear result", blueprint Watch Training, **"Scrip credited: 1,050"**.
@@ -121,23 +123,26 @@ action eventually landed:
 2. 07:16–07:19 wave-3/wave-4 START taps at (330,662), five total, each frame logged: 07:16:16 started nothing
    (md5-static build watch); 07:17:44 started wave 3 (`r10-w3-retry2.png`); 07:17:49 landed mid-wave;
    07:19:36 started wave 4 (`r10-w4-live.png`); 07:19:40 landed mid-wave — no per-miss cause established.
-   Later starts needed retries: three wave-5 probes at (330,688) (18:26:05, 18:28:38, 18:32:28) started
-   nothing before (330,668) landed at 18:39:43; the wave-6/wave-7 starts landed first-tap at (330,670); the
-   wave-8 probes at (330,688) (18:45:23, 18:48:08 ×2, 18:48:50) started nothing before (330,670) landed at
-   18:51:55.
+   Later starts needed retries: five wave-5 probes at (330,688) (18:26:05.285Z, 18:28:38.869Z,
+   18:32:28.484Z, 18:35:00.931Z, 18:37:06.678Z) started nothing before (330,668) landed at 18:39:43; the
+   wave-6/wave-7 starts landed first-tap at (330,670); the wave-8 probes at (330,688) (18:45:23.222Z,
+   18:48:08.562Z, 18:48:12.106Z, 18:48:50.207Z) started nothing before (330,670) landed at 18:51:55.
 3. 18:21–18:37 radial/deselect probing after the interruption: taps (330,688), (330,662), (60,620), (15,400),
    (140,200), (330,630), (100,630), (330,150) each either painted a build-cell selection, cleared one, or
    no-op'd depending on the momentary board layout state — all frame-logged; the stable out-of-grid clear
    (383,400) (column 8 is outside the 8-column grid in every observed layout) then cleared the selection and
    the run proceeded.
 4. 18:45–18:50 wave-8 build: the "Boss ahead" contextual tip was up; "Got it" attempts at (343,623),
-   (345,622) and a four-point sweep ((330,618), (355,618), (345,630), (330,628)) produced no dismissal — the
-   tip is visible in every wave-8 build frame — and the (195,583) panel-center tap landed in a re-fit layout,
-   painting a board-cell selection. The control is real in source: `first_mission_guide_callout.dart` renders
-   "Got it" as a TextButton wired to `onDone` → `_acknowledgeContextualTip` (`onboarding/contextual_tips.dart`),
-   and the callout is non-modal (IgnorePointer over empty overlay space — taps reach the game beneath), so it
-   does not gate wave start; the misses are coordinate/layout misses, not a passive control. The wave started
-   normally at (330,670) with the tip visible.
+   (345,622) and a four-point sweep ((330,618), (355,618), (345,630), (330,628)) produced no dismissal:
+   the standard-layout taps ((343,623), (345,630), (330,628)) left the tip-up build frame byte-identical,
+   (345,622) and (355,618) were tapped across a layout flip and their post-tap frames are the standing
+   tip-up build, and the re-fit-layout taps — the (195,583) panel-center tap and the sweep's (330,618) —
+   each painted a board-cell selection (`r10-w8-tipA.png`, `r10-gi1.png`).
+   The control is real in source: `first_mission_guide_callout.dart` renders "Got it" as a TextButton wired
+   to `onDone` → `_acknowledgeContextualTip` (`onboarding/contextual_tips.dart`), and the callout is
+   non-modal (IgnorePointer over empty overlay space — taps reach the game beneath), so it does not gate
+   wave start; why each miss produced no dismissal is not established — the observed outcomes above are all
+   that is evidenced. The wave started normally at (330,670) with the tip visible.
 5. 18:59–19:04 replay: two Mio-upgrade misses ((166,464) at 18:59:42.752Z and (166,370) at 19:01:54.481Z —
    gold unchanged); a five-point cell sweep then opened her radial (`r10-r-ms3.png`: 320 gold, the 100-gold
    tier-2 button); the 19:03:24.194Z tap bought tier 2 (−100 → 220 gold, `r10-r-ms4.png`: the 150-gold
