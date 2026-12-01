@@ -226,6 +226,53 @@ void main() {
     expect(sells, 0);
   });
 
+  testWidgets('a silent viewport correction cancels the hold', (tester) async {
+    var sells = 0;
+    Widget host(double tailHeight) => MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              const SizedBox(height: 240),
+              HoldToSalvage(refund: 35, onSell: () => sells++),
+              SizedBox(height: tailHeight),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(host(800));
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    final position = scrollable.position;
+    position.jumpTo(100);
+    await tester.pump();
+    final hold = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(host(200));
+    await tester.pump();
+
+    expect(
+      identical(scrollable.position, position),
+      isTrue,
+      reason: 'the regression is a silent correction on the same position',
+    );
+    expect(
+      position.pixels,
+      lessThan(100),
+      reason: 'shrinking the content must correct the scroll offset down',
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(
+      sells,
+      0,
+      reason: 'a layout-time viewport correction must cancel the hold',
+    );
+    await hold.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
+
   testWidgets('small natural motion within touch slop still sells', (
     tester,
   ) async {

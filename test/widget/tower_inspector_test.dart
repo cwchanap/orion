@@ -1326,8 +1326,20 @@ void main() {
               m.storage[2] * m.storage[2],
         );
         const requested = 11.0;
+        final span = paragraph.text;
+        expect(
+          span,
+          isA<TextSpan>(),
+          reason: 'the label resolves to a single measurable text span',
+        );
+        final resolvedSize = (span as TextSpan).style?.fontSize ?? 0;
+        expect(
+          resolvedSize,
+          requested,
+          reason: 'the label span resolves at its unscaled requested size',
+        );
         final requestedScaled = requested * textScaler.scale(1);
-        final painted = requestedScaled * scale;
+        final painted = paragraph.textScaler.scale(resolvedSize) * scale;
         final floor = compactLayout ? 10.0 : requestedScaled * 0.99;
         expect(
           painted,
@@ -1441,10 +1453,13 @@ void main() {
           );
         }
         // …and the upgrade preview stays inside the initial fold.
+        final viewport = tester.getRect(
+          find.byKey(const ValueKey('tower-inspector-scroll')),
+        );
         final preview = tester.getRect(
           find.byKey(const ValueKey('tower-upgrade-preview')),
         );
-        expect(preview.bottom, lessThanOrEqualTo(640));
+        expect(preview.bottom, lessThanOrEqualTo(viewport.bottom));
       }
 
       testWidgets('selected Scrap-plated paints at or above the 10px floor '
@@ -1699,15 +1714,33 @@ void main() {
           await tester.pump();
           expect(targetingCalls, [TowerTargetingMode.armored]);
 
-          for (final header in [
-            find.byKey(const ValueKey('tower-sell')),
-            find.byTooltip('Close inspector'),
-          ]) {
+          final close = find.byTooltip('Close inspector');
+          final sell = find.byKey(const ValueKey('tower-sell'));
+          final upgrade = find.byKey(const ValueKey('tower-upgrade'));
+          if (!chromeScrolls) {
+            for (final (control, description) in [
+              (close, 'Close'),
+              (sell, 'Recall'),
+              (upgrade, 'Upgrade'),
+            ]) {
+              expect(
+                find.descendant(
+                  of: find.byKey(const ValueKey('tower-inspector-scroll')),
+                  matching: control,
+                ),
+                findsNothing,
+                reason:
+                    '$description must stay pinned outside the body '
+                    'scrollable at $scaleLabel',
+              );
+            }
+          }
+
+          for (final header in [sell, close]) {
             await scrollFullyIntoView(tester, header);
             expectChromeVisible(tester.getRect(header), 'header action');
           }
 
-          final upgrade = find.byKey(const ValueKey('tower-upgrade'));
           await scrollFullyIntoView(tester, upgrade);
           expectChromeVisible(tester.getRect(upgrade), 'footer upgrade');
           await tester.tap(upgrade);
@@ -1718,7 +1751,6 @@ void main() {
           // enabled Close fires on tap, and the enabled Recall fires once on
           // a genuine stationary hold — pinned on screen at <=2x, riding the
           // scroll viewport past 2x.
-          final close = find.byTooltip('Close inspector');
           await scrollFullyIntoView(tester, close);
           await tester.tap(close);
           await tester.pump();
@@ -1728,7 +1760,6 @@ void main() {
             reason: 'the enabled Close action must fire at $scaleLabel',
           );
 
-          final sell = find.byKey(const ValueKey('tower-sell'));
           await scrollFullyIntoView(tester, sell);
           final hold = await tester.startGesture(tester.getCenter(sell));
           await tester.pump(const Duration(milliseconds: 150));
