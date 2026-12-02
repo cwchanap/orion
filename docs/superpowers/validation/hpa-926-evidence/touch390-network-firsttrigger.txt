@@ -4,10 +4,10 @@
 #     (a 304 revalidation) BEFORE the ~06:00 page reload that ended the captured snapshot. Read the
 #     scrip_gain claim as "first occurrence in the captured pre-reload snapshot". Raw extracts unmodified.
 # Runtime: chrome-devtools-mcp session 926f11ad, page 2 (isolatedContext hpa926-touch390, clean profile),
-# served build sha256 4931e9d7… (see touch390-build-provenance.txt). All counts are scoped to THIS runtime.
+# served build sha256 4931e9d7… (see touch390-build-provenance.txt). All counts are scoped to the captured pre-reload snapshot (reqids 1–356), not the whole runtime.
 # The five evidence cues were never prefetched: the pre-trigger media sweep (03:47:27Z, saved as
 # pretrigger-media.json in the task SDD mcp-raw/) lists only boot-time pool/stinger warm files — zero
-# scrip_gain/flare_launch/recruit_reveal/level_up requests (grep over the full runtime request list: empty).
+# scrip_gain/flare_launch/recruit_reveal/level_up requests (grep over the captured pre-trigger request list: empty).
 
 ## scrip_gain.wav — first-clear payout, FIRST AND ONLY TRIGGER (reqid 356)
 Raw `get_network_request 2 --reqid 356` extract:
@@ -22,7 +22,7 @@ Raw `get_network_request 2 --reqid 356` extract:
     server: SimpleHTTP Python/3.15.2
     content-range: bytes 0-132343/132344
 Association: fetched 1 s after the victory panel image (victory.png 05:29:10) while the first-clear
-report showed "Scrip credited: 1,025" (Silver 18/20). Media-type sweep of the whole runtime
+report showed "Scrip credited: 1,025" (Silver 18/20). Media-type sweep of the captured snapshot
 (mcp-raw/postclear-media.json, reqids 1–356): exactly one scrip_gain.wav request. Server log agrees:
 "GET /assets/assets/audio/scrip_gain.wav HTTP/1.1" 200 at 05:29:11.
 
