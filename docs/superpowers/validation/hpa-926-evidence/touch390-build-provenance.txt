@@ -20,10 +20,21 @@
 | build/web/assets/AssetManifest.bin.json | 60c77bea5c52db3a5af7a4f46bb321a8b967e556145cac81668d272ff384c979 |
 | build/web/assets/FontManifest.json | 437b29c2b04c1e77e4cac3d048e5cebf65bc39309a5888c95a3cb190b83fc112 |
 
-- pubspec.lock: drifted once during the rebuild under the local Flutter 3.50 SDK; diff verified as the
-  documented tooling-only pattern (clock 1.1.2→1.1.3, new transitive listen 1.0.1, stack_trace 1.12.1→1.12.2,
-  test_api 0.7.12→0.7.14, vector_math 2.4.2→2.4.4, dart floor >=3.13.0-0) and restored before the run
+- pubspec.lock: drifted once during the rebuild under the local Flutter 3.50 SDK; drifted set was clock
+  1.1.2→1.1.3, new transitive listen 1.0.1, stack_trace 1.12.1→1.12.2, test_api 0.7.12→0.7.14,
+  vector_math 2.4.2→2.4.4, dart floor >=3.13.0-0. Lockfile restored after the build and before the run
   (md5 47731c2932437f40493eef47ca71cd54 == committed lockfile). No churn after the run.
+  [PROVENANCE CORRECTION (fix round 6, 2026-12-02): the earlier "documented tooling-only pattern" label and
+  the bare restoration claim overstated what the md5 match proves. Order of events: dependency resolution ran
+  inside `flutter build web` against the DRIFTED lockfile, then compilation used that resolution, then the
+  lockfile was restored before the run — restoring it did not change the already-compiled bundle. The drift
+  is also not purely tooling: vector_math is a Flutter framework dependency — imported across flutter's
+  lib (gestures/rendering/material) and compiled into the web bundle — so at least that part of the drift
+  reached the served bundle's compile inputs, and "built from the committed lockfile" is withdrawn. Timestamp caveat: the
+  "pre-run" fingerprints at 03:44:22 UTC precede the recorded ~03:46 build completion, so they may describe
+  the build's output mid-write rather than the finished bundle; the post-run set (06:05:21) is the
+  authoritative identity of the served bundle, and pre == post shows the bundle did not change during the
+  run under either reading.]
 - Browser: official chrome-devtools-mcp v1.13.0 daemon, session id 926f11ad (hexadecimal, distinct from the
   untouched session 926abcdef), headless, `--executable-path=/home/opc/.cache/puppeteer/chrome/linux_arm-157.0.8103.78/chrome-linux-arm64/chrome`
   (Chrome for Testing 157.0.8103.78), `--experimental-vision`, `--no-usage-statistics`, filesystem root =

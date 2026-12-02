@@ -19,7 +19,9 @@ $ grep -c level_up web-server-nostore.log  ->  0
 #   corroboration only that no cue request reached the network layer, not the clock.]
 #   [condition note 2026-11-27: Haptics was OFF in leg A (the logged "haptics back ON" tap at
 #   23:21:44 did not land — shots-touch3d/g147-sfx-off3.png). Haptics remained OFF in leg B
-#   (g151-sfx-on.png), so both legs ran SFX=OFF-target/Music=ON/Haptics=OFF; only the SFX gate differed.]
+#   (g151-sfx-on.png). [Corrected fix round 6, 2026-12-02: the earlier wording read as SFX off in both
+#   legs.] The settings shared by both legs were Music=ON/Haptics=OFF; the SFX toggle was the controlled
+#   difference — OFF in leg A, ON in leg B.]
 # Wallet after: 940 (-60). Mio LV.2/40. Screenshots: touch3d-mio-lv1-prepurchase.jpg / touch3d-sfxoff-after.jpg
 # Audio requests around the purchase (server log):
   (none — the log window contains no audio fetches at all this runtime)
@@ -82,9 +84,12 @@ $ grep -c level_up web-server-nostore.log  ->  0
 # this probe alone does not prove no worker ever existed at runtime. What the records DO support:
 # (a) no worker is registered now and none controls either page; (b) the bundle's flutter_bootstrap.js
 # only calls the deprecated loader path that REUSES an existing registration and never registers on a
-# fresh origin (verified in the served bootstrap source); (c) a service-worker cache, if one had ever
-# existed, would still have to be registered to serve — the probe and the bootstrap source together
-# show no path by which one could have been present. Combined with `Cache-Control: no-store` on every
+# fresh origin (verified in the served bootstrap source); (c) the probe and the bootstrap source together
+# show that the app itself did not register a worker on this origin and that none is registered or
+# controlling now — but they do NOT rule out a worker registered by other means during the pair and
+# unregistered before the next-day probes (unregistration also does not immediately release
+# already-controlled clients). [Round-6 correction: the earlier "no path by which one could have been
+# present" was categorical and is withdrawn.] Combined with `Cache-Control: no-store` on every
 # captured response (headers above; responses marked no-store are not written to the HTTP or memory
 # cache), no evidence of any cache path that could invisibly serve the cue remains. Residual proof
 # limit: the historical runtime state itself is unobtainable, so the conclusion is "no cache path is
