@@ -33,9 +33,10 @@ $ grep -c level_up web-server-nostore.log  ->  0
 #   The verification addendum at the end of this file carries the exact records.]
 #   [ERRATUM (fix round 5, 2026-11-27): this erratum supersedes BOTH bare "no fetches" statements in
 #   this file — the raw leg-A line above AND the round-4 timestamp note's "NO fetches between" argument
-#   (see the correction in the leg-A header). In this no-store record the cue could not have been served
-#   from a cache without a network request, but the statements as written still claimed more than the
-#   cited logs show (ordinary fetches existed in the window; silence is not a clock).]
+#   (see the correction in the leg-A header). The statements as written claimed more than the cited logs
+#   show (ordinary fetches existed in the window; silence is not a clock). The further categorical inference
+#   that no cache could have served the cue without a network request is also withdrawn: no-store excludes
+#   HTTP-cache service for the captured responses, but historical service-worker state is not ruled out below.]
 # grep -c level_up after leg A -> 0
 
 ## LEG B — SFX-ON positive control (Sound Effects toggled back ON, verified by screenshot), fresh runtime B (second reload)
@@ -93,7 +94,8 @@ $ grep -c level_up web-server-nostore.log  ->  0
 # captured response (headers above; responses marked no-store are not written to the HTTP or memory
 # cache), no evidence of any cache path that could invisibly serve the cue remains. Residual proof
 # limit: the historical runtime state itself is unobtainable, so the conclusion is "no cache path is
-# evidenced and the only known mechanisms are excluded", not a categorical impossibility claim.
+# evidenced"; a service worker registered by other means during the pair is not ruled out, and no categorical
+# impossibility claim is made.
 #
 # Scope notes: these records cover the browser/CDP environment used for the pair; audibility is NOT
 # claimed (SFX-off means no sound should have played — HPA-927 owns decodability).

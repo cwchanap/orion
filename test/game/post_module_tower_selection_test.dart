@@ -19,9 +19,10 @@ import 'package:orion/game/rules/module_offer_picker.dart';
 /// Headless real-game harness, same convention as
 /// `stage_one_starters_win_test.dart`: real spawns and combat through
 /// `game.update(1/30)`, no force-completion. The widget layer is not mounted,
-/// so the assertions target the snapshot state the radial renders from
-/// (`selectedTower`) plus the upgrade/gold effects — a radially-gated
-/// defect would have to break one of those to hide.
+/// so this covers the headless selection/upgrade path only — the mounted
+/// radial, painted ring, board-viewport drift and browser hit-testing are
+/// E2E scope. The assertions target the snapshot state the radial renders
+/// from (`selectedTower`) plus the upgrade/gold effects.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -69,8 +70,13 @@ void main() {
         reason: '$character must deploy at $cell through the real pipeline',
       );
     }
+    const harutoDeployCost = 50;
+    const mioDeployCost = 80;
     final goldAfterDeploys = game.snapshot.gold;
-    expect(goldAfterDeploys, GameBalance.startingGold - 50 - 80);
+    expect(
+      goldAfterDeploys,
+      GameBalance.startingGold - harutoDeployCost - mioDeployCost,
+    );
 
     // Waves 1 and 2 as real combat. No upgrades bought: the tier-1 duo
     // survives wave 2 (leaks may happen) and the saved gold guarantees the
@@ -110,8 +116,12 @@ void main() {
     // Deselect, then tap Haruto's anchor again — the exact post-offer
     // interaction run I could not complete. The radial renders from
     // selectedTower, so the tap must select the tower, not a neighbouring
-    // cell.
-    game.handleBoardTap(Offset.zero);
+    // cell. Select Mio first so the off-board tap is a real deselection.
+    game.handleBoardTap(game.boardCellCenter(mioCell));
+    expect(game.snapshot.selectedTower?.character, Character.mio);
+    game.handleBoardTap(const Offset(0, 600));
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
     game.handleBoardTap(game.boardCellCenter(harutoCell));
     final selected = game.snapshot.selectedTower;
     expect(selected, isNotNull);
@@ -120,17 +130,16 @@ void main() {
     expect(game.snapshot.pendingRunModuleOffer, isNull);
 
     // The radial's upgrade action must land with the exact gold debit.
+    const harutoTierTwoCost = 70;
     final goldBefore = game.snapshot.gold;
-    final cost = GameBalance.towerStats(
-      selected.type,
-      level: selected.level,
-    ).nextUpgradeCost!;
-    expect(goldBefore, greaterThanOrEqualTo(cost));
+    expect(goldBefore, greaterThanOrEqualTo(harutoTierTwoCost));
     game.upgradeSelectedTower();
     expect(game.snapshot.selectedTower!.level, 2);
     expect(game.snapshot.selectedTower!.character, Character.haruto);
-    expect(game.snapshot.gold, goldBefore - cost);
-    // The acquired module survives the upgrade and stays draft-unique.
+    expect(game.snapshot.gold, goldBefore - harutoTierTwoCost);
+    // The acquired module survives the upgrade (persistence only —
+    // `contains` does not speak to draft uniqueness, which the session's
+    // own offer flow owns).
     expect(game.snapshot.acquiredRunModules, contains(moduleId));
     expect(game.snapshot.pendingRunModuleOffer, isNull);
   });

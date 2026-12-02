@@ -30,7 +30,7 @@
 #   game through this tooling. The Input.dispatchTouchEvent fallback therefore stands; no DOM targeting or game mutation used.]
 
 ## Runs E (2026-11-26 evening) and F (same session) — 3× defeats this fix round
-19:52:15 wave_start  (E w1)   19:52:30?? clear (E w1)   19:54:23 wave_start (E w2)   19:54:39 clear (E w2)
+19:52:15 wave_start  (E w1)   19:52:30 [unverified] clear (E w1)   19:54:23 wave_start (E w2)   19:54:39 clear (E w2)
 19:55:11 confirm     (E: module Heavy Caliber taken — the interrupted last action of the previous implementer, verified in g40-resume-check)
 21:42:41 wave_start  (E w3)   21:43:01 clear (E w3, hearth 13/20)   21:44:57 wave_start (E w4)   21:45:13 clear (E w4, hearth 2/20 [corrected 2026-11-27: originally written "8/20"; the action log (21:56:40 "wave 5 at 3x ... hearth 2/20") and shots-touch3d/g64-before-wave5.png HUD establish 2/20])
 21:56:41 wave_start  (E w5: CRAWLERS x20 + BRUTE x4 -> hearth 0/20 = MISSION FAILED; touch3d-3x-loss-w5.jpg)
@@ -48,9 +48,9 @@ runs A (lost wave 8 boss), B (lost wave 5), C/D (lost/abandoned by wave 4-5) —
 #   wave-7 build (not a defeat). D was an early fix-round-3 touch attempt whose outcome was never captured (the action
 #   log ends mid-run); it does not establish a defeat.]
 
-## 对照 1× wins this session (same input path, same build, same profile):
-#   [ERRATUM (fix round 4, 2026-11-27): this heading is wrong for RUN G — G was a 1x DEFEAT at wave 7 (see its own line
-#   below). The 1x wins this session are RUN H's first clear + Silver replay.]
+## Control: 1× runs this session (same input path, same build, same profile):
+#   [ERRATUM (fix round 4, 2026-11-27): an earlier version of this heading mislabeled the section as "1× wins" — G was a 1x DEFEAT at wave 7 (see its own line
+#   below). The 1x wins this session are RUN H's first clear + Silver replay. The 19:52:30 wave-1 clear timestamp remains unverified against the unavailable server log and is not load-bearing.]
 RUN G: wave_start 22:14:14, clear 22:14:58 (w1, 20/20); ... reached wave 7/8 (failed 16->0 in w7 with 4 early leaks banked).
 RUN H: wave_start 22:54:17, clear 22:54:36 (w1 20/20); w2 22:57:36-22:58:xx; ... wave_start 23:15:10 w7, clear 23:15:45 (13/20);
 wave_start 23:17:12 w8 BOSS -> victory.png 23:18:08 + victory.wav 23:18:12 (MISSION VICTORY, Clear medal, Scrip +1000).
@@ -98,3 +98,13 @@ REPLAY (1x): wave_start 23:31:20 ... wave_start 23:48:17 w8 -> victory.png 23:49
 #      radial opens at the app's own anchor with the Modules chip present; the run-I screenshots themselves show the
 #      board re-layouts between build phases (i17 vs i23 vs i47). No production radial defect is established; the
 #      session symptom is consistent with coordinate drift across those re-layouts.]
+#   [ERRATUM (evidence correction, 2026-12-02) — correcting erratum 3 above: the deleted fixture did NOT show
+#   "the radial opens at the app's own anchor with the Modules chip present" in any real post-offer session. Its
+#   module-dependent cases injected the chip at the snapshot layer over a session that never acquired a module,
+#   so the chip vanished on the next real republish and those cases were vacuous. The categorical fixture-based
+#   ruling "No production radial defect is established" is likewise withdrawn: the correct scope is that the
+#   fixture neither reproduced nor ruled out a production defect. What it did establish was pre-module radial
+#   open/re-open and upgrade behavior, plus the neighbouring-cell ring/no-radial signature. The fixture was
+#   deleted and replaced by test/game/post_module_tower_selection_test.dart, a headless game-layer
+#   selection/upgrade regression only; it does not mount the chrome, drive viewport drift, inspect painted
+#   rings, or decide run I's cause.]
