@@ -1,7 +1,10 @@
 # HPA-926 Task 4 — 390×844 mobile/touch run: build provenance (SHA-256 fingerprinted)
 
-- Branch: docs/hpa-926-last-hearth-retheme
-- HEAD at build + run: 1fd8f5fd295d77e3c4f987a8cc51c32693ee0817 (clean tree, `git status --porcelain` empty)
+- Branch: docs/hpa-926-retheme-part-2-validation (durable branch citation; the run itself predates the
+  validation/implementation split)
+- HEAD at build + run: pre-split validation head, not reachable on this branch after the split; its app inputs
+  (`lib/`, `assets/`, `pubspec.yaml`, `pubspec.lock`) are byte-identical to this branch's
+  f9a1e194ee35fdd37f92c7b7ecc8b0545e39e99e (clean tree, `git status --porcelain` empty)
 - Build command: `flutter build web --release`, completed 2026-11-26 ~03:46 UTC (exit 0, 101.5s)
 - Served at http://127.0.0.1:8081 (`python3 -m http.server 8081 --bind 127.0.0.1 --directory build/web`, log
   `.superpowers/sdd/2026-11-23-hpa-926-last-hearth-retheme/web-server-390touch.log`); curl 200 for `/` (1,543 B)
