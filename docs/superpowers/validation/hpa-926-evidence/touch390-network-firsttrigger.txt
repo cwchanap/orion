@@ -49,7 +49,10 @@ Association: LEVEL UP · 60 pressed 05:38:07 on Haruto's sheet (LV 1→2, wallet
 Server log agrees ("200" at 05:38:09).
 
 ## Scope note
-All first-trigger counts are scoped to THIS browser runtime (single continuous page session, 03:45–05:45
-UTC). Failed mission attempts earlier in the same runtime fetched clear.wav/defeat.wav stingers (visible in
+All first-trigger counts are scoped to the captured media snapshot of THIS browser runtime — a single
+continuous page session running 03:45 UTC until the ~06:00 reload that ended it (the "05:45" figure in an
+earlier version of this note was wrong: per the header erratum, a second scrip_gain.wav 304 at 05:58:30
+post-dates the captured snapshot but pre-dates the reload, so the counts describe the snapshot, not the
+full session-to-reload span). Failed mission attempts earlier in the same runtime fetched clear.wav/defeat.wav stingers (visible in
 mcp-raw/postclear-media.json) but none of the five evidence cues — scrip_gain.wav first appears only at the
 victory payout, flare/reveal only at the paid flare, level_up only at the purchase.
