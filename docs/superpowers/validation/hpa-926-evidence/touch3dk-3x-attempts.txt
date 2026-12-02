@@ -50,7 +50,10 @@
 #
 # What the round's evidence now establishes about the old radial symptom: the "Modules" chip insertion
 # re-lays out the board downward (~30px at 390x844), so taps aimed at pre-chip coordinates hit neighbouring
-# cells — the run-I signature (selection ring visible, no radial) is fully explained as stale-coordinate
-# drift; with re-derived coordinates, post-module radials opened first-tap for BOTH members in this session.
+# cells — the run-I signature (selection ring visible, no radial) is consistent with stale-coordinate
+# drift. Run K demonstrates the mechanism produces that signature live; it does not establish where every
+# run-I tap landed, and the companion dossier (touch3d-3x-attempts.txt erratum 3) likewise leaves run I's
+# cause open, so "fully explained" is withdrawn. With re-derived coordinates, post-module radials opened
+# first-tap for BOTH members in this session.
 # This is live-run corroboration of the round-4/5 fixture finding; it does not claim every historical
 # attempt's misses were drift, and no production change was made.

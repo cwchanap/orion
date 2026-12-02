@@ -6,7 +6,9 @@
 # 2. The earlier conclusion "zero requests ⇒ no load attempt" is WITHDRAWN as network-evidence proof: the
 #    browser HTTP cache of this same context was warm (level_up.wav had been cached as reqid 383 one runtime
 #    earlier), and a load served from browser/memory cache without revalidation would not appear in ANY network
-#    log. This record proves only that no audio request reached the network layer in the captured log.
+#    log. This record proves only that no request for the five cue files reached the network layer in the
+#    captured log (the 14 boot-warm audio requests listed below did reach it — the absence claim is scoped
+#    to level_up/scrip_gain/flare_launch/recruit_reveal/recruit_reveal_rare, not to audio generally).
 # 3. The required controlled same-cue, same-cache repeat (SFX-off and SFX-on purchases under
 #    Cache-Control: no-store, with before/after wallet capture) remained OPEN as of this record's date.
 # 4. (added fix round 4, 2026-11-27) The setup prose below says the page was "RELOADED at ~05:47 UTC";
