@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/painting.dart';
 
 import '../assets/game_tower_variety_sheet.dart';
+import '../rules/enemy_overlay_placement.dart';
 import '../rules/enemy_overlay_state.dart';
 import 'combat_colors.dart';
 
@@ -46,8 +47,6 @@ class EnemyOverlayRenderer {
     }
 
     final layout = EnemyOverlayLayout.compute(state, radius);
-    final centerX = radius;
-
     // The boss name label must stay inside the board viewport: the widget
     // chrome above it (mission HUD / Modules chip) paints over the
     // unclipped board canvas, so a label crossing the viewport's top edge
@@ -60,99 +59,72 @@ class EnemyOverlayRenderer {
     // inflation is included in the clamp so the plate itself stays inside
     // the viewport.
     TextPainter? labelPainter;
+    EnemyOverlayLabelPlacement? labelPlacement;
     var stackShift = 0.0;
     var labelScale = 1.0;
-    final label = name;
-    if (label != null) {
-      // The board transform is only read for named (boss) enemies — plain
-      // overlays never clamp, and the canvas may not support getTransform
-      // (recording canvases in tests return null).
-      final transform = canvas.getTransform();
-      final rawScale = math.sqrt(
-        transform[0] * transform[0] + transform[1] * transform[1],
-      );
-      labelScale = rawScale > 0 ? rawScale : 1.0;
-      final scale = labelScale;
-      // The plate inflates by 2 SCREEN px = 2/scale BOARD units, so the
-      // label's clearance above the overlay origin must grow as the board
-      // scales down: a fixed 2-unit gap let the inflated plate overlap the
-      // badge row (and its 1-unit stroke) by ~1.1 screen px at the compact
-      // ~0.43 scale. Inflation plus the full stroke keeps the plate clear
-      // of the badges at every supported scale.
-      final clearance = 2 / scale + 1;
-      labelPainter = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            color: const Color(0xFFFFFFFF),
-            fontSize: 12 / scale,
+    try {
+      final label = name;
+      if (label != null) {
+        // The board transform is only read for named (boss) enemies — plain
+        // overlays never clamp, and the canvas may not support getTransform
+        // (recording canvases in tests return null).
+        final transform = canvas.getTransform();
+        final rawScale = math.sqrt(
+          transform[0] * transform[0] + transform[1] * transform[1],
+        );
+        labelScale = rawScale > 0 ? rawScale : 1.0;
+        final scale = labelScale;
+        labelPainter = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              color: const Color(0xFFFFFFFF),
+              fontSize: 12 / scale,
+            ),
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final labelTop =
-          radius + layout.originY - labelPainter.height - clearance;
-      final labelScreenTop = transform[5] * labelTop + transform[13];
-      final stackBottomScreen =
-          transform[5] * (radius + layout.originY + layout.height) +
-          transform[13];
-      // Bounds form a shift interval in board units: the inflated plate top
-      // must not cross the floor, and the combat stack bottom must not cross
-      // the ceiling. Pick the smallest correction from the natural position
-      // when both bounds can hold. When the band is too short for plate +
-      // stack, keep the combat stack inside and let the plate cross the
-      // floor (the documented physical limit); the bottom bound applies even
-      // when there is no top-floor deficit, so it can be negative (upward).
-      var lowerShift = double.negativeInfinity;
-      final floor = minTopScreenY;
-      if (floor != null) {
-        lowerShift = (floor - (labelScreenTop - 2)) / scale;
-      }
-      var upperShift = double.infinity;
-      final ceiling = maxBottomScreenY;
-      if (ceiling != null) {
-        upperShift = (ceiling - stackBottomScreen) / transform[5];
-      }
-      double closestShift(double lower, double upper) {
-        return 0.0.clamp(lower, upper).toDouble();
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final placement = EnemyOverlayLabelPlacement.compute(
+          radius: radius,
+          layout: layout,
+          labelHeight: labelPainter.height,
+          scale: scale,
+          translationY: transform[13],
+          minTopScreenY: minTopScreenY,
+          maxBottomScreenY: maxBottomScreenY,
+        );
+        labelPlacement = placement;
+        stackShift = placement.stackShift;
       }
 
-      // Prefer the natural above-sprite stack, but do not let a viewport
-      // correction push the combat stack into the sprite. If the required
-      // downward shift would cross the sprite, move the whole plate + stack
-      // below the sprite when that placement fits inside the same viewport
-      // bounds. One screen pixel of clearance keeps antialiased ink distinct.
-      final plateTopLocal = labelTop - 2 / scale;
-      final stackBottomLocal = radius + layout.originY + layout.height;
-      final spriteGap = 1 / scale;
-      final spriteTopLocal =
-          radius - radius * EnemyOverlayLayout.spriteExtentFactor;
-      final spriteBottomLocal =
-          radius + radius * EnemyOverlayLayout.spriteExtentFactor;
-      final aboveMaxShift = spriteTopLocal - spriteGap - stackBottomLocal;
-      final belowMinShift = spriteBottomLocal + spriteGap - plateTopLocal;
-      double? spriteClearShift;
-      final aboveUpper = math.min(upperShift, aboveMaxShift);
-      if (lowerShift <= aboveUpper) {
-        spriteClearShift = closestShift(lowerShift, aboveUpper);
-      } else {
-        final belowLower = math.max(lowerShift, belowMinShift);
-        if (belowLower <= upperShift) {
-          spriteClearShift = closestShift(belowLower, upperShift);
-        }
-      }
-      if (spriteClearShift != null) {
-        stackShift = spriteClearShift;
-      } else if (lowerShift <= upperShift) {
-        // Physically impossible to clear the sprite inside this band (for
-        // example an extremely short viewport). Keep the pre-existing
-        // bounds-only compromise rather than pushing the stack off-screen.
-        stackShift = closestShift(lowerShift, upperShift);
-      } else {
-        stackShift = upperShift;
-      }
+      _renderContent(
+        canvas,
+        state: state,
+        layout: layout,
+        radius: radius,
+        stackShift: stackShift,
+        towerVarietySheet: towerVarietySheet,
+        labelPainter: labelPainter,
+        labelPlacement: labelPlacement,
+        labelScale: labelScale,
+      );
+    } finally {
+      labelPainter?.dispose();
     }
+  }
 
+  void _renderContent(
+    Canvas canvas, {
+    required EnemyOverlayState state,
+    required EnemyOverlayLayout layout,
+    required double radius,
+    required double stackShift,
+    required GameTowerVarietySheet? towerVarietySheet,
+    required TextPainter? labelPainter,
+    required EnemyOverlayLabelPlacement? labelPlacement,
+    required double labelScale,
+  }) {
+    final centerX = radius;
     final yBase = radius + stackShift;
 
     _renderStatusRings(canvas, layout: layout, centerX: centerX);
@@ -199,19 +171,15 @@ class EnemyOverlayRenderer {
     }
 
     final painter = labelPainter;
-    if (painter != null) {
+    final placement = labelPlacement;
+    if (painter != null && placement != null) {
       // Layout coordinates are relative to the center, while the canvas is
       // local to the component's top-left corner. The label sits just above
-      // the stack top (clearing its own screen-space plate inflation and
-      // the badges' stroke); when the floor clamps it down, stackShift
-      // keeps the label and the stack together.
+      // the stack top; when a viewport bound clamps it, stackShift keeps the
+      // label and the combat stack together.
       final position = Offset(
         radius - painter.width / 2,
-        radius +
-            layout.originY -
-            painter.height -
-            (2 / labelScale + 1) +
-            stackShift,
+        placement.labelTop + placement.stackShift,
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -221,7 +189,6 @@ class EnemyOverlayRenderer {
         _badgeBackgroundPaint,
       );
       painter.paint(canvas, position);
-      painter.dispose();
     }
   }
 

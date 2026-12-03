@@ -50,16 +50,19 @@ class EnemyComponent extends CircleComponent {
   EnemyOverlayState? _cachedOverlayState;
   bool _overlayDirty = true;
 
-  /// Screen-space floor (GameWidget-local Y) the boss name label must not
+  /// Screen-space floor (GameWidget-local Y) the boss name plate must not
   /// paint above. The mission HUD/Modules chip overlays the unclipped board
   /// canvas, so a boss spawned on the top path row would otherwise render
-  /// its label under the chrome. Null keeps the original unclamped layout.
+  /// its label under the chrome. Only boss overlays use these bounds; null
+  /// leaves this edge unbounded rather than disabling sprite-clearance
+  /// placement.
   double? minTopScreenY;
 
-  /// Screen-space ceiling (GameWidget-local Y) the overlay stack must not
-  /// paint below: the command dock overlays the viewport's bottom edge, so
-  /// a clamp pushed too far down would park the bars/badges under it. Null
-  /// keeps the original unclamped layout.
+  /// Screen-space ceiling (GameWidget-local Y) the boss overlay stack must
+  /// not paint below: the command dock overlays the viewport's bottom edge,
+  /// so a clamp pushed too far down would park the bars/badges under it.
+  /// Only boss overlays use these bounds; null leaves this edge unbounded
+  /// rather than disabling sprite-clearance placement.
   double? maxBottomScreenY;
 
   static final EnemyOverlayRenderer _overlayRenderer = EnemyOverlayRenderer();

@@ -609,9 +609,9 @@ class _ProgressionActions extends StatelessWidget {
           const SizedBox(height: 6),
           _SignaturePanel(
             character: character,
-            // Canonical member signature name + the shared role sentence —
-            // the legacy specialization label stays off player surfaces.
-            body: '${character.signatureName} — ${character.signature.role}',
+            // The heading already carries the canonical member signature
+            // name; the body is the shared role sentence alone.
+            body: character.signature.role,
           ),
         ],
       );
@@ -638,10 +638,7 @@ class _ProgressionActions extends StatelessWidget {
         ),
         if (isSignatureStep) ...[
           const SizedBox(height: 6),
-          _SignaturePanel(
-            character: character,
-            body: '${character.signatureName} — ${character.signature.role}',
-          ),
+          _SignaturePanel(character: character, body: character.signature.role),
         ],
         if (rows.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -679,7 +676,9 @@ class _SignaturePanel extends StatelessWidget {
       readOnly: true,
       container: true,
       excludeSemantics: true,
-      label: "${character.displayName}'s signature: $body",
+      label:
+          "${character.displayName}'s signature: "
+          '${character.signatureName} — $body',
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),

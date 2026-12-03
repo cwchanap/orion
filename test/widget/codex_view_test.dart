@@ -2309,8 +2309,8 @@ void main() {
           reason: 'the ${entry.label} tile must show its label',
         );
         final expectedArt = entry.traits.contains(EnemyTrait.heavy)
-            ? 'Brute threat'
-            : 'Walker threat';
+            ? 'Threat: ${EnemyArchetype.heavyDrone.label}'
+            : 'Threat: ${EnemyArchetype.basicDrone.label}';
         expect(
           find.descendant(
             of: tile,

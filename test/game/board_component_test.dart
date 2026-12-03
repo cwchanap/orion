@@ -421,6 +421,24 @@ void main() {
     });
   });
 
+  test('path tile sprites are resolved once across repeated frames', () async {
+    final tileSheet = await Flame.images.load(GamePathTiles.fileName);
+    final tiles = _CountingPathTiles(GamePathTiles.fromImage(tileSheet));
+    final board = BoardComponent(
+      cellSize: 20,
+      pathCells: BoardLayout.pathCells,
+      pathTiles: tiles,
+    );
+
+    for (var frame = 0; frame < 2; frame++) {
+      final recorder = PictureRecorder();
+      board.render(Canvas(recorder));
+      recorder.endRecording().dispose();
+    }
+
+    expect(tiles.spriteCalls, BoardLayout.pathCells.length);
+  });
+
   group('BoardComponent path tile render fixtures', () {
     // The real snow-road sheet is a 4x2 atlas of 444x444 tiles. Rendering
     // the board at that native cell size maps every rendered pixel 1:1 onto
@@ -1182,4 +1200,17 @@ void main() {
       );
     });
   });
+}
+
+class _CountingPathTiles implements GamePathTiles {
+  _CountingPathTiles(this.delegate);
+
+  final GamePathTiles delegate;
+  var spriteCalls = 0;
+
+  @override
+  Sprite sprite(GamePathTile tile) {
+    spriteCalls++;
+    return delegate.sprite(tile);
+  }
 }
