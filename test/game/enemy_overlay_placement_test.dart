@@ -59,6 +59,32 @@ void main() {
     expect(placement.stackShift, closeTo(-5, 0.001));
   });
 
+  test('a top-floor correction converts through scale and translation', () {
+    final placement = compute(floor: 80, scale: 0.5, translationY: 100);
+
+    expect(placement.clearance, closeTo(5, 0.001));
+    expect(placement.labelTop, closeTo(-42, 0.001));
+    expect(placement.stackShift, closeTo(6, 0.001));
+  });
+
+  test(
+    'a bottom-ceiling correction converts through scale and translation',
+    () {
+      final placement = compute(ceiling: 80, scale: 0.5, translationY: 100);
+
+      expect(placement.stackShift, closeTo(-15, 0.001));
+    },
+  );
+
+  test(
+    'a band that cannot clear the sprite uses the bounds-only compromise',
+    () {
+      final placement = compute(floor: -32, ceiling: -5);
+
+      expect(placement.stackShift, closeTo(10, 0.001));
+    },
+  );
+
   test('an impossible band keeps the combat stack inside the ceiling', () {
     final placement = compute(floor: 0, ceiling: 0);
 

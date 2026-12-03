@@ -64,12 +64,11 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     super.didChangeDependencies();
     _gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
     if (_activePointer != null) {
-      // The ancestor chain changed mid-hold (reparent/viewport swap); re-
-      // observe whatever viewports can move the control now.
-      _detachViewportObservers();
-      if (!_observeEnclosingViewports()) {
-        _endHold();
-      }
+      // Dependency changes can replace an enclosing ScrollPosition beneath
+      // the pressing finger. Rebinding observers would validate a hold whose
+      // surroundings changed, so abandon it; a fresh press costs little while
+      // an unintended recall is a sale.
+      _endHold();
     }
   }
 
