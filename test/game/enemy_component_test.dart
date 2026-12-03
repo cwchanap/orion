@@ -1451,6 +1451,23 @@ void main() {
             int blue(int index) => bytes.getUint8(index + 2);
             final floor = viewport.top;
             final ceiling = viewport.bottom;
+            final scale = math.min(
+              1.0,
+              math.min(viewport.width / 320, viewport.height / 480),
+            );
+            final translation =
+                viewport.center - const Offset(160, 240) * scale;
+            final bossCenter = translation + const Offset(20, 60) * scale;
+            final spriteSide = 40 * 1.75 * scale;
+            // Inset the solid-sprite core so antialiased edges cannot false-
+            // positive as coverage. Inside the core the fixture sprite is a
+            // uniform opaque 0x33 gray; any other pixel there is overlay ink
+            // painted over the boss art.
+            final spriteCore = Rect.fromCenter(
+              center: bossCenter,
+              width: spriteSide - 4,
+              height: spriteSide - 4,
+            );
             // Pass 1: locate the badge band from the heavy-badge amber
             // rows (both badges share the badge row's vertical extent).
             var heavyBadge = 0;
@@ -1478,6 +1495,8 @@ void main() {
             var health = 0;
             var shieldBadge = 0;
             var shieldBar = 0;
+            var spriteCorePixels = 0;
+            var coveredSpritePixels = 0;
             for (var y = 0; y < 568; y++) {
               for (var x = 0; x < 320; x++) {
                 final index = (y * 320 + x) * 4;
@@ -1486,9 +1505,18 @@ void main() {
                 final r = red(index);
                 final g = green(index);
                 final b = blue(index);
+                if (spriteCore.contains(Offset(x + 0.5, y + 0.5))) {
+                  spriteCorePixels++;
+                  final isSpriteInk =
+                      a > 240 &&
+                      (r - 0x33).abs() <= 4 &&
+                      (g - 0x33).abs() <= 4 &&
+                      (b - 0x33).abs() <= 4;
+                  if (!isSpriteInk) coveredSpritePixels++;
+                }
                 if (a > 0) {
                   if (y < floor) aboveFloor++;
-                  if (y > ceiling) belowDock++;
+                  if (y >= ceiling) belowDock++;
                 }
                 if (isGlyph(a, r, g, b)) glyphs++;
                 if (isHealthFill(a, r, g, b)) health++;
@@ -1501,6 +1529,21 @@ void main() {
                 }
               }
             }
+            expect(
+              spriteCorePixels,
+              greaterThan(100),
+              reason:
+                  'positive control: the solid boss-sprite core must cover '
+                  'enough pixels for the overlap scan to be meaningful',
+            );
+            expect(
+              coveredSpritePixels,
+              0,
+              reason:
+                  '$coveredSpritePixels pixels inside the boss sprite core '
+                  'were overwritten by overlay ink — viewport clamping must '
+                  'not move the combat stack into the sprite footprint',
+            );
             expect(
               aboveFloor,
               0,
@@ -1689,6 +1732,78 @@ void main() {
                 '${badgeBottom.ceil()}); at the compact scale the 2-screen-px '
                 'plate inflation exceeds the fixed 2-board-unit label gap and '
                 'covers the top of the boss badges and their stroke',
+          );
+        },
+      );
+
+      test(
+        'the bottom bound shifts the stack up even when the top is clear',
+        () async {
+          await loadRealFonts(withMaterialIcons: false);
+          const radius = 20.0;
+          const ceiling = 100.0;
+          final state = EnemyOverlayState(
+            shouldRender: true,
+            isExpanded: false,
+            isSlowed: false,
+            isCorroded: false,
+            healthRatio: 1,
+            shieldRatio: 1,
+            showHealthBar: true,
+            showShieldBar: true,
+            badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
+          );
+
+          Future<ui.Image> render({required double? bottom}) async {
+            final recorder = ui.PictureRecorder();
+            // Unit-scale control from the review scenario: the boss center is
+            // at screen Y=150 and the unshifted combat stack ends at Y=105.
+            final canvas = ui.Canvas(recorder)
+              ..translate(80 - radius, 150 - radius)
+              ..scale(1);
+            EnemyOverlayRenderer().render(
+              canvas,
+              state: state,
+              radius: radius,
+              name: 'Probe Boss',
+              maxBottomScreenY: bottom,
+            );
+            final picture = recorder.endRecording();
+            final image = await picture.toImage(160, 240);
+            picture.dispose();
+            addTearDown(image.dispose);
+            return image;
+          }
+
+          Future<int> pixelsAtOrBelow(ui.Image image, double y) async {
+            final data = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            var count = 0;
+            for (var row = y.ceil(); row < 240; row++) {
+              for (var x = 0; x < 160; x++) {
+                if (data!.getUint8((row * 160 + x) * 4 + 3) > 0) count++;
+              }
+            }
+            return count;
+          }
+
+          final unbounded = await render(bottom: null);
+          expect(
+            await pixelsAtOrBelow(unbounded, ceiling),
+            greaterThan(0),
+            reason:
+                'control: the unshifted stack really crosses the bottom '
+                'bound in this scenario',
+          );
+
+          final bounded = await render(bottom: ceiling);
+          expect(
+            await pixelsAtOrBelow(bounded, ceiling),
+            0,
+            reason:
+                'the bottom bound must apply even when no top-floor deficit '
+                'exists: the stack needs an upward correction here',
           );
         },
       );

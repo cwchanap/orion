@@ -560,6 +560,7 @@ void main() {
         const Rect.fromLTWH(3 * cell, cell, cell, cell),
         showsEndpointMarkers: false,
       );
+      addTearDown(crop.dispose);
       final start = pathCells.first;
       final (tile, quarterTurns) = GamePathTiles.placementForCell(
         start,
@@ -585,7 +586,7 @@ void main() {
         final expected = await _rgbaAt(
           tileSheet,
           (src.left + local.dy).round(),
-          (src.top + cell - local.dx).round(),
+          (src.top + cell - 1 - local.dx).round(),
         );
         expect(
           rendered,

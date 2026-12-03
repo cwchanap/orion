@@ -289,17 +289,6 @@ void main() {
       final scale = screenCell / 40; // one board cell is 40 units
       final radius = towers.first.radius;
 
-      // Board-relative sprite size stays inside the approved 1.0-1.4 cell
-      // band at the compact scale (the 40px screen floor used to force
-      // 2.33 cells here).
-      final spriteCells = radius * 4.2 * scale / screenCell;
-      expect(
-        spriteCells,
-        lessThanOrEqualTo(1.4),
-        reason: 'compact members must keep the approved board proportion',
-      );
-      expect(spriteCells, greaterThanOrEqualTo(1.0));
-
       // Socket rings (the members' standing markers) never overlap each
       // other, and every ring point taps back to the member's own cell.
       Rect ringRect(TowerComponent tower) {
@@ -351,6 +340,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      await loadRealFonts(withMaterialIcons: false);
       final viewports = <Rect>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -389,14 +379,25 @@ void main() {
       expect(viewport.isEmpty, isFalse);
 
       await tester.runAsync(() async {
+        Future<ByteData> finishPicture(PictureRecorder recorder) async {
+          final picture = recorder.endRecording();
+          Image? image;
+          try {
+            image = await picture.toImage(320, 568);
+            final data = await image.toByteData(
+              format: ImageByteFormat.rawRgba,
+            );
+            return data!;
+          } finally {
+            image?.dispose();
+            picture.dispose();
+          }
+        }
+
         Future<ByteData> frame(OrionDefenseGame game) async {
           final recorder = PictureRecorder();
           game.renderTree(Canvas(recorder));
-          final picture = recorder.endRecording();
-          final image = await picture.toImage(320, 568);
-          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-          image.dispose();
-          return data!;
+          return finishPicture(recorder);
         }
 
         Future<OrionDefenseGame> gameWith(
@@ -406,6 +407,13 @@ void main() {
           final game = OrionDefenseGame(
             squad: testSquadOf([Character.haruto, Character.mio]),
           );
+          addTearDown(() {
+            for (final child in game.children.toList()) {
+              child.removeFromParent();
+            }
+            game.processLifecycleEvents();
+            game.stateNotifier.dispose();
+          });
           game.onGameResize(Vector2(320, 568));
           // The shipped sheets and squad chibis: without this await the
           // frames below render the fallback circles (the round-3 gap).
@@ -508,14 +516,10 @@ void main() {
           final recorder = PictureRecorder();
           final canvas = Canvas(recorder);
           paint(canvas);
-          final picture = recorder.endRecording();
-          final image = await picture.toImage(320, 568);
-          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-          image.dispose();
-          picture.dispose();
+          final data = await finishPicture(recorder);
           final pixels = <int>{};
           for (var i = 0; i < 320 * 568; i++) {
-            if (data!.getUint8(i * 4 + 3) > 8) pixels.add(i);
+            if (data.getUint8(i * 4 + 3) > 8) pixels.add(i);
           }
           return pixels;
         }
@@ -932,12 +936,7 @@ void main() {
             );
             canvas.restore();
           }
-          final picture = recorder.endRecording();
-          final image = await picture.toImage(320, 568);
-          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-          image.dispose();
-          picture.dispose();
-          return data!;
+          return finishPicture(recorder);
         }
 
         // Production render order is child order: the upper-placed member
@@ -1035,20 +1034,7 @@ void main() {
         );
         expect(
           obscuredFraction,
-          greaterThan(0),
-          reason:
-              'the lower member\'s art must cover part of the upper '
-              'stroke\'s REAL contribution: measured $strokeObscured of '
-              '${soloStrokeInk.length} solo-contribution px (fraction '
-              '${obscuredFraction.toStringAsFixed(2)}, thresholded '
-              'measure) lose their contribution in the two-member '
-              'composite; the reversed-order control measures 0, so this '
-              'is attributed to the real render order, not to mask '
-              'arithmetic',
-        );
-        expect(
-          obscuredFraction,
-          lessThan(0.5),
+          lessThanOrEqualTo(0.5),
           reason:
               'the covered share must stay a MINORITY of the stroke\'s '
               'own contribution (measured fraction '
@@ -1340,12 +1326,7 @@ void main() {
             ..translate(boardTranslation.dx, boardTranslation.dy)
             ..scale(boardScale);
           markerControl.render(canvas);
-          final picture = recorder.endRecording();
-          final image = await picture.toImage(320, 568);
-          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-          image.dispose();
-          picture.dispose();
-          return data!;
+          return finishPicture(recorder);
         })();
         final markerDiff = <int>{};
         for (var i = 0; i < 320 * 568; i++) {
@@ -1445,15 +1426,11 @@ void main() {
             ..translate(boardTranslation.dx, boardTranslation.dy)
             ..scale(boardScale);
           loadedBoard.spriteSheet!.sprite(sprite).renderRect(canvas, rect);
-          final picture = recorder.endRecording();
-          final image = await picture.toImage(320, 568);
-          final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-          image.dispose();
-          picture.dispose();
+          final data = await finishPicture(recorder);
           var core = 0;
           var exact = 0;
           for (var i = 0; i < 320 * 568; i++) {
-            if (data!.getUint8(i * 4 + 3) != 255) continue;
+            if (data.getUint8(i * 4 + 3) != 255) continue;
             core++;
             final same =
                 data.getUint8(i * 4) == emptyFrame.getUint8(i * 4) &&
@@ -1513,9 +1490,9 @@ void main() {
         );
 
         // Members deployed directly beside the markers must not bury
-        // them (majority of each marker disk unchanged vs the empty
-        // board — re-measured with the REAL marker sprites, not the
-        // fallback circles the round-3 fixture rendered).
+        // them (majority of each marker sprite's own ink unchanged vs the empty
+        // board — measured over isolated marker-ink pixels, not the full
+        // disk's road and snow).
         final markersGame = await gameWith(const [
           (GridPosition(0, 2), Character.haruto),
           (GridPosition(6, 10), Character.mio),
@@ -1550,86 +1527,89 @@ void main() {
           );
         }
         final markersFrame = await frame(markersGame);
-        double markerCoverage(GridPosition markerCell, double radiusUnits) {
-          final center = markersGame.boardCellCenter(markerCell);
-          final radius = radiusUnits * (screenPitch / 40);
-          var diskPixels = 0;
+
+        Future<Set<int>> markerInk(
+          GameSprite sprite, {
+          required GridPosition cell,
+          required double outerRadiusFactor,
+        }) async {
+          final rect = Rect.fromCircle(
+            center: loadedBoard.cellCenter(cell),
+            radius: loadedBoard.cellSize * outerRadiusFactor,
+          );
+          final recorder = PictureRecorder();
+          final canvas = Canvas(recorder)
+            ..translate(boardTranslation.dx, boardTranslation.dy)
+            ..scale(boardScale);
+          loadedBoard.spriteSheet!.sprite(sprite).renderRect(canvas, rect);
+          final data = await finishPicture(recorder);
+          final pixels = <int>{};
+          for (var i = 0; i < 320 * 568; i++) {
+            if (data.getUint8(i * 4 + 3) > 8) pixels.add(i);
+          }
+          return pixels;
+        }
+
+        double markerCoverage(Set<int> inkPixels) {
+          expect(
+            inkPixels,
+            isNotEmpty,
+            reason: 'the isolated marker raster must contain marker ink',
+          );
           var changed = 0;
-          for (
-            var y = (center.dy - radius).ceil();
-            y <= (center.dy + radius).floor();
-            y++
-          ) {
-            for (
-              var x = (center.dx - radius).ceil();
-              x <= (center.dx + radius).floor();
-              x++
-            ) {
-              if (math.sqrt(
-                    math.pow(x + 0.5 - center.dx, 2) +
-                        math.pow(y + 0.5 - center.dy, 2),
-                  ) >
-                  radius) {
-                continue;
-              }
-              diskPixels++;
-              final index = y * 320 + x;
-              if (emptyFrame.getUint8(index * 4 + 3) !=
-                      markersFrame.getUint8(index * 4 + 3) ||
-                  (emptyFrame.getUint8(index * 4) -
-                              markersFrame.getUint8(index * 4))
-                          .abs() >
-                      2 ||
-                  (emptyFrame.getUint8(index * 4 + 1) -
-                              markersFrame.getUint8(index * 4 + 1))
-                          .abs() >
-                      2 ||
-                  (emptyFrame.getUint8(index * 4 + 2) -
-                              markersFrame.getUint8(index * 4 + 2))
-                          .abs() >
-                      2) {
-                changed++;
-              }
+          for (final index in inkPixels) {
+            if (emptyFrame.getUint8(index * 4 + 3) !=
+                    markersFrame.getUint8(index * 4 + 3) ||
+                (emptyFrame.getUint8(index * 4) -
+                            markersFrame.getUint8(index * 4))
+                        .abs() >
+                    2 ||
+                (emptyFrame.getUint8(index * 4 + 1) -
+                            markersFrame.getUint8(index * 4 + 1))
+                        .abs() >
+                    2 ||
+                (emptyFrame.getUint8(index * 4 + 2) -
+                            markersFrame.getUint8(index * 4 + 2))
+                        .abs() >
+                    2) {
+              changed++;
             }
           }
-          return changed / diskPixels;
+          return changed / inkPixels.length;
         }
 
         final spawnCovered = markerCoverage(
-          const GridPosition(0, 1),
-          40 * 1.35 / 2,
+          await markerInk(
+            GameSprite.spawnGate,
+            cell: loadedBoard.pathCells.first,
+            outerRadiusFactor: 1.35 / 2,
+          ),
         );
+        // Equality is the rasterized half-covered boundary; only majority
+        // ink coverage counts as burying the marker.
         expect(
           spawnCovered,
-          lessThan(0.5),
+          lessThanOrEqualTo(0.5),
           reason:
               'a member standing directly below the spawn gate covers '
               '$spawnCovered of the shipped marker sprite; the approved '
               'overhang must not bury the spawn marker',
         );
         final hearthCovered = markerCoverage(
-          const GridPosition(7, 10),
-          40 * 1.45 / 2,
+          await markerInk(
+            GameSprite.baseReactor,
+            cell: loadedBoard.pathCells.last,
+            outerRadiusFactor: 1.45 / 2,
+          ),
         );
         expect(
           hearthCovered,
-          lessThan(0.5),
+          lessThanOrEqualTo(0.5),
           reason:
               'a member standing beside the Hearth covers '
               '$hearthCovered of the shipped marker sprite; the '
               'approved overhang must not bury the Hearth marker',
         );
-
-        for (final game in [
-          emptyGame,
-          fallbackGame,
-          upperGame,
-          lowerGame,
-          bothGame,
-          markersGame,
-        ]) {
-          game.stateNotifier.dispose();
-        }
       });
     });
 

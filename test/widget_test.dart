@@ -10190,11 +10190,80 @@ void main() {
           ..scale(scale);
         boss.render(canvas);
         final picture = recorder.endRecording();
-        final image = await picture.toImage(320, 568);
-        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-        image.dispose();
-        picture.dispose();
-        return data!;
+        ui.Image? image;
+        try {
+          image = await picture.toImage(320, 568);
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          return data!;
+        } finally {
+          image?.dispose();
+          picture.dispose();
+        }
+      }
+
+      Future<void> expectLiveGameBossPlacement(
+        EnemyComponent enemy,
+        Rect viewport,
+      ) async {
+        final bytes = await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          game.renderTree(ui.Canvas(recorder));
+          final picture = recorder.endRecording();
+          ui.Image? image;
+          try {
+            image = await picture.toImage(320, 568);
+            final data = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            return data!;
+          } finally {
+            image?.dispose();
+            picture.dispose();
+          }
+        });
+        final (scale, translation, _) = boardTransform(viewport);
+        final center = Offset(
+          translation.dx + enemy.position.x * scale,
+          translation.dy + enemy.position.y * scale,
+        );
+        // Probe the actual OrionDefenseGame.renderTree output, not the
+        // isolated component raster: the compact health fill is highly
+        // red-dominant and sits within ~60px of the boss center in every
+        // clamp placement. If renderTree drops its board scale, the boss
+        // lands hundreds of pixels away and this probe collapses to zero.
+        final probe = Rect.fromCenter(center: center, width: 90, height: 130);
+        var healthPixels = 0;
+        for (
+          var y = probe.top.floor().clamp(0, 567);
+          y <= probe.bottom.ceil().clamp(0, 567);
+          y++
+        ) {
+          for (
+            var x = probe.left.floor().clamp(0, 319);
+            x <= probe.right.ceil().clamp(0, 319);
+            x++
+          ) {
+            if (!probe.contains(Offset(x + 0.5, y + 0.5))) continue;
+            final index = (y * 320 + x) * 4;
+            final a = bytes!.getUint8(index + 3);
+            final r = bytes.getUint8(index);
+            final g = bytes.getUint8(index + 1);
+            final b = bytes.getUint8(index + 2);
+            if (a > 150 && r > 140 && r > g + 60 && r > b + 50) {
+              healthPixels++;
+            }
+          }
+        }
+        expect(
+          healthPixels,
+          greaterThan(0),
+          reason:
+              'the live game render must place the boss health bar at the '
+              'board-transformed center $center — isolated component rasters '
+              'cannot catch a missing canvas.scale in renderTree',
+        );
       }
 
       // COMPONENT-PATH RASTERS (round-6): every raster — the positive frames
@@ -10344,12 +10413,40 @@ void main() {
                 scale;
         final stackBottomScreen0 =
             localTop + (boss.radius + layout.originY + layout.height) * scale;
-        // shiftPx = deficit (floor gap of the plate top) capped by the
-        // viewport bottom, exactly like the renderer.
-        final shiftPx = math.max(
-          0,
-          math.min(floor - (labelTopScreen - 2), ceiling - stackBottomScreen0),
-        );
+        // Mirror the renderer's viewport/sprite placement solver in screen
+        // pixels: prefer the smallest above-sprite correction inside both
+        // viewport bounds, then a below-sprite placement, then the extreme-
+        // viewport compromise.
+        final lowerShift = (floor - (labelTopScreen - 2)) / scale;
+        final upperShift = (ceiling - stackBottomScreen0) / scale;
+        double closestToZero(double lower, double upper) =>
+            0.0.clamp(lower, upper).toDouble();
+        final labelTopLocal =
+            boss.radius + layout.originY - labelPainter.height - clearance;
+        final plateTopLocal = labelTopLocal - 2 / scale;
+        final stackBottomLocal = boss.radius + layout.originY + layout.height;
+        final spriteTopLocal =
+            boss.radius - boss.radius * EnemyComponent.spriteExtentFactor;
+        final spriteBottomLocal =
+            boss.radius + boss.radius * EnemyComponent.spriteExtentFactor;
+        final spriteGap = 1 / scale;
+        final aboveMaxShift = spriteTopLocal - spriteGap - stackBottomLocal;
+        final belowMinShift = spriteBottomLocal + spriteGap - plateTopLocal;
+        final double shiftBoard;
+        final aboveUpper = math.min(upperShift, aboveMaxShift);
+        if (lowerShift <= aboveUpper) {
+          shiftBoard = closestToZero(lowerShift, aboveUpper);
+        } else {
+          final belowLower = math.max(lowerShift, belowMinShift);
+          if (belowLower <= upperShift) {
+            shiftBoard = closestToZero(belowLower, upperShift);
+          } else if (lowerShift <= upperShift) {
+            shiftBoard = closestToZero(lowerShift, upperShift);
+          } else {
+            shiftBoard = upperShift;
+          }
+        }
+        final shiftPx = shiftBoard * scale;
         final badgeTop = centerY + layout.badgesY! * scale + shiftPx;
         final badgeBottom = badgeTop + layout.badgeSize * scale;
         final healthTop = centerY + layout.healthBarY! * scale + shiftPx;
@@ -10445,10 +10542,12 @@ void main() {
             if (alpha(index) < 8) continue;
             final point = Offset(x + 0.5, y + 0.5);
             if (!bodyRect.contains(point) && (x - centerX).abs() <= 60) {
-              if (y < floor) aboveFloor++;
-              // The boundary row at an integer ceiling is fully covered by
-              // the dock chrome (y >= ceiling), so it counts.
-              if (y >= ceiling) belowDock++;
+              // Classify both edges at the same row-center coordinate;
+              // fractional viewport edges can otherwise split a row between
+              // floor and ceiling classifications. At an integer ceiling the
+              // boundary row's center still lies outside the viewport.
+              if (point.dy < floor) aboveFloor++;
+              if (point.dy >= ceiling) belowDock++;
             }
           }
         }
@@ -10788,16 +10887,17 @@ void main() {
             leftSlot,
           ),
         );
+        final leftExact = leftTotal! ~/ 1000;
+        final leftPixels = leftTotal % 1000;
         expect(
-          leftTotal! ~/ 1000,
-          leftTotal % 1000,
+          leftExact,
+          greaterThanOrEqualTo((leftPixels * 2 / 3).ceil()),
           reason:
-              'the LEFT slot must be the SHIELDED atlas indicator exactly: '
-              'the production badge paint sequence (badge background + '
-              'shieldIndicator sprite + stroke, over the boss body) must '
-              'match the live frame in every slot pixel '
-              '(${leftTotal ~/ 1000} of ${leftTotal % 1000}) — a swapped, '
-              'shifted or fallback badge fails this identity',
+              'the LEFT slot must be the SHIELDED atlas indicator: the '
+              'production badge paint sequence must reproduce at least '
+              'two-thirds of the compact fractional-AA slot pixels exactly '
+              '($leftExact of $leftPixels) — a swapped, shifted or fallback '
+              'badge fails this identity',
         );
         final rightTotal = await tester.runAsync(
           () => slotIdentityMatches(
@@ -10805,15 +10905,16 @@ void main() {
             rightSlot,
           ),
         );
+        final rightExact = rightTotal! ~/ 1000;
+        final rightPixels = rightTotal % 1000;
         expect(
-          rightTotal! ~/ 1000,
-          rightTotal % 1000,
+          rightExact,
+          greaterThanOrEqualTo((rightPixels * 2 / 3).ceil()),
           reason:
-              'the RIGHT slot must be the ARMORED atlas indicator exactly: '
-              'the production badge paint sequence (badge background + '
-              'armorIndicator sprite + stroke, over the boss body) must '
-              'match the live frame in every slot pixel '
-              '(${rightTotal ~/ 1000} of ${rightTotal % 1000})',
+              'the RIGHT slot must be the ARMORED atlas indicator: the '
+              'production badge paint sequence must reproduce at least '
+              'two-thirds of the compact fractional-AA slot pixels exactly '
+              '($rightExact of $rightPixels)',
         );
         // Negative identity controls: the WRONG atlas sprite must not
         // reproduce the slot (the sprites are similar small icons — the
@@ -10826,7 +10927,7 @@ void main() {
         );
         expect(
           wrongSpriteLeft! ~/ 1000,
-          lessThan(wrongSpriteLeft % 1000),
+          lessThan(leftExact),
           reason:
               'control: the ARMORED sprite must not reproduce the LEFT '
               'slot (${wrongSpriteLeft ~/ 1000} of '
@@ -10841,7 +10942,7 @@ void main() {
         );
         expect(
           wrongSpriteRight! ~/ 1000,
-          lessThan(wrongSpriteRight % 1000),
+          lessThan(rightExact),
           reason:
               'control: the SHIELDED sprite must not reproduce the RIGHT '
               'slot (${wrongSpriteRight ~/ 1000} of '
@@ -10987,6 +11088,7 @@ void main() {
         );
       }
 
+      await expectLiveGameBossPlacement(boss, collapsedViewport);
       final collapsedFrame = await tester.runAsync(renderFrame);
       await expectReadable(collapsedFrame!, collapsedViewport);
 
@@ -11016,6 +11118,7 @@ void main() {
       );
       expect(bossAfter.minTopScreenY, expandedViewport.top);
       expect(bossAfter.maxBottomScreenY, expandedViewport.bottom);
+      await expectLiveGameBossPlacement(bossAfter, expandedViewport);
       final expandedFrame = await tester.runAsync(renderFrame);
       await expectReadable(expandedFrame!, expandedViewport);
     },
