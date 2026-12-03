@@ -273,6 +273,50 @@ void main() {
     expect(sells, 0);
   });
 
+  testWidgets('a dependency change cancels an in-progress hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    Widget host(double touchSlop) => MaterialApp(
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            gestureSettings: DeviceGestureSettings(touchSlop: touchSlop),
+          ),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 24),
+                  HoldToSalvage(refund: 35, onSell: () => sells++),
+                  const SizedBox(height: 800),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(host(18));
+    final target = find.byKey(const ValueKey('tower-sell'));
+    final hold = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.pumpWidget(host(24));
+    await tester.pump(const Duration(milliseconds: 900));
+
+    expect(
+      sells,
+      0,
+      reason:
+          'the safe repair for a dependency change is to abandon the hold, '
+          'not rebind viewport observers beneath the pressing finger',
+    );
+    await hold.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
+
   testWidgets('small natural motion within touch slop still sells', (
     tester,
   ) async {
