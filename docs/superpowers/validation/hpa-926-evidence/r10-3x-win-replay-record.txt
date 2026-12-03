@@ -1,8 +1,10 @@
-# Residual round 10 — qualifying combined 3× first-clear + 3× replay victory (runs P and Q)
+# Residual round 10 — 3× first-clear + 3× replay victories (runs P and Q); full plan-chain gate not closed
 
 Acceptance ruling A (user-selected, residual-round-10 brief): **one clean-profile 390×844 hit-tested touch chain
-with a 3× first-clear victory and a 3× replay victory, including saved awards.** This record documents the run
-that satisfies it. Raw log of every input/shoot/eval step (timestamps, per-shot md5+bytes): task-dir
+with a 3× first-clear victory and a 3× replay victory, including saved awards.** This record documents the runs
+that satisfy that narrow portion. Correction (2026-12-03): they do not satisfy the whole plan chain — the paid
+flare and one Camp level-up are not evidenced, and direct 390×844 viewport probes do not cover the post-pin
+segment — so this file must not be cited as full round-9 Option A / Task-4 closure. Raw log of every input/shoot/eval step (timestamps, per-shot md5+bytes): task-dir
 `r10-actions-390.txt` (gitignored); the steps files `r10-steps-*.json` and `queue/*.json` plus all raw PNGs live
 in the same ignored task dir. Curated frames referenced below are committed beside this file.
 
@@ -18,7 +20,10 @@ in the same ignored task dir. Curated frames referenced below are committed besi
 - Chain integrity: ONE `Page.navigate` to `http://127.0.0.1:8099/index.html` at 06:59:46.681Z; the page was
   never reloaded or re-navigated for the rest of the session — first clear, replay, and the post-replay map all
   ran in this one chain. In-page viewport probe returned `{"w":390,"h":844,"dpr":1,"touch":1}` at 06:59:51,
-  07:02:03 and 18:14:22.
+  07:02:03 and 18:14:22. Correction/scope (2026-12-03): no in-page viewport probe was captured after the
+  18:22 override reversion or the 18:31 persistent-driver pin. Later state-changing taps at y≈668/670 and the
+  measured compact layout are indirect evidence against an 800×600 viewport at those moments, but they are not
+  direct per-action viewport measurements.
 - Input: exclusively `Input.dispatchTouchEvent` touchStart/touchEnd taps at viewport coordinates (driver
   `r10-run.js` / persistent `r10-daemon.js`). No DOM event synthesis, no semantics bypass, no game-state reads,
   no tuning or balance change of any kind.
@@ -104,14 +109,20 @@ targeted (3,8), while run Q fielded her at (3,8) exactly (see the run chronologi
   (Ember Road's three gold badges) and **Scrip wallet 1,200** = 1,050 + 150 — both awards saved and summed;
   Rail Yard unlocked as next main.
 
-## Ruling A — satisfied
+## Ruling A / plan-chain scope — partially evidenced, not closed
 
 Plan Task 4 bullet and spec §5 as quoted in the round-9 section; ruling A (controller, residual-round-9
-review): one clean-profile 390×844 hit-tested touch chain, 3× first-clear victory plus 3× replay victory,
-including saved awards. Every element is evidenced above: one chain (single navigation 06:59:46Z), clean
-profile (fresh `/tmp/r10-chrome-9250`), 390×844 touch emulation, hit-tested `dispatchTouchEvent` taps only,
-speed chip 3× frame-verified in both runs, both victories with saved awards (victory panels + post-replay map).
-No balance, tuning, save, ID or asset change; no waiver; no defect inferred from any prior loss.
+review) was enforced as one clean-profile 390×844 hit-tested touch chain, 3× first-clear victory plus 3× replay
+victory, including saved awards. Those elements are evidenced above: one chain (single navigation 06:59:46Z),
+clean profile (fresh `/tmp/r10-chrome-9250`), hit-tested `dispatchTouchEvent` taps only, speed chip 3×
+frame-verified in both runs, and both victories with saved awards (victory panels + post-replay map).
+
+The full plan chain is not evidenced: no paid flare or Camp level-up appears in this chain, and the wallet
+evidence records exactly the two awards (1,050 + 150 = 1,200). Direct in-page 390×844 probes end at 18:14;
+after the 18:22 reversion and 18:31 pin there is no direct post-pin viewport probe, only indirect evidence from
+state-changing y≈668/670 taps and compact-layout measurements. Accordingly this record is partial evidence
+only and does not close round-9 Option A / Task 4 in full. No balance, tuning, save, ID or asset change; no
+waiver; no defect inferred from any prior loss.
 
 ## Input honesty — every logged miss
 

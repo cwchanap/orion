@@ -90,34 +90,66 @@ class EnemyOverlayRenderer {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      final labelTop =
+          radius + layout.originY - labelPainter.height - clearance;
+      final labelScreenTop = transform[5] * labelTop + transform[13];
+      final stackBottomScreen =
+          transform[5] * (radius + layout.originY + layout.height) +
+          transform[13];
+      // Bounds form a shift interval in board units: the inflated plate top
+      // must not cross the floor, and the combat stack bottom must not cross
+      // the ceiling. Pick the smallest correction from the natural position
+      // when both bounds can hold. When the band is too short for plate +
+      // stack, keep the combat stack inside and let the plate cross the
+      // floor (the documented physical limit); the bottom bound applies even
+      // when there is no top-floor deficit, so it can be negative (upward).
+      var lowerShift = double.negativeInfinity;
       final floor = minTopScreenY;
       if (floor != null) {
-        final labelTop =
-            radius + layout.originY - labelPainter.height - clearance;
-        final labelScreenTop = transform[5] * labelTop + transform[13];
-        final deficit = floor - (labelScreenTop - 2);
-        if (deficit > 0) {
-          var shift = deficit / scale;
-          final ceiling = maxBottomScreenY;
-          if (ceiling != null) {
-            // Cap the downward shift at the viewport's bottom edge (the
-            // command dock overlays it): the shifted stack's lowest pixel
-            // is the bar stack bottom, at `originY + height` from the
-            // component-local center (`radius + originY + height` in local
-            // coordinates). When the viewport band is shorter than plate +
-            // stack, both ends cannot be satisfied — the cap deliberately
-            // keeps the combat stack (bars/badges) inside and lets the name
-            // plate cross the floor. That residual crossing at extreme
-            // viewport sizes is a documented physical limit, not a
-            // guarantee.
-            final stackBottomScreen =
-                transform[5] * (radius + layout.originY + layout.height) +
-                transform[13];
-            final maxShift = (ceiling - stackBottomScreen) / transform[5];
-            if (shift > maxShift) shift = math.max(0, maxShift);
-          }
-          stackShift = shift;
+        lowerShift = (floor - (labelScreenTop - 2)) / scale;
+      }
+      var upperShift = double.infinity;
+      final ceiling = maxBottomScreenY;
+      if (ceiling != null) {
+        upperShift = (ceiling - stackBottomScreen) / transform[5];
+      }
+      double closestShift(double lower, double upper) {
+        return 0.0.clamp(lower, upper).toDouble();
+      }
+
+      // Prefer the natural above-sprite stack, but do not let a viewport
+      // correction push the combat stack into the sprite. If the required
+      // downward shift would cross the sprite, move the whole plate + stack
+      // below the sprite when that placement fits inside the same viewport
+      // bounds. One screen pixel of clearance keeps antialiased ink distinct.
+      final plateTopLocal = labelTop - 2 / scale;
+      final stackBottomLocal = radius + layout.originY + layout.height;
+      final spriteGap = 1 / scale;
+      final spriteTopLocal =
+          radius - radius * EnemyOverlayLayout.spriteExtentFactor;
+      final spriteBottomLocal =
+          radius + radius * EnemyOverlayLayout.spriteExtentFactor;
+      final aboveMaxShift = spriteTopLocal - spriteGap - stackBottomLocal;
+      final belowMinShift = spriteBottomLocal + spriteGap - plateTopLocal;
+      double? spriteClearShift;
+      final aboveUpper = math.min(upperShift, aboveMaxShift);
+      if (lowerShift <= aboveUpper) {
+        spriteClearShift = closestShift(lowerShift, aboveUpper);
+      } else {
+        final belowLower = math.max(lowerShift, belowMinShift);
+        if (belowLower <= upperShift) {
+          spriteClearShift = closestShift(belowLower, upperShift);
         }
+      }
+      if (spriteClearShift != null) {
+        stackShift = spriteClearShift;
+      } else if (lowerShift <= upperShift) {
+        // Physically impossible to clear the sprite inside this band (for
+        // example an extremely short viewport). Keep the pre-existing
+        // bounds-only compromise rather than pushing the stack off-screen.
+        stackShift = closestShift(lowerShift, upperShift);
+      } else {
+        stackShift = upperShift;
       }
     }
 
