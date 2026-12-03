@@ -209,7 +209,7 @@ abstract final class OrionArt {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         ),
-    semanticLabel: 'Walker threat',
+    semanticLabel: 'Threat: ${EnemyArchetype.basicDrone.label}',
     fallbackIcon: Icons.smart_toy_outlined,
   );
 
@@ -221,7 +221,7 @@ abstract final class OrionArt {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         ),
-    semanticLabel: 'Brute threat',
+    semanticLabel: 'Threat: ${EnemyArchetype.heavyDrone.label}',
     fallbackIcon: Icons.smart_toy,
   );
 

@@ -29,6 +29,7 @@ import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
+import 'package:orion/game/rules/enemy_overlay_placement.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/game_session.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
@@ -10389,9 +10390,9 @@ void main() {
               'never paints',
         );
 
-        // Expected element bands, mirroring EnemyOverlayRenderer's clamp
-        // math (the label height comes from the same TextPainter the
-        // harness renders with).
+        // Expected element bands come from the same pure placement solver
+        // the component uses, with the label height supplied by the real
+        // text layout the harness renders with.
         final layout = EnemyOverlayLayout.compute(
           boss.overlayState,
           boss.radius,
@@ -10406,47 +10407,18 @@ void main() {
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        final clearance = 2 / scale + 1;
-        final labelTopScreen =
-            localTop +
-            (boss.radius + layout.originY - labelPainter.height - clearance) *
-                scale;
-        final stackBottomScreen0 =
-            localTop + (boss.radius + layout.originY + layout.height) * scale;
-        // Mirror the renderer's viewport/sprite placement solver in screen
-        // pixels: prefer the smallest above-sprite correction inside both
-        // viewport bounds, then a below-sprite placement, then the extreme-
-        // viewport compromise.
-        final lowerShift = (floor - (labelTopScreen - 2)) / scale;
-        final upperShift = (ceiling - stackBottomScreen0) / scale;
-        double closestToZero(double lower, double upper) =>
-            0.0.clamp(lower, upper).toDouble();
-        final labelTopLocal =
-            boss.radius + layout.originY - labelPainter.height - clearance;
-        final plateTopLocal = labelTopLocal - 2 / scale;
-        final stackBottomLocal = boss.radius + layout.originY + layout.height;
-        final spriteTopLocal =
-            boss.radius - boss.radius * EnemyComponent.spriteExtentFactor;
-        final spriteBottomLocal =
-            boss.radius + boss.radius * EnemyComponent.spriteExtentFactor;
-        final spriteGap = 1 / scale;
-        final aboveMaxShift = spriteTopLocal - spriteGap - stackBottomLocal;
-        final belowMinShift = spriteBottomLocal + spriteGap - plateTopLocal;
-        final double shiftBoard;
-        final aboveUpper = math.min(upperShift, aboveMaxShift);
-        if (lowerShift <= aboveUpper) {
-          shiftBoard = closestToZero(lowerShift, aboveUpper);
-        } else {
-          final belowLower = math.max(lowerShift, belowMinShift);
-          if (belowLower <= upperShift) {
-            shiftBoard = closestToZero(belowLower, upperShift);
-          } else if (lowerShift <= upperShift) {
-            shiftBoard = closestToZero(lowerShift, upperShift);
-          } else {
-            shiftBoard = upperShift;
-          }
-        }
-        final shiftPx = shiftBoard * scale;
+        final placement = EnemyOverlayLabelPlacement.compute(
+          radius: boss.radius,
+          layout: layout,
+          labelHeight: labelPainter.height,
+          scale: scale,
+          translationY: localTop,
+          minTopScreenY: floor,
+          maxBottomScreenY: ceiling,
+        );
+        labelPainter.dispose();
+        final shiftPx = placement.stackShift * scale;
+        final labelTopScreen = localTop + placement.labelTop * scale;
         final badgeTop = centerY + layout.badgesY! * scale + shiftPx;
         final badgeBottom = badgeTop + layout.badgeSize * scale;
         final healthTop = centerY + layout.healthBarY! * scale + shiftPx;
@@ -10474,7 +10446,6 @@ void main() {
           centerX + 60,
           badgeTop - 2,
         );
-        labelPainter.dispose();
         // Per-badge slot rects straight from the layout the renderer uses
         // (badges draw left→right from the centered row start).
         final badgeCount = boss.overlayState.badges.length;

@@ -67,7 +67,9 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       // The ancestor chain changed mid-hold (reparent/viewport swap); re-
       // observe whatever viewports can move the control now.
       _detachViewportObservers();
-      _observeEnclosingViewports();
+      if (!_observeEnclosingViewports()) {
+        _endHold();
+      }
     }
   }
 
@@ -96,16 +98,24 @@ class _HoldToSalvageState extends State<HoldToSalvage>
   /// position — the exact ones that can move this control — and abandon the
   /// hold as soon as any of them actually moves, regardless of which pointer
   /// moved it or by how far.
-  void _observeEnclosingViewports() {
+  bool _observeEnclosingViewports() {
+    var complete = true;
     context.visitAncestorElements((element) {
+      if (!complete) return false;
       final state = element is StatefulElement ? element.state : null;
       if (state is ScrollableState) {
-        state.position.addListener(_cancelHoldForViewportMove);
-        _viewportObservers.add(state.position);
-        _viewportPixels.add(state.position.pixels);
+        final position = state.position;
+        if (!position.hasPixels) {
+          complete = false;
+          return false;
+        }
+        position.addListener(_cancelHoldForViewportMove);
+        _viewportObservers.add(position);
+        _viewportPixels.add(position.pixels);
       }
       return true;
     });
+    return complete;
   }
 
   void _cancelHoldForViewportMove() => _endHold();
@@ -136,6 +146,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       if (state is ScrollableState) {
         if (observed >= _viewportObservers.length ||
             !identical(state.position, _viewportObservers[observed]) ||
+            !state.position.hasPixels ||
             state.position.pixels != _viewportPixels[observed]) {
           unchanged = false;
           return false;
@@ -162,7 +173,10 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     _downPosition = event.position;
     // Observe before arming: forward's from-value setter notifies listeners
     // even when the value does not change, which runs the frame check.
-    _observeEnclosingViewports();
+    if (!_observeEnclosingViewports()) {
+      _endHold();
+      return;
+    }
     _hold.forward(from: 0);
   }
 

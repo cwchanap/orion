@@ -376,7 +376,13 @@ void main() {
       ValueKey('tower-signature-${tower.character.signature.name}'),
     );
     expect(panel, findsOneWidget);
-    expect(find.textContaining(tower.character.signatureName), findsWidgets);
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text(tower.character.signatureName.toUpperCase()),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.textContaining(tower.character.signature.label),
       findsNothing,
@@ -834,11 +840,28 @@ void main() {
       );
 
       // The one fixed signature: name + role sentence, read-only.
-      expect(
-        find.byKey(ValueKey('tower-signature-${Character.jin.signature.name}')),
-        findsOneWidget,
+      final panel = find.byKey(
+        ValueKey('tower-signature-${Character.jin.signature.name}'),
       );
+      expect(panel, findsOneWidget);
       expect(find.textContaining(Character.jin.signature.role), findsOneWidget);
+      final nameOccurrences = tester
+          .widgetList<Text>(
+            find.descendant(of: panel, matching: find.byType(Text)),
+          )
+          .where(
+            (text) => (text.data ?? '').toUpperCase().contains(
+              Character.jin.signatureName.toUpperCase(),
+            ),
+          )
+          .toList();
+      expect(
+        nameOccurrences,
+        hasLength(1),
+        reason:
+            'the panel heading already names the signature; the role '
+            'sentence must not repeat it',
+      );
 
       final semantics = tester.ensureSemantics();
       try {

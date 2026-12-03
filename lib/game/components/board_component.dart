@@ -36,6 +36,20 @@ class BoardComponent extends PositionComponent {
   final GameSpriteSheet? spriteSheet;
   final GamePathTiles? pathTiles;
 
+  // Ordered path geometry is immutable for a board instance, so resolving
+  // each atlas sprite and cap rotation once avoids copying/indexing the
+  // whole route on every frame.
+  late final Map<GridPosition, (Sprite, int)> _pathSpritePlacements = {
+    for (final pathCell in pathCells)
+      pathCell: () {
+        final (tile, quarterTurns) = GamePathTiles.placementForCell(
+          pathCell,
+          pathCells,
+        );
+        return (pathTiles!.sprite(tile), quarterTurns);
+      }(),
+  };
+
   /// Endpoint markers cover most of their cells, so render probes at the
   /// road join are only possible with them off.
   @visibleForTesting
@@ -142,11 +156,7 @@ class BoardComponent extends PositionComponent {
       if (pathTiles == null) {
         canvas.drawRect(rect, _pathPaint);
       } else {
-        final (tile, quarterTurns) = GamePathTiles.placementForCell(
-          pathCell,
-          pathCells,
-        );
-        final sprite = pathTiles.sprite(tile);
+        final (sprite, quarterTurns) = _pathSpritePlacements[pathCell]!;
         if (quarterTurns == 0) {
           sprite.renderRect(canvas, rect);
         } else {

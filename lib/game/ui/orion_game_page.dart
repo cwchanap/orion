@@ -2345,10 +2345,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   Flexible(
                     child: SingleChildScrollView(
                       child: OrionText.micro(
-                        'Reset wipes the whole saved profile: recruited members, '
-                        'member levels, squad, route results (medals and '
-                        'blueprints), Endless records, and Scrip. This cannot be '
-                        'undone.',
+                        resetCampaignWarning,
                         color: uiTheme.textMuted,
                         size: 10,
                       ),

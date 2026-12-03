@@ -93,6 +93,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Done and Reset stay inside the modal at 360x640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                useSafeArea: true,
+                isScrollControlled: true,
+                builder: (context) => FeedbackSettingsSheet(
+                  initialPreferences: const FeedbackPreferences(),
+                  reduceMotion: false,
+                  onReplayTutorial: () async {},
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Replay Tutorial'));
+    await tester.pumpAndSettle();
+
+    // Preferences only commit through Done, so the action must be reachable
+    // without scrolling in the production bottom-sheet presentation.
+    for (final label in ['Reset Campaign', 'Done']) {
+      final rect = tester.getRect(find.text(label));
+      expect(
+        rect.top,
+        greaterThanOrEqualTo(0),
+        reason: '$label is clipped above',
+      );
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo(640),
+        reason: '$label requires scrolling at 360x640',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reset warning spells out the full profile wipe', (tester) async {
     await pumpSheet(tester);
     // The reset replaces the whole persisted save — the warning must name
@@ -100,6 +150,7 @@ void main() {
     final warning = find.textContaining('recruited members');
     expect(warning, findsOneWidget);
     final text = tester.widget<Text>(warning).data!;
+    expect(text, resetCampaignWarning);
     for (final category in [
       'levels',
       'squad',
@@ -114,7 +165,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('large-text settings exposes or signals its save action', (
+  testWidgets('large-text settings keeps its save action visible', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 640);
@@ -137,24 +188,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final sheet = find.byType(FeedbackSettingsSheet);
-    final scrollable = find.descendant(
-      of: sheet,
-      matching: find.byType(Scrollable),
-    );
-    final done = find.text('Done');
-    final viewport = tester.getRect(scrollable);
-    if (tester.getRect(done).bottom > viewport.bottom) {
-      final scrollbar = find.descendant(
-        of: sheet,
-        matching: find.byType(Scrollbar),
-      );
-      expect(scrollbar, findsOneWidget);
-      expect(tester.widget<Scrollbar>(scrollbar).thumbVisibility, isTrue);
-    }
-    await tester.ensureVisible(done);
-    await tester.pumpAndSettle();
-    expect(tester.getRect(done).bottom, lessThanOrEqualTo(viewport.bottom));
+
+    final done = tester.getRect(find.text('Done'));
+    expect(done.top, greaterThanOrEqualTo(0));
+    expect(done.bottom, lessThanOrEqualTo(640));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Replay Tutorial awaits the callback once, then confirms', (
@@ -362,6 +400,9 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.widgetWithText(SwitchListTile, 'Haptics'),
+      );
       await tester.tap(find.widgetWithText(SwitchListTile, 'Haptics'));
       await tester.pump();
       await tester.ensureVisible(find.text('Reset Campaign'));
