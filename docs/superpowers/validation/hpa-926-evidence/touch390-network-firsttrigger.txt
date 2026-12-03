@@ -4,7 +4,9 @@
 #     (a 304 revalidation) BEFORE the ~06:00 page reload that ended the captured snapshot. Read the
 #     scrip_gain claim as "first occurrence in the captured pre-reload snapshot". Raw extracts unmodified.
 # Runtime: chrome-devtools-mcp session 926f11ad, page 2 (isolatedContext hpa926-touch390, clean profile),
-# served build sha256 4931e9d7… (see touch390-build-provenance.txt). All counts are scoped to the captured pre-reload snapshot (reqids 1–356), not the whole runtime.
+# served build sha256 4931e9d7… (see touch390-build-provenance.txt). The reqids 1–356 range below is only the
+# captured postclear-media.json snapshot used for the scrip_gain.wav first-clear sweep; reqids 367/368/383 are
+# later pre-reload `get_network_request` extracts from the same runtime, outside that snapshot.
 # The five evidence cues were never prefetched: the pre-trigger media sweep (03:47:27Z, saved as
 # pretrigger-media.json in the task SDD mcp-raw/) lists only boot-time pool/stinger warm files — zero
 # scrip_gain/flare_launch/recruit_reveal/level_up requests (grep over the captured pre-trigger request list: empty).
@@ -37,7 +39,7 @@ Raw `get_network_request 2 --reqid 368` (recruit_reveal.wav):
   content-range: bytes 0-45025/45026
 Association: flare fired 05:35:48 ("FIRE FLARE · 100", wallet 1,025→925); result screen 05:35:52
 showed "Rin Fuyutsuki, rank C, new recruit" (normal reveal → recruit_reveal.wav;
-recruit_reveal_rare.wav has ZERO requests in this runtime). Server log agrees (both files at 05:35:52).
+recruit_reveal_rare.wav has zero requests in the captured browser extracts and server access log). Server log agrees (both files at 05:35:52).
 No duplicate/absent reveals: roster then showed "3 OF 12 RECRUITED".
 
 ## level_up.wav — character level purchase (reqid 383)
@@ -49,10 +51,12 @@ Association: LEVEL UP · 60 pressed 05:38:07 on Haruto's sheet (LV 1→2, wallet
 Server log agrees ("200" at 05:38:09).
 
 ## Scope note
-All first-trigger counts are scoped to the captured media snapshot of THIS browser runtime — a single
+The scrip_gain.wav count is scoped to the captured media snapshot of THIS browser runtime — a single
 continuous page session running 03:45 UTC until the ~06:00 reload that ended it (the "05:45" figure in an
 earlier version of this note was wrong: per the header erratum, a second scrip_gain.wav 304 at 05:58:30
-post-dates the captured snapshot but pre-dates the reload, so the counts describe the snapshot, not the
-full session-to-reload span). Failed mission attempts earlier in the same runtime fetched clear.wav/defeat.wav stingers (visible in
-mcp-raw/postclear-media.json) but none of the five evidence cues — scrip_gain.wav first appears only at the
-victory payout, flare/reveal only at the paid flare, level_up only at the purchase.
+post-dates the captured snapshot but pre-dates the reload, so that count describes the snapshot, not the
+full session-to-reload span). The flare_launch/recruit_reveal/level_up reqid 367/368/383 entries are later
+pre-reload `get_network_request` extracts, not members of the reqids 1–356 snapshot. Failed mission attempts
+earlier in the same runtime fetched clear.wav/defeat.wav stingers (visible in mcp-raw/postclear-media.json)
+but none of the five evidence cues within that snapshot; cue-absence statements are scoped to the captured
+extracts and server-log evidence cited above, not to an unexported whole-runtime browser request list.

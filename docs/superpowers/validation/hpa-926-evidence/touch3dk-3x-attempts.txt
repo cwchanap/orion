@@ -26,8 +26,9 @@
 #   run-I "shifted coordinate hits" mechanism, now directly evidenced. Re-derived tap (218,223):
 #   RADIAL OPENED FIRST-TAP POST-MODULE (k15 = touch3dk-radial-open-postmodule.jpg) — with current
 #   coordinates, the chip does not suppress the radial.
-#   Haruto t2 landed 252->182 (-70, radial now Upgrade 120; k16). Mio radial opened first-tap post-module at
-#   re-derived (257,486) (k17); Mio t2 landed 182->82 (-100; k18).
+#   Haruto t2 landed 252->182 (-70, radial now Upgrade 120; k16 = touch3dk-haruto-t2-landed.jpg). Mio radial
+#   opened first-tap post-module at re-derived (257,486) (k17, local capture); Mio t2 landed 182->82 (-100;
+#   k18 = touch3dk-mio-t2-landed.jpg).
 #   w3 (ICE-SHELLED x10 + x4) cleared 7/20 (4 leaked; k23) — both-t2 config held w3 (E/I evidence) but leaks
 #   continued. START needed one retry tap (logged k21/k22).
 #   Mio t3 at w4 build: 212->62 (-150), signature applied, recall +231 (k25 = touch3dk-mio-t3-landed.jpg) —
