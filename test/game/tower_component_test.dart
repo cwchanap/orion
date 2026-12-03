@@ -118,7 +118,9 @@ void main() {
       'renders the full-body chibi standing on the rank ring, not a socket fill',
       () async {
         const radius = 15.0;
-        final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
+        final source = await _solidImage(512, 512, 0xFFCC2200);
+        addTearDown(source.dispose);
+        final chibi = Sprite(source);
         final tower = _deployedChibi(Character.hikari, chibi, radius: radius);
 
         final data = await _renderPixels(tower);
@@ -221,7 +223,9 @@ void main() {
       const boardScale = 0.43;
       const cellSize = 40.0;
       const radius = 11.2;
-      final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
+      final source = await _solidImage(512, 512, 0xFFCC2200);
+      addTearDown(source.dispose);
+      final chibi = Sprite(source);
       final tower = _deployedChibi(Character.hikari, chibi, radius: radius);
 
       // Rasterize through the same canvas transform the board applies
@@ -233,9 +237,14 @@ void main() {
         ..scale(boardScale);
       tower.render(canvas);
       final picture = recorder.endRecording();
-      final image = await picture.toImage(130, 200);
+      late final ui.Image image;
+      try {
+        image = await picture.toImage(130, 200);
+        addTearDown(image.dispose);
+      } finally {
+        picture.dispose();
+      }
       final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      image.dispose();
 
       int chibiTop = -1;
       int chibiBottom = -1;
@@ -279,16 +288,23 @@ void main() {
       'chibi keeps its board-relative footprint on an unscaled board',
       () async {
         const radius = 11.2;
-        final chibi = Sprite(await _solidImage(512, 512, 0xFFCC2200));
+        final source = await _solidImage(512, 512, 0xFFCC2200);
+        addTearDown(source.dispose);
+        final chibi = Sprite(source);
         final tower = _deployedChibi(Character.hikari, chibi, radius: radius);
 
         final recorder = ui.PictureRecorder();
         final canvas = ui.Canvas(recorder)..translate(65, 190);
         tower.render(canvas);
         final picture = recorder.endRecording();
-        final image = await picture.toImage(200, 220);
+        late final ui.Image image;
+        try {
+          image = await picture.toImage(200, 220);
+          addTearDown(image.dispose);
+        } finally {
+          picture.dispose();
+        }
         final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-        image.dispose();
 
         int chibiTop = -1;
         int chibiBottom = -1;
