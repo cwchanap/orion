@@ -119,7 +119,9 @@ void main() {
     // cell. Select Mio first so the off-board tap is a real deselection.
     game.handleBoardTap(game.boardCellCenter(mioCell));
     expect(game.snapshot.selectedTower?.character, Character.mio);
-    game.handleBoardTap(const Offset(0, 600));
+    const offBoardTap = Offset(-1, -1);
+    expect(game.boardCellAt(offBoardTap), isNull);
+    game.handleBoardTap(offBoardTap);
     expect(game.snapshot.selectedCell, isNull);
     expect(game.snapshot.selectedTower, isNull);
     game.handleBoardTap(game.boardCellCenter(harutoCell));
