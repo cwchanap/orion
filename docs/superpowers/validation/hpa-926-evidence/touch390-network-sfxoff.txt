@@ -23,9 +23,10 @@
 #    server window (304 at 06:01:01) but NOT in the browser media list of 14. The 06:00:57 reload time
 #    itself stands (pinned by the document request + the boot asset set that follows); the exact
 #    14-file match claim does not. The original starting wallet also remains unknown (item 1).
-# 5. (added fix round 4, 2026-11-27) The "Why absence is meaningful here" section at the bottom is the
-#    original (withdrawn) inference chain, kept verbatim as historical raw text; erratum items 2-3
-#    above supersede it. Do not cite points 1-2 of that section as proof.
+# 5. (added fix round 4, 2026-11-27; coverage clarified 2026-12-03) The "Why absence is meaningful here"
+#    section at the bottom, including points 1-2 and the trailing "Residual limitation" paragraph, is the
+#    original (withdrawn) inference chain, kept verbatim as historical raw text; erratum items 2-3 above
+#    supersede all of it. Do not cite any part of that section as proof.
 # The raw request lines below are unmodified extracts.
 # Setup: same isolated browser context hpa926-touch390, same fingerprinted build; page RELOADED at
 # ~05:47 UTC ⇒ fresh Dart runtime ⇒ cold in-process audio cache (HTTP cache of the context stays warm —
