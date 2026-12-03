@@ -66,8 +66,8 @@ class EnemyOverlayRenderer {
       final label = name;
       if (label != null) {
         // The board transform is only read for named (boss) enemies — plain
-        // overlays never clamp, and the canvas may not support getTransform
-        // (recording canvases in tests return null).
+        // overlays never clamp, and test recording canvases generally do not
+        // implement getTransform.
         final transform = canvas.getTransform();
         final rawScale = math.sqrt(
           transform[0] * transform[0] + transform[1] * transform[1],

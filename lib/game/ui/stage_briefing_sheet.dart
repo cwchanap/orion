@@ -833,7 +833,7 @@ class _BriefingThreatProfile extends StatelessWidget {
         art: OrionArt.previewGroup(
           WavePreviewGroup(
             enemyCount: threat.enemies,
-            label: 'Walkers',
+            label: EnemyArchetype.basicDrone.label,
             traits: const {},
           ),
         ),
