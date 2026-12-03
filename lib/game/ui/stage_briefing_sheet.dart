@@ -828,8 +828,7 @@ class _BriefingThreatProfile extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final threat = _StageThreat.of(stage);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final figures = [
+    List<_ThreatFigure> figuresFor(bool horizontal) => [
       _ThreatFigure(
         art: OrionArt.previewGroup(
           WavePreviewGroup(
@@ -841,7 +840,7 @@ class _BriefingThreatProfile extends StatelessWidget {
         value: '${threat.enemies}',
         label: 'HOSTILES',
         color: uiTheme.textPrimary,
-        horizontal: largeText,
+        horizontal: horizontal,
       ),
       _ThreatFigure(
         art: OrionArt.trait(EnemyTrait.armored)!,
@@ -850,14 +849,14 @@ class _BriefingThreatProfile extends StatelessWidget {
         // the sheet's display style — never the legacy ARMORED shorthand.
         label: EnemyTrait.armored.label.toUpperCase(),
         color: threat.armored > 0 ? uiTheme.warningOrange : uiTheme.textMuted,
-        horizontal: largeText,
+        horizontal: horizontal,
       ),
       _ThreatFigure(
         art: OrionArt.trait(EnemyTrait.shielded)!,
         value: '${threat.shielded}',
         label: EnemyTrait.shielded.label.toUpperCase(),
         color: threat.shielded > 0 ? uiTheme.systemViolet : uiTheme.textMuted,
-        horizontal: largeText,
+        horizontal: horizontal,
       ),
     ];
 
@@ -880,19 +879,42 @@ class _BriefingThreatProfile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 9),
-          if (largeText)
-            Column(
-              children: [
-                for (final (index, figure) in figures.indexed) ...[
-                  if (index > 0) const SizedBox(height: 8),
-                  figure,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep the compact row only while every canonical label can
+              // paint at the ambient text size. Long trait labels must move
+              // to full-width rows rather than having FittedBox scale the
+              // user's requested text size back down.
+              final labelStyle = OrionTypography.microLabel(
+                color: uiTheme.textMuted,
+              );
+              final widestLabel =
+                  [
+                        'HOSTILES',
+                        EnemyTrait.armored.label.toUpperCase(),
+                        EnemyTrait.shielded.label.toUpperCase(),
+                      ]
+                      .map((label) => _measureLabel(context, label, labelStyle))
+                      .reduce(math.max);
+              final horizontal = widestLabel > constraints.maxWidth / 3;
+              final figures = figuresFor(horizontal);
+              if (horizontal) {
+                return Column(
+                  children: [
+                    for (final (index, figure) in figures.indexed) ...[
+                      if (index > 0) const SizedBox(height: 8),
+                      figure,
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  for (final figure in figures) Expanded(child: figure),
                 ],
-              ],
-            )
-          else
-            Row(
-              children: [for (final figure in figures) Expanded(child: figure)],
-            ),
+              );
+            },
+          ),
         ],
       ),
     );

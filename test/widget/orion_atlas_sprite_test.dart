@@ -158,6 +158,14 @@ void main() {
         imageHeight: 300,
       ),
     );
+    expect(
+      OrionArt.previewGroup(heavy).semanticLabel,
+      'Threat: ${EnemyArchetype.heavyDrone.label}',
+    );
+    expect(
+      OrionArt.previewGroup(basic).semanticLabel,
+      'Threat: ${EnemyArchetype.basicDrone.label}',
+    );
   });
 
   test('trait art reuses indicator cells and shape fallbacks', () {

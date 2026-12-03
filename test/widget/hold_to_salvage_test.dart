@@ -362,4 +362,49 @@ void main() {
     await held.up();
     expect(sells, 0);
   });
+
+  testWidgets('a viewport position without pixels cannot arm the hold', (
+    tester,
+  ) async {
+    var sells = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scrollable(
+          controller: _NoPixelsScrollController(),
+          viewportBuilder: (context, position) =>
+              HoldToSalvage(refund: 35, onSell: () => sells++),
+        ),
+      ),
+    );
+
+    final held = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('tower-sell'))),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'a dimensionless scroll position must not throw mid-hold',
+    );
+    expect(sells, 0);
+    await held.up();
+    await tester.pump();
+    expect(sells, 0);
+  });
+}
+
+class _NoPixelsScrollController extends ScrollController {
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) {
+    return ScrollPositionWithSingleContext(
+      physics: physics,
+      context: context,
+      initialPixels: null,
+      oldPosition: oldPosition,
+    );
+  }
 }

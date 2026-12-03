@@ -605,8 +605,8 @@ void main() {
   });
 
   for (final (viewport, scale) in [
-    // 1.0 and 1.5x keep the threat figures in the compact three-across row;
-    // above 1.5x they reflow into full-width rows.
+    // The threat figures measure their canonical labels: compact rows only
+    // while the labels can paint at the requested size, then full-width rows.
     (const Size(320, 568), 1.0),
     (const Size(320, 568), 1.5),
     (const Size(320, 568), 2.0),
@@ -655,6 +655,40 @@ void main() {
       },
     );
   }
+
+  testWidgets('threat labels paint at full size at 320x568 and 1.5x text', (
+    tester,
+  ) async {
+    await loadRealFonts();
+    await _pumpBriefing(
+      tester,
+      stage: OrionCampaign.stageOne,
+      viewport: const Size(320, 568),
+      textScaler: const TextScaler.linear(1.5),
+    );
+
+    await tester.ensureVisible(find.text('THREAT PROFILE'));
+    await tester.pumpAndSettle();
+    for (final label in ['SCRAP-PLATED', 'ICE-SHELLED']) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      final natural = TextPainter(
+        text: TextSpan(text: label, style: paragraph.text.style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        textScaler: paragraph.textScaler,
+      )..layout();
+      final painted = tester.getRect(find.text(label)).width;
+      expect(
+        painted,
+        greaterThanOrEqualTo(natural.width - 1),
+        reason:
+            '$label painted ${painted}px of ${natural.width}px — the compact '
+            'threat row is scaling accessible text back down',
+      );
+      natural.dispose();
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('large-text briefing content does not scroll behind dismiss', (
     tester,
