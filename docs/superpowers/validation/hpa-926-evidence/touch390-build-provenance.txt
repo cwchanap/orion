@@ -35,9 +35,12 @@
   lockfile was restored before the run — restoring it did not change the already-compiled bundle. The drift
   is also not purely tooling: vector_math is a Flutter framework dependency — imported across flutter's
   lib (gestures/rendering/material) and compiled into the web bundle — so at least that part of the drift
-  reached the served bundle's compile inputs, and "built from the committed lockfile" is withdrawn. Timestamp correction: the 03:44:17 main.dart.js mtime places build completion before
-  the 03:44:22 "pre-run" fingerprints; the post-run set (06:05:21) remains the authoritative identity of
-  the served bundle, and pre == post shows the bundle did not change during the run.]
+  reached the served bundle's compile inputs, and "built from the committed lockfile" is withdrawn. Timestamp correction: the build command's recorded exit 0 is the completion evidence. The 03:44:17
+  main.dart.js mtime merely precedes the 03:44:22 "pre-run" fingerprints; that single file's mtime does
+  not establish completion of the whole build. The matching pre/post fingerprints establish only that the files on disk had identical contents
+  at 03:44:22 and 06:05:21; they do not prove uninterrupted byte identity between those instants or which bytes
+  each HTTP response served. The post-run set identifies the post-run disk bundle, not the whole session's
+  served bytes.]
 - Browser: official chrome-devtools-mcp v1.13.0 daemon, session id 926f11ad (hexadecimal, distinct from the
   untouched session 926abcdef), headless, `--executable-path=/home/opc/.cache/puppeteer/chrome/linux_arm-157.0.8103.78/chrome-linux-arm64/chrome`
   (Chrome for Testing 157.0.8103.78), `--experimental-vision`, `--no-usage-statistics`, filesystem root =

@@ -407,19 +407,32 @@ void main() {
           final game = OrionDefenseGame(
             squad: testSquadOf([Character.haruto, Character.mio]),
           );
+          final fixtureBoards = <BoardComponent>[];
           addTearDown(() {
             for (final child in game.children.toList()) {
               child.removeFromParent();
             }
             game.processLifecycleEvents();
+            for (final board in fixtureBoards) {
+              expect(
+                board.isRemoved,
+                isTrue,
+                reason: 'fixture board cleanup must run through onRemove',
+              );
+            }
             game.stateNotifier.dispose();
           });
           game.onGameResize(Vector2(320, 568));
+          // Mounted roots enqueue component adds/removals like production;
+          // unmounted fixture removal skips the board's onRemove cleanup.
+          // ignore: invalid_use_of_internal_member
+          game.setMounted();
           // The shipped sheets and squad chibis: without this await the
           // frames below render the fallback circles (the round-3 gap).
           if (loaded) {
             await game.onLoad();
           }
+          game.processLifecycleEvents();
           game.setBoardViewport(viewport);
           for (final (cell, member) in deploys) {
             game.handleBoardTap(game.boardCellCenter(cell));
@@ -431,9 +444,11 @@ void main() {
           game.handleBoardTap(const Offset(4, 560));
           // The marker-shadow bake is asynchronous; force it to complete
           // so every frame renders the fully settled board.
-          for (final board in game.children.whereType<BoardComponent>()) {
+          final boards = game.children.whereType<BoardComponent>().toList();
+          for (final board in boards) {
             await board.ensureMarkerShadows();
           }
+          fixtureBoards.addAll(boards);
           return game;
         }
 
