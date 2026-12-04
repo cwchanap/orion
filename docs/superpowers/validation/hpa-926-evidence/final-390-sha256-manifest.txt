@@ -1,4 +1,4 @@
-0def05a552ac566071bd8a99715772fbf3eda25b8116649c50c3e39ee49b39d4  final-390-acceptance-record.txt
+592b2b04e3d1722f408b841ea3243340a173f546a0c49e3f8b478e67e1cef84a  final-390-acceptance-record.txt
 aee1b8d7e613009a189009e8eaab790214f13e329101724fe9ad658efc6eed72  final-390-actions.jsonl
 78cd9f2bce549765a8f70641259851275eedaf5749ce8804cda1824b8145f7f5  final-390-build-server-provenance.txt
 f2712af4009677d0bdfa7eba3440e1026bcc8695cae9990a9ae6196fa7611351  final-390-camp-haruto-lv1-950scrip.jpg
