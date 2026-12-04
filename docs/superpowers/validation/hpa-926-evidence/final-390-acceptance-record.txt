@@ -10,10 +10,10 @@ result".
 
 ## Code, build and serving provenance
 
-- Code HEAD: `0997969` (`docs/hpa-926-retheme-part-3-final-validation` local review head). The three review
-  fixes being committed with this record are documentation/test-only; `git diff 0997969 -- lib assets
-  pubspec.yaml pubspec.lock` is empty. The browser run therefore exercised the final production release inputs
-  even though the evidence/test documentation was still uncommitted locally.
+- Runtime code HEAD during the build/run: `0997969`. The three review fixes committed with this record are
+  documentation/test-only; `git diff 0997969..HEAD -- lib assets pubspec.yaml pubspec.lock` is empty at the commit containing this record. The
+  browser run therefore exercised the final production release inputs even though this evidence/test documentation
+  was not yet committed at runtime.
 - Build: `/tmp/hpa926-flutter-3.47.9/bin/flutter build web --release` completed with exit 0; output ended
   `✓ Built build/web` after 80.9s. The `main.dart.js` mtime was 2026-12-04 01:57:18.655Z. As corrected in the
   older provenance record, the command's exit status is the build-completion evidence; the mtime only orders
@@ -35,22 +35,22 @@ result".
   did not exist before starting Chrome; the directory birth time is 2026-12-04 02:30:04Z. The first title frame
   shows a clean campaign profile (`0/21`): [`final-390-clean-title.jpg`](final-390-clean-title.jpg).
 - chrome-devtools-mcp CLI/daemon 1.13.0 attached to this exact browser with
-  `--browser-url=http://127.0.0.1:9251`; MCP/CLI performed the pre-navigation emulation, navigation, probes and
-  the curated MCP screenshots. The raw bootstrap transcript is
-  [`final-390-mcp-bootstrap.txt`](final-390-mcp-bootstrap.txt).
+  `--browser-url=http://127.0.0.1:9251`; MCP/CLI performed the pre-navigation emulation, navigation, initial
+  probe and curated MCP screenshots. Later in-page viewport probes were direct CDP probes on the same page. The
+  raw bootstrap transcript is [`final-390-mcp-bootstrap.txt`](final-390-mcp-bootstrap.txt).
 - Viewport emulation was set before navigation to 390×844, deviceScaleFactor 1, touch enabled. In-page probes
   returned `{"w":390,"h":844,"dpr":1,"touch":1,"mobile":false}` at 02:30:51, 02:31:14, 02:42:50, 03:51:22,
-  03:56:59 and 04:03:30 UTC. The end probe is [`final-390-probe-end.json`](final-390-probe-end.json). No re-pin
-  occurred in the authoritative chain; the original MCP emulation override stayed active because the MCP daemon/session
-  remained continuously attached. `mobile:false`
-  is the desktop-headless UA/platform fact and is not claimed as mobile UA emulation; the required 390×844
-  touch-capable viewport was directly verified.
+  03:56:59 and 04:03:30 UTC. The end probe is [`final-390-probe-end.json`](final-390-probe-end.json). No
+  re-pin occurred in the authoritative chain; the original MCP emulation override stayed active because the MCP
+  daemon/session remained continuously attached. `mobile:false` is the desktop-headless UA/platform fact and is
+  not claimed as mobile UA emulation; the required 390×844 touch-capable viewport was directly verified.
 - Input boundary, stated exactly: MCP 1.13.0 did not expose raw `Input.dispatchTouchEvent`, so gameplay taps were
   sent through a persistent native-CDP websocket attached to the same MCP-controlled page as touchStart/touchEnd
-  events at viewport coordinates. MCP/CLI remained the browser-control, viewport/probe and screenshot evidence
-  layer. No DOM event synthesis, Flutter-semantics invocation, storage injection, game-state mutation, tuning
-  change or balance change was used. Coordinate decisions were made from screenshots/pixels, not from game memory
-  or internals. Every driver step is in [`final-390-actions.jsonl`](final-390-actions.jsonl).
+  events at viewport coordinates. MCP/CLI remained the browser-control, emulation/navigation, initial-probe
+  and curated-screenshot layer; the persistent CDP driver supplied the later probes and raw touch input. No DOM
+  event synthesis, Flutter-semantics invocation, storage injection, game-state mutation, tuning change or balance
+  change was used. Coordinate decisions were made from screenshots/pixels, not from game memory or internals.
+  Every driver step is in [`final-390-actions.jsonl`](final-390-actions.jsonl).
 
 ## Chain chronology and outcomes
 
@@ -80,9 +80,10 @@ result".
   3. Heavy Caliber ([`final-390-firstclear-draft3-heavy.jpg`](final-390-firstclear-draft3-heavy.jpg))
 - The wave-8 build frame shows 20/20 hearth, Modules 3, the boss wave preview and the 3× chip selected:
   [`final-390-firstclear-w8build-modules3-chip3x.jpg`](final-390-firstclear-w8build-modules3-chip3x.jpg).
-- Wave 8 started at 02:48:43Z. The victory frame first appeared in the polling record at 02:49:03Z:
-  VICTORY, Gold medal (Cleared + 10+ Hearth + No Leaks), 20/20 hearth, 8/8 waves, 2001 gold,
-  "Saved. New first-clear result", blueprint Watch Training recovered, and **Scrip credited: 1,050**:
+- Wave 8 started at 02:48:43Z. The victory frame first appeared in the polling record at 02:49:03Z. The
+  linked curated frame is the same still-open saved report, captured before leaving it: VICTORY, Gold medal
+  (Cleared + 10+ Hearth + No Leaks), 20/20 hearth, 8/8 waves, 2001 gold, "Saved. New first-clear result",
+  blueprint Watch Training recovered, and **Scrip credited: 1,050**:
   [`final-390-firstclear-victory-saved.jpg`](final-390-firstclear-victory-saved.jpg).
 - The saved report remained open while its evidence was inspected; there was no reload or navigation in the gap.
   After returning to the map, medals were 3/21 and the wallet was **1,050 Scrip**, matching the first-clear award:
@@ -132,7 +133,9 @@ result".
   [`final-390-final-map-wallet-1015scrip.jpg`](final-390-final-map-wallet-1015scrip.jpg).
 - Reconciliation from the clean-profile zero baseline:
   `0 + 1,050 first-clear award − 100 single Flare − 60 Haruto level-up + 125 replay award = 1,015`.
-  Every term is visible in the linked before/after frames, and the final wallet agrees exactly.
+  The zero baseline is the fresh-profile starting state rather than a separate pre-run wallet screenshot; the
+  first post-award map independently shows exactly 1,050. Every subsequent term is visible in the linked
+  before/after frames, and the final wallet agrees exactly.
 
 ## Input honesty and harness limitations
 
