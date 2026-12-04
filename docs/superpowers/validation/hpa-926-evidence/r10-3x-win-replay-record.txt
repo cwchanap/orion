@@ -1,10 +1,11 @@
 # Residual round 10 — 3× first-clear + 3× replay victories (runs P and Q); full plan-chain gate not closed
 
 Acceptance ruling A (user-selected, residual-round-10 brief): **one clean-profile 390×844 hit-tested touch chain
-with a 3× first-clear victory and a 3× replay victory, including saved awards.** This record documents the runs
-that satisfy that narrow portion. Correction (2026-12-03): they do not satisfy the whole plan chain — the paid
-flare and one Camp level-up are not evidenced, and direct 390×844 viewport probes do not cover the post-pin
-segment — so this file must not be cited as full round-9 Option A / Task-4 closure. Raw log of every input/shoot/eval step (timestamps, per-shot md5+bytes): task-dir
+with a 3× first-clear victory and a 3× replay victory, including saved awards.** This record documents only the
+two recorded 3× victories and their saved awards in one clean-profile hit-tested touch chain. Correction
+(2026-12-03, tightened 2026-12-04): the runs do not satisfy ruling A or the whole plan chain — the paid flare
+and one Camp level-up are not evidenced, and direct 390×844 viewport probes do not cover the post-pin segment —
+so this file must not be cited as full round-9 Option A / Task-4 closure. Raw log of every input/shoot/eval step (timestamps, per-shot md5+bytes): task-dir
 `r10-actions-390.txt` (gitignored); the steps files `r10-steps-*.json` and `queue/*.json` plus all raw PNGs live
 in the same ignored task dir. Curated frames referenced below are committed beside this file.
 
@@ -113,9 +114,11 @@ targeted (3,8), while run Q fielded her at (3,8) exactly (see the run chronologi
 
 Plan Task 4 bullet and spec §5 as quoted in the round-9 section; ruling A (controller, residual-round-9
 review) was enforced as one clean-profile 390×844 hit-tested touch chain, 3× first-clear victory plus 3× replay
-victory, including saved awards. Those elements are evidenced above: one chain (single navigation 06:59:46Z),
-clean profile (fresh `/tmp/r10-chrome-9250`), hit-tested `dispatchTouchEvent` taps only, speed chip 3×
-frame-verified in both runs, and both victories with saved awards (victory panels + post-replay map).
+victory, including saved awards. Only these elements are evidenced above: one chain (single navigation
+06:59:46Z), clean profile (fresh `/tmp/r10-chrome-9250`), hit-tested `dispatchTouchEvent` taps only, speed chip
+3× frame-verified in both runs, and both victories with saved awards (victory panels + post-replay map). The
+390×844 condition is not evidenced for the whole chain because no direct in-page probe exists after the pin, so
+even this narrowed reading of ruling A is not satisfied by the record.
 
 The full plan chain is not evidenced: no paid flare or Camp level-up appears in this chain, and the wallet
 evidence records exactly the two awards (1,050 + 150 = 1,200). Direct in-page 390×844 probes end at 18:14;

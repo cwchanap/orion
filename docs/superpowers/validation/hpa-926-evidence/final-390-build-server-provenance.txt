@@ -1,0 +1,22 @@
+utc=2026-12-04T02:32:53Z
+build fingerprints:
+3d5c3c33f777c5de360342529ea8dcb9241bc8d9721b98e8ed77f4d9857cf2a1  build/web/main.dart.js
+7bfef514d0c62fc7b921b8c26d788650e597d720a4b3672a27058a42847ec598  build/web/flutter_bootstrap.js
+ebe84ce21f2ed688be4c89c0fef45b6d206f7bafbf33ac67b1f15defcb53f587  build/web/version.json
+1582a3d47997b37318377da0c5518846d9d0cee1f495c85edad449a8dd042e40  build/web/index.html
+31187ceab4d8da13b6d2dd24edb21d810ea03a37c1be96b02af8a219f27d26fe  build/web/manifest.json
+7d94bdb18653757fb89119b775ac793918077eb97cf9d3ec4484ea683a3d97af  build/web/assets/AssetManifest.bin
+60c77bea5c52db3a5af7a4f46bb321a8b967e556145cac81668d272ff384c979  build/web/assets/AssetManifest.bin.json
+437b29c2b04c1e77e4cac3d048e5cebf65bc39309a5888c95a3cb190b83fc112  build/web/assets/FontManifest.json
+served main.dart.js:
+3d5c3c33f777c5de360342529ea8dcb9241bc8d9721b98e8ed77f4d9857cf2a1  -
+disk main.dart.js:
+3d5c3c33f777c5de360342529ea8dcb9241bc8d9721b98e8ed77f4d9857cf2a1  -
+pubspec.lock:
+d888eec9663f2c80a850ec1b52de0bca88c1b9c7737b74a7f7aee1ffc4c3ef62
+server curl index:
+200 1543
+chrome version:
+Google Chrome for Testing 157.0.8103.78
+chrome-devtools version:
+1.13.0
