@@ -1,0 +1,157 @@
+# Final bounded 390×844 acceptance chain — 2026-12-04 (full Task-4 chain completed)
+
+This is the post-final-review browser acceptance run requested in PR #59 review comment 4794059850. It is a
+separate final-head record, not a reinterpretation of the older r10 partial record. The chain is bounded to one
+fresh browser profile, one browser instance, one no-store server, one MCP-attached page and one navigation. It
+contains one failed in-chain mission attempt before the first successful clear; that failure is disclosed below
+and is not hidden or counted as a victory. The acceptance term "first-clear" is used in the game's own sense:
+the first successful clear result for Ember Road. The successful clear report explicitly says "New first-clear
+result".
+
+## Code, build and serving provenance
+
+- Code HEAD: `0997969` (`docs/hpa-926-retheme-part-3-final-validation` local review head). The three review
+  fixes being committed with this record are documentation/test-only; `git diff 0997969 -- lib assets
+  pubspec.yaml pubspec.lock` is empty. The browser run therefore exercised the final production release inputs
+  even though the evidence/test documentation was still uncommitted locally.
+- Build: `/tmp/hpa926-flutter-3.47.9/bin/flutter build web --release` completed with exit 0; output ended
+  `✓ Built build/web` after 80.9s. The `main.dart.js` mtime was 2026-12-04 01:57:18.655Z. As corrected in the
+  older provenance record, the command's exit status is the build-completion evidence; the mtime only orders
+  events and is not whole-build proof by itself.
+- Critical release-file SHA-256 fingerprints are preserved in
+  [`final-390-build-server-provenance.txt`](final-390-build-server-provenance.txt). In particular:
+  `build/web/main.dart.js` = `3d5c3c33f777c5de360342529ea8dcb9241bc8d9721b98e8ed77f4d9857cf2a1`.
+  At 2026-12-04 02:32:53Z a fresh HTTP response for `/main.dart.js` hashed to the same value as the disk file.
+  That establishes equality of those two observations at that instant; it is not a claim about every byte of
+  every response throughout the session.
+- `pubspec.lock` SHA-256 stayed `d888eec9663f2c80a850ec1b52de0bca88c1b9c7737b74a7f7aee1ffc4c3ef62`.
+- Server: `python3 /tmp/hpa926-final-acceptance/no_store_server.py`, serving `build/web` at
+  `http://127.0.0.1:8100` with `Cache-Control: no-store`; curl `/` returned `200 1543` before the run.
+
+## Browser, viewport and input boundary
+
+- Browser: Chrome for Testing 157.0.8103.78, headless, CDP port 127.0.0.1:9251.
+- Profile: `/tmp/hpa926-final-acceptance/final-profile-a`. The launch setup explicitly verified that this path
+  did not exist before starting Chrome; the directory birth time is 2026-12-04 02:30:04Z. The first title frame
+  shows a clean campaign profile (`0/21`): [`final-390-clean-title.jpg`](final-390-clean-title.jpg).
+- chrome-devtools-mcp CLI/daemon 1.13.0 attached to this exact browser with
+  `--browser-url=http://127.0.0.1:9251`; MCP/CLI performed the pre-navigation emulation, navigation, probes and
+  the curated MCP screenshots. The raw bootstrap transcript is
+  [`final-390-mcp-bootstrap.txt`](final-390-mcp-bootstrap.txt).
+- Viewport emulation was set before navigation to 390×844, deviceScaleFactor 1, touch enabled. In-page probes
+  returned `{"w":390,"h":844,"dpr":1,"touch":1,"mobile":false}` at 02:30:51, 02:31:14, 02:42:50, 03:51:22,
+  03:56:59 and 04:03:30 UTC. The end probe is [`final-390-probe-end.json`](final-390-probe-end.json). No re-pin
+  occurred in the authoritative chain; the original MCP emulation override stayed active because the MCP daemon/session
+  remained continuously attached. `mobile:false`
+  is the desktop-headless UA/platform fact and is not claimed as mobile UA emulation; the required 390×844
+  touch-capable viewport was directly verified.
+- Input boundary, stated exactly: MCP 1.13.0 did not expose raw `Input.dispatchTouchEvent`, so gameplay taps were
+  sent through a persistent native-CDP websocket attached to the same MCP-controlled page as touchStart/touchEnd
+  events at viewport coordinates. MCP/CLI remained the browser-control, viewport/probe and screenshot evidence
+  layer. No DOM event synthesis, Flutter-semantics invocation, storage injection, game-state mutation, tuning
+  change or balance change was used. Coordinate decisions were made from screenshots/pixels, not from game memory
+  or internals. Every driver step is in [`final-390-actions.jsonl`](final-390-actions.jsonl).
+
+## Chain chronology and outcomes
+
+### Clean boot and first in-chain attempt (failed, disclosed)
+
+- 02:30:30Z emulation set before the one navigation to `http://127.0.0.1:8100/index.html`; the page was not
+  reloaded or re-navigated during the chain.
+- 02:31–02:32Z title → Ember Road briefing → mission build. Haruto and Mio were deployed at the proven
+  end-anchor/mid-corridor positions, and the speed control was set to 3×.
+- This first in-chain attempt reached wave 5 but failed: 0/20 hearth, 5/8 waves
+  ([`final-390-first-attempt-failed-w5.jpg`](final-390-first-attempt-failed-w5.jpg)). No award was earned or
+  saved. The player-visible Retry action at 02:42:48Z started a new mission attempt inside the same bounded
+  browser chain. This failure is part of the record; it is not evidence of a defect and no gameplay inference is
+  drawn from it.
+
+### Successful 3× first clear (Gold, no leaks, saved)
+
+- 02:43–02:49Z retry: Haruto/Mio deployed again, speed set to 3×. The wave-1 build frame shows both deployed and
+  the 3× chip selected: [`final-390-firstclear-w1build-chip3x.jpg`](final-390-firstclear-w1build-chip3x.jpg).
+- Upgrade sequence recorded by the driver log: Mio tier 2 before wave 2; after the first draft Haruto tier 2 and
+  Mio tier 3; Haruto tier 3 before wave 4. Both members were therefore tier 3 from wave 4 onward. Some early
+  automated upgrade taps were logged as no-ops when gold/state did not yet allow the purchase; later hit-tested
+  taps completed the purchases.
+- Field Modules selected in the successful first clear:
+  1. Emergency Supplies ([`final-390-firstclear-draft1-emergency.jpg`](final-390-firstclear-draft1-emergency.jpg))
+  2. Quickened Hands ([`final-390-firstclear-draft2-quickened.jpg`](final-390-firstclear-draft2-quickened.jpg))
+  3. Heavy Caliber ([`final-390-firstclear-draft3-heavy.jpg`](final-390-firstclear-draft3-heavy.jpg))
+- The wave-8 build frame shows 20/20 hearth, Modules 3, the boss wave preview and the 3× chip selected:
+  [`final-390-firstclear-w8build-modules3-chip3x.jpg`](final-390-firstclear-w8build-modules3-chip3x.jpg).
+- Wave 8 started at 02:48:43Z. The victory frame first appeared in the polling record at 02:49:03Z:
+  VICTORY, Gold medal (Cleared + 10+ Hearth + No Leaks), 20/20 hearth, 8/8 waves, 2001 gold,
+  "Saved. New first-clear result", blueprint Watch Training recovered, and **Scrip credited: 1,050**:
+  [`final-390-firstclear-victory-saved.jpg`](final-390-firstclear-victory-saved.jpg).
+- The saved report remained open while its evidence was inspected; there was no reload or navigation in the gap.
+  After returning to the map, medals were 3/21 and the wallet was **1,050 Scrip**, matching the first-clear award:
+  [`final-390-map-first-award-1050scrip.jpg`](final-390-map-first-award-1050scrip.jpg). One navigation detour
+  opened the Route 02 briefing and then used Back before the Flare step; it changed no save/economy state and is
+  visible in the raw action log.
+
+### Paid Flare (exactly one single flare)
+
+- Flare screen before purchase: wallet **1,050**, `FIRE FLARE · 100` offered:
+  [`final-390-flare-before-1050scrip.jpg`](final-390-flare-before-1050scrip.jpg).
+- 03:49:55Z one hit-tested tap fired exactly one single flare. Result: new recruit Elena Volkova,
+  `1 FLARE FIRED`, `0 SPARE DOG TAGS TRADED`, `+0 Scrip`, balance **950**:
+  [`final-390-flare-result-950scrip.jpg`](final-390-flare-result-950scrip.jpg). The wallet therefore decreased by
+  exactly the 100-Scrip flare cost.
+
+### Camp level-up (exactly one)
+
+- Haruto sheet before purchase: **LV 1/40**, wallet **950**, button `LEVEL UP · 60`:
+  [`final-390-camp-haruto-lv1-950scrip.jpg`](final-390-camp-haruto-lv1-950scrip.jpg).
+- 03:50:46Z one hit-tested tap bought exactly one Camp level. Result: **LV 2/40**, damage stat increased, wallet
+  **890**:
+  [`final-390-camp-haruto-lv2-890scrip.jpg`](final-390-camp-haruto-lv2-890scrip.jpg). The wallet therefore
+  decreased by exactly the 60-Scrip level-up cost.
+
+### 3× replay (saved replay award)
+
+- 03:51Z Patrol Map → Ember Road briefing → Replay Mission. The replay wave-1 build frame shows Haruto's saved
+  Camp level (`LV 2`) on the deployment card, both members deployed, and the 3× chip selected:
+  [`final-390-replay-w1build-harutolv2-chip3x.jpg`](final-390-replay-w1build-harutolv2-chip3x.jpg).
+- Both members reached tier 3 again during the replay. Field Modules selected:
+  1. Quickened Hands ([`final-390-replay-draft1-quickened.jpg`](final-390-replay-draft1-quickened.jpg))
+  2. Watch Training — the blueprint recovered by the first clear, evidencing blueprint persistence
+     ([`final-390-replay-draft2-watchtraining.jpg`](final-390-replay-draft2-watchtraining.jpg))
+  3. Heavy Caliber ([`final-390-replay-draft3-heavy.jpg`](final-390-replay-draft3-heavy.jpg))
+- The replay wave-8 build frame shows 20/20 hearth, Modules 3, the boss wave preview and the 3× chip selected:
+  [`final-390-replay-w8build-modules3-chip3x.jpg`](final-390-replay-w8build-modules3-chip3x.jpg).
+- Replay wave 8 started at 03:56:08Z. The victory frame first appeared in the polling record at 03:56:29Z:
+  VICTORY, 15/20 hearth, 8/8 waves, 2049 gold, **"Result saved. Best medal unchanged."**, best Gold retained,
+  and **Scrip credited: 125**:
+  [`final-390-replay-victory-saved.jpg`](final-390-replay-victory-saved.jpg). The reduced payout is the saved
+  replay award; the run did not need to replace the better first-clear Gold result.
+
+### Saved-wallet reconciliation
+
+- Final map after the replay: medals **3/21**, wallet **1,015 Scrip**:
+  [`final-390-final-map-wallet-1015scrip.jpg`](final-390-final-map-wallet-1015scrip.jpg).
+- Reconciliation from the clean-profile zero baseline:
+  `0 + 1,050 first-clear award − 100 single Flare − 60 Haruto level-up + 125 replay award = 1,015`.
+  Every term is visible in the linked before/after frames, and the final wallet agrees exactly.
+
+## Input honesty and harness limitations
+
+- The raw input/step ledger is [`final-390-actions.jsonl`](final-390-actions.jsonl). It includes every tap,
+  screenshot and probe, including the failed first mission attempt, no-op upgrade attempts, the Route-02 briefing
+  detour/back navigation, draft-selection taps and all postgame navigation.
+- The wave automation paused intentionally at draft modals because the detector cannot treat "neither build nor
+  wave" as wave completion without human/agent inspection. The draft frames were inspected and a module card was
+  tapped before resuming. Those pauses are automation boundaries, not application errors.
+- The run is browser/emulator evidence only. It is not a physical-device, native-platform, human-audibility or CI
+  gate. No such claim is made.
+- Curated JPGs are lossy copies of the PNG frames for repository size; the committed SHA-256 manifest for the
+  curated files is [`final-390-sha256-manifest.txt`](final-390-sha256-manifest.txt).
+
+## Scope of closure claimed
+
+This record evidences the exact reviewer-requested final-release chain: clean-profile 390×844 touch-capable
+browser viewport, hit-tested touch input, a 3× first-clear victory with a saved first-clear award, one paid
+Flare, one Camp level-up, a 3× replay victory with a saved replay award, and exact saved-wallet reconciliation.
+The one earlier in-chain defeat is disclosed and does not alter the game's first-successful-clear result. No
+acceptance requirement is silently rewritten; no gameplay, balance, save, asset or production-code change was
+made for this run.

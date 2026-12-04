@@ -1,0 +1,7 @@
+utc=2026-12-04T02:30:30Z
+--- emulate before navigation ---
+{"message":"Emulation configured successfully","viewport":{"deviceScaleFactor":1,"isMobile":false,"hasTouch":true,"isLandscape":false,"width":390,"height":844}}
+--- navigate ---
+{"message":"Successfully navigated to http://127.0.0.1:8100/index.html.","viewport":{"deviceScaleFactor":1,"isMobile":false,"hasTouch":true,"isLandscape":false,"width":390,"height":844},"pages":[{"id":1,"url":"http://127.0.0.1:8100/index.html","title":"Last Hearth","selected":true}]}
+--- probe immediately after navigation ---
+{"message":"Script ran on page and returned:\n```json\n{\"w\":390,\"h\":844,\"dpr\":1,\"touch\":1,\"mobile\":false,\"url\":\"http://127.0.0.1:8100/index.html\",\"title\":\"Last Hearth\"}\n```"}
