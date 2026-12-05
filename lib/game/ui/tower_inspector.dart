@@ -248,13 +248,16 @@ class _InspectorBody extends StatelessWidget {
         ),
         if (stats != null) ...[
           const SizedBox(height: 14),
-          _StatRow(
-            key: const ValueKey('tower-stat-damage'),
-            label: 'Damage',
-            value: number(stats.damage),
-            fill: scale.damageFill(stats),
-            accent: uiTheme.dangerRed,
-          ),
+          // Drone members deal no direct damage; the drone-damage row below
+          // carries their power.
+          if (stats.damage > 0)
+            _StatRow(
+              key: const ValueKey('tower-stat-damage'),
+              label: 'Damage',
+              value: number(stats.damage),
+              fill: scale.damageFill(stats),
+              accent: uiTheme.dangerRed,
+            ),
           _StatRow(
             key: const ValueKey('tower-stat-fire'),
             label: 'Fire',

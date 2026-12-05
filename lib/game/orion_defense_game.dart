@@ -331,31 +331,51 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       boardOrigin: _boardOrigin,
     );
 
-    if (tappedCell == null) {
+    // A member opens from its feet cell or from its drawn art: the chibi's
+    // head spills over the cell above, and a tap there is a tap on the member.
+    final tower =
+        (tappedCell == null ? null : _session.towerAt(tappedCell)) ??
+        _memberArtAt(boardPosition);
+    if (tower != null) {
+      _selectedCell = null;
+      _selectedTower = tower;
+      _board?.selectedCell = tower.position;
+      _publishSnapshot();
+      return;
+    }
+
+    // A tap on bare board while a member's menu is open only dismisses it.
+    // Selecting the tapped cell as well would swap the Start button for the
+    // squad dock, so the next tap meant for Start would miss.
+    if (tappedCell == null || _selectedTower != null) {
       _clearSelection();
       _publishSnapshot();
       return;
     }
 
-    final tower = _session.towerAt(tappedCell);
-    if (tower != null) {
-      _selectedCell = null;
-      _selectedTower = tower;
-      _board?.selectedCell = tower.position;
-    } else {
-      _selectedCell = tappedCell;
-      _selectedTower = null;
-      _board?.selectedCell = tappedCell;
-    }
-
+    _selectedCell = tappedCell;
+    _selectedTower = null;
+    _board?.selectedCell = tappedCell;
     _publishSnapshot();
+  }
+
+  /// The deployed member whose drawn art covers [boardPosition], if any. Two
+  /// members' art only overlaps inside a feet cell, which the grid resolves
+  /// before this runs, so at most one member can match here.
+  PlacedTower? _memberArtAt(Offset boardPosition) {
+    for (final component in _towerComponents.values) {
+      if (component.artHitBounds.contains(boardPosition)) {
+        return _session.towerAt(component.placedTower.position);
+      }
+    }
+    return null;
   }
 
   void placeTower(Character character) {
     final position = _selectedCell;
     if (position == null) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Select a buildable cell first.',
+        feedback: _draftBlockMessage() ?? 'Select an open cell first.',
       );
       return;
     }
@@ -493,6 +513,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     gameFeedback.towerConfirmed();
     _publishSnapshot();
   }
+
+  /// Tells the player that Recall needs a press and hold, after a short tap on
+  /// it that recalled nothing.
+  void showRecallHint() => _publishSnapshot(feedback: 'Hold to recall.');
 
   void sellSelectedTower() {
     final tower = _selectedTower;
@@ -1447,7 +1471,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       PlacementFailure.invalidPhase => 'Deploy members between waves.',
       PlacementFailure.pendingModuleDraft => 'Choose a Field Module first.',
       PlacementFailure.offBoard => 'Select a cell on the board.',
-      PlacementFailure.pathBlocked => 'Cannot build on the enemy path.',
+      PlacementFailure.pathBlocked => 'Cannot deploy on the enemy path.',
       PlacementFailure.occupied => 'That cell already has a member.',
       PlacementFailure.insufficientGold => 'Not enough gold for that member.',
       PlacementFailure.notInSquad => 'That member is not in this squad.',

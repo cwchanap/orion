@@ -144,19 +144,37 @@ Future<void> _showCard(WidgetTester tester, Character character) async {
 void main() {
   _campCardContrastTests();
 
-  testWidgets('roster renders all twelve characters in enum order', (
+  testWidgets('roster lists owned members first, then locked in enum order', (
     tester,
   ) async {
-    await _pumpCamp(tester);
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.haruto: 1, Character.mio: 1},
+    );
 
-    // First grid row holds the three highest ranks left to right.
-    final firstRow = [
-      tester.getRect(_card(Character.hikari)).left,
-      tester.getRect(_card(Character.jin)).left,
-      tester.getRect(_card(Character.akane)).left,
+    // The player's own members lead the grid, then the locked silhouettes
+    // follow in roster order (the three highest ranks first).
+    final leading = [
+      Character.haruto,
+      Character.mio,
+      Character.hikari,
+      Character.jin,
     ];
-    expect(firstRow[0], lessThan(firstRow[1]));
-    expect(firstRow[1], lessThan(firstRow[2]));
+    final lefts = [
+      for (final character in leading) tester.getRect(_card(character)).left,
+    ];
+    // Three columns at the product width: the fourth card wraps to row two.
+    expect(lefts[0], lessThan(lefts[1]));
+    expect(lefts[1], lessThan(lefts[2]));
+    expect(
+      tester.getRect(_card(Character.hikari)).top,
+      tester.getRect(_card(Character.haruto)).top,
+      reason: 'the first locked card follows the owned ones on the same row',
+    );
+    expect(
+      tester.getRect(_card(Character.jin)).top,
+      greaterThan(tester.getRect(_card(Character.haruto)).top),
+    );
 
     for (final character in Character.values) {
       await _showCard(tester, character);
@@ -334,6 +352,29 @@ void main() {
   });
 
   testWidgets(
+    'a drone member\'s sheet shows drone damage, not a zero Damage row',
+    (tester) async {
+      // HPA-1282: Tetsuo read DAMAGE 0 beside a DRONES row that is really
+      // drone damage, so a level-up looked like "+0.2 drones".
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.tetsuo: 1},
+        squad: const [Character.tetsuo],
+      );
+      await _showCard(tester, Character.tetsuo);
+      await tester.tap(_card(Character.tetsuo));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+      expect(find.text('DAMAGE'), findsNothing);
+      expect(find.text('DRONE DMG'), findsOneWidget);
+      expect(find.text('DRONES'), findsNothing);
+      expect(find.text('FIRE'), findsOneWidget);
+      expect(find.text('RANGE'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'sheet stat bars render the shared-scale fractions from rank and level',
     (tester) async {
       // Two same-style members at different rank+level: one shared scale
@@ -449,7 +490,7 @@ void main() {
       // factor; pierce/chain/slow/splash never scale.
       for (final (character, label, scales) in [
         (Character.shiori, 'CORROSION', true),
-        (Character.tetsuo, 'DRONES', true),
+        (Character.tetsuo, 'DRONE DMG', true),
         (Character.sayo, 'PIERCE', false),
         (Character.kaito, 'CHAIN', false),
       ]) {
@@ -908,9 +949,10 @@ void main() {
     // A scaled-up pill cannot fit three ~91px columns; the grid must widen
     // to two columns rather than shrink the accessible label. (Checked
     // before scrolling — the grid lazily disposes off-screen cards.)
-    final first = tester.getRect(_card(Character.hikari));
-    final second = tester.getRect(_card(Character.jin));
-    final third = tester.getRect(_card(Character.akane));
+    // (Haruto, the lone owned member, leads the grid; two locked cards follow.)
+    final first = tester.getRect(_card(Character.haruto));
+    final second = tester.getRect(_card(Character.hikari));
+    final third = tester.getRect(_card(Character.jin));
     expect(second.left, greaterThan(first.right));
     expect(
       third.top,

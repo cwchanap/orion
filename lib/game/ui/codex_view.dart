@@ -406,10 +406,19 @@ class _CodexViewState extends State<CodexView> {
                 orElse: () => enemies.first,
               );
         children = [
-          for (final tr in traits)
+          if (traits.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _line(tr.label, tr.effect),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: OrionSurface(
+                key: const ValueKey('codex-trait-glossary'),
+                role: OrionSurfaceRole.card,
+                radius: 14,
+                child: Column(
+                  children: [
+                    for (final tr in traits) _line(tr.label, tr.effect),
+                  ],
+                ),
+              ),
             ),
           // The divider only makes sense between the two groups.
           if (traits.isNotEmpty && enemies.isNotEmpty) const Divider(),
@@ -936,7 +945,7 @@ class _CodexViewState extends State<CodexView> {
         TowerSecondaryMetric.slowDuration => 'Slow',
         TowerSecondaryMetric.splashRadius => 'Splash',
         TowerSecondaryMetric.corrosionDamagePerSecond => 'Corrosion',
-        TowerSecondaryMetric.droneDamage => 'Drones',
+        TowerSecondaryMetric.droneDamage => 'Drone dmg',
       };
 
   static String _secondaryValue(TowerSecondaryMetric metric, TowerStats s) =>

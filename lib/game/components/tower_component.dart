@@ -75,6 +75,27 @@ class TowerComponent extends CircleComponent {
   /// taps to the cells above them.
   static const double _memberDrawSizeFactor = 4.2;
 
+  /// Share of the drawn square's width that counts as the member's body for
+  /// taps. The chibi is narrower than its square art, and a tighter box keeps
+  /// the empty cell beside a member's head tappable for placement.
+  static const double _memberBodyWidthFactor = 0.6;
+
+  /// Board-space box a tap counts as touching this member's standing art: the
+  /// body and head the chibi draws above its feet. Feet sit on the socket
+  /// point, so the box runs from there up the full draw height, which is what
+  /// spills the head over the cell above. The feet cell's own taps are
+  /// resolved by the board grid, not by this box.
+  Rect get artHitBounds {
+    final drawSize = radius * _memberDrawSizeFactor;
+    final halfWidth = drawSize * _memberBodyWidthFactor / 2;
+    return Rect.fromLTRB(
+      position.x - halfWidth,
+      position.y - drawSize,
+      position.x + halfWidth,
+      position.y,
+    );
+  }
+
   double _cooldownRemaining = 0;
 
   void updateTower(PlacedTower tower) {

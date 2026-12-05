@@ -318,7 +318,7 @@ void main() {
       final suffix = viewSize.height < 700 ? '-compact' : '';
       // Representative scene 1e state, captured mid-drag: a buildable cell is
       // selected (rail visible), the Laser card is long-press-lifted (source
-      // LIFTED, rail header DROP TO BUILD, finger ghost + cost pill airborne)
+      // LIFTED, rail header DROP TO DEPLOY, finger ghost + cost pill airborne)
       // and the pointer hovers a valid cell (allowed candidate, resolved range
       // ring, path danger wash on the board). Real Roboto for true metrics.
       await loadRealFonts();
@@ -388,7 +388,7 @@ void main() {
 
       // All five 1e treatments must be live while the gesture is held.
       expect(find.text('LIFTED'), findsOneWidget);
-      expect(find.text('DROP TO BUILD'), findsOneWidget);
+      expect(find.text('DROP TO DEPLOY'), findsOneWidget);
       expect(game!.placementPreview.cell, const GridPosition(4, 5));
       expect(game!.placementPreview.allowed, isTrue);
       expect(game!.placementPreview.range, greaterThan(0));
@@ -5479,7 +5479,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
-      expect(find.text('Tap an empty cell to build here.'), findsNothing);
+      expect(find.text('Tap an empty cell to deploy here.'), findsNothing);
     },
   );
 
@@ -5524,7 +5524,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -5574,7 +5574,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -5622,7 +5622,7 @@ void main() {
 
     // The healed read recovered the stored true: the callout stays
     // suppressed instead of re-arming against a completed flag.
-    expect(find.text('Tap an empty cell to build here.'), findsNothing);
+    expect(find.text('Tap an empty cell to deploy here.'), findsNothing);
     expect(guideStore.completed, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -5757,7 +5757,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(game, isNotNull);
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
     },
   );
 
@@ -8603,7 +8603,7 @@ void main() {
     );
 
     // Fresh Alpha build: the first callout points at the (2, 2) cell.
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Tapping the guided cell flips the callout to the tower lesson.
@@ -8704,7 +8704,7 @@ void main() {
         tester,
         firstMissionGuideStore: InMemoryFirstMissionGuideStore(),
       );
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
       // Long-press-drag Laser from the persistent rail onto a buildable cell;
       // the soft callout never joins the gesture arena.
@@ -8885,14 +8885,14 @@ void main() {
         tester,
         firstMissionGuideStore: InMemoryFirstMissionGuideStore(),
       );
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
       // (3, 2) is a path cell on Alpha: it still selects (enemies stay
       // inspectable there during waves), but no tower can be placed on it,
       // so the guide must not advance to a card that can only fail.
       await tapBoardCell(tester, game, const GridPosition(3, 2));
       expect(game.snapshot.selectedCell, const GridPosition(3, 2));
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
       expect(find.text('Pick a squad member.'), findsNothing);
 
       // A buildable selection still advances the lesson as before.
@@ -8989,7 +8989,7 @@ void main() {
       tester,
       firstMissionGuideStore: InMemoryFirstMissionGuideStore(),
     );
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
     // With the callout up, another buildable cell still selects: the
     // tutorial guides, it never hard-locks the game. Selecting the cell
@@ -9040,7 +9040,7 @@ void main() {
     (tester) async {
       final guideStore = InMemoryFirstMissionGuideStore();
       await pumpMountedMission(tester, firstMissionGuideStore: guideStore);
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
       await tester.tap(find.text('Skip tutorial'));
       await tester.pump();
@@ -9138,7 +9138,7 @@ void main() {
       );
 
       expect(find.byType(FirstMissionGuideCallout), findsNothing);
-      expect(find.text('Tap an empty cell to build here.'), findsNothing);
+      expect(find.text('Tap an empty cell to deploy here.'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -9206,7 +9206,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(game!.isMounted, isTrue);
-      expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+      expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
       await tester.tap(find.text('Skip tutorial'));
       await tester.pump();
@@ -9257,7 +9257,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(game!.isMounted, isTrue);
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
     await tester.tap(find.text('Skip tutorial'));
     await tester.pump();
@@ -9366,7 +9366,7 @@ void main() {
 
     // The next Alpha run opens with the build-cell callout again.
     await pumpMountedMission(tester, firstMissionGuideStore: guideStore);
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

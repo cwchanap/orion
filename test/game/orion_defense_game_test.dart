@@ -2393,7 +2393,7 @@ void main() {
 
       game.placeTower(testCharacterFor(TowerType.laser));
 
-      expect(game.snapshot.feedback, 'Select a buildable cell first.');
+      expect(game.snapshot.feedback, 'Select an open cell first.');
     });
 
     test('upgradeSelectedTower without a selected tower reports feedback', () {
@@ -5159,7 +5159,7 @@ void main() {
         expect(game.children.whereType<TowerComponent>(), isEmpty);
         expect(game.snapshot.gold, GameBalance.startingGold);
         expect(game.placementPreview.character, isNull);
-        expect(game.snapshot.feedback, 'Cannot build on the enemy path.');
+        expect(game.snapshot.feedback, 'Cannot deploy on the enemy path.');
       });
 
       test('cancel clears preview', () {

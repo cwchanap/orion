@@ -37,6 +37,7 @@ class MissionChrome extends StatefulWidget {
     required this.onUpgrade,
     required this.onTargetingChanged,
     required this.onSell,
+    this.onRecallHint,
     this.onPlacementPreviewEvent,
     this.towerAnchor,
     this.onInspectTower,
@@ -65,6 +66,9 @@ class MissionChrome extends StatefulWidget {
   final VoidCallback onUpgrade;
   final ValueChanged<TowerTargetingMode> onTargetingChanged;
   final VoidCallback onSell;
+
+  /// Tells the player that Recall needs a hold, after a short tap on it.
+  final VoidCallback? onRecallHint;
 
   /// Closed scene-1e drag-preview event family, forwarded from the dock to
   /// the page. Presentation only — the page maps events onto the game.
@@ -253,6 +257,7 @@ class _MissionChromeState extends State<MissionChrome> {
                       onUpgrade: widget.onUpgrade,
                       onInspect: widget.onInspectTower!,
                       onSell: widget.onSell,
+                      onRecallHint: widget.onRecallHint,
                       onTargetingChanged: widget.onTargetingChanged,
                       upgradeGuideAnchorKey: widget.upgradeGuideAnchorKey,
                       targetingGuideAnchorKey: widget.targetingGuideAnchorKey,
@@ -408,6 +413,7 @@ class TowerRadialActions extends StatelessWidget {
     required this.onInspect,
     required this.onSell,
     required this.onTargetingChanged,
+    this.onRecallHint,
     this.upgradeGuideAnchorKey,
     this.targetingGuideAnchorKey,
   });
@@ -416,6 +422,9 @@ class TowerRadialActions extends StatelessWidget {
   final VoidCallback onInspect;
   final VoidCallback onSell;
   final ValueChanged<TowerTargetingMode> onTargetingChanged;
+
+  /// Reports a short tap on Recall, which only recalls when held.
+  final VoidCallback? onRecallHint;
 
   /// Optional first-mission guide anchor wrapped around the top
   /// Upgrade surface only.
@@ -471,6 +480,7 @@ class TowerRadialActions extends StatelessWidget {
                   compact: true,
                   refund: GameBalance.refundValue(tower),
                   onSell: build ? onSell : null,
+                  onShortTap: onRecallHint,
                 ),
               ],
             ),
