@@ -331,11 +331,21 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       boardOrigin: _boardOrigin,
     );
 
-    // A member opens from its feet cell or from its drawn art: the chibi's
-    // head spills over the cell above, and a tap there is a tap on the member.
-    final tower =
-        (tappedCell == null ? null : _session.towerAt(tappedCell)) ??
-        _memberArtAt(boardPosition);
+    // A member opens from its feet cell. Its head also spills over the cell
+    // above, and a tap on that art counts as a tap on the member, unless the
+    // cell under the tap is an open deploy target: players aim at the middle
+    // of the cell they want to deploy on, so an open cell stays fully
+    // tappable and only path ground or the area off the board falls through
+    // to the art.
+    var tower = tappedCell == null ? null : _session.towerAt(tappedCell);
+    if (tower == null &&
+        (tappedCell == null ||
+            !BoardLayout.isBuildableCell(
+              tappedCell,
+              pathCells: stage.pathCells,
+            ))) {
+      tower = _memberArtAt(boardPosition);
+    }
     if (tower != null) {
       _selectedCell = null;
       _selectedTower = tower;
