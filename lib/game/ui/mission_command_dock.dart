@@ -1061,7 +1061,7 @@ class _TowerBuildRailState extends State<TowerBuildRail> {
                 ),
               ],
             ),
-            // 1e treatment: the rail reads DROP TO BUILD while a long-press
+            // 1e treatment: the rail reads DROP TO DEPLOY while a long-press
             // drag is airborne. Overlay only — the rail's height never shifts.
             if (_activeDraggedCharacter != null)
               Positioned(
