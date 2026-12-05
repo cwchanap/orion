@@ -536,6 +536,11 @@ class _PacingChip extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final enabled = onPressed != null;
     final tint = enabled ? accent : uiTheme.frameSteel;
+    // An active chip is lit: a solid accent fill with dark ink, like the
+    // selected speed segment, so on and off read apart at a glance. A faint
+    // tint over the dark dock was too close to the off state.
+    final lit = active && enabled;
+    final ink = lit ? uiTheme.voidBlack : tint;
     final label = this.label;
     return Semantics(
       container: true,
@@ -560,13 +565,11 @@ class _PacingChip extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               child: Material(
-                color: active
-                    ? tint.withValues(alpha: 0.14)
-                    : uiTheme.hullBlack.withValues(alpha: 0.55),
+                color: lit ? tint : uiTheme.hullBlack.withValues(alpha: 0.55),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: tint.withValues(alpha: active ? 0.6 : 0.3),
+                    color: tint.withValues(alpha: lit ? 1 : 0.3),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -574,7 +577,7 @@ class _PacingChip extends StatelessWidget {
                   onTap: onPressed,
                   containedInkWell: true,
                   highlightShape: BoxShape.rectangle,
-                  splashColor: tint.withValues(alpha: 0.18),
+                  splashColor: ink.withValues(alpha: 0.18),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       minWidth: 44,
@@ -584,12 +587,14 @@ class _PacingChip extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, size: label == null ? 19 : 15, color: tint),
+                        Icon(icon, size: label == null ? 19 : 15, color: ink),
                         if (label != null)
                           Text(
                             label,
                             maxLines: 1,
-                            style: OrionTypography.microLabel(color: tint),
+                            style: OrionTypography.microLabel(
+                              color: ink,
+                            ).copyWith(shadows: lit ? const [] : null),
                           ),
                       ],
                     ),

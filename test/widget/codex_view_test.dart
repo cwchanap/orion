@@ -17,6 +17,7 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/codex_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
+import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_stat_scale.dart';
 import 'package:orion/game/util/format.dart';
@@ -595,6 +596,39 @@ void main() {
     expect(find.text('Haruto'), findsOneWidget);
     expect(find.textContaining('Steady Volley'), findsWidgets);
     expect(find.text('Ren'), findsNothing);
+  });
+
+  testWidgets('the trait glossary sits on a panel like the rest of the Codex', (
+    tester,
+  ) async {
+    await pumpCodex(tester);
+    await tester.tap(find.text('Enemies'));
+    await tester.pumpAndSettle();
+
+    final glossary = find.byKey(const ValueKey('codex-trait-glossary'));
+    expect(glossary, findsOneWidget);
+    expect(tester.widget(glossary), isA<OrionSurface>());
+    expect(
+      find.descendant(
+        of: glossary,
+        matching: find.text(EnemyTrait.swarm.label),
+      ),
+      findsOneWidget,
+    );
+
+    // No trait matches: the panel goes with its lines instead of staying empty.
+    await tester.enterText(searchField, 'bruiser');
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: glossary,
+        matching: find.text(EnemyTrait.armored.label),
+      ),
+      findsNothing,
+    );
+    await tester.enterText(searchField, 'zzz-no-such-entry');
+    await tester.pump();
+    expect(glossary, findsNothing);
   });
 
   testWidgets('enemies search filters trait glossary and cards independently', (

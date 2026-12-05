@@ -55,6 +55,23 @@ void main() {
     expect(find.text('Modules 3'), findsOneWidget);
   });
 
+  testWidgets('collapsed trigger hugs its label instead of filling the row', (
+    tester,
+  ) async {
+    // HPA-1282: a bare Center inside the chip stretched it across the whole
+    // band under the HUD for the entire battle.
+    await tester.pumpWidget(controlHost(_threeModules));
+
+    final size = tester.getSize(find.byKey(_collapsedTrigger));
+    expect(size.width, lessThan(140));
+    expect(
+      size.width,
+      lessThan(
+        tester.view.physicalSize.width / tester.view.devicePixelRatio / 4,
+      ),
+    );
+  });
+
   testWidgets('collapsed trigger is at least 48dp', (tester) async {
     await tester.pumpWidget(controlHost(_threeModules));
 

@@ -600,14 +600,19 @@ void main() {
           await tester.tapAt(point, kind: kind);
           // Flame's multi-tap tracker keeps a 40 ms gesture timer.
           await tester.pump(const Duration(milliseconds: 50));
-          final actual = game.snapshot.selectedCell;
+          final selectedTower = game.snapshot.selectedTower;
+          final selectedCell = game.snapshot.selectedCell;
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
+          // The tap reached the board, which dismisses the open member menu
+          // without selecting the cell under it (HPA-1282: a new selection
+          // would hide Start).
           expect(
-            actual,
-            cell,
+            selectedTower,
+            isNull,
             reason: 'A transparent radial gap must pass the board tap through.',
           );
+          expect(selectedCell, isNull);
         } else {
           await tester.longPressAt(
             game.boardCellCenter(const GridPosition(4, 5)),
@@ -637,7 +642,10 @@ void main() {
     );
     await tester.tapAt(point);
     await tester.pump();
-    expect(game.snapshot.selectedCell, outside);
+    // Bare board outside the radial closes the member menu and selects
+    // nothing (HPA-1282).
+    expect(game.snapshot.selectedTower, isNull);
+    expect(game.snapshot.selectedCell, isNull);
     await tester.longPressAt(game.boardCellCenter(const GridPosition(4, 5)));
     await tester.pump();
     expect(find.byType(TowerInspector), findsOneWidget);
@@ -651,6 +659,9 @@ void main() {
       final boundary = GlobalKey();
       final game = await _startRadialMission(tester, boundary, scale);
       // Move the selected tower near the bottom to exercise the radial clamp.
+      // The first tap only dismisses Haruto's open menu; the second selects
+      // the empty cell.
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(4, 10)));
       game.handleBoardTap(game.boardCellCenter(const GridPosition(4, 10)));
       // Haruto is already deployed at (4,5) — character identity means one
       // deployment per member, so the second card is a different member.

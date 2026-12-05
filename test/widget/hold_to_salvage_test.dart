@@ -61,6 +61,73 @@ void main() {
     },
   );
 
+  testWidgets('a short tap reports onShortTap; a finished or abandoned hold '
+      'does not', (tester) async {
+    var sells = 0;
+    var shortTaps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HoldToSalvage(
+            refund: 35,
+            onSell: () => sells++,
+            onShortTap: () => shortTaps++,
+          ),
+        ),
+      ),
+    );
+    final target = find.byKey(const ValueKey('tower-sell'));
+
+    await tester.tap(target);
+    await tester.pump();
+    expect((sells, shortTaps), (0, 1), reason: 'a quick tap says "hold"');
+
+    final cancelled = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 400));
+    await cancelled.cancel();
+    await tester.pump();
+    expect(
+      (sells, shortTaps),
+      (0, 1),
+      reason: 'a cancelled press stays silent',
+    );
+
+    final slidOff = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 100));
+    await slidOff.moveTo(tester.getBottomRight(target) + const Offset(80, 80));
+    await tester.pump();
+    await slidOff.up();
+    await tester.pump();
+    expect((sells, shortTaps), (0, 1), reason: 'sliding off abandons the hold');
+
+    final held = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 900));
+    await held.up();
+    await tester.pump();
+    expect((sells, shortTaps), (1, 1), reason: 'a full hold recalls, no hint');
+  });
+
+  testWidgets('no short-tap hint while Recall is disabled', (tester) async {
+    var shortTaps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HoldToSalvage(
+            refund: 35,
+            onSell: null,
+            onShortTap: () => shortTaps++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('tower-sell')));
+    await tester.pump();
+
+    expect(shortTaps, 0);
+  });
+
   testWidgets('a scroll drag that starts on the control cancels the hold', (
     tester,
   ) async {

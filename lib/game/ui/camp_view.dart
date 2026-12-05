@@ -238,6 +238,15 @@ class _CampViewState extends State<CampView> {
                 1,
                 (tileWidth * MediaQuery.devicePixelRatioOf(context)).round(),
               );
+              // Recruited members first, in roster order, then the locked
+              // silhouettes: a new player's few members should not sit
+              // below a screen of "???" cards.
+              final roster = [
+                for (final character in Character.values)
+                  if (widget.ownedLevels.containsKey(character)) character,
+                for (final character in Character.values)
+                  if (!widget.ownedLevels.containsKey(character)) character,
+              ];
               return GridView.builder(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -246,9 +255,9 @@ class _CampViewState extends State<CampView> {
                   crossAxisSpacing: 10,
                   childAspectRatio: 0.68,
                 ),
-                itemCount: Character.values.length,
+                itemCount: roster.length,
                 itemBuilder: (context, index) {
-                  final character = Character.values[index];
+                  final character = roster[index];
                   final level = widget.ownedLevels[character];
                   return _CharacterCard(
                     character: character,
@@ -740,13 +749,17 @@ class _CharacterSheet extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _SheetStatBar(
-                    label: 'DAMAGE',
-                    value: number(stats.damage),
-                    next: _levelNext(stats.damage, nextStats?.damage, number),
-                    fill: scale.damageFill(stats),
-                    barFill: orionBarDamage,
-                  ),
+                  // Drone members deal no direct damage; their power shows in
+                  // the drone-damage row below, so a zero row would only
+                  // read as a useless member.
+                  if (stats.damage > 0)
+                    _SheetStatBar(
+                      label: 'DAMAGE',
+                      value: number(stats.damage),
+                      next: _levelNext(stats.damage, nextStats?.damage, number),
+                      fill: scale.damageFill(stats),
+                      barFill: orionBarDamage,
+                    ),
                   _SheetStatBar(
                     label: 'FIRE',
                     value: '${cadence(stats.fireInterval)}s',
@@ -1053,7 +1066,7 @@ String _sheetSecondaryLabel(TowerSecondaryMetric metric) => switch (metric) {
   TowerSecondaryMetric.slowDuration => 'SLOW',
   TowerSecondaryMetric.splashRadius => 'SPLASH',
   TowerSecondaryMetric.corrosionDamagePerSecond => 'CORROSION',
-  TowerSecondaryMetric.droneDamage => 'DRONES',
+  TowerSecondaryMetric.droneDamage => 'DRONE DMG',
 };
 
 /// The metric readout for the sheet — current and next values share it so

@@ -164,6 +164,50 @@ void main() {
     },
   );
 
+  testWidgets('auto-start reads lit when on and unlit when off', (
+    tester,
+  ) async {
+    // HPA-1282: only a faint fill changed between the two states.
+    Future<Material> autoChip({required bool on}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: orionThemeData,
+          home: MissionPacingControls(
+            snapshot: commandDeckSnapshot(
+              phase: GamePhase.build,
+              autoStartEnabled: on,
+            ),
+            onTogglePause: () {},
+            onSpeedSelected: (_) {},
+            onToggleAutoStart: () {},
+          ),
+        ),
+      );
+      return tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.timer_outlined),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+    }
+
+    Color iconColor() =>
+        tester.widget<Icon>(find.byIcon(Icons.timer_outlined)).color!;
+
+    final on = await autoChip(on: true);
+    final onIcon = iconColor();
+    final off = await autoChip(on: false);
+    final offIcon = iconColor();
+
+    expect(on.color, OrionUiTheme.dark.warningOrange, reason: 'solid accent');
+    expect(onIcon, OrionUiTheme.dark.voidBlack, reason: 'dark ink on the fill');
+    expect(off.color!.a, lessThan(0.7), reason: 'off stays a dark chip');
+    expect(offIcon, OrionUiTheme.dark.warningOrange);
+    expect(on.color, isNot(off.color));
+  });
+
   testWidgets('auto-start countdown keeps pause reachable during build', (
     tester,
   ) async {

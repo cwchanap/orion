@@ -62,7 +62,10 @@ class AcquiredRunModuleControl extends StatelessWidget {
           radius: 12,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            // widthFactor: a bare Center expands to the incoming maxWidth,
+            // which stretched this chip across the whole band under the HUD.
             child: Center(
+              widthFactor: 1,
               child: Text(
                 'Modules ${moduleIds.length}',
                 maxLines: 1,

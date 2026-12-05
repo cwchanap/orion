@@ -776,7 +776,7 @@ class _BriefingIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final route = OrionCampaign.stages.indexWhere((s) => s.id == stage.id) + 1;
+    final route = stage.routeNumberIn(OrionCampaign.stages);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

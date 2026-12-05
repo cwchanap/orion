@@ -1155,6 +1155,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                     onUpgrade: game.upgradeSelectedTower,
                     onTargetingChanged: game.setTargetingMode,
                     onSell: game.sellSelectedTower,
+                    onRecallHint: game.showRecallHint,
                     onPlacementPreviewEvent: _handlePlacementPreviewEvent,
                   ),
                 ),

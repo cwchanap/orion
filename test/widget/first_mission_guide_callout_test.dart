@@ -18,7 +18,7 @@ const _bubbleKey = ValueKey('first-mission-guide-callout-bubble');
 
 /// Binding copy from the design spec — asserted verbatim.
 final Map<FirstMissionGuideStep, String> _copyByStep = {
-  FirstMissionGuideStep.buildCell: 'Tap an empty cell to build here.',
+  FirstMissionGuideStep.buildCell: 'Tap an empty cell to deploy here.',
   FirstMissionGuideStep.towerCard: 'Pick a squad member.',
   FirstMissionGuideStep.startWave:
       "Start the wave when you're ready. Your squad fires on their own.",

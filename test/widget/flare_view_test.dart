@@ -276,14 +276,15 @@ void main() {
     );
   });
 
-  testWidgets('new and duplicate draw tiles keep their portrait art and '
-      'tint', (tester) async {
+  testWidgets('new and duplicate draw tiles keep their portrait art in '
+      'full color', (tester) async {
     await _pumpFlare(tester, scrip: 335, result: _tenDrawBatch());
 
-    // Tile 0 is Haruto's duplicate: the locked-portrait filter over the
-    // full portrait. Tile 1 is Kaito's new recruit: the same portrait
-    // descriptor untinted. Both keep the 0.64-aspect tile and cacheWidth —
-    // square faces would letterbox these portrait tiles.
+    // Tile 0 is Haruto's duplicate: the full-color portrait of the member
+    // the player owns, never a dark silhouette that reads as a failed
+    // pull. Tile 1 is Kaito's new recruit: the same portrait descriptor.
+    // Both keep the 0.64-aspect tile and cacheWidth — square faces would
+    // letterbox these portrait tiles.
     OrionAtlasSprite tileSprite(int index) => tester.widget<OrionAtlasSprite>(
       find
           .descendant(
@@ -305,8 +306,17 @@ void main() {
         of: find.byKey(const ValueKey('flare-draw-0')),
         matching: find.byType(ColorFiltered),
       ),
+      findsNothing,
+      reason:
+          'duplicates show the owned member in full color, not a silhouette',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-draw-0')),
+        matching: find.text('+10 SCRIP'),
+      ),
       findsOneWidget,
-      reason: 'duplicates keep the locked-portrait tint',
+      reason: 'the Scrip tag is what marks a duplicate',
     );
 
     final recruit = tileSprite(1);
@@ -322,7 +332,7 @@ void main() {
         matching: find.byType(ColorFiltered),
       ),
       findsNothing,
-      reason: 'new recruits must not carry the locked-portrait tint',
+      reason: 'new recruits must not be tinted either',
     );
 
     // Geometry and fit: the result tile keeps its 0.64 portrait aspect and
@@ -365,27 +375,6 @@ void main() {
       tileFit(1),
       BoxFit.contain,
       reason: 'the recruit portrait must letterbox, never crop or stretch',
-    );
-
-    // The exact locked-portrait tint, not just "a filter exists": swapping
-    // the shared luminance-crush filter (or re-deriving it) must fail here.
-    final duplicateFilter = tester
-        .widget<ColorFiltered>(
-          find.descendant(
-            of: find.byKey(const ValueKey('flare-draw-0')),
-            matching: find.byType(ColorFiltered),
-          ),
-        )
-        .colorFilter;
-    expect(
-      duplicateFilter,
-      const ColorFilter.matrix(<double>[
-        .17008, .57216, .05776, 0, -64, //
-        .17008, .57216, .05776, 0, -64,
-        .17008, .57216, .05776, 0, -64,
-        0, 0, 0, 1, 0,
-      ]),
-      reason: 'duplicates keep the locked-portrait luminance-crush tint',
     );
   });
 

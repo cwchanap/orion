@@ -291,6 +291,31 @@ void main() {
     expect(find.text('OPTIONAL'), findsOneWidget);
   });
 
+  testWidgets('the route number matches the map for every main-route stage', (
+    tester,
+  ) async {
+    // HPA-1282: the briefing numbered by position in the whole stage list,
+    // which counts the optional Depot, so Dead Foundry read ROUTE 04 here
+    // while the map called it ROUTE 03.
+    final foundry = OrionCampaign.stages.firstWhere(
+      (stage) => stage.name == 'Dead Foundry',
+    );
+    expect(foundry.mainPathOrder, 3, reason: 'the map labels it 03 · Foundry');
+    await _pumpBriefing(tester, stage: foundry);
+    expect(find.text('ROUTE 03'), findsOneWidget);
+    expect(find.text('ROUTE 04'), findsNothing);
+
+    for (final stage in OrionCampaign.mainStages) {
+      await _dismissBriefing(tester);
+      await _pumpBriefing(tester, stage: stage);
+      expect(
+        find.text('ROUTE ${stage.mainPathOrder.toString().padLeft(2, '0')}'),
+        findsOneWidget,
+        reason: stage.name,
+      );
+    }
+  });
+
   testWidgets('waves fact equals the stage wave count', (tester) async {
     await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
 

@@ -1085,7 +1085,7 @@ class _TowerBuildRailState extends State<TowerBuildRail> {
                         ),
                       ),
                       child: Text(
-                        'DROP TO BUILD',
+                        'DROP TO DEPLOY',
                         textScaler: textScaler,
                         style: OrionTypography.microLabel(
                           color: OrionUiTheme.of(context).systemCyan,

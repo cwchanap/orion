@@ -654,9 +654,9 @@ class _FlareViewState extends State<FlareView> {
   }
 }
 
-/// One draw tile in the result grid: portrait (desaturated when the draw
-/// was a duplicate), rank badge top-left and the outcome label pinned
-/// underneath — NEW for a recruit, the rank's Scrip refund for a duplicate.
+/// One draw tile in the result grid: portrait, rank badge top-left and the
+/// outcome label pinned underneath — NEW for a recruit, the rank's Scrip
+/// refund for a duplicate.
 class _DrawTile extends StatelessWidget {
   const _DrawTile({required this.draw, required this.index});
 
@@ -688,19 +688,14 @@ class _DrawTile extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
+                // A duplicate shows the member the player already owns in full
+                // color; the muted border and the Scrip tag mark it as a
+                // trade-in. A dark silhouette here read as a failed pull.
                 Positioned.fill(
-                  child: draw.isNew
-                      ? OrionAtlasSprite(
-                          art: OrionArt.characterPortrait(character),
-                          cacheWidth: 140,
-                        )
-                      : ColorFiltered(
-                          colorFilter: orionLockedPortraitFilter,
-                          child: OrionAtlasSprite(
-                            art: OrionArt.characterPortrait(character),
-                            cacheWidth: 140,
-                          ),
-                        ),
+                  child: OrionAtlasSprite(
+                    art: OrionArt.characterPortrait(character),
+                    cacheWidth: 140,
+                  ),
                 ),
                 Positioned(
                   left: 0,
