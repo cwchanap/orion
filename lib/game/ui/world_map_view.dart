@@ -334,13 +334,11 @@ class _WorldMapViewState extends State<WorldMapView> {
                                     ),
                                     child: _MissionDestination(
                                       stage: recommendedStage,
-                                      sectorNumber: recommendedStage == null
-                                          ? 0
-                                          : (recommendedStage.mainPathOrder ??
-                                                widget.stages.indexOf(
-                                                      recommendedStage,
-                                                    ) +
-                                                    1),
+                                      sectorNumber:
+                                          recommendedStage?.routeNumberIn(
+                                            widget.stages,
+                                          ) ??
+                                          0,
                                       progress: widget.progress,
                                       campaignModifiers:
                                           widget.campaignModifiers ??

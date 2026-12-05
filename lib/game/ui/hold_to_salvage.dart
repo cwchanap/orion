@@ -10,10 +10,16 @@ class HoldToSalvage extends StatefulWidget {
     super.key,
     required this.refund,
     required this.onSell,
+    this.onShortTap,
     this.compact = false,
   });
   final int refund;
   final VoidCallback? onSell;
+
+  /// Called when the finger lifts before the hold completes, so the caller can
+  /// tell the player a tap alone does not recall. Not called when the press
+  /// is abandoned (slid off, scrolled or cancelled) or while [onSell] is null.
+  final VoidCallback? onShortTap;
   final bool compact;
   @override
   State<HoldToSalvage> createState() => _HoldToSalvageState();
@@ -209,6 +215,15 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     _endHold();
   }
 
+  /// A lift while the hold is still running is a short tap: the hold neither
+  /// completed (which clears the pointer) nor was abandoned (which clears it
+  /// too), so the pointer is still the active one.
+  void _handlePointerUp(PointerUpEvent event) {
+    if (event.pointer != _activePointer) return;
+    _endHold();
+    widget.onShortTap?.call();
+  }
+
   @override
   void didUpdateWidget(covariant HoldToSalvage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -278,7 +293,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
             behavior: HitTestBehavior.opaque,
             onPointerDown: _handlePointerDown,
             onPointerMove: _handlePointerMove,
-            onPointerUp: _handlePointerEnd,
+            onPointerUp: _handlePointerUp,
             onPointerCancel: _handlePointerEnd,
             child: AnimatedBuilder(
               animation: _hold,

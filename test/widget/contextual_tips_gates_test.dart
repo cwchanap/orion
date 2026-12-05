@@ -207,7 +207,7 @@ void main() {
   ) async {
     final store = InMemoryFirstMissionGuideStore();
     final ref = await _pumpMission(tester, guideStore: store);
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
 
     await _project(
       tester,
@@ -216,7 +216,7 @@ void main() {
     );
 
     expect(find.text(_bossCopy), findsNothing);
-    expect(find.text('Tap an empty cell to build here.'), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
   });
 
   testWidgets('no boss tip during combat, draft, report or selection', (

@@ -103,12 +103,16 @@ const _vocabularyAllowlist = <(String, String)>{
   ), // Scrap Drones bay active-cap stat (kept mechanical term)
   (
     'lib/game/ui/camp_view.dart',
-    'DRONES',
+    'DRONE DMG',
   ), // Camp secondary-metric label for the Scrap Drones bay
   (
     'lib/game/ui/codex_view.dart',
-    'Drones',
+    'Drone dmg',
   ), // Codex secondary-metric label for the Scrap Drones bay
+  (
+    'lib/game/ui/codex_view.dart',
+    'Drones',
+  ), // Codex Scrap Drones specialty line (drone count, cap and stats)
   (
     'lib/game/codex/codex_data.dart',
     'drones',

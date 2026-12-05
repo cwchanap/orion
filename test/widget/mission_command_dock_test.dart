@@ -217,7 +217,7 @@ void main() {
 
       expect(events.first, isA<TowerPlacementPreviewBegin>());
       expect(events.whereType<TowerPlacementPreviewUpdate>(), isNotEmpty);
-      expect(find.text('DROP TO BUILD'), findsOneWidget);
+      expect(find.text('DROP TO DEPLOY'), findsOneWidget);
       expect(find.text('LIFTED'), findsOneWidget);
 
       // OS pointer interruption (incoming call, notification shade, app
@@ -227,7 +227,7 @@ void main() {
 
       expect(events.whereType<TowerPlacementPreviewCancel>(), hasLength(1));
       expect(events.whereType<TowerPlacementPreviewCommit>(), isEmpty);
-      expect(find.text('DROP TO BUILD'), findsNothing);
+      expect(find.text('DROP TO DEPLOY'), findsNothing);
       expect(find.text('LIFTED'), findsNothing);
     });
 
@@ -388,14 +388,14 @@ void main() {
       },
     );
 
-    testWidgets('LIFTED source and DROP TO BUILD appear only while dragging', (
+    testWidgets('LIFTED source and DROP TO DEPLOY appear only while dragging', (
       tester,
     ) async {
       final events = <TowerPlacementPreviewEvent>[];
       await tester.pumpWidget(railHost(onPlacementPreviewEvent: events.add));
 
       expect(find.text('LIFTED'), findsNothing);
-      expect(find.text('DROP TO BUILD'), findsNothing);
+      expect(find.text('DROP TO DEPLOY'), findsNothing);
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.byKey(const ValueKey('tower-card-haruto'))),
@@ -404,13 +404,13 @@ void main() {
       await tester.pump();
 
       expect(find.text('LIFTED'), findsOneWidget);
-      expect(find.text('DROP TO BUILD'), findsOneWidget);
+      expect(find.text('DROP TO DEPLOY'), findsOneWidget);
 
       await gesture.up();
       await tester.pump();
 
       expect(find.text('LIFTED'), findsNothing);
-      expect(find.text('DROP TO BUILD'), findsNothing);
+      expect(find.text('DROP TO DEPLOY'), findsNothing);
     });
 
     testWidgets('affordable drag feedback shows cost delta to remaining gold', (
