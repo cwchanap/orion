@@ -289,6 +289,14 @@ void main() {
     await _pumpBriefing(tester, stage: optional);
     expect(findOrionTitle(optional.name), findsOneWidget);
     expect(find.text('OPTIONAL'), findsOneWidget);
+    // HPA-1282: an optional route has no number to collide with a main
+    // route's, so no ROUTE label is shown.
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Text && (widget.data ?? '').startsWith('ROUTE '),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('the route number matches the map for every main-route stage', (

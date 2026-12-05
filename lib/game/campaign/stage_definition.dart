@@ -54,10 +54,8 @@ class StageDefinition {
   final List<StageModifier> modifiers;
 
   /// The number shown beside this stage as "ROUTE nn" on the map and in its
-  /// briefing, so the two always agree. Main-path stages use their
-  /// [mainPathOrder], which does not count optional side routes; a side route
-  /// falls back to its 1-based position in [stages]. Returns 0 when the stage
-  /// is not in [stages] and has no main-path order.
-  int routeNumberIn(List<StageDefinition> stages) =>
-      mainPathOrder ?? stages.indexWhere((stage) => stage.id == id) + 1;
+  /// briefing, so the two always agree. It is the [mainPathOrder], which
+  /// optional side routes do not have: they return 0, and callers show no
+  /// number rather than one that collides with a main route.
+  int get routeNumber => mainPathOrder ?? 0;
 }
