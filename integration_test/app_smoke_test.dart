@@ -185,11 +185,11 @@ void main() {
     expect(find.byKey(const ValueKey('command-dock-build')), findsOneWidget);
 
     // 6b. Long-press drag from the build rail with an OFF-BOARD release must
-    //     cancel (scene 1e wiring): the DROP TO BUILD preview appears while
+    //     cancel (scene 1e wiring): the DROP TO DEPLOY preview appears while
     //     airborne, but releasing over a non-board point places nothing and
     //     spends nothing — the no-fallback contract.
     await _dragMioCard(tester, dropPoint: _pointAboveBoard(tester));
-    expect(find.text('DROP TO BUILD'), findsNothing);
+    expect(find.text('DROP TO DEPLOY'), findsNothing);
     expect(
       find.bySemanticsLabel('Gold ${startingGold - harutoCost}'),
       findsOneWidget,
@@ -201,7 +201,7 @@ void main() {
     //     and the successful placement clears the selection, leaving the
     //     build rail.
     await _dragMioCard(tester, dropPoint: _cellCenter(tester, topRightCell));
-    expect(find.text('DROP TO BUILD'), findsNothing);
+    expect(find.text('DROP TO DEPLOY'), findsNothing);
     await _pumpUntil(
       tester,
       () => tester.any(
@@ -528,10 +528,10 @@ Future<void> _dragMioCard(
     final gesture = await tester.startGesture(cardCenter);
     // kLongPressTimeout is 500ms, but on the simulator each synthetic
     // pointer event takes real wall time to dispatch, so poll for the drag
-    // actually starting (the rail overlay flips to DROP TO BUILD) instead of
+    // actually starting (the rail overlay flips to DROP TO DEPLOY) instead of
     // assuming a fixed hold is enough.
     final dragStarted = DateTime.now().add(const Duration(seconds: 5));
-    while (!tester.any(find.text('DROP TO BUILD')) &&
+    while (!tester.any(find.text('DROP TO DEPLOY')) &&
         DateTime.now().isBefore(dragStarted)) {
       // The binding's frame policy is onlyPumps: real delays let the
       // 500ms long-press timer fire, and each pump draws the frame that
@@ -540,7 +540,7 @@ Future<void> _dragMioCard(
       await tester.pump();
     }
     expect(
-      tester.any(find.text('DROP TO BUILD')),
+      tester.any(find.text('DROP TO DEPLOY')),
       isTrue,
       reason:
           'Holding Mio\'s card did not start the placement drag; the '
