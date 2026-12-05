@@ -13,41 +13,20 @@ void main() {
       expect(OrionCampaign.stageOne.id, 'outpost-alpha');
     });
 
-    test('route numbers follow main-path order, which skips side routes', () {
-      // HPA-1282: the map and the briefing must print the same number.
-      for (final stage in OrionCampaign.mainStages) {
-        expect(
-          stage.routeNumberIn(OrionCampaign.stages),
-          stage.mainPathOrder,
-          reason: stage.name,
-        );
-      }
+    test('route numbers follow main-path order; side routes have none', () {
+      // HPA-1282: the map and the briefing must print the same number, and
+      // an optional side route must not share a main route's number.
       expect(
-        OrionCampaign.mainStages
-            .map((stage) => stage.routeNumberIn(OrionCampaign.stages))
-            .toList(),
+        OrionCampaign.mainStages.map((stage) => stage.routeNumber).toList(),
         [1, 2, 3, 4, 5],
         reason: 'five main routes numbered without gaps',
       );
-      for (final stage in OrionCampaign.sideStages) {
-        expect(
-          stage.routeNumberIn(OrionCampaign.stages),
-          OrionCampaign.stages.indexOf(stage) + 1,
-          reason: '${stage.name} has no main-path order; it falls back',
-        );
+      for (final stage in OrionCampaign.mainStages) {
+        expect(stage.routeNumber, stage.mainPathOrder, reason: stage.name);
       }
-      final stranger = StageDefinition(
-        id: 'not-in-campaign',
-        name: 'Stranger',
-        mapLabel: 'Stranger',
-        description: '',
-        pathCells: const [GridPosition(0, 0)],
-        waves: const [],
-        isMainPath: false,
-        mapColumn: 0,
-        mapRow: 0,
-      );
-      expect(stranger.routeNumberIn(OrionCampaign.stages), 0);
+      for (final stage in OrionCampaign.sideStages) {
+        expect(stage.routeNumber, 0, reason: '${stage.name} is optional');
+      }
     });
 
     test('defines approved unlock graph', () {

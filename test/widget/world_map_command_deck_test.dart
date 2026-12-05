@@ -487,9 +487,16 @@ void main() {
 
           // find.text only matches the widget's data string, not what the
           // paragraph painted; an ellipsized kicker would still pass. Prove
-          // the full 'SECTOR NN / QUALIFIER' fits its maxLines at the
-          // rendered width and scale, so the qualifier itself paints.
-          final kickerFinder = find.textContaining(' / ');
+          // the full 'ROUTE NN / QUALIFIER' (or bare qualifier on an optional
+          // route) fits its maxLines at the rendered width and scale, so the
+          // qualifier itself paints.
+          final kickerFinder = find.byWidgetPredicate(
+            (widget) =>
+                widget is Text &&
+                RegExp(
+                  r'^(ROUTE \d\d / )?(NEXT MAIN|OPTIONAL|REPLAY)$',
+                ).hasMatch(widget.data ?? ''),
+          );
           final kicker = tester.widget<Text>(kickerFinder);
           final kickerParagraph = tester.renderObject<RenderParagraph>(
             kickerFinder,
@@ -1413,7 +1420,7 @@ void main() {
         ),
       );
 
-      expect(find.text('ROUTE 03 / OPTIONAL'), findsOneWidget);
+      expect(find.text('OPTIONAL'), findsOneWidget);
       expect(
         tester
             .getSemantics(find.bySemanticsLabel('Briefing for Sunken Depot'))
@@ -1421,9 +1428,9 @@ void main() {
         startsWith('OPTIONAL.'),
       );
 
-      await tester.ensureVisible(find.text('ROUTE 03 / OPTIONAL'));
+      await tester.ensureVisible(find.text('OPTIONAL'));
       await tester.pump();
-      await tester.tap(find.text('ROUTE 03 / OPTIONAL'));
+      await tester.tap(find.text('OPTIONAL'));
       expect(selected, ['salvage-rift']);
     } finally {
       semantics.dispose();
@@ -1469,9 +1476,9 @@ void main() {
       ),
     );
 
-    await tester.ensureVisible(find.text('ROUTE 03 / OPTIONAL'));
+    await tester.ensureVisible(find.text('OPTIONAL'));
     await tester.pump();
-    await tester.tap(find.text('ROUTE 03 / OPTIONAL'));
+    await tester.tap(find.text('OPTIONAL'));
     expect(selected, 0);
   });
 

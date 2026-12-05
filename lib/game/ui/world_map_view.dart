@@ -335,10 +335,7 @@ class _WorldMapViewState extends State<WorldMapView> {
                                     child: _MissionDestination(
                                       stage: recommendedStage,
                                       sectorNumber:
-                                          recommendedStage?.routeNumberIn(
-                                            widget.stages,
-                                          ) ??
-                                          0,
+                                          recommendedStage?.routeNumber ?? 0,
                                       progress: widget.progress,
                                       campaignModifiers:
                                           widget.campaignModifiers ??
@@ -1442,7 +1439,10 @@ class _MissionDestination extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'ROUTE ${sectorNumber.toString().padLeft(2, '0')} / $qualifier',
+                          // Optional side routes have no number to show.
+                          sectorNumber > 0
+                              ? 'ROUTE ${sectorNumber.toString().padLeft(2, '0')} / $qualifier'
+                              : qualifier,
                           // Two clamped lines, not one unclamped: at 3x system
                           // text the single line ellipsized the qualifier (the
                           // informative part) inside the ~110px column.

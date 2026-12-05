@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
+import 'package:orion/game/rules/board_layout.dart';
 
 import 'game_test_fixtures.dart';
 
@@ -48,20 +49,51 @@ void main() {
   }
 
   group('tap on a deployed member', () {
-    test('its head over the cell above selects the member', () {
+    test('its head over path ground selects the member', () {
       final game = newGame();
       deploy(game, feetCell, Character.haruto);
       game.handleBoardTap(const Offset(2, 2)); // deselect
 
       // The chibi is drawn ~1.18 cells tall from its feet, so 0.9 cells up is
-      // on its head — and inside the cell above.
+      // on its head — and inside the cell above, which is enemy path.
       final head = above(game, feetCell, 0.9);
       expect(game.boardCellAt(head), cellAbove, reason: 'test precondition');
+      expect(BoardLayout.isPathCell(cellAbove), isTrue);
 
       game.handleBoardTap(head);
 
       expect(game.snapshot.selectedTower?.character, Character.haruto);
       expect(game.snapshot.selectedCell, isNull);
+    });
+
+    test('the middle of an open cell above a member selects the cell', () {
+      final game = newGame();
+      // (1,7) is open ground directly above (1,8). The chibi's head covers
+      // the lower part and middle of it, but players aim at the middle of the
+      // cell they want to deploy on, so an open cell stays a deploy target.
+      const feet = GridPosition(1, 8);
+      const openAbove = GridPosition(1, 7);
+      expect(BoardLayout.isBuildableCell(openAbove), isTrue);
+      deploy(game, feet, Character.haruto);
+      game.handleBoardTap(const Offset(2, 2));
+
+      for (final cells in [0.6, 0.9, 1.0]) {
+        final point = above(game, feet, cells);
+        expect(game.boardCellAt(point), openAbove, reason: 'precondition');
+
+        game.handleBoardTap(point);
+
+        expect(
+          game.snapshot.selectedCell,
+          openAbove,
+          reason: '$cells cells above the feet must select the open cell',
+        );
+        expect(game.snapshot.selectedTower, isNull);
+      }
+
+      // The member is still one tap away on their own cell.
+      game.handleBoardTap(game.boardCellCenter(feet));
+      expect(game.snapshot.selectedTower?.character, Character.haruto);
     });
 
     test('its feet cell still selects the member', () {
@@ -74,7 +106,7 @@ void main() {
       expect(game.snapshot.selectedTower?.character, Character.haruto);
     });
 
-    test('beside the head the cell above stays selectable', () {
+    test('beside the head the path cell above stays selectable', () {
       final game = newGame();
       deploy(game, feetCell, Character.haruto);
       game.handleBoardTap(const Offset(2, 2));
@@ -90,7 +122,7 @@ void main() {
       expect(game.snapshot.selectedCell, cellAbove);
     });
 
-    test('above the top of the art the cell above stays selectable', () {
+    test('above the top of the art the path cell above stays selectable', () {
       final game = newGame();
       deploy(game, feetCell, Character.haruto);
       game.handleBoardTap(const Offset(2, 2));

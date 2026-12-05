@@ -1232,11 +1232,12 @@ void main() {
         // Honest head-overhang accounting: the shipped art overhangs
         // its own cell band, and those visible head pixels resolve —
         // through the game's own cell mapping — to the cell ABOVE.
-        // Cell-based input is preserved deliberately: pixel-ownership
-        // hit-testing would make the cell above a deployed member
-        // impossible to select for placement or selection. This is the
-        // same signature the r3 390 browser session recorded (a tap on
-        // Mio's visible head area opened Haruto's radial).
+        // The cell a tap lands in wins whenever it is open ground or holds
+        // another member (so the open cell above a member stays a deploy
+        // target, and a member's cell always selects its own member). Only
+        // a tap on path or off-board ground falls back to the art under the
+        // finger. That is why a tap on Mio's overhanging head, which sits in
+        // Haruto's cell, opens Haruto's radial.
         int offCellPixels(Set<int> pixels, GridPosition own) {
           var count = 0;
           for (final pixel in pixels) {
@@ -1302,9 +1303,8 @@ void main() {
           bothGame.snapshot.selectedTower?.character,
           Character.haruto,
           reason:
-              'a tap on Mio\'s visible overhanging head selects the '
-              'UPPER member through cell-based input — the recorded '
-              'browser signature; retained deliberately, not a defect',
+              'a tap on Mio\'s visible overhanging head lands in the UPPER '
+              'member\'s cell, and an occupied cell selects its own member',
         );
 
         // Markers: ISOLATED marker paint (round-5 rigor). The old
