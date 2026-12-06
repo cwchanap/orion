@@ -1,0 +1,19 @@
+{
+  "@@locale": "zh",
+
+  "settingsTitle": "設定",
+  "settingsLanguage": "語言",
+  "settingsSoundEffects": "音效",
+  "settingsMusic": "音樂",
+  "settingsHaptics": "震動",
+  "settingsReducedMotion": "減少動態效果",
+  "settingsReducedMotionFollowsOn": "跟隨系統 • 開啟",
+  "settingsReducedMotionFollowsOff": "跟隨系統 • 關閉",
+  "settingsReducedMotionSemanticsOn": "減少動態效果：開啟",
+  "settingsReducedMotionSemanticsOff": "減少動態效果：關閉",
+  "settingsReplayTutorial": "重玩教學",
+  "settingsReplayTutorialConfirmed": "下次挑戰餘燼之路時，教學將會重新播放。",
+  "settingsResetCampaign": "重置戰役",
+  "settingsDone": "完成",
+  "resetCampaignWarning": "重置會清除全部存檔：已招募的成員、成員等級、小隊、路線成績（獎章與藍圖）、無盡模式紀錄和營券。此操作無法復原。"
+}

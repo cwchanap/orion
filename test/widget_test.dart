@@ -23,6 +23,8 @@ import 'package:orion/game/components/enemy_overlay.dart';
 import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/feedback/feedback_preferences.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
+import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
@@ -35,6 +37,7 @@ import 'package:orion/game/rules/game_session.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
 import 'package:orion/game/ui/acquired_run_module_control.dart';
 import 'package:orion/game/ui/camp_view.dart';
+import 'package:orion/game/ui/feedback_settings_sheet.dart';
 import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/flare_view.dart';
 import 'package:orion/game/ui/mission_chrome.dart';
@@ -96,6 +99,31 @@ Widget testGamePage({
       flareRandom: flareRandom,
       onGameCreated: onGameCreated,
       gameFeedback: gameFeedback,
+    ),
+  );
+}
+
+/// The page inside a host that does what `OrionApp` does: it owns the
+/// language and rebuilds the `MaterialApp` when the settings sheet changes it.
+Widget languageHostPage(List<AppLanguage> changes) {
+  var language = AppLanguage.en;
+  return StatefulBuilder(
+    builder: (context, setState) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: orionThemeData,
+      locale: language.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: OrionGamePage(
+        startOnWorldMap: true,
+        firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: true),
+        gameFeedback: const NoOpGameFeedback(),
+        language: language,
+        onLanguageChanged: (chosen) {
+          changes.add(chosen);
+          setState(() => language = chosen);
+        },
+      ),
     ),
   );
 }
@@ -8042,6 +8070,78 @@ void main() {
       expect(hapticsSwitch().value, isFalse);
     },
   );
+
+  testWidgets('picking a language re-renders the open sheet and the dialog', (
+    tester,
+  ) async {
+    double chipBorder(String label) {
+      final material = tester.widget<Material>(
+        find
+            .ancestor(of: find.text(label), matching: find.byType(Material))
+            .first,
+      );
+      return (material.shape! as RoundedRectangleBorder).side.width;
+    }
+
+    final changes = <AppLanguage>[];
+    await tester.pumpWidget(languageHostPage(changes));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sound Effects'), findsOneWidget);
+    expect(chipBorder('English'), 2);
+
+    await tester.tap(find.text('日本語'));
+    await tester.pumpAndSettle();
+
+    // The sheet stayed open and now speaks Japanese.
+    expect(changes, [AppLanguage.ja]);
+    expect(find.byType(FeedbackSettingsSheet), findsOneWidget);
+    expect(find.text('Sound Effects'), findsNothing);
+    expect(find.text('効果音'), findsOneWidget);
+    expect(chipBorder('日本語'), 2);
+    expect(chipBorder('English'), 1);
+
+    // Done closes it; reopening shows the page's current language selected.
+    await tester.tap(find.text('完了'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FeedbackSettingsSheet), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(chipBorder('日本語'), 2);
+
+    // The confirmation dialog shares the sheet's localized warning.
+    await tester.tap(find.text('キャンペーンをリセット'));
+    await tester.pumpAndSettle();
+    final warning = AppLocalizations.of(
+      tester.element(find.byType(OrionGamePage)),
+    ).resetCampaignWarning;
+    expect(warning, startsWith('リセットすると'));
+    expect(find.text(warning), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the open sheet switches to Traditional Chinese and back', (
+    tester,
+  ) async {
+    final changes = <AppLanguage>[];
+    await tester.pumpWidget(languageHostPage(changes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('繁體中文'));
+    await tester.pumpAndSettle();
+    expect(find.text('音效'), findsOneWidget);
+    expect(find.text('重置戰役'), findsOneWidget);
+
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sound Effects'), findsOneWidget);
+    expect(changes, [AppLanguage.zhHant, AppLanguage.en]);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('failed feedback save keeps values and shows breadcrumb', (
     tester,

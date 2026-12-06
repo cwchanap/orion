@@ -1,0 +1,19 @@
+{
+  "@@locale": "ja",
+
+  "settingsTitle": "設定",
+  "settingsLanguage": "言語",
+  "settingsSoundEffects": "効果音",
+  "settingsMusic": "音楽",
+  "settingsHaptics": "振動",
+  "settingsReducedMotion": "動きを減らす",
+  "settingsReducedMotionFollowsOn": "端末の設定に従う • オン",
+  "settingsReducedMotionFollowsOff": "端末の設定に従う • オフ",
+  "settingsReducedMotionSemanticsOn": "動きを減らす：オン",
+  "settingsReducedMotionSemanticsOff": "動きを減らす：オフ",
+  "settingsReplayTutorial": "チュートリアルをもう一度",
+  "settingsReplayTutorialConfirmed": "次に残り火の道へ出撃するとき、チュートリアルがもう一度始まります。",
+  "settingsResetCampaign": "キャンペーンをリセット",
+  "settingsDone": "完了",
+  "resetCampaignWarning": "リセットすると保存データがすべて消えます：仲間、仲間のレベル、編成、ルートの成績（メダルと設計図）、エンドレスの記録、スクリップ。元に戻せません。"
+}

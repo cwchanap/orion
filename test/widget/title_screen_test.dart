@@ -475,6 +475,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(settings);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(SwitchListTile, 'Music'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Music'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Done'));

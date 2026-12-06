@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/orion_finders.dart';
 import 'package:orion/game/feedback/feedback_preferences.dart';
+import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/ui/feedback_settings_sheet.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_surface.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
 
 void main() {
   Future<void> pumpSheet(
@@ -150,7 +153,7 @@ void main() {
     final warning = find.textContaining('recruited members');
     expect(warning, findsOneWidget);
     final text = tester.widget<Text>(warning).data!;
-    expect(text, resetCampaignWarning);
+    expect(text, englishL10n.resetCampaignWarning);
     for (final category in [
       'levels',
       'squad',
@@ -351,6 +354,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Toggle Music off, then confirm Done pops the independent draft value.
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, 'Music'));
     await tester.tap(find.widgetWithText(SwitchListTile, 'Music'));
     await tester.pump();
     await tester.ensureVisible(find.text('Done'));
@@ -452,6 +456,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Toggle Music off in the draft, then dismiss without Done.
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, 'Music'));
     await tester.tap(find.widgetWithText(SwitchListTile, 'Music'));
     await tester.pump();
     await tester.tapAt(const Offset(10, 10));
@@ -459,5 +464,310 @@ void main() {
 
     expect(popped, isNull);
     expect(tester.takeException(), isNull);
+  });
+
+  group('Language row (HPA-1093)', () {
+    Future<void> pumpLanguageSheet(
+      WidgetTester tester, {
+      AppLanguage language = AppLanguage.en,
+      ValueChanged<AppLanguage>? onLanguageChanged,
+      Locale? locale,
+    }) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: FeedbackSettingsSheet(
+              initialPreferences: const FeedbackPreferences(),
+              reduceMotion: false,
+              language: language,
+              onLanguageChanged: onLanguageChanged,
+            ),
+          ),
+        ),
+      );
+    }
+
+    Finder chip(String label) => find
+        .ancestor(of: find.text(label), matching: find.byType(Material))
+        .first;
+
+    ShapeBorder chipShape(WidgetTester tester, String label) =>
+        tester.widget<Material>(chip(label)).shape!;
+
+    testWidgets('the Language row sits under the title, above Sound Effects', (
+      tester,
+    ) async {
+      await pumpLanguageSheet(tester);
+
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
+      for (final label in ['English', '日本語', '繁體中文']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final title = tester.getTopLeft(find.bySemanticsLabel('Settings')).dy;
+      final language = tester.getTopLeft(find.text('Language')).dy;
+      final chips = tester.getTopLeft(find.text('English')).dy;
+      final sound = tester.getTopLeft(find.text('Sound Effects')).dy;
+      expect(title, lessThan(language));
+      expect(language, lessThan(chips));
+      expect(chips, lessThan(sound));
+    });
+
+    testWidgets('three equal 42 px chips share the row', (tester) async {
+      await pumpLanguageSheet(tester);
+
+      final rects = [
+        for (final label in ['English', '日本語', '繁體中文'])
+          tester.getRect(chip(label)),
+      ];
+      for (final rect in rects) {
+        expect(rect.height, 42);
+        expect(rect.width, closeTo(rects.first.width, 0.01));
+        expect(rect.top, rects.first.top);
+      }
+      expect(rects[0].right, lessThan(rects[1].left));
+      expect(rects[1].right, lessThan(rects[2].left));
+    });
+
+    testWidgets('the selected chip is outlined in cyan, the others are quiet', (
+      tester,
+    ) async {
+      await pumpLanguageSheet(tester, language: AppLanguage.ja);
+      final theme = OrionUiTheme.dark;
+
+      final selected = chipShape(tester, '日本語') as RoundedRectangleBorder;
+      expect(selected.side.width, 2);
+      expect(selected.side.color, theme.systemCyan);
+      expect(selected.borderRadius, BorderRadius.circular(10));
+      expect(
+        tester.widget<Text>(find.text('日本語')).style!.color,
+        theme.systemCyan,
+      );
+
+      for (final label in ['English', '繁體中文']) {
+        final shape = chipShape(tester, label) as RoundedRectangleBorder;
+        expect(shape.side.width, 1, reason: label);
+        expect(shape.side.color, isNot(theme.systemCyan), reason: label);
+        expect(
+          tester.widget<Text>(find.text(label)).style!.color,
+          theme.textPrimary,
+          reason: label,
+        );
+      }
+    });
+
+    testWidgets('each chip sets its own locale for glyph selection', (
+      tester,
+    ) async {
+      await pumpLanguageSheet(tester);
+
+      expect(
+        tester.widget<Text>(find.text('English')).locale,
+        const Locale('en'),
+      );
+      expect(tester.widget<Text>(find.text('日本語')).locale, const Locale('ja'));
+      expect(
+        tester.widget<Text>(find.text('繁體中文')).locale,
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      );
+    });
+
+    testWidgets('chips are buttons that expose which one is selected', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpLanguageSheet(tester, language: AppLanguage.zhHant);
+
+      for (final language in AppLanguage.values) {
+        expect(
+          tester.getSemantics(find.text(language.label)),
+          matchesSemantics(
+            label: language.label,
+            isButton: true,
+            isSelected: language == AppLanguage.zhHant,
+            hasSelectedState: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+            isFocusable: true,
+          ),
+          reason: language.label,
+        );
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('a tap calls back at once and moves the selection', (
+      tester,
+    ) async {
+      final changes = <AppLanguage>[];
+      await pumpLanguageSheet(tester, onLanguageChanged: changes.add);
+
+      await tester.tap(find.text('日本語'));
+      await tester.pump();
+
+      expect(changes, [AppLanguage.ja]);
+      expect(
+        (chipShape(tester, '日本語') as RoundedRectangleBorder).side.width,
+        2,
+      );
+      expect(
+        (chipShape(tester, 'English') as RoundedRectangleBorder).side.width,
+        1,
+      );
+
+      await tester.tap(find.text('繁體中文'));
+      await tester.pump();
+
+      expect(changes, [AppLanguage.ja, AppLanguage.zhHant]);
+      expect(
+        (chipShape(tester, '繁體中文') as RoundedRectangleBorder).side.width,
+        2,
+      );
+      expect(
+        (chipShape(tester, '日本語') as RoundedRectangleBorder).side.width,
+        1,
+      );
+    });
+
+    testWidgets('the selection moves even without a callback', (tester) async {
+      await pumpLanguageSheet(tester);
+
+      await tester.tap(find.text('繁體中文'));
+      await tester.pump();
+
+      expect(
+        (chipShape(tester, '繁體中文') as RoundedRectangleBorder).side.width,
+        2,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the sheet does not close or touch the feedback draft', (
+      tester,
+    ) async {
+      await pumpLanguageSheet(tester, onLanguageChanged: (_) {});
+
+      await tester.tap(find.text('日本語'));
+      await tester.pump();
+
+      expect(find.byType(FeedbackSettingsSheet), findsOneWidget);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Music'),
+            )
+            .value,
+        isTrue,
+      );
+    });
+
+    testWidgets('the whole sheet renders in Japanese under a ja locale', (
+      tester,
+    ) async {
+      await pumpLanguageSheet(
+        tester,
+        language: AppLanguage.ja,
+        locale: const Locale('ja'),
+      );
+
+      expect(find.text('言語'), findsOneWidget);
+      expect(find.text('効果音'), findsOneWidget);
+      expect(find.text('音楽'), findsOneWidget);
+      expect(find.text('振動'), findsOneWidget);
+      expect(find.text('動きを減らす'), findsOneWidget);
+      expect(find.text('端末の設定に従う • オフ'), findsOneWidget);
+      expect(find.text('チュートリアルをもう一度'), findsOneWidget);
+      expect(find.text('キャンペーンをリセット'), findsOneWidget);
+      expect(find.text('完了'), findsOneWidget);
+      expect(find.text('Language'), findsNothing);
+      // The language names never translate.
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('日本語'), findsOneWidget);
+      expect(find.text('繁體中文'), findsOneWidget);
+    });
+
+    testWidgets('the whole sheet renders in Traditional Chinese', (
+      tester,
+    ) async {
+      await pumpLanguageSheet(
+        tester,
+        language: AppLanguage.zhHant,
+        locale: AppLanguage.zhHant.locale,
+      );
+
+      expect(find.text('語言'), findsOneWidget);
+      expect(find.text('音效'), findsOneWidget);
+      expect(find.text('減少動態效果'), findsOneWidget);
+      expect(find.text('跟隨系統 • 關閉'), findsOneWidget);
+      expect(find.text('重玩教學'), findsOneWidget);
+      expect(find.text('重置戰役'), findsOneWidget);
+      expect(find.text('完成'), findsOneWidget);
+    });
+
+    testWidgets('the sheet follows a live locale change while it stays open', (
+      tester,
+    ) async {
+      final locale = ValueNotifier<Locale>(const Locale('en'));
+      addTearDown(locale.dispose);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ValueListenableBuilder<Locale>(
+          valueListenable: locale,
+          builder: (context, value, _) => MaterialApp(
+            locale: value,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const Scaffold(
+              body: FeedbackSettingsSheet(
+                initialPreferences: FeedbackPreferences(),
+                reduceMotion: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('Settings'),
+        findsNothing,
+      ); // OrionTitle is semantics-only
+      expect(find.text('Sound Effects'), findsOneWidget);
+
+      locale.value = AppLanguage.zhHant.locale;
+      await tester.pump();
+
+      expect(find.text('Sound Effects'), findsNothing);
+      expect(find.text('音效'), findsOneWidget);
+    });
+
+    testWidgets('English strings stay byte-identical when no delegates exist', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: FeedbackSettingsSheet(
+              initialPreferences: FeedbackPreferences(),
+              reduceMotion: true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Follows system • On'), findsOneWidget);
+      expect(find.text('Reset Campaign'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+    });
   });
 }
