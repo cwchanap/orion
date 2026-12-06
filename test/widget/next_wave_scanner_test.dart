@@ -64,15 +64,19 @@ WavePreview representativePreview() {
     groups: [
       WavePreviewGroup(
         enemyCount: 12,
-        label: 'Scrap-plated Walkers',
+        archetype: EnemyArchetype.armoredDrone,
         traits: {EnemyTrait.armored, EnemyTrait.shielded},
       ),
       WavePreviewGroup(
         enemyCount: 4,
-        label: 'Brutes',
+        archetype: EnemyArchetype.heavyDrone,
         traits: {EnemyTrait.heavy},
       ),
-      WavePreviewGroup(enemyCount: 6, label: 'Walkers', traits: const {}),
+      WavePreviewGroup(
+        enemyCount: 6,
+        archetype: EnemyArchetype.basicDrone,
+        traits: const {},
+      ),
     ],
     traits: {EnemyTrait.armored, EnemyTrait.shielded, EnemyTrait.heavy},
     clearBonus: 45,
@@ -381,7 +385,6 @@ void main() {
       groups: [
         WavePreviewGroup(
           enemyCount: 1,
-          label: 'Brood Mother',
           traits: {EnemyTrait.swarm},
           boss: GameBalance.swarmQueen,
         ),
@@ -431,7 +434,7 @@ void main() {
       groups: [
         WavePreviewGroup(
           enemyCount: 4,
-          label: 'Scrap-plated Walkers',
+          archetype: EnemyArchetype.armoredDrone,
           traits: {EnemyTrait.armored},
         ),
       ],
@@ -458,7 +461,7 @@ void main() {
         groups: [
           WavePreviewGroup(
             enemyCount: 8,
-            label: 'Scrap-plated Walkers',
+            archetype: EnemyArchetype.armoredDrone,
             traits: {
               EnemyTrait.armored,
               EnemyTrait.shielded,
@@ -467,7 +470,11 @@ void main() {
               EnemyTrait.swarm,
             },
           ),
-          WavePreviewGroup(enemyCount: 2, label: 'Walkers', traits: const {}),
+          WavePreviewGroup(
+            enemyCount: 2,
+            archetype: EnemyArchetype.basicDrone,
+            traits: const {},
+          ),
         ],
         traits: {
           EnemyTrait.armored,
@@ -612,7 +619,7 @@ void main() {
       groups: [
         WavePreviewGroup(
           enemyCount: 4,
-          label: 'Scrap-plated Walkers',
+          archetype: EnemyArchetype.armoredDrone,
           traits: {EnemyTrait.armored},
         ),
       ],

@@ -2,15 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/onboarding/contextual_tips.dart';
 
-WavePreviewGroup _group(String label, {int count = 8}) =>
-    WavePreviewGroup(enemyCount: count, label: label, traits: const {});
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tip_text.dart';
+
+WavePreviewGroup _group(EnemyArchetype archetype, {int count = 8}) =>
+    WavePreviewGroup(enemyCount: count, archetype: archetype, traits: const {});
 
 WavePreview _preview({int waveNumber = 7, List<WavePreviewGroup>? groups}) {
   return WavePreview(
     waveNumber: waveNumber,
     missionWaveTotal: 8,
     groups:
-        groups ?? [_group('Scrap-plated Walkers'), _group('Regrowing Brutes')],
+        groups ??
+        [
+          _group(EnemyArchetype.armoredDrone),
+          _group(EnemyArchetype.regenHeavyDrone),
+        ],
     traits: const {},
     clearBonus: 95,
     recommendedTowerTypes: const [TowerType.laser],
@@ -22,10 +30,9 @@ WavePreview _bossPreview({int waveNumber = 8}) {
   return _preview(
     waveNumber: waveNumber,
     groups: [
-      _group('Walkers', count: 6),
+      _group(EnemyArchetype.basicDrone, count: 6),
       WavePreviewGroup(
         enemyCount: 1,
-        label: 'Gatebreaker',
         traits: const {},
         boss: GameBalance.relayBreaker,
       ),
@@ -66,8 +73,6 @@ GameSnapshot _snapshot({
     missionWaveTotal: 8,
     wavesCleared: 0,
     stageId: 'nebula-relay',
-    stageName: 'Nebula Relay',
-    stageLabel: 'NR',
     unlockedTowerTypes: unlockedTowerTypes,
     stageModifiers: stageModifiers,
     nextWavePreview: nextWavePreview,
@@ -103,48 +108,40 @@ void main() {
     });
   });
 
-  group('contextualTipCopy', () {
+  group('ContextualTipText.copy', () {
     test('returns copy for every tip', () {
-      // The function is an exhaustive switch over the enum: a tip without
+      // The mapping is an exhaustive switch over the enum: a tip without
       // copy fails to compile, so this loop can only drift on a rename.
       for (final tip in ContextualTip.values) {
-        expect(contextualTipCopy(tip), isNotEmpty, reason: tip.name);
+        expect(tip.copy(englishL10n), isNotEmpty, reason: tip.name);
       }
     });
 
     test('carries the exact design copy verbatim', () {
       expect(
-        contextualTipCopy(ContextualTip.bossWave),
+        ContextualTip.bossWave.copy(englishL10n),
         'Boss ahead. Check the scanner and prepare your defense.',
       );
       expect(
-        contextualTipCopy(ContextualTip.signature),
+        ContextualTip.signature.copy(englishL10n),
         'Signature ready. Upgrade this member to tier 3 to apply it.',
       );
       expect(
-        contextualTipCopy(ContextualTip.targeting),
+        ContextualTip.targeting.copy(englishL10n),
         'Targeting modes. Choose which enemies this member attacks first.',
       );
       expect(
-        contextualTipCopy(ContextualTip.stageModifier),
+        ContextualTip.stageModifier.copy(englishL10n),
         'Stage modifier. These conditions change how this mission plays.',
       );
     });
   });
 
   group('WavePreview.bossGroups', () {
-    test(
-      'an ordinary group whose label coincides with a boss name is not a boss',
-      () {
-        final bossName = GameBalance.bosses.first.name;
-        final preview = _preview(groups: [_group(bossName), _group('Walkers')]);
-
-        expect(preview.bossGroups, isEmpty);
-      },
-    );
-
     test('keeps ordinary groups out and reports the carried boss', () {
-      expect(_bossPreview().bossGroups.map((g) => g.label), ['Gatebreaker']);
+      expect(_bossPreview().bossGroups.map((g) => g.label(englishL10n)), [
+        'Gatebreaker',
+      ]);
       expect(_preview().bossGroups, isEmpty);
     });
 
@@ -156,15 +153,14 @@ void main() {
       for (final boss in GameBalance.bosses) {
         final preview = _preview(
           groups: [
-            WavePreviewGroup(
-              enemyCount: 1,
-              label: 'Arbitrary display copy',
-              traits: const {},
-              boss: boss,
-            ),
+            WavePreviewGroup(enemyCount: 1, traits: const {}, boss: boss),
           ],
         );
-        expect(preview.bossGroups.single.boss, same(boss), reason: boss.name);
+        expect(
+          preview.bossGroups.single.boss,
+          same(boss),
+          reason: boss.name(englishL10n),
+        );
       }
     });
   });
@@ -184,34 +180,14 @@ void main() {
       for (final boss in GameBalance.bosses) {
         final preview = _preview(
           groups: [
-            _group('Walkers'),
-            WavePreviewGroup(
-              enemyCount: 1,
-              label: 'Arbitrary display copy',
-              traits: const {},
-              boss: boss,
-            ),
+            _group(EnemyArchetype.basicDrone),
+            WavePreviewGroup(enemyCount: 1, traits: const {}, boss: boss),
           ],
         );
         expect(
           contextualTipFor(_snapshot(nextWavePreview: preview), {}),
           ContextualTip.bossWave,
-          reason: boss.name,
-        );
-      }
-    });
-
-    test('an ordinary group wearing a boss name stays tipless', () {
-      // The inverse leak: a label lookup reintroduced at the consumer
-      // would fire the boss tip for these ordinary groups.
-      for (final boss in GameBalance.bosses) {
-        final preview = _preview(
-          groups: [_group(boss.name), _group('Walkers')],
-        );
-        expect(
-          contextualTipFor(_snapshot(nextWavePreview: preview), {}),
-          isNull,
-          reason: boss.name,
+          reason: boss.name(englishL10n),
         );
       }
     });

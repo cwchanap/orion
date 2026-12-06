@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/character_text.dart';
+import '../l10n/l10n.dart';
 import '../models/game_models.dart';
 import '../rules/flare_rules.dart';
 import '../util/format.dart';
@@ -670,7 +672,7 @@ class _DrawTile extends StatelessWidget {
     final character = draw.character;
     return Semantics(
       label:
-          '${character.displayName}, rank ${character.rank.label}, '
+          '${character.displayName(context.l10n)}, rank ${character.rank.label}, '
           '${draw.isNew ? 'new recruit' : 'duplicate, +${grouped(draw.scripRefund)} Scrip refund'}',
       child: ExcludeSemantics(
         child: Container(
@@ -765,7 +767,8 @@ class _HeroCard extends StatelessWidget {
     final character = draw.character;
     final rankColor = draw.rank.orionColor(uiTheme);
     return Semantics(
-      label: '${character.fullName}, rank ${character.rank.label}, new recruit',
+      label:
+          '${character.fullName(context.l10n)}, rank ${character.rank.label}, new recruit',
       child: ExcludeSemantics(
         child: AspectRatio(
           aspectRatio: 0.7,
@@ -826,7 +829,7 @@ class _HeroCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          character.fullName.split(',').first,
+                          character.fullName(context.l10n).split(',').first,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -872,7 +875,7 @@ class _MarqueeCard extends StatelessWidget {
     final rankColor = character.rank.orionColor(uiTheme);
     return Semantics(
       label:
-          '${character.fullName}, rank ${character.rank.label}, could '
+          '${character.fullName(context.l10n)}, rank ${character.rank.label}, could '
           'answer the flare',
       child: ExcludeSemantics(
         child: AspectRatio(
@@ -929,7 +932,7 @@ class _MarqueeCard extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        character.displayName,
+                        character.displayName(context.l10n),
                         maxLines: 1,
                         style: OrionTypography.readout(
                           size: 11,

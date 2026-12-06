@@ -8,9 +8,6 @@ StageDefinition stageWithWaveCount(
   if (count <= 0) throw ArgumentError.value(count, 'count');
   return StageDefinition(
     id: 'empty-wave-stage-$count',
-    name: 'Empty Wave Stage',
-    mapLabel: 'Empty',
-    description: 'Stage with empty waves for timing tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: List<WaveDefinition>.generate(
       count,

@@ -4,6 +4,9 @@ import 'package:orion/game/campaign/stage_definition.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/board_layout.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+
 void main() {
   group('OrionCampaign', () {
     test('defines seven stages with five main and two side stages', () {
@@ -22,10 +25,18 @@ void main() {
         reason: 'five main routes numbered without gaps',
       );
       for (final stage in OrionCampaign.mainStages) {
-        expect(stage.routeNumber, stage.mainPathOrder, reason: stage.name);
+        expect(
+          stage.routeNumber,
+          stage.mainPathOrder,
+          reason: stage.name(englishL10n),
+        );
       }
       for (final stage in OrionCampaign.sideStages) {
-        expect(stage.routeNumber, 0, reason: '${stage.name} is optional');
+        expect(
+          stage.routeNumber,
+          0,
+          reason: '${stage.name(englishL10n)} is optional',
+        );
       }
     });
 
@@ -54,9 +65,6 @@ void main() {
     test('modifier lists are immutable', () {
       final stage = StageDefinition(
         id: 'test',
-        name: 'Test',
-        mapLabel: 'Test',
-        description: 'Test stage',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
         modifiers: const [StageModifier.shieldRecharge],
@@ -134,9 +142,6 @@ void main() {
     test('standalone test stages default to a null blueprint', () {
       final stage = StageDefinition(
         id: 'blueprint-less',
-        name: 'Blueprint-less',
-        mapLabel: 'Test',
-        description: 'Fixture stage without a blueprint',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
         mapColumn: 0,
@@ -152,9 +157,6 @@ void main() {
         final source = OrionCampaign.stageOne;
         final duplicateStage = StageDefinition(
           id: source.id,
-          name: source.name,
-          mapLabel: source.mapLabel,
-          description: source.description,
           pathCells: source.pathCells,
           waves: source.waves,
           unlockDependencies: source.unlockDependencies,
@@ -622,9 +624,6 @@ void main() {
     test('standalone test stages default to zero Scrip payouts', () {
       final stage = StageDefinition(
         id: 'scrip-less',
-        name: 'Scrip-less',
-        mapLabel: 'Test',
-        description: 'Fixture stage without Scrip fields',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
         mapColumn: 0,
@@ -763,9 +762,6 @@ StageDefinition _stage({
 }) {
   return StageDefinition(
     id: id,
-    name: id,
-    mapLabel: id,
-    description: id,
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: waves ?? GameBalance.waves,
     isMainPath: isMainPath,

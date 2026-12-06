@@ -14,6 +14,8 @@ import 'package:orion/game/ui/orion_typography.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/ui/run_module_draft_panel.dart';
 import '../support/command_deck_fixtures.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
 
 void main() {
   testWidgets('status HUD exposes exact snapshot values through semantics', (
@@ -683,7 +685,7 @@ void main() {
         for (final finder in [
           find.byTooltip('Expand next-wave scanner'),
           find.textContaining(
-            runModuleDefinition(RunModuleId.heavyCaliber).title,
+            runModuleDefinition(RunModuleId.heavyCaliber).title(englishL10n),
           ),
         ]) {
           final rect = tester.getRect(finder.first);
@@ -755,7 +757,7 @@ void main() {
         // all three acquired modules stay inspectable.
         for (final id in moduleIds) {
           final rect = tester.getRect(
-            find.textContaining(runModuleDefinition(id).title),
+            find.textContaining(runModuleDefinition(id).title(englishL10n)),
           );
           expect(rect.height, greaterThan(0));
           expect(rect.right, lessThanOrEqualTo(360));

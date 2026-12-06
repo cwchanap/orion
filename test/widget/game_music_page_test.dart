@@ -363,8 +363,6 @@ GameSnapshot _snapshotLike(
   missionWaveTotal: source.missionWaveTotal,
   wavesCleared: source.wavesCleared,
   stageId: source.stageId,
-  stageName: source.stageName,
-  stageLabel: source.stageLabel,
   unlockedTowerTypes: source.unlockedTowerTypes,
   squad: source.squad,
   squadLevels: source.squadLevels,

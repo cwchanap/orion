@@ -12,6 +12,9 @@ import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
 import 'package:orion/game/rules/run_module_unlocks.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+
 /// Headless real-game proofs for HPA-922 Task 4:
 ///
 /// 1. The two fresh-profile starters (Haruto + Mio at level 1) clear the
@@ -50,9 +53,12 @@ void main() {
 
   group('main path — level-20 E–C squad', () {
     for (final stage in OrionCampaign.mainStages) {
-      test('clears ${stage.name} (${stage.id}) through the wave-8 boss', () {
-        _expectStageVictory(_playStage(_mainPathScript(stage)));
-      });
+      test(
+        'clears ${stage.name(englishL10n)} (${stage.id}) through the wave-8 boss',
+        () {
+          _expectStageVictory(_playStage(_mainPathScript(stage)));
+        },
+      );
     }
   });
 }

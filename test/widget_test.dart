@@ -17,7 +17,6 @@ import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
-import 'package:orion/game/campaign/stage_modifier_metadata.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/components/enemy_overlay.dart';
 import 'package:orion/game/components/tower_component.dart';
@@ -25,6 +24,7 @@ import 'package:orion/game/feedback/feedback_preferences.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_modifier_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
@@ -58,6 +58,12 @@ import 'support/orion_finders.dart';
 import 'support/command_deck_fixtures.dart';
 import 'support/reactor_rim_visual_capture.dart';
 import 'support/real_fonts.dart';
+
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/module_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 
 /// Common page shell for widget tests. Defaults to a no-op feedback service
 /// so ordinary tests never touch the native audio/haptics layer, and to an
@@ -533,7 +539,7 @@ void main() {
             of: find.byKey(ValueKey('tower-card-${member.name}')),
             matching: find.byType(RawImage),
           ),
-          'the tower rail captured before ${member.displayName}\'s avatar '
+          'the tower rail captured before ${member.displayName(englishL10n)}\'s avatar '
           'resolved',
         );
       }
@@ -711,35 +717,32 @@ void main() {
     expect(createdGame, isNull);
   });
 
-  testWidgets(
-    'briefing uses stage art and preserves committed blueprint copy',
-    (tester) async {
-      final store = await storeWithResults({
-        OrionCampaign.stageOneId: const StageResult(
-          medal: StageMedal.clear,
-          bestBaseHealth: 5,
-        ),
-      });
-      await tester.pumpWidget(testGamePage(progressStore: store));
-      await tester.pumpAndSettle();
+  testWidgets('briefing uses stage art and preserves committed blueprint copy', (
+    tester,
+  ) async {
+    final store = await storeWithResults({
+      OrionCampaign.stageOneId: const StageResult(
+        medal: StageMedal.clear,
+        bestBaseHealth: 5,
+      ),
+    });
+    await tester.pumpWidget(testGamePage(progressStore: store));
+    await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('sector-stage-outpost-alpha')),
-      );
-      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sector-stage-outpost-alpha')));
+    await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
-      final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
-      expect(
-        find.text(
-          'Blueprint recovered: ${module.title} • ${module.effectText}',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byTooltip('Replay Mission'), findsOneWidget);
-      expect(find.byType(OrionAtlasSprite), findsWidgets);
-    },
-  );
+    expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
+    final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
+    expect(
+      find.text(
+        'Blueprint recovered: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Replay Mission'), findsOneWidget);
+    expect(find.byType(OrionAtlasSprite), findsWidgets);
+  });
 
   testWidgets('every modified stage shows its accepted briefing copy', (
     tester,
@@ -753,22 +756,21 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final stage in OrionCampaign.stages.skip(1)) {
-      await tester.ensureVisible(find.text(stage.mapLabel));
-      await tester.tap(find.text(stage.mapLabel));
+      await tester.ensureVisible(find.text(stage.mapLabel(englishL10n)));
+      await tester.tap(find.text(stage.mapLabel(englishL10n)));
       await tester.pumpAndSettle();
       for (final modifier in stage.modifiers) {
-        final metadata = StageModifierMetadata.forModifier(modifier);
         // The lead modifier's name is the fact-row tile, which shows caps and
         // keeps real copy as its semantics label; later ones stay as
         // conditions rows. bySemanticsLabel matches both.
         expectSemanticsLabel(
           tester,
-          metadata.title,
+          modifier.title(englishL10n),
           findsOneWidget,
           reason:
-              '${stage.id}: ${metadata.title} is not announced in the briefing',
+              '${stage.id}: ${modifier.title(englishL10n)} is not announced in the briefing',
         );
-        expect(find.text(metadata.description), findsOneWidget);
+        expect(find.text(modifier.description(englishL10n)), findsOneWidget);
       }
       if (stage.id == 'salvage-rift') {
         expect(
@@ -914,8 +916,6 @@ void main() {
       missionWaveTotal: buildSnapshot.missionWaveTotal,
       wavesCleared: buildSnapshot.wavesCleared,
       stageId: buildSnapshot.stageId,
-      stageName: buildSnapshot.stageName,
-      stageLabel: buildSnapshot.stageLabel,
       unlockedTowerTypes: buildSnapshot.unlockedTowerTypes,
       squad: buildSnapshot.squad,
       squadLevels: buildSnapshot.squadLevels,
@@ -1438,8 +1438,6 @@ void main() {
       missionWaveTotal: snapshot.missionWaveTotal,
       wavesCleared: snapshot.wavesCleared,
       stageId: snapshot.stageId,
-      stageName: snapshot.stageName,
-      stageLabel: snapshot.stageLabel,
       unlockedTowerTypes: snapshot.unlockedTowerTypes,
       squad: snapshot.squad,
       squadLevels: snapshot.squadLevels,
@@ -2633,8 +2631,6 @@ void main() {
       missionWaveTotal: snapshot.missionWaveTotal,
       wavesCleared: snapshot.wavesCleared,
       stageId: snapshot.stageId,
-      stageName: snapshot.stageName,
-      stageLabel: snapshot.stageLabel,
       unlockedTowerTypes: snapshot.unlockedTowerTypes,
       squad: snapshot.squad,
       squadLevels: snapshot.squadLevels,
@@ -5912,8 +5908,7 @@ void main() {
     final snapshot = GameSession.initial().snapshot();
 
     expect(snapshot.stageId, 'outpost-alpha');
-    expect(snapshot.stageName, 'Ember Road');
-    expect(snapshot.stageLabel, 'Ember');
+    expect(snapshot.stageName(englishL10n), 'Ember Road');
     expect(snapshot.missionWaveTotal, 8);
   });
 
@@ -7466,8 +7461,6 @@ void main() {
         missionWaveTotal: snapshot.missionWaveTotal,
         wavesCleared: snapshot.wavesCleared,
         stageId: snapshot.stageId,
-        stageName: snapshot.stageName,
-        stageLabel: snapshot.stageLabel,
         unlockedTowerTypes: snapshot.unlockedTowerTypes,
         squad: snapshot.squad,
         squadLevels: snapshot.squadLevels,
@@ -7486,7 +7479,7 @@ void main() {
       await tester.pump();
 
       for (final mode in TowerTargetingMode.values) {
-        expect(find.text(mode.label), findsOneWidget);
+        expect(find.text(mode.label(englishL10n)), findsOneWidget);
       }
       expect(
         find.descendant(
@@ -7522,8 +7515,6 @@ void main() {
       missionWaveTotal: snapshot.missionWaveTotal,
       wavesCleared: snapshot.wavesCleared,
       stageId: snapshot.stageId,
-      stageName: snapshot.stageName,
-      stageLabel: snapshot.stageLabel,
       unlockedTowerTypes: snapshot.unlockedTowerTypes,
       squad: snapshot.squad,
       squadLevels: snapshot.squadLevels,
@@ -7577,8 +7568,6 @@ void main() {
       missionWaveTotal: snapshot.missionWaveTotal,
       wavesCleared: snapshot.wavesCleared,
       stageId: snapshot.stageId,
-      stageName: snapshot.stageName,
-      stageLabel: snapshot.stageLabel,
       unlockedTowerTypes: snapshot.unlockedTowerTypes,
       squad: snapshot.squad,
       squadLevels: snapshot.squadLevels,
@@ -7637,8 +7626,6 @@ void main() {
       missionWaveTotal: snapshot.missionWaveTotal,
       wavesCleared: snapshot.wavesCleared,
       stageId: snapshot.stageId,
-      stageName: snapshot.stageName,
-      stageLabel: snapshot.stageLabel,
       unlockedTowerTypes: snapshot.unlockedTowerTypes,
       squad: snapshot.squad,
       squadLevels: snapshot.squadLevels,
@@ -7913,7 +7900,9 @@ void main() {
 
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
     expect(
-      find.text('Blueprint recovered: ${module.title} • ${module.effectText}'),
+      find.text(
+        'Blueprint recovered: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
       findsOneWidget,
     );
   });
@@ -7933,7 +7922,9 @@ void main() {
 
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
     expect(
-      find.text('Blueprint locked: ${module.title} • ${module.effectText}'),
+      find.text(
+        'Blueprint locked: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('Blueprint recovered'), findsNothing);
@@ -9636,9 +9627,6 @@ void main() {
       final game = OrionDefenseGame(
         stage: StageDefinition(
           id: 'boss-fight-fixture',
-          name: 'Boss Fight Fixture',
-          mapLabel: 'Boss',
-          description: 'Real summoning boss opening wave one',
           pathCells: BoardLayout.pathCells,
           waves: const [
             WaveDefinition(
@@ -9853,7 +9841,7 @@ void main() {
             'the chrome the PNG photographs it under',
       );
       final radius = boss.radius;
-      final name = (boss.stats as BossDefinition).name;
+      final name = (boss.stats as BossDefinition).name(englishL10n);
       final namePainter = TextPainter(
         text: TextSpan(
           text: name,
@@ -10104,9 +10092,6 @@ void main() {
       final game = OrionDefenseGame(
         stage: StageDefinition(
           id: 'boss-modules-transition-fixture',
-          name: 'Boss Modules Transition',
-          mapLabel: 'Boss Modules',
-          description: 'Two clearable waves then a near-spawn boss',
           pathCells: BoardLayout.pathCells,
           waves: [
             WaveDefinition(
@@ -10223,7 +10208,7 @@ void main() {
       expect(boss.isAlive, isTrue);
       expect(boss.radius, 20.0, reason: 'production boss radius');
       expect(
-        (boss.stats as BossDefinition).name,
+        (boss.stats as BossDefinition).name(englishL10n),
         'Gatebreaker',
         reason: 'the named boss must carry the real label',
       );
@@ -10406,6 +10391,7 @@ void main() {
       // body rect so body ink can never satisfy an element predicate.
       EnemyComponent bossTwin({
         BossDefinition? stats,
+        String? name,
         bool useVarietySheet = true,
         double? health,
         double? shield,
@@ -10429,6 +10415,7 @@ void main() {
           spriteSheet: boss.spriteSheet,
           towerVarietySheet: useVarietySheet ? boss.towerVarietySheet : null,
           bossSheet: boss.bossSheet,
+          bossName: name ?? boss.bossName,
           radius: boss.radius,
         );
         if (health != null) logic.health = health;
@@ -10499,7 +10486,7 @@ void main() {
         );
         final labelPainter = TextPainter(
           text: TextSpan(
-            text: (boss.stats as BossDefinition).name,
+            text: (boss.stats as BossDefinition).name(englishL10n),
             style: TextStyle(
               color: const Color(0xFFFFFFFF),
               fontSize: 12 / scale,
@@ -10649,23 +10636,19 @@ void main() {
         // → the fill collapses). The boss body paints on every control too
         // and cancels in every diff.
         final gb = boss.stats as BossDefinition;
-        BossDefinition withStats({String? name, Set<EnemyTrait>? traits}) =>
-            BossDefinition(
-              name: name ?? gb.name,
-              sprite: gb.sprite,
-              health: gb.health,
-              speed: gb.speed,
-              baseDamage: gb.baseDamage,
-              goldReward: gb.goldReward,
-              traits: traits ?? gb.traits,
-              armorReduction: gb.armorReduction,
-              shieldHealth: gb.shieldHealth,
-              summonMechanic: gb.summonMechanic,
-            );
+        BossDefinition withStats({Set<EnemyTrait>? traits}) => BossDefinition(
+          sprite: gb.sprite,
+          health: gb.health,
+          speed: gb.speed,
+          baseDamage: gb.baseDamage,
+          goldReward: gb.goldReward,
+          traits: traits ?? gb.traits,
+          armorReduction: gb.armorReduction,
+          shieldHealth: gb.shieldHealth,
+          summonMechanic: gb.summonMechanic,
+        );
         final blankTwin = await tester.runAsync(
-          () => renderEnemy(
-            bossTwin(stats: withStats(name: ' ' * gb.name.length)),
-          ),
+          () => renderEnemy(bossTwin(name: ' ' * gb.name(englishL10n).length)),
         );
         final dropArmoredTwin = await tester.runAsync(
           () => renderEnemy(
@@ -10699,7 +10682,7 @@ void main() {
         // twin's status ring is excluded — it circles the body, not the
         // stack).
         final controlTwins = <String, EnemyComponent>{
-          'blank': bossTwin(stats: withStats(name: ' ' * gb.name.length)),
+          'blank': bossTwin(name: ' ' * gb.name(englishL10n).length),
           'dropArmored': bossTwin(
             stats: withStats(traits: {EnemyTrait.shielded, EnemyTrait.heavy}),
           ),
@@ -12392,8 +12375,6 @@ Future<void> publishVictory(
     missionWaveTotal: snapshot.missionWaveTotal,
     wavesCleared: snapshot.missionWaveTotal ?? snapshot.wavesCleared,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
-    stageLabel: snapshot.stageLabel,
     unlockedTowerTypes: snapshot.unlockedTowerTypes,
     squad: snapshot.squad,
     squadLevels: snapshot.squadLevels,
@@ -12429,8 +12410,6 @@ Future<void> publishLoss(WidgetTester tester, OrionDefenseGame game) async {
     missionWaveTotal: snapshot.missionWaveTotal,
     wavesCleared: snapshot.wavesCleared,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
-    stageLabel: snapshot.stageLabel,
     unlockedTowerTypes: snapshot.unlockedTowerTypes,
     squad: snapshot.squad,
     squadLevels: snapshot.squadLevels,
@@ -12466,8 +12445,6 @@ Future<void> publishEndlessWaveClear(
     missionWaveTotal: null,
     wavesCleared: wavesCleared,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
-    stageLabel: snapshot.stageLabel,
     unlockedTowerTypes: snapshot.unlockedTowerTypes,
     squad: snapshot.squad,
     squadLevels: snapshot.squadLevels,

@@ -10,6 +10,8 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
 import '../support/image_contract_helpers.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
 
 /// HPA-922 Task 5 asset contract, extended for HPA-924: every Last Hearth
 /// roster member ships exactly three images under
@@ -44,8 +46,8 @@ void main() {
           reason: character.name,
         );
         expect(
-          portrait.semanticLabel,
-          contains(character.displayName),
+          portrait.semanticLabel(englishL10n),
+          contains(character.displayName(englishL10n)),
           reason: character.name,
         );
 
@@ -56,8 +58,8 @@ void main() {
           reason: character.name,
         );
         expect(
-          face.semanticLabel,
-          contains(character.displayName),
+          face.semanticLabel(englishL10n),
+          contains(character.displayName(englishL10n)),
           reason: character.name,
         );
 
@@ -68,8 +70,8 @@ void main() {
           reason: character.name,
         );
         expect(
-          chibi.semanticLabel,
-          contains(character.displayName),
+          chibi.semanticLabel(englishL10n),
+          contains(character.displayName(englishL10n)),
           reason: character.name,
         );
       }
@@ -427,7 +429,7 @@ void main() {
           fileName: 'characters/__missing__/chibi.png',
           sourceRectFor: ({required imageWidth, required imageHeight}) =>
               ui.Rect.fromLTWH(0, 0, imageWidth, imageHeight),
-          semanticLabel: 'Missing chibi',
+          semanticLabel: (_) => 'Missing chibi',
           fallbackIcon: Icons.broken_image,
         );
         addTearDown(OrionArtDescriptor.resetSpriteCache);

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+import '../l10n/module_text.dart';
 import '../models/game_models.dart';
 import 'mission_collapsible.dart';
 import 'orion_surface.dart';
@@ -139,17 +141,17 @@ class _AcquiredModuleRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          definition.title,
+          definition.title(context.l10n),
           style: OrionTypography.microLabel(size: 11, color: uiTheme.textMuted),
         ),
         const SizedBox(height: 2),
         Text(
-          definition.effectText,
+          definition.effectText(context.l10n),
           style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
         ),
         const SizedBox(height: 2),
         Text(
-          definition.affinityLabel,
+          definition.affinityLabel(context.l10n),
           style: OrionTypography.microLabel(color: uiTheme.systemCyan),
         ),
       ],

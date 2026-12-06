@@ -21,8 +21,6 @@ GameSnapshot _snapshot({
     missionWaveTotal: 8,
     wavesCleared: 0,
     stageId: 'nebula-relay',
-    stageName: 'Nebula Relay',
-    stageLabel: 'NR',
     unlockedTowerTypes: const [TowerType.laser],
     squad: GameBalance.starterSquad,
     squadLevels: GameBalance.starterOwnedLevels,

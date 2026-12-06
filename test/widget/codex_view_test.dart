@@ -11,8 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
-import 'package:orion/game/campaign/stage_reward_label.dart';
 import 'package:orion/game/codex/codex_data.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/codex_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
@@ -24,6 +24,11 @@ import 'package:orion/game/util/format.dart';
 
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/codex_text.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 
 void main() {
   testWidgets('large-text member selection reveals its detail heading', (
@@ -103,7 +108,7 @@ void main() {
       MaterialApp(home: CodexView(progress: CampaignProgress())),
     );
     await tester.pumpAndSettle();
-    final description = find.text(Character.hikari.signature.role);
+    final description = find.text(Character.hikari.signature.role(englishL10n));
     final row = find
         .ancestor(of: description, matching: find.byType(Row))
         .first;
@@ -215,7 +220,7 @@ void main() {
     final basicDrone = CodexData.enemies.firstWhere(
       (e) => e.archetype == EnemyArchetype.basicDrone,
     );
-    expect(find.text(basicDrone.roleDescription), findsOneWidget);
+    expect(find.text(basicDrone.roleDescription(englishL10n)), findsOneWidget);
   });
 
   testWidgets('tapping Effects shows the effects section', (tester) async {
@@ -445,7 +450,7 @@ void main() {
     expect(find.textContaining('Live Wire'), findsWidgets);
   });
 
-  // Regression: stageRewardLabel already prefixes uncleared rewards with
+  // Regression: StageDefinition.rewardLabel already prefixes uncleared rewards with
   // "Reward: "; the codex must not also key the row with "Reward" and produce
   // "Reward Reward: +30 Gold".
   testWidgets(
@@ -463,7 +468,7 @@ void main() {
       final salvageRift = OrionCampaign.stages.firstWhere(
         (s) => s.id == 'salvage-rift',
       );
-      final expected = stageRewardLabel(salvageRift, isCleared: false);
+      final expected = salvageRift.rewardLabel(englishL10n, isCleared: false);
       expect(expected, 'Reward: +${GameBalance.salvageRiftGoldBonus} Gold');
       expect(find.text(expected!), findsOneWidget);
       // No keyed-row duplication.
@@ -611,7 +616,7 @@ void main() {
     expect(
       find.descendant(
         of: glossary,
-        matching: find.text(EnemyTrait.swarm.label),
+        matching: find.text(EnemyTrait.swarm.label(englishL10n)),
       ),
       findsOneWidget,
     );
@@ -622,7 +627,7 @@ void main() {
     expect(
       find.descendant(
         of: glossary,
-        matching: find.text(EnemyTrait.armored.label),
+        matching: find.text(EnemyTrait.armored.label(englishL10n)),
       ),
       findsNothing,
     );
@@ -642,7 +647,7 @@ void main() {
     // Trait-only hit: the glossary line stays, enemy cards and divider go.
     await tester.enterText(searchField, 'large numbers');
     await tester.pump();
-    expect(find.text(EnemyTrait.swarm.label), findsOneWidget);
+    expect(find.text(EnemyTrait.swarm.label(englishL10n)), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
     expect(find.text('Walkers'), findsNothing);
 
@@ -651,9 +656,9 @@ void main() {
     await tester.pump();
     await tester.enterText(searchField, 'bruiser');
     await tester.pump();
-    expect(find.text(EnemyTrait.heavy.label), findsOneWidget);
+    expect(find.text(EnemyTrait.heavy.label(englishL10n)), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
-    expect(find.text(EnemyTrait.armored.label), findsNothing);
+    expect(find.text(EnemyTrait.armored.label(englishL10n)), findsNothing);
 
     // Both groups hit: the divider shows iff both sets are nonempty.
     await tester.tap(find.byTooltip('Clear'));
@@ -661,8 +666,11 @@ void main() {
     await tester.enterText(searchField, 'plated');
     await tester.pump();
     expect(find.byType(Divider), findsOneWidget);
-    expect(find.text(EnemyArchetype.armoredDrone.label), findsOneWidget);
-    expect(find.text(EnemyTrait.armored.label), findsWidgets);
+    expect(
+      find.text(EnemyArchetype.armoredDrone.label(englishL10n)),
+      findsOneWidget,
+    );
+    expect(find.text(EnemyTrait.armored.label(englishL10n)), findsWidgets);
   });
 
   testWidgets('member detail shows rank, role, upgrade cost and fixed '
@@ -683,7 +691,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: detail, matching: find.text(Character.hikari.role)),
+      find.descendant(
+        of: detail,
+        matching: find.text(Character.hikari.role(englishL10n)),
+      ),
       findsOneWidget,
     );
     expect(
@@ -699,7 +710,7 @@ void main() {
     expect(
       find.descendant(
         of: detail,
-        matching: find.text(Character.hikari.signatureName),
+        matching: find.text(Character.hikari.signatureName(englishL10n)),
       ),
       findsOneWidget,
     );
@@ -722,7 +733,9 @@ void main() {
     for (final member in Character.values.skip(1)) {
       final entry = CodexData.characterFor(member);
       expect(
-        find.text('${member.signatureName} — ${member.displayName}'),
+        find.text(
+          '${member.signatureName(englishL10n)} — ${member.displayName(englishL10n)}',
+        ),
         findsOneWidget,
         reason: '${member.name} signature card must name its owner',
       );
@@ -752,11 +765,11 @@ void main() {
     for (final effect in CodexData.effects) {
       if (effect.relatedCharacters.isEmpty) continue;
       final usedBy =
-          'Used by: ${effect.relatedCharacters.map((m) => '${m.displayName} (${m.signatureName})').join(', ')}';
+          'Used by: ${effect.relatedCharacters.map((m) => '${m.displayName(englishL10n)} (${m.signatureName(englishL10n)})').join(', ')}';
       expect(
         find.text(usedBy),
         findsWidgets,
-        reason: '${effect.id} must name its members and signatures',
+        reason: '${effect.effect.name} must name its members and signatures',
       );
     }
     // Unplayable combat variants must never surface as an owner.
@@ -999,13 +1012,19 @@ void main() {
       final basicDrone = CodexData.enemies.firstWhere(
         (e) => e.archetype == EnemyArchetype.basicDrone,
       );
-      expect(find.text(basicDrone.roleDescription), findsOneWidget);
+      expect(
+        find.text(basicDrone.roleDescription(englishL10n)),
+        findsOneWidget,
+      );
 
       // The query filters only the active section's own data.
       await tester.enterText(searchField, 'brute');
       await tester.pump();
       expect(find.text('Drone Bay'), findsNothing); // member, other section
-      expect(find.text(EnemyArchetype.heavyDrone.label), findsOneWidget);
+      expect(
+        find.text(EnemyArchetype.heavyDrone.label(englishL10n)),
+        findsOneWidget,
+      );
       expect(find.text('Walkers'), findsNothing); // basic drone filtered out
       expect(find.byType(Divider), findsOneWidget); // trait + cards both hit
     },
@@ -1405,7 +1424,7 @@ void main() {
       }
 
       Rect labelRect(Character member) =>
-          tester.getRect(find.text(member.displayName));
+          tester.getRect(find.text(member.displayName(englishL10n)));
       final firstRow = [
         Character.hikari,
         Character.jin,
@@ -1727,46 +1746,47 @@ void main() {
       (3.0, EnemyArchetype.armoredDrone),
       (3.0, EnemyArchetype.regenHeavyDrone),
     ]) {
-      testWidgets('enemy selection reveals ${enemy.label} at ${scale}x', (
-        tester,
-      ) async {
-        await loadRealFonts();
-        await pumpCodex(
-          tester,
-          size: const Size(360, 640),
-          textScaler: TextScaler.linear(scale),
-        );
-        await tester.tap(find.text('Enemies'));
-        await tester.pumpAndSettle();
-        final list = find.byKey(const PageStorageKey<int>(1));
-        final scrollable = find.descendant(
-          of: list,
-          matching: find.byType(Scrollable),
-        );
-        final target = enemyTileFinder(enemy);
-        await tester.scrollUntilVisible(
-          target,
-          200,
-          scrollable: scrollable,
-          maxScrolls: 100,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-        final heading = find.descendant(
-          of: find.byKey(const ValueKey('codex-enemy-detail')),
-          matching: find.text(enemy.label.toUpperCase()),
-        );
-        expect(heading, findsOneWidget);
-        expect(
-          tester.getRect(heading).top,
-          greaterThanOrEqualTo(tester.getRect(list).top),
-        );
-        expect(
-          tester.getRect(heading).bottom,
-          lessThanOrEqualTo(tester.getRect(list).bottom),
-        );
-      });
+      testWidgets(
+        'enemy selection reveals ${enemy.label(englishL10n)} at ${scale}x',
+        (tester) async {
+          await loadRealFonts();
+          await pumpCodex(
+            tester,
+            size: const Size(360, 640),
+            textScaler: TextScaler.linear(scale),
+          );
+          await tester.tap(find.text('Enemies'));
+          await tester.pumpAndSettle();
+          final list = find.byKey(const PageStorageKey<int>(1));
+          final scrollable = find.descendant(
+            of: list,
+            matching: find.byType(Scrollable),
+          );
+          final target = enemyTileFinder(enemy);
+          await tester.scrollUntilVisible(
+            target,
+            200,
+            scrollable: scrollable,
+            maxScrolls: 100,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+          final heading = find.descendant(
+            of: find.byKey(const ValueKey('codex-enemy-detail')),
+            matching: find.text(enemy.label(englishL10n).toUpperCase()),
+          );
+          expect(heading, findsOneWidget);
+          expect(
+            tester.getRect(heading).top,
+            greaterThanOrEqualTo(tester.getRect(list).top),
+          );
+          expect(
+            tester.getRect(heading).bottom,
+            lessThanOrEqualTo(tester.getRect(list).bottom),
+          );
+        },
+      );
     }
 
     testWidgets('enemy list exposes its scroll position at 3x', (tester) async {
@@ -1847,7 +1867,7 @@ void main() {
       );
       final description = find.descendant(
         of: detail,
-        matching: find.text(Character.akane.signature.role),
+        matching: find.text(Character.akane.signature.role(englishL10n)),
       );
       for (final text in [title, description]) {
         expect(text, findsOneWidget);
@@ -1872,7 +1892,7 @@ void main() {
             await tester.ensureVisible(tile);
             final label = find.descendant(
               of: tile,
-              matching: find.text(entry.label),
+              matching: find.text(entry.label(englishL10n)),
             );
             expect(
               label,
@@ -1884,7 +1904,7 @@ void main() {
               paragraph.didExceedMaxLines,
               isFalse,
               reason:
-                  '${entry.label} truncates inside its fixed-column tile '
+                  '${entry.label(englishL10n)} truncates inside its fixed-column tile '
                   'at $size text x${scaler.scale(1).round()} — the full '
                   'member name must paint',
             );
@@ -1892,7 +1912,7 @@ void main() {
               breaksInsideWord(tester, label, scaler),
               isFalse,
               reason:
-                  '${entry.label} breaks mid-word inside its tile at $size '
+                  '${entry.label(englishL10n)} breaks mid-word inside its tile at $size '
                   'text x${scaler.scale(1).round()} — the name may wrap at '
                   'spaces or grow the tile, never split a word',
             );
@@ -1944,13 +1964,14 @@ void main() {
             }
             final label = find.descendant(
               of: tile,
-              matching: find.text(entry.label),
+              matching: find.text(entry.label(englishL10n)),
             );
             expect(label, findsOneWidget);
             expect(
               badgeRect.overlaps(tester.getRect(label)),
               isFalse,
-              reason: 'the rank badge overlaps the ${entry.label} tile label',
+              reason:
+                  'the rank badge overlaps the ${entry.label(englishL10n)} tile label',
             );
           }
         });
@@ -1969,7 +1990,10 @@ void main() {
         for (final entry in CodexData.characters) {
           // Query the fullName: a bare displayName like "Rin" is a substring
           // of Hikari's "Dawnbringer" epithet and would not isolate her tile.
-          await tester.enterText(searchField, entry.character.fullName);
+          await tester.enterText(
+            searchField,
+            entry.character.fullName(englishL10n),
+          );
           await tester.pump();
           expect(
             tileFinder(entry.character),
@@ -1979,23 +2003,24 @@ void main() {
           expect(detail, findsOneWidget);
           final title = find.descendant(
             of: detail,
-            matching: find.text(entry.label.toUpperCase()),
+            matching: find.text(entry.label(englishL10n).toUpperCase()),
           );
           expect(
             title,
             findsOneWidget,
-            reason: 'the detail must headline ${entry.label}',
+            reason: 'the detail must headline ${entry.label(englishL10n)}',
           );
           expect(
             tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
             isFalse,
-            reason: 'the ${entry.label} detail title truncates at $size 3x',
+            reason:
+                'the ${entry.label(englishL10n)} detail title truncates at $size 3x',
           );
           expect(
             breaksInsideWord(tester, title, const TextScaler.linear(3)),
             isFalse,
             reason:
-                'the ${entry.label} detail header splits the name '
+                'the ${entry.label(englishL10n)} detail header splits the name '
                 'mid-word at $size 3x — wrap at spaces only',
           );
           final cost = find.descendant(
@@ -2005,12 +2030,14 @@ void main() {
           expect(
             cost,
             findsOneWidget,
-            reason: 'the detail must show the real ${entry.label} cost',
+            reason:
+                'the detail must show the real ${entry.label(englishL10n)} cost',
           );
           expect(
             tester.renderObject<RenderParagraph>(cost).didExceedMaxLines,
             isFalse,
-            reason: 'the ${entry.label} detail cost truncates at $size 3x',
+            reason:
+                'the ${entry.label(englishL10n)} detail cost truncates at $size 3x',
           );
         }
         expect(tester.takeException(), isNull);
@@ -2277,7 +2304,10 @@ void main() {
       final missing = <String>[];
       for (final entry in CodexData.characters) {
         // Query the fullName for the same Dawnbringer/Rin substring reason.
-        await tester.enterText(searchField, entry.character.fullName);
+        await tester.enterText(
+          searchField,
+          entry.character.fullName(englishL10n),
+        );
         await tester.pump();
         expect(
           tileFinder(entry.character),
@@ -2289,14 +2319,14 @@ void main() {
             .descendant(of: detail, matching: find.text('Upgrade cost'))
             .evaluate()
             .isEmpty) {
-          missing.add('${entry.label}: "Upgrade cost" label');
+          missing.add('${entry.label(englishL10n)}: "Upgrade cost" label');
         }
         if (find
             .descendant(of: detail, matching: find.text('${entry.upgradeCost}'))
             .evaluate()
             .isEmpty) {
           missing.add(
-            '${entry.label}: "${entry.upgradeCost}" upgrade cost value',
+            '${entry.label(englishL10n)}: "${entry.upgradeCost}" upgrade cost value',
           );
         }
         for (final (key, value) in expectedSpecialtyLines(entry.baseStats)) {
@@ -2304,13 +2334,15 @@ void main() {
               .descendant(of: detail, matching: find.text(key))
               .evaluate()
               .isEmpty) {
-            missing.add('${entry.label}: "$key" metric label');
+            missing.add('${entry.label(englishL10n)}: "$key" metric label');
           }
           if (find
               .descendant(of: detail, matching: find.text(value))
               .evaluate()
               .isEmpty) {
-            missing.add('${entry.label}: "$value" ($key) metric value');
+            missing.add(
+              '${entry.label(englishL10n)}: "$value" ($key) metric value',
+            );
           }
         }
       }
@@ -2338,25 +2370,28 @@ void main() {
           reason: 'the ${entry.archetype.name} enemy tile is missing',
         );
         expect(
-          find.descendant(of: tile, matching: find.text(entry.label)),
+          find.descendant(
+            of: tile,
+            matching: find.text(entry.label(englishL10n)),
+          ),
           findsOneWidget,
-          reason: 'the ${entry.label} tile must show its label',
+          reason: 'the ${entry.label(englishL10n)} tile must show its label',
         );
         final expectedArt = entry.traits.contains(EnemyTrait.heavy)
-            ? 'Threat: ${EnemyArchetype.heavyDrone.label}'
-            : 'Threat: ${EnemyArchetype.basicDrone.label}';
+            ? 'Threat: ${EnemyArchetype.heavyDrone.label(englishL10n)}'
+            : 'Threat: ${EnemyArchetype.basicDrone.label(englishL10n)}';
         expect(
           find.descendant(
             of: tile,
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is OrionAtlasSprite &&
-                  widget.art.semanticLabel == expectedArt,
+                  widget.art.semanticLabel(englishL10n) == expectedArt,
             ),
           ),
           findsWidgets,
           reason:
-              'the ${entry.label} tile must present the existing '
+              'the ${entry.label(englishL10n)} tile must present the existing '
               '"$expectedArt" sprite — no enemy art was added, so reuse the '
               'drone atlas sprites already in OrionArt',
         );
@@ -2369,13 +2404,14 @@ void main() {
               matching: find.byWidgetPredicate(
                 (widget) =>
                     widget is OrionAtlasSprite &&
-                    widget.art.semanticLabel == traitArt.semanticLabel,
+                    widget.art.semanticLabel(englishL10n) ==
+                        traitArt.semanticLabel(englishL10n),
               ),
             ),
             findsWidgets,
             reason:
-                'the ${entry.label} tile must show the existing '
-                '"${traitArt.semanticLabel}" indicator art',
+                'the ${entry.label(englishL10n)} tile must show the existing '
+                '"${traitArt.semanticLabel(englishL10n)}" indicator art',
           );
         }
       }
@@ -2400,12 +2436,13 @@ void main() {
         expect(
           enemyDetail,
           findsOneWidget,
-          reason: 'selecting ${entry.label} must open an enemy detail',
+          reason:
+              'selecting ${entry.label(englishL10n)} must open an enemy detail',
         );
         expect(
           find.descendant(
             of: enemyDetail,
-            matching: find.text(entry.roleDescription),
+            matching: find.text(entry.roleDescription(englishL10n)),
           ),
           findsOneWidget,
         );
@@ -2424,23 +2461,27 @@ void main() {
           expect(
             find.descendant(of: enemyDetail, matching: find.text(key)),
             findsWidgets,
-            reason: 'the ${entry.label} detail lost its "$key" row',
+            reason:
+                'the ${entry.label(englishL10n)} detail lost its "$key" row',
           );
           expect(
             find.descendant(of: enemyDetail, matching: find.text(value)),
             findsWidgets,
             reason:
-                'the ${entry.label} detail must report the live "$key" '
+                'the ${entry.label(englishL10n)} detail must report the live "$key" '
                 'value "$value" from GameBalance',
           );
         }
         for (final trait in entry.traits) {
           expect(
-            find.descendant(of: enemyDetail, matching: find.text(trait.label)),
+            find.descendant(
+              of: enemyDetail,
+              matching: find.text(trait.label(englishL10n)),
+            ),
             findsWidgets,
             reason:
-                'the ${entry.label} detail must keep its '
-                '"${trait.label}" trait badge',
+                'the ${entry.label(englishL10n)} detail must keep its '
+                '"${trait.label(englishL10n)}" trait badge',
           );
         }
       }
@@ -2466,7 +2507,7 @@ void main() {
         reason: 'non-matching enemy tiles must filter out',
       );
       expect(
-        find.text(EnemyTrait.swarm.label),
+        find.text(EnemyTrait.swarm.label(englishL10n)),
         findsNothing,
         reason: 'the trait glossary filters with the same query',
       );
@@ -2474,12 +2515,12 @@ void main() {
       await tester.enterText(searchField, 'large numbers');
       await tester.pump();
       expect(
-        find.text(EnemyTrait.swarm.label),
+        find.text(EnemyTrait.swarm.label(englishL10n)),
         findsOneWidget,
         reason: 'a trait-effect match must keep the trait glossary row',
       );
       expect(
-        find.text(EnemyTrait.heavy.label),
+        find.text(EnemyTrait.heavy.label(englishL10n)),
         findsNothing,
         reason: 'non-matching trait glossary rows filter out',
       );
@@ -2615,12 +2656,14 @@ void main() {
       expect(
         faces,
         isNotEmpty,
-        reason: '${member.displayName} face must render before the capture.',
+        reason:
+            '${member.displayName(englishL10n)} face must render before the capture.',
       );
       expect(
         faces.every((face) => face.image != null),
         isTrue,
-        reason: '${member.displayName} face must decode before the capture.',
+        reason:
+            '${member.displayName(englishL10n)} face must decode before the capture.',
       );
     }
     await tester.runAsync(

@@ -90,8 +90,6 @@ GameSnapshot commandDeckSnapshot({
     waveHostilesRemaining: waveHostilesRemaining,
     waveClearBonus: waveClearBonus,
     stageId: stageId,
-    stageName: stageName,
-    stageLabel: stageLabel,
     unlockedTowerTypes: unlockedTowerTypes,
     squad: squad,
     squadLevels: squadLevels,
@@ -129,7 +127,13 @@ WavePreview commandDeckPreview({
     enemyHealthMultiplier: enemyHealthMultiplier,
     groups:
         groups ??
-        [WavePreviewGroup(enemyCount: 8, label: 'Walkers', traits: const {})],
+        [
+          WavePreviewGroup(
+            enemyCount: 8,
+            archetype: EnemyArchetype.basicDrone,
+            traits: const {},
+          ),
+        ],
     traits: traits,
     clearBonus: clearBonus,
     recommendedTowerTypes: recommendedTowerTypes,

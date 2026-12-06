@@ -1,15 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tower_text.dart';
+
 void main() {
   group('TowerTargetingMode', () {
     test('exposes human-readable labels', () {
-      expect(TowerTargetingMode.first.label, 'First');
-      expect(TowerTargetingMode.strongest.label, 'Strongest');
-      expect(TowerTargetingMode.weakest.label, 'Weakest');
-      expect(TowerTargetingMode.closest.label, 'Closest');
-      expect(TowerTargetingMode.shielded.label, 'Ice-shelled');
-      expect(TowerTargetingMode.armored.label, 'Scrap-plated');
+      expect(TowerTargetingMode.first.label(englishL10n), 'First');
+      expect(TowerTargetingMode.strongest.label(englishL10n), 'Strongest');
+      expect(TowerTargetingMode.weakest.label(englishL10n), 'Weakest');
+      expect(TowerTargetingMode.closest.label(englishL10n), 'Closest');
+      expect(TowerTargetingMode.shielded.label(englishL10n), 'Ice-shelled');
+      expect(TowerTargetingMode.armored.label(englishL10n), 'Scrap-plated');
     });
   });
 

@@ -42,9 +42,6 @@ void main() {
     final source = OrionCampaign.stages.last;
     final futureStage = StageDefinition(
       id: 'future-stage',
-      name: 'Future Stage',
-      mapLabel: 'Future',
-      description: 'Synthetic layout coverage only.',
       pathCells: source.pathCells,
       waves: source.waves,
       unlockDependencies: [source.id],

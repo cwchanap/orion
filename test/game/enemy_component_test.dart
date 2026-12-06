@@ -1169,7 +1169,6 @@ void main() {
           // canvas, so the label disappears under it. The component must
           // keep the label's screen top at or below the floor it is given.
           const stats = BossDefinition(
-            name: 'Probe Boss',
             sprite: BossSprite.relayBreaker,
             health: 100,
             speed: 10,
@@ -1186,6 +1185,7 @@ void main() {
             ),
             onKilled: (_) {},
             onReachedBase: (_) {},
+            bossName: 'Gatebreaker',
             radius: 20,
           )..minTopScreenY = minTopScreenY;
 
@@ -1366,7 +1366,6 @@ void main() {
           expect(collapsed.height, greaterThan(200));
 
           const stats = BossDefinition(
-            name: 'Probe Boss',
             sprite: BossSprite.relayBreaker,
             health: 100,
             speed: 10,
@@ -1391,6 +1390,7 @@ void main() {
               spriteSheet: GameSpriteSheet.fromImage(
                 await _solidImage(1024, 768, 0xFF333333),
               ),
+              bossName: 'Gatebreaker',
               radius: 20, // production boss radius (OrionDefenseGame)
             );
             return boss

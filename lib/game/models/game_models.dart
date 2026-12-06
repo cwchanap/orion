@@ -1,87 +1,49 @@
 import 'dart:math' as math;
 
-import '../util/format.dart';
-
 enum GamePhase { build, wave, won, lost }
 
 enum RunMode { mission, endless }
 
+/// The internal combat style behind each squad member. Player-facing names
+/// live in the ARB files (`towerType.label(l10n)` in `l10n/tower_text.dart`).
 enum TowerType {
-  laser('Direct Fire'),
-  rocket('Fire Blast'),
-  cryo('Frost'),
-  railgun('Piercing Shot'),
-  ionChain('Chain Lightning'),
-  nanite('Corrosion'),
-  gravityWell('Gravity Field'),
-  droneBay('Scrap Drones');
-
-  const TowerType(this.label);
-  final String label;
+  laser,
+  rocket,
+  cryo,
+  railgun,
+  ionChain,
+  nanite,
+  gravityWell,
+  droneBay,
 }
 
 enum TowerSpecialization {
-  pulseLaser(TowerType.laser, 'Pulse Laser'),
-  prismLaser(TowerType.laser, 'Prism Laser'),
-  siegeRocket(TowerType.rocket, 'Siege Rocket'),
-  clusterRocket(TowerType.rocket, 'Cluster Rocket'),
-  deepFreeze(TowerType.cryo, 'Deep Freeze'),
-  frostbite(TowerType.cryo, 'Frostbite'),
-  lanceRailgun(TowerType.railgun, 'Lance Railgun'),
-  magneticRailgun(TowerType.railgun, 'Magnetic Railgun'),
-  stormRelay(TowerType.ionChain, 'Storm Relay'),
-  overloadRelay(TowerType.ionChain, 'Overload Relay'),
-  dissolverNanites(TowerType.nanite, 'Dissolver Nanites'),
-  replicatorNanites(TowerType.nanite, 'Replicator Nanites'),
-  singularityWell(TowerType.gravityWell, 'Singularity Well'),
-  crushWell(TowerType.gravityWell, 'Crush Well'),
-  interceptorBay(TowerType.droneBay, 'Interceptor Bay'),
-  hunterBay(TowerType.droneBay, 'Hunter Bay');
+  pulseLaser(TowerType.laser),
+  prismLaser(TowerType.laser),
+  siegeRocket(TowerType.rocket),
+  clusterRocket(TowerType.rocket),
+  deepFreeze(TowerType.cryo),
+  frostbite(TowerType.cryo),
+  lanceRailgun(TowerType.railgun),
+  magneticRailgun(TowerType.railgun),
+  stormRelay(TowerType.ionChain),
+  overloadRelay(TowerType.ionChain),
+  dissolverNanites(TowerType.nanite),
+  replicatorNanites(TowerType.nanite),
+  singularityWell(TowerType.gravityWell),
+  crushWell(TowerType.gravityWell),
+  interceptorBay(TowerType.droneBay),
+  hunterBay(TowerType.droneBay);
 
-  const TowerSpecialization(this.type, this.label);
+  const TowerSpecialization(this.type);
 
   final TowerType type;
-  final String label;
-
-  /// One-sentence gameplay role shared by the Codex and the tower inspector.
-  String get role => switch (this) {
-    TowerSpecialization.pulseLaser =>
-      'Maximized fire rate for concentrated single-target damage.',
-    TowerSpecialization.prismLaser =>
-      'Each shot splits to one nearby target at reduced damage.',
-    TowerSpecialization.siegeRocket =>
-      'Heaviest single hit with the largest splash radius.',
-    TowerSpecialization.clusterRocket =>
-      'Detonates into clustered sub-explosions across the impact area.',
-    TowerSpecialization.deepFreeze =>
-      'The strongest, longest slow; locks enemies down at the cost of raw damage.',
-    TowerSpecialization.frostbite =>
-      'Balanced slow that deals bonus damage to already-slowed enemies.',
-    TowerSpecialization.lanceRailgun =>
-      'Maximum pierce — punches through the most targets in a line.',
-    TowerSpecialization.magneticRailgun =>
-      'Trades pierce for bonus damage versus Scrap-plated enemies.',
-    TowerSpecialization.stormRelay =>
-      'The longest chain lightning, jumping to the most targets.',
-    TowerSpecialization.overloadRelay =>
-      'Trades chain count for bonus damage versus Ice-shelled enemies.',
-    TowerSpecialization.dissolverNanites =>
-      'Peak corrosion and armor shred to strip the heaviest plating.',
-    TowerSpecialization.replicatorNanites =>
-      'Balanced corrosion stream with sustained damage and lighter shred.',
-    TowerSpecialization.singularityWell =>
-      'The largest, longest-lasting field — also slows enemies caught inside.',
-    TowerSpecialization.crushWell =>
-      'A tighter, concentrated field for a focused kill zone.',
-    TowerSpecialization.interceptorBay =>
-      'More, faster-firing drones for broad interception.',
-    TowerSpecialization.hunterBay =>
-      'Fewer, harder-hitting drones that persist longer.',
-  };
 }
 
 /// Persistent roster rank, ordered weakest to strongest. The damage-channel
 /// multiplier for each rank lives in [GameBalance.characterRankMultipliers].
+///
+/// The letters are language-neutral and stay English everywhere.
 enum CharacterRank {
   e('E'),
   d('D'),
@@ -98,172 +60,38 @@ enum CharacterRank {
 /// bound to a fixed [signature] specialization; its combat [style] is derived
 /// from `signature.type` so a character can never carry a mismatched style.
 /// [Character.values] is the Camp display order; [Character.name] is the
-/// stable lowercase save key and per-character art folder.
+/// stable lowercase save key and per-character art folder. Names, roles,
+/// bios and signature names are text, not data: see `l10n/character_text.dart`.
 enum Character {
-  hikari(
-    rank: CharacterRank.s,
-    fullName: 'Hikari Amatsu, Dawnbringer',
-    role: 'Prism laser vanguard',
-    bio:
-        'First light of the Last Hearth. Her split-beam volleys break the '
-        'front of every assault.',
-    signature: TowerSpecialization.prismLaser,
-    signatureName: 'Dawnbreak',
-  ),
-  jin(
-    rank: CharacterRank.s,
-    fullName: 'Jin Kamishiro, the Thawed One',
-    role: 'Deep-freeze controller',
-    bio:
-        'Pulled from the ice and still half-frozen, Jin locks whole columns '
-        'in place so the Hearth can breathe.',
-    signature: TowerSpecialization.deepFreeze,
-    signatureName: 'Absolute Zero',
-  ),
-  akane(
-    rank: CharacterRank.a,
-    fullName: 'Akane Hinomori',
-    role: 'Siege rocket bombardier',
-    bio:
-        "Keeper of the Hearth's biggest guns, Akane answers every armored "
-        'push with one overwhelming barrage.',
-    signature: TowerSpecialization.siegeRocket,
-    signatureName: 'Hearthfire',
-  ),
-  ren(
-    rank: CharacterRank.a,
-    fullName: 'Ren Kurosawa',
-    role: 'Gravity field anchor',
-    bio:
-        'A quiet tactician who bends the field itself, dragging attackers '
-        'into singularities they cannot escape.',
-    signature: TowerSpecialization.singularityWell,
-    signatureName: 'Crushing Field',
-  ),
-  elena(
-    rank: CharacterRank.b,
-    fullName: 'Elena Volkova',
-    role: 'Anti-armor railgunner',
-    bio:
-        'A marksman who reads plating like scripture; her magnetized rounds '
-        'find the seam in every hull.',
-    signature: TowerSpecialization.magneticRailgun,
-    signatureName: 'Heat Sight',
-  ),
+  hikari(rank: CharacterRank.s, signature: TowerSpecialization.prismLaser),
+  jin(rank: CharacterRank.s, signature: TowerSpecialization.deepFreeze),
+  akane(rank: CharacterRank.a, signature: TowerSpecialization.siegeRocket),
+  ren(rank: CharacterRank.a, signature: TowerSpecialization.singularityWell),
+  elena(rank: CharacterRank.b, signature: TowerSpecialization.magneticRailgun),
   shiori(
     rank: CharacterRank.b,
-    fullName: 'Dr. Shiori Kusanagi',
-    role: 'Nanite corrosion specialist',
-    bio:
-        "The Hearth's resident chemist. Her dissolver swarms strip armor "
-        'molecule by molecule.',
     signature: TowerSpecialization.dissolverNanites,
-    signatureName: 'Dissolving Serum',
   ),
-  rin(
-    rank: CharacterRank.c,
-    fullName: 'Rin Fuyutsuki',
-    role: 'Frostbite skirmisher',
-    bio:
-        'Quick, cold and relentless — Rin punishes anything already slowed '
-        'by the winter line.',
-    signature: TowerSpecialization.frostbite,
-    signatureName: 'Frostbite',
-  ),
-  kaito(
-    rank: CharacterRank.c,
-    fullName: 'Kaito Narumi',
-    role: 'Storm chain gunner',
-    bio:
-        'A self-taught engineer whose relay coils arc lightning across '
-        'whole packs of attackers.',
-    signature: TowerSpecialization.stormRelay,
-    signatureName: 'Live Wire',
-  ),
-  sayo(
-    rank: CharacterRank.d,
-    fullName: 'Sayo Kitami',
-    role: 'Piercing railgunner',
-    bio:
-        'Patient and precise, Sayo lines up shots that skewer an entire '
-        'column in one discharge.',
-    signature: TowerSpecialization.lanceRailgun,
-    signatureName: 'Through Shot',
-  ),
-  tetsuo(
-    rank: CharacterRank.d,
-    fullName: 'Tetsuo Kanda',
-    role: 'Drone bay handler',
-    bio:
-        'A salvage-yard tinkerer whose patched-together interceptors swarm '
-        'anything that slips the line.',
-    signature: TowerSpecialization.interceptorBay,
-    signatureName: 'Scrap Swarm',
-  ),
-  haruto(
-    rank: CharacterRank.e,
-    fullName: 'Haruto Sakaki',
-    role: 'Pulse laser gunner',
-    bio:
-        "One of the Hearth's newest defenders. Nothing fancy — a steady "
-        'volley that never misses twice.',
-    signature: TowerSpecialization.pulseLaser,
-    signatureName: 'Steady Volley',
-  ),
-  mio(
-    rank: CharacterRank.e,
-    fullName: 'Mio Tachibana',
-    role: 'Cluster rocket rocketeer',
-    bio:
-        "The Hearth's cook turned rocketeer; her cluster shells burst over "
-        'attackers like a kitchen flare.',
-    signature: TowerSpecialization.clusterRocket,
-    signatureName: 'Kitchen Fire',
-  );
+  rin(rank: CharacterRank.c, signature: TowerSpecialization.frostbite),
+  kaito(rank: CharacterRank.c, signature: TowerSpecialization.stormRelay),
+  sayo(rank: CharacterRank.d, signature: TowerSpecialization.lanceRailgun),
+  tetsuo(rank: CharacterRank.d, signature: TowerSpecialization.interceptorBay),
+  haruto(rank: CharacterRank.e, signature: TowerSpecialization.pulseLaser),
+  mio(rank: CharacterRank.e, signature: TowerSpecialization.clusterRocket);
 
-  const Character({
-    required this.rank,
-    required this.fullName,
-    required this.role,
-    required this.bio,
-    required this.signature,
-    required this.signatureName,
-  });
+  const Character({required this.rank, required this.signature});
 
   final CharacterRank rank;
-
-  /// Full roster name with epithet, used on the character sheet.
-  final String fullName;
-
-  /// One-line combat role shared by the Camp roster and character sheet.
-  final String role;
-  final String bio;
 
   /// The fixed tier-3 specialization this character always deploys.
   final TowerSpecialization signature;
 
-  /// Working skill name shown for [signature] in the UI.
-  final String signatureName;
-
   /// The internal combat style backing this character's stats, modules and
   /// effects — derived from the signature so it can never drift.
   TowerType get style => signature.type;
-
-  /// Short given-name label for rosters and docks, derived from the stable
-  /// lowercase [name] key ('hikari' → 'Hikari').
-  String get displayName => name[0].toUpperCase() + name.substring(1);
 }
 
-enum EnemyTrait {
-  armored('Scrap-plated'),
-  shielded('Ice-shelled'),
-  swarm('Crawlers'),
-  regen('Regrowing'),
-  heavy('Brute');
-
-  const EnemyTrait(this.label);
-  final String label;
-}
+enum EnemyTrait { armored, shielded, swarm, regen, heavy }
 
 enum StageModifier {
   shieldRecharge,
@@ -277,18 +105,15 @@ enum StageModifier {
 }
 
 enum EnemyArchetype {
-  basicDrone('Walkers'),
-  basicEliteDrone('Elite Walkers'),
-  armoredDrone('Scrap-plated Walkers'),
-  shieldedDrone('Ice-shelled Walkers'),
-  swarmDrone('Crawlers'),
-  regenDrone('Regrowing Walkers'),
-  heavyDrone('Brutes'),
-  armoredHeavyDrone('Scrap-plated Brutes'),
-  regenHeavyDrone('Regrowing Brutes');
-
-  const EnemyArchetype(this.label);
-  final String label;
+  basicDrone,
+  basicEliteDrone,
+  armoredDrone,
+  shieldedDrone,
+  swarmDrone,
+  regenDrone,
+  heavyDrone,
+  armoredHeavyDrone,
+  regenHeavyDrone,
 }
 
 enum PlacementFailure {
@@ -303,15 +128,12 @@ enum PlacementFailure {
 }
 
 enum TowerTargetingMode {
-  first('First'),
-  strongest('Strongest'),
-  weakest('Weakest'),
-  closest('Closest'),
-  shielded('Ice-shelled'),
-  armored('Scrap-plated');
-
-  const TowerTargetingMode(this.label);
-  final String label;
+  first,
+  strongest,
+  weakest,
+  closest,
+  shielded,
+  armored,
 }
 
 enum RunModuleId {
@@ -667,12 +489,12 @@ class BossDefinition extends EnemyStats {
     super.armorReduction,
     super.regenPerSecond,
     required this.sprite,
-    required this.name,
     this.summonMechanic,
   });
 
+  /// Doubles as the boss identity: each catalog boss owns one sprite, and
+  /// its display name is looked up from it (`boss.name(l10n)`).
   final BossSprite sprite;
-  final String name;
   final SummonMechanic? summonMechanic;
 }
 
@@ -730,13 +552,17 @@ class WaveDefinition {
 class WavePreviewGroup {
   WavePreviewGroup({
     required this.enemyCount,
-    required this.label,
+    this.archetype,
     required Set<EnemyTrait> traits,
     this.boss,
   }) : traits = Set.unmodifiable(traits);
 
   final int enemyCount;
-  final String label;
+
+  /// The catalog archetype of an ordinary group; null for bosses and for
+  /// custom stats (test fixtures, endless variants), which the UI labels
+  /// generically.
+  final EnemyArchetype? archetype;
   final Set<EnemyTrait> traits;
 
   /// The catalog boss this group deploys, or null for ordinary groups.
@@ -852,8 +678,6 @@ class GameSnapshot {
     this.waveHostilesRemaining,
     this.waveClearBonus,
     required this.stageId,
-    required this.stageName,
-    required this.stageLabel,
     required List<TowerType> unlockedTowerTypes,
     required List<Character> squad,
     required Map<Character, int> squadLevels,
@@ -895,8 +719,6 @@ class GameSnapshot {
   final int? waveHostilesRemaining;
   final int? waveClearBonus;
   final String stageId;
-  final String stageName;
-  final String stageLabel;
   final List<TowerType> unlockedTowerTypes;
 
   /// The ordered squad roster launched with this battle (HPA-922) — one
@@ -952,10 +774,11 @@ class GameSnapshot {
   bool get isEndless => missionWaveTotal == null;
 }
 
+/// A Field Module's tuning. The title, affinity label and effect sentence
+/// are text derived from [id] and these numbers: see `l10n/module_text.dart`.
 final class RunModuleDefinition {
   const RunModuleDefinition({
     required this.id,
-    required this.title,
     this.tower,
     this.damageMultiplier = 1,
     this.fireIntervalMultiplier = 1,
@@ -969,7 +792,6 @@ final class RunModuleDefinition {
   });
 
   final RunModuleId id;
-  final String title;
 
   /// Tower family this module affects; null applies to every tower.
   final TowerType? tower;
@@ -983,8 +805,6 @@ final class RunModuleDefinition {
   final double fieldRadiusMultiplier;
   final int immediateGold;
 
-  String get affinityLabel => tower?.label ?? 'Universal';
-
   /// Whether this module changes resolved tower stats (as opposed to a pure
   /// economy effect such as [immediateGold]).
   bool get affectsTowerStats =>
@@ -996,116 +816,64 @@ final class RunModuleDefinition {
       chainCountBonus != 0 ||
       pierceCountBonus != 0 ||
       fieldRadiusMultiplier != 1;
-
-  String get effectText => switch (id) {
-    RunModuleId.heavyCaliber =>
-      'All member damage rises ${percent(damageMultiplier - 1)}; '
-          'attack interval rises ${percent(fireIntervalMultiplier - 1)}.',
-    RunModuleId.overclockRelay =>
-      'Attack interval drops ${percent(1 - fireIntervalMultiplier)}; '
-          'all member damage drops ${percent(1 - damageMultiplier)}.',
-    RunModuleId.longSight =>
-      'All members gain ${percent(rangeMultiplier - 1)} range.',
-    RunModuleId.emergencySalvage => 'Gain $immediateGold gold immediately.',
-    RunModuleId.cryoReservoir =>
-      'Frost slows last ${number(slowDurationBonus)} seconds longer.',
-    RunModuleId.rocketFusing =>
-      'Fire Blast splash grows ${percent(splashRadiusMultiplier - 1)}; '
-          'damage drops ${percent(1 - damageMultiplier)}.',
-    RunModuleId.relayCalibration =>
-      'All members gain ${percent(rangeMultiplier - 1)} range; '
-          'attack interval drops ${percent(1 - fireIntervalMultiplier)}.',
-    RunModuleId.relayArc =>
-      'Chain Lightning arcs to $chainCountBonus more target.',
-    RunModuleId.salvagedDrones =>
-      'Drone attacks deal ${percent(damageMultiplier - 1)} more damage.',
-    RunModuleId.foundryNanites =>
-      'Corrosion impact and corrosion damage rise '
-          '${percent(damageMultiplier - 1)}.',
-    RunModuleId.auroraFocus =>
-      'Direct Fire attack interval drops ${percent(1 - fireIntervalMultiplier)}.',
-    RunModuleId.siegeRounds =>
-      'Piercing Shot projectiles pierce $pierceCountBonus more target.',
-    RunModuleId.gravityEcho =>
-      'Gravity Field radius grows ${percent(fieldRadiusMultiplier - 1)}.',
-  };
 }
 
 const runModuleCatalog = <RunModuleDefinition>[
   RunModuleDefinition(
     id: RunModuleId.heavyCaliber,
-    title: 'Heavy Caliber',
     damageMultiplier: 1.20,
     fireIntervalMultiplier: 1.10,
   ),
   RunModuleDefinition(
     id: RunModuleId.overclockRelay,
-    title: 'Quickened Hands',
     fireIntervalMultiplier: 0.85,
     damageMultiplier: 0.92,
   ),
-  RunModuleDefinition(
-    id: RunModuleId.longSight,
-    title: 'Long Sight',
-    rangeMultiplier: 1.15,
-  ),
-  RunModuleDefinition(
-    id: RunModuleId.emergencySalvage,
-    title: 'Emergency Supplies',
-    immediateGold: 90,
-  ),
+  RunModuleDefinition(id: RunModuleId.longSight, rangeMultiplier: 1.15),
+  RunModuleDefinition(id: RunModuleId.emergencySalvage, immediateGold: 90),
   RunModuleDefinition(
     id: RunModuleId.cryoReservoir,
-    title: 'Deep Rime',
     tower: TowerType.cryo,
     slowDurationBonus: 0.60,
   ),
   RunModuleDefinition(
     id: RunModuleId.rocketFusing,
-    title: 'Wide Flame',
     tower: TowerType.rocket,
     splashRadiusMultiplier: 1.25,
     damageMultiplier: 0.90,
   ),
   RunModuleDefinition(
     id: RunModuleId.relayCalibration,
-    title: 'Watch Training',
     rangeMultiplier: 1.08,
     fireIntervalMultiplier: 0.92,
   ),
   RunModuleDefinition(
     id: RunModuleId.relayArc,
-    title: 'Forked Lightning',
     tower: TowerType.ionChain,
     chainCountBonus: 1,
   ),
   RunModuleDefinition(
     id: RunModuleId.salvagedDrones,
-    title: 'Scrap Workshop',
     tower: TowerType.droneBay,
     damageMultiplier: 1.20,
   ),
   RunModuleDefinition(
     id: RunModuleId.foundryNanites,
-    title: 'Corrosive Serum',
     tower: TowerType.nanite,
     damageMultiplier: 1.20,
   ),
   RunModuleDefinition(
     id: RunModuleId.auroraFocus,
-    title: 'Steady Aim',
     tower: TowerType.laser,
     fireIntervalMultiplier: 0.88,
   ),
   RunModuleDefinition(
     id: RunModuleId.siegeRounds,
-    title: 'Piercing Rounds',
     tower: TowerType.railgun,
     pierceCountBonus: 1,
   ),
   RunModuleDefinition(
     id: RunModuleId.gravityEcho,
-    title: 'Gravity Echo',
     tower: TowerType.gravityWell,
     fieldRadiusMultiplier: 1.15,
   ),
@@ -1310,7 +1078,6 @@ class GameBalance {
   );
 
   static const BossDefinition relayBreaker = BossDefinition(
-    name: 'Gatebreaker',
     sprite: BossSprite.relayBreaker,
     health: 640,
     speed: 46,
@@ -1328,7 +1095,6 @@ class GameBalance {
     ),
   );
   static const BossDefinition shieldMatriarch = BossDefinition(
-    name: 'Rime Matriarch',
     sprite: BossSprite.shieldMatriarch,
     health: 520,
     speed: 50,
@@ -1338,7 +1104,6 @@ class GameBalance {
     shieldHealth: 200,
   );
   static const BossDefinition swarmQueen = BossDefinition(
-    name: 'Brood Mother',
     sprite: BossSprite.swarmQueen,
     health: 480,
     speed: 52,
@@ -1348,7 +1113,6 @@ class GameBalance {
     regenPerSecond: 4.0,
   );
   static const BossDefinition armoredExcavator = BossDefinition(
-    name: 'Scrap Colossus',
     sprite: BossSprite.armoredExcavator,
     health: 700,
     speed: 44,
@@ -1358,7 +1122,6 @@ class GameBalance {
     armorReduction: 0.45,
   );
   static const BossDefinition regenWarden = BossDefinition(
-    name: 'Thawless Warden',
     sprite: BossSprite.regenWarden,
     health: 560,
     speed: 48,
@@ -1368,7 +1131,6 @@ class GameBalance {
     regenPerSecond: 6.0,
   );
   static const BossDefinition siegeCarrier = BossDefinition(
-    name: 'Corpse Hauler',
     sprite: BossSprite.siegeCarrier,
     health: 800,
     speed: 42,
@@ -1378,7 +1140,6 @@ class GameBalance {
     armorReduction: 0.35,
   );
   static const BossDefinition singularityCore = BossDefinition(
-    name: 'The Frost Heart',
     sprite: BossSprite.singularityCore,
     health: 900,
     speed: 40,
@@ -1577,7 +1338,7 @@ class GameBalance {
       for (final group in wave.groups)
         WavePreviewGroup(
           enemyCount: group.enemyCount,
-          label: _enemyLabelForStats(group.enemyStats),
+          archetype: _archetypeForStats(group.enemyStats),
           traits: _orderedTraitsForStats(group.enemyStats),
           boss: group.enemyStats is BossDefinition
               ? group.enemyStats as BossDefinition
@@ -1620,40 +1381,16 @@ class GameBalance {
     return traits;
   }
 
-  static String _enemyLabelForStats(EnemyStats stats) {
-    if (stats is BossDefinition) return stats.name;
-    if (identical(stats, _basicDrone)) {
-      return EnemyArchetype.basicDrone.label;
+  /// The catalog archetype [stats] was built from, or null for bosses and
+  /// custom stats (test fixtures, endless variants); a shipped wave group
+  /// must never be null here (see the shipped-catalog sweep in
+  /// game_balance_test.dart).
+  static EnemyArchetype? _archetypeForStats(EnemyStats stats) {
+    if (stats is BossDefinition) return null;
+    for (final archetype in EnemyArchetype.values) {
+      if (identical(stats, enemyArchetype(archetype))) return archetype;
     }
-    if (identical(stats, _basicEliteDrone)) {
-      return EnemyArchetype.basicEliteDrone.label;
-    }
-    if (identical(stats, _armoredDrone)) {
-      return EnemyArchetype.armoredDrone.label;
-    }
-    if (identical(stats, _shieldedDrone)) {
-      return EnemyArchetype.shieldedDrone.label;
-    }
-    if (identical(stats, _swarmDrone)) {
-      return EnemyArchetype.swarmDrone.label;
-    }
-    if (identical(stats, _regenDrone)) {
-      return EnemyArchetype.regenDrone.label;
-    }
-    if (identical(stats, _heavyDrone)) {
-      return EnemyArchetype.heavyDrone.label;
-    }
-    if (identical(stats, _armoredHeavyDrone)) {
-      return EnemyArchetype.armoredHeavyDrone.label;
-    }
-    if (identical(stats, _regenHeavyDrone)) {
-      return EnemyArchetype.regenHeavyDrone.label;
-    }
-
-    // Custom stats (test fixtures, endless variants) keep a stable generic
-    // label; a shipped wave must never reach this fallback (see the
-    // shipped-catalog sweep in game_balance_test.dart).
-    return 'Frostbitten';
+    return null;
   }
 
   static List<TowerType> _recommendedTowerTypes(

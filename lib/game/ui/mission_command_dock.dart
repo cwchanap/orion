@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/character_text.dart';
+import '../l10n/enemy_text.dart';
+import '../l10n/l10n.dart';
 import '../models/game_models.dart';
 import 'mission_command_hud.dart';
 import 'orion_atlas_sprite.dart';
@@ -437,7 +440,7 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
     final traits = widget.preview.traits.toList(growable: false);
     Widget groupItem(WavePreviewGroup group) => Semantics(
       label:
-          '${group.enemyCount} ${group.label}'
+          '${group.enemyCount} ${group.label(context.l10n)}'
           '${bosses.contains(group) ? ', boss' : ''}',
       excludeSemantics: true,
       child: Row(
@@ -458,7 +461,7 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
       ),
     );
     Widget traitItem(EnemyTrait trait) => Text(
-      trait.label.toUpperCase(),
+      trait.label(context.l10n).toUpperCase(),
       style: OrionTypography.microLabel(color: theme.warningOrange),
     );
     List<Widget> itemsFor(EnemyTrait? leadingTrait) => <Widget>[
@@ -557,7 +560,10 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
               final available = constraints.maxWidth - 6 - fixedWidth;
               final leadingTrait = traits.cast<EnemyTrait?>().firstWhere(
                 (trait) =>
-                    widthOf(trait!.label.toUpperCase(), labelStyle) <=
+                    widthOf(
+                      trait!.label(context.l10n).toUpperCase(),
+                      labelStyle,
+                    ) <=
                     available,
                 orElse: () => traits.isEmpty ? null : traits.first,
               );
@@ -1205,7 +1211,7 @@ class _TowerBuildCard extends StatelessWidget {
     final affordable = gold >= stats.cost;
     final canAttempt = phase == GamePhase.build && !deployed;
     final uiTheme = OrionUiTheme.of(context);
-    final cardLabel = _cardLabel(stats, affordable);
+    final cardLabel = _cardLabel(context.l10n, stats, affordable);
     final onTap = canAttempt ? () => onPlaceTower(character) : null;
     final accent = deployed
         ? uiTheme.frameSteel
@@ -1258,7 +1264,7 @@ class _TowerBuildCard extends StatelessWidget {
     final compactTopRowWidth =
         textWidth(character.rank.label, rankStyle) +
         6 +
-        textWidth(character.displayName.toUpperCase(), nameStyle);
+        textWidth(character.displayName(context.l10n).toUpperCase(), nameStyle);
     final compactBottomRowWidth =
         math.max(
           textWidth('ON FIELD', nameStyle),
@@ -1333,7 +1339,7 @@ class _TowerBuildCard extends StatelessWidget {
             style: priceStyle,
           );
     final name = Text(
-      character.displayName.toUpperCase(),
+      character.displayName(context.l10n).toUpperCase(),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
@@ -1402,7 +1408,9 @@ class _TowerBuildCard extends StatelessWidget {
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
-                                        character.displayName.toUpperCase(),
+                                        character
+                                            .displayName(context.l10n)
+                                            .toUpperCase(),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.start,
@@ -1564,10 +1572,10 @@ class _TowerBuildCard extends StatelessWidget {
     );
   }
 
-  String _cardLabel(TowerStats stats, bool affordable) {
+  String _cardLabel(AppLocalizations l10n, TowerStats stats, bool affordable) {
     final state = deployed ? 'already on field' : 'ready';
     final affordability = affordable ? 'affordable' : 'unaffordable';
-    return '${character.displayName}, rank ${character.rank.label}, '
+    return '${character.displayName(l10n)}, rank ${character.rank.label}, '
         'level $characterLevel, $state, cost ${stats.cost}, '
         '$affordability, place on selected cell';
   }

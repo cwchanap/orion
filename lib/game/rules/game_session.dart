@@ -207,8 +207,6 @@ class GameSession {
           ? _effectiveClearBonus(wave.clearBonus)
           : null,
       stageId: stage.id,
-      stageName: stage.name,
-      stageLabel: stage.mapLabel,
       unlockedTowerTypes: unlockedTypes,
       squad: squad,
       squadLevels: _squad,

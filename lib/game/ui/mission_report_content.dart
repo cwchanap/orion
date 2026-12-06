@@ -1,4 +1,6 @@
 import '../campaign/campaign_progress.dart';
+import '../l10n/l10n.dart';
+import '../l10n/stage_text.dart';
 import '../models/game_models.dart';
 
 enum MissionSaveState { saving, saved, failed }
@@ -69,6 +71,7 @@ MissionResultComparison compareMissionResult(
 }
 
 MissionReportContent projectVictoryReport({
+  required AppLocalizations l10n,
   required GameSnapshot snapshot,
   required StageResult result,
   required StageResult? priorSavedResult,
@@ -79,20 +82,20 @@ MissionReportContent projectVictoryReport({
   final comparisonText = switch (comparison) {
     MissionResultComparison.firstClear => 'New first-clear result',
     MissionResultComparison.medalImproved =>
-      'Medal improved: ${priorSavedResult!.medal.label} → ${result.medal.label}',
+      'Medal improved: ${priorSavedResult!.medal.label(l10n)} → ${result.medal.label(l10n)}',
     MissionResultComparison.baseHealthImproved =>
       'Hearth health improved: ${priorSavedResult!.bestBaseHealth} → ${result.bestBaseHealth}',
     MissionResultComparison.retained =>
-      'Saved best retained: ${priorSavedResult!.medal.label} • ${priorSavedResult.bestBaseHealth} hearth health',
+      'Saved best retained: ${priorSavedResult!.medal.label(l10n)} • ${priorSavedResult.bestBaseHealth} hearth health',
   };
 
   return MissionReportContent(
     snapshot: snapshot,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
+    stageName: snapshot.stageName(l10n),
     didWin: true,
     outcomeText:
-        '${result.medal.label} medal • Hearth ${result.bestBaseHealth}/${snapshot.startingBaseHealth}',
+        '${result.medal.label(l10n)} medal • Hearth ${result.bestBaseHealth}/${snapshot.startingBaseHealth}',
     result: result,
     comparison: comparison,
     comparisonText: comparisonText,
@@ -124,6 +127,7 @@ MissionReportContent projectVictoryReport({
 }
 
 MissionReportContent projectEndlessReport({
+  required AppLocalizations l10n,
   required GameSnapshot snapshot,
   required int? priorBest,
   required int? savedBest,
@@ -135,7 +139,7 @@ MissionReportContent projectEndlessReport({
   return MissionReportContent(
     snapshot: snapshot,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
+    stageName: snapshot.stageName(l10n),
     didWin: false,
     outcomeText: 'Survived $wavesCleared $outcomeWaveUnit',
     comparisonText: priorBest == null
@@ -175,11 +179,14 @@ MissionReportContent projectEndlessReport({
   );
 }
 
-MissionReportContent projectLossReport({required GameSnapshot snapshot}) {
+MissionReportContent projectLossReport({
+  required AppLocalizations l10n,
+  required GameSnapshot snapshot,
+}) {
   return MissionReportContent(
     snapshot: snapshot,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
+    stageName: snapshot.stageName(l10n),
     didWin: false,
     outcomeText:
         'Reached Wave ${snapshot.waveNumber}/${snapshot.missionWaveTotal}',

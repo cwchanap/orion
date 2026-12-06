@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,9 +10,17 @@ import 'package:orion/game/ui/orion_ui_theme.dart';
 /// pass/fail off POSIX.
 String _posixPath(File file) => file.path.replaceAll('\\', '/');
 
+/// Every hand-written Dart file under lib/. The generated
+/// `lib/l10n/app_localizations*.dart` files are skipped: their copy is
+/// scanned at the source, in `lib/l10n/app_en.arb`.
 Iterable<File> _libDartFiles() sync* {
   for (final e in Directory('lib').listSync(recursive: true)) {
-    if (e is File && _posixPath(e).endsWith('.dart')) yield e;
+    if (e is! File) continue;
+    final path = _posixPath(e);
+    if (path.endsWith('.dart') &&
+        !path.startsWith('lib/l10n/app_localizations')) {
+      yield e;
+    }
   }
 }
 
@@ -113,40 +122,47 @@ const _vocabularyAllowlist = <(String, String)>{
     'lib/game/ui/codex_view.dart',
     'Drones',
   ), // Codex Scrap Drones specialty line (drone count, cap and stats)
-  (
-    'lib/game/codex/codex_data.dart',
-    'drones',
-  ), // Codex effect id for Tetsuo's Scrap Drones bay (stable id)
-  (
-    'lib/game/codex/codex_data.dart',
-    'Scrap Drones',
-  ), // Codex effect title for Tetsuo's Scrap Drones bay — kept mechanical term
-  (
-    'lib/game/codex/codex_data.dart',
-    'The member launches autonomous drones that engage targets until they expire '
-        '(up to a per-bay active cap).',
-  ), // Scrap Drones effect copy — Tetsuo's bay, kept mechanical term
-  (
-    'lib/game/models/game_models.dart',
-    'Drone attacks deal \${percent(damageMultiplier - 1)} more damage.',
-  ), // Scrap Workshop boosts the bay's drones — kept mechanical term
-  (
-    'lib/game/models/game_models.dart',
-    'Scrap Drones',
-  ), // the Drone Bay combat style's canonical display label
-  (
-    'lib/game/models/game_models.dart',
-    'Drone bay handler',
-  ), // Tetsuo's roster role — names his Scrap Drones bay
-  (
-    'lib/game/models/game_models.dart',
-    'More, faster-firing drones for broad interception.',
-  ), // Interceptor Bay role — Tetsuo's scrap drones, kept mechanical term
-  (
-    'lib/game/models/game_models.dart',
-    'Fewer, harder-hitting drones that persist longer.',
-  ), // Hunter Bay role — drone-bay mechanical copy (unfielded variant)
 };
+
+/// ARB keys exempt from the banned vocabulary: the legitimate scrap-drone
+/// copy the spec protects (Tetsuo's Scrap Drones bay). Keyed by the ARB key
+/// in `lib/l10n/app_en.arb`, never by value, so a reworded string is still
+/// scanned.
+const _arbVocabularyAllowlist = <String>{
+  'towerTypeDroneBay', // the Drone Bay combat style's canonical label
+  'specializationInterceptorBayRole', // Tetsuo's scrap drones, mechanical term
+  'specializationHunterBayRole', // drone-bay mechanical copy (unfielded)
+  'characterTetsuoRole', // names his Scrap Drones bay
+  'moduleSalvagedDronesEffect', // Scrap Workshop boosts the bay's drones
+  'codexEffectDronesTitle', // Codex Scrap Drones effect title
+  'codexEffectDronesDescription', // Codex Scrap Drones effect copy
+};
+
+/// Every player-facing value in the English ARB (placeholders metadata and
+/// `@key` entries excluded), by key.
+Map<String, String> _arbValues() {
+  final arb =
+      jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+          as Map<String, Object?>;
+  return {
+    for (final entry in arb.entries)
+      if (!entry.key.startsWith('@') && entry.value is String)
+        entry.key: entry.value as String,
+  };
+}
+
+/// Banned-vocabulary hits across the English ARB as `key [term]` strings,
+/// honouring [_arbVocabularyAllowlist].
+List<String> _arbVocabularyHits(Map<String, String> values) => [
+  for (final entry in values.entries)
+    if (!_arbVocabularyAllowlist.contains(entry.key))
+      for (final term in _bannedVocabulary.entries)
+        if (term.value.hasMatch(entry.value)) '${entry.key} [${term.key}]',
+  for (final entry in values.entries)
+    if (!_arbVocabularyAllowlist.contains(entry.key) &&
+        _bannedWordmark.hasMatch(entry.value))
+      '${entry.key} [old wordmark]',
+];
 
 /// The result of one source scan: every string literal with its 1-based
 /// start line, plus the source with comments blanked (for import/part
@@ -882,6 +898,36 @@ void main() {
           'spec-protected scrap-drone/Scrip wording, add a narrow '
           '(path, literal) allowlist entry with a reason). Do not silence '
           'player-facing old labels here',
+    );
+  });
+
+  test('English ARB copy uses Last Hearth vocabulary only', () {
+    final offenders = _arbVocabularyHits(_arbValues())..sort();
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'lib/l10n/app_en.arb still carries pre-retheme copy. Correct the '
+          'string at its key (or, for the spec-protected scrap-drone '
+          'wording, add a narrow key to _arbVocabularyAllowlist with a '
+          'reason). Do not silence player-facing old labels here',
+    );
+  });
+
+  test('every ARB vocabulary allowlist key is still needed', () {
+    final values = _arbValues();
+    final stale = [
+      for (final key in _arbVocabularyAllowlist)
+        if (!values.containsKey(key) ||
+            !_bannedVocabulary.values.any((rx) => rx.hasMatch(values[key]!)))
+          key,
+    ];
+    expect(
+      stale,
+      isEmpty,
+      reason:
+          'An ARB allowlist key no longer exists or no longer trips the '
+          'banned vocabulary. Delete it — exceptions must stay narrow',
     );
   });
 }

@@ -17,6 +17,8 @@ import 'package:orion/game/ui/world_map_view.dart';
 
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 
 CampaignProgress clearedCampaignProgress() => CampaignProgress(
   bestResultsByStageId: {
@@ -480,7 +482,7 @@ void main() {
               .properties
               .label!;
           final expected = OrionCampaign.stages.firstWhere(
-            (candidate) => briefingLabel.endsWith(candidate.name),
+            (candidate) => briefingLabel.endsWith(candidate.name(englishL10n)),
           );
           await tester.tap(find.text('Deploy'));
           expect(selected.last, expected.id);
@@ -648,7 +650,10 @@ void main() {
       final caption = find.byKey(ValueKey('sector-caption-${stage.id}'));
       expect(caption, findsOneWidget, reason: stage.id);
       final chip = find.ancestor(
-        of: find.descendant(of: caption, matching: find.text(stage.mapLabel)),
+        of: find.descendant(
+          of: caption,
+          matching: find.text(stage.mapLabel(englishL10n)),
+        ),
         matching: find.byWidgetPredicate(
           (widget) => widget is Container && widget.decoration is BoxDecoration,
         ),
@@ -1059,7 +1064,7 @@ void main() {
       await tester.pumpWidget(buildMap(progress: clearedCampaignProgress()));
       for (final stage in OrionCampaign.stages) {
         final data = tester.getSemantics(
-          find.bySemanticsLabel(RegExp('^${stage.name}')),
+          find.bySemanticsLabel(RegExp('^${stage.name(englishL10n)}')),
         );
         expect(data.rect.width, greaterThanOrEqualTo(48), reason: stage.id);
         expect(data.rect.height, greaterThanOrEqualTo(48), reason: stage.id);
@@ -1396,7 +1401,7 @@ void main() {
         final hull = find.byKey(const ValueKey('destination-starting-hull'));
         expect(tester.widget<Text>(hull).data, '${scenario.expected}');
         final destination = find.bySemanticsLabel(
-          'Briefing for ${scenario.stage.name}',
+          'Briefing for ${scenario.stage.name(englishL10n)}',
         );
         expect(
           tester.getSemantics(destination).hint,
@@ -1491,7 +1496,9 @@ void main() {
         await tester.pumpWidget(buildMap(progress: CampaignProgress()));
         for (final stage in OrionCampaign.stages) {
           expect(
-            find.bySemanticsLabel(RegExp('${stage.name}.*Blueprint • Locked')),
+            find.bySemanticsLabel(
+              RegExp('${stage.name(englishL10n)}.*Blueprint • Locked'),
+            ),
             findsOneWidget,
             reason: stage.id,
           );
@@ -1519,7 +1526,9 @@ void main() {
           ),
         );
         expect(
-          find.bySemanticsLabel(RegExp('${rift.name}.*Blueprint • Recovered')),
+          find.bySemanticsLabel(
+            RegExp('${rift.name(englishL10n)}.*Blueprint • Recovered'),
+          ),
           findsOneWidget,
         );
         expect(
@@ -1532,7 +1541,7 @@ void main() {
         for (final stage in OrionCampaign.stages) {
           expect(
             find.bySemanticsLabel(
-              RegExp('${stage.name}.*Blueprint • Recovered'),
+              RegExp('${stage.name(englishL10n)}.*Blueprint • Recovered'),
             ),
             findsOneWidget,
             reason: stage.id,
@@ -1915,7 +1924,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       for (final stage in OrionCampaign.stages) {
-        expect(find.text(stage.mapLabel), findsOneWidget);
+        expect(find.text(stage.mapLabel(englishL10n)), findsOneWidget);
       }
     },
   );
@@ -2261,7 +2270,8 @@ void main() {
             matching: find.byType(SpriteWidget),
           ),
           findsOneWidget,
-          reason: '${stage.name} must paint its crest in the capture.',
+          reason:
+              '${stage.name(englishL10n)} must paint its crest in the capture.',
         );
       }
       final destination = progress.recommendedStage(OrionCampaign.stages)!;

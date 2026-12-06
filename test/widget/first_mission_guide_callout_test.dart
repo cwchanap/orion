@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tip_text.dart';
 import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide.dart';
 import 'package:orion/game/ui/first_mission_guide_callout.dart';
@@ -632,7 +634,7 @@ void main() {
         );
         await _settle(tester);
         expect(
-          find.text(contextualTipCopy(tip)),
+          find.text(tip.copy(englishL10n)),
           findsOneWidget,
           reason: tip.name,
         );

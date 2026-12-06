@@ -25,6 +25,7 @@ class EnemyComponent extends CircleComponent {
     this.spriteSheet,
     this.towerVarietySheet,
     this.bossSheet,
+    this.bossName,
     this.minionOf,
     double radius = 11,
     super.priority,
@@ -43,6 +44,9 @@ class EnemyComponent extends CircleComponent {
   final GameSpriteSheet? spriteSheet;
   final GameTowerVarietySheet? towerVarietySheet;
   final GameBossSheet? bossSheet;
+
+  /// The boss's localized name for its plate; null for ordinary enemies.
+  final String? bossName;
   final int? minionOf;
 
   bool _isInspected = false;
@@ -205,7 +209,7 @@ class EnemyComponent extends CircleComponent {
       state: overlayState,
       radius: radius,
       towerVarietySheet: towerVarietySheet,
-      name: bossDef?.name,
+      name: bossName,
       minTopScreenY: minTopScreenY,
       maxBottomScreenY: maxBottomScreenY,
     );

@@ -24,6 +24,8 @@ import 'components/gravity_field_component.dart';
 import 'components/projectile_component.dart';
 import 'components/tower_component.dart';
 import 'feedback/game_feedback.dart';
+import 'l10n/enemy_text.dart';
+import 'l10n/l10n.dart';
 import 'models/game_models.dart';
 import 'rules/board_layout.dart';
 import 'rules/combat_effects.dart';
@@ -53,7 +55,9 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     this.onEndlessWaveCleared,
     this.onReturnToMap,
     this.gameFeedback = const NoOpGameFeedback(),
-  }) : stage = stage ?? OrionCampaign.stageOne,
+    AppLocalizations? l10n,
+  }) : l10n = l10n ?? englishL10n,
+       stage = stage ?? OrionCampaign.stageOne,
        _session = GameSession.initial(
          stage: stage ?? OrionCampaign.stageOne,
          mode: mode,
@@ -71,6 +75,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   final ValueChanged<int>? onEndlessWaveCleared;
   final VoidCallback? onReturnToMap;
   final GameFeedback gameFeedback;
+
+  /// The strings drawn on the board itself (boss name plates). The page keeps
+  /// this in step with the active language.
+  AppLocalizations l10n;
   final GameSession _session;
 
   CampaignModifiers get campaignModifiers => _session.campaignModifiers;
@@ -1153,6 +1161,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       spriteSheet: _spriteSheet,
       towerVarietySheet: _towerVarietySheet,
       bossSheet: _bossSheet,
+      bossName: bossDef?.name(l10n),
       onKilled: _handleEnemyKilled,
       onReachedBase: _handleEnemyReachedBase,
       radius: bossDef == null ? 11 : 20,

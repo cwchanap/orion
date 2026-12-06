@@ -5,9 +5,6 @@ enum CampaignReward { bonusGold, bonusHealth, challengeBadge }
 class StageDefinition {
   StageDefinition({
     required this.id,
-    required this.name,
-    required this.mapLabel,
-    required this.description,
     required List<GridPosition> pathCells,
     required List<WaveDefinition> waves,
     List<String> unlockDependencies = const [],
@@ -25,10 +22,9 @@ class StageDefinition {
        unlockDependencies = List.unmodifiable(unlockDependencies),
        modifiers = List.unmodifiable(modifiers);
 
+  /// Stable key. The stage's name, map label and description are text keyed
+  /// by this id: see `l10n/stage_text.dart`.
   final String id;
-  final String name;
-  final String mapLabel;
-  final String description;
   final List<GridPosition> pathCells;
   final List<WaveDefinition> waves;
   final List<String> unlockDependencies;

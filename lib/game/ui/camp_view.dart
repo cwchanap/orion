@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/character_text.dart';
+import '../l10n/l10n.dart';
+import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
 import 'orion_atlas_sprite.dart';
@@ -303,7 +306,7 @@ class _CharacterCard extends StatelessWidget {
     final owned = level != null;
     final rankColor = character.rank.orionColor(uiTheme);
     final nameLine = Text(
-      owned ? character.displayName : '???',
+      owned ? character.displayName(context.l10n) : '???',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: OrionTypography.readout(
@@ -323,7 +326,7 @@ class _CharacterCard extends StatelessWidget {
     );
     return Semantics(
       label: owned
-          ? '${character.displayName}, rank ${character.rank.label}, '
+          ? '${character.displayName(context.l10n)}, rank ${character.rank.label}, '
                 'level $level${inSquad ? ', squad member' : ''}'
           : 'Locked character, rank ${character.rank.label}, not recruited',
       button: owned,
@@ -687,14 +690,14 @@ class _CharacterSheet extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       OrionTitle(
-                                        character.fullName,
+                                        character.fullName(context.l10n),
                                         size: 17,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         color: uiTheme.textPrimary,
                                       ),
                                       Text(
-                                        character.role,
+                                        character.role(context.l10n),
                                         maxLines: 2,
                                         style: OrionTypography.microLabel(
                                           size: 10,
@@ -852,7 +855,7 @@ class _CharacterSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          character.signatureName,
+                          character.signatureName(context.l10n),
                           style: OrionTypography.readout(
                             size: 14,
                             color: uiTheme.textPrimary,
@@ -860,7 +863,7 @@ class _CharacterSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          character.signature.role,
+                          character.signature.role(context.l10n),
                           style: OrionTypography.microLabel(
                             size: 10,
                             color: uiTheme.textMuted,
@@ -871,7 +874,7 @@ class _CharacterSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    character.bio,
+                    character.bio(context.l10n),
                     style: OrionTypography.microLabel(
                       size: 11,
                       color: uiTheme.textMuted,

@@ -11,6 +11,9 @@ import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+
 void main() {
   test('every tower resolves through an existing loader helper', () {
     for (final type in TowerType.values) {
@@ -79,39 +82,37 @@ void main() {
           imageWidth: 400,
           imageHeight: 200,
         ),
-        reason: boss.name,
+        reason: boss.name(englishL10n),
       );
     }
 
     final queen = WavePreviewGroup(
       enemyCount: 1,
-      label: 'Brood Mother',
       traits: {EnemyTrait.swarm, EnemyTrait.regen},
       boss: GameBalance.swarmQueen,
     );
-    // The same boss under arbitrary display copy keeps the boss art: the
-    // sprite comes from the carried boss object, never the label.
+    // The same boss under a different trait set keeps the boss art: the
+    // sprite comes from the carried boss object, never the traits.
     final disguised = WavePreviewGroup(
       enemyCount: 1,
-      label: 'Arbitrary display copy',
       traits: const {},
       boss: GameBalance.swarmQueen,
     );
-    // A coincident label alone never promotes an ordinary group to a boss:
-    // identity is the carried boss object, not display copy.
+    // An ordinary group never gets boss art: identity is the carried boss
+    // object.
     final impostor = WavePreviewGroup(
       enemyCount: 6,
-      label: GameBalance.swarmQueen.name,
+      archetype: EnemyArchetype.basicDrone,
       traits: const {},
     );
     final heavy = WavePreviewGroup(
       enemyCount: 4,
-      label: 'Brutes',
+      archetype: EnemyArchetype.heavyDrone,
       traits: {EnemyTrait.heavy},
     );
     final basic = WavePreviewGroup(
       enemyCount: 8,
-      label: 'Walkers',
+      archetype: EnemyArchetype.basicDrone,
       traits: const {},
     );
 
@@ -159,12 +160,12 @@ void main() {
       ),
     );
     expect(
-      OrionArt.previewGroup(heavy).semanticLabel,
-      'Threat: ${EnemyArchetype.heavyDrone.label}',
+      OrionArt.previewGroup(heavy).semanticLabel(englishL10n),
+      'Threat: ${EnemyArchetype.heavyDrone.label(englishL10n)}',
     );
     expect(
-      OrionArt.previewGroup(basic).semanticLabel,
-      'Threat: ${EnemyArchetype.basicDrone.label}',
+      OrionArt.previewGroup(basic).semanticLabel(englishL10n),
+      'Threat: ${EnemyArchetype.basicDrone.label(englishL10n)}',
     );
   });
 
@@ -242,7 +243,7 @@ void main() {
       fileName: failingSheet,
       sourceRectFor: ({required imageWidth, required imageHeight}) =>
           throw StateError('Simulated atlas resolution failure'),
-      semanticLabel: 'Unavailable command-deck art',
+      semanticLabel: (_) => 'Unavailable command-deck art',
       fallbackIcon: Icons.broken_image,
     );
 

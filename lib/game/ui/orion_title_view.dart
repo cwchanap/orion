@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../campaign/stage_definition.dart';
+import '../l10n/l10n.dart';
+import '../l10n/stage_text.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_menu_shell.dart';
 import 'orion_primary_button.dart';
@@ -304,10 +306,10 @@ class _CampaignCard extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final stage = this.stage;
     final headline = continueAvailable
-        ? (stage?.name ?? 'No missions')
+        ? (stage?.name(context.l10n) ?? 'No missions')
         : campaignComplete
         ? 'All routes cleared'
-        : (stage?.name ?? 'No missions');
+        : (stage?.name(context.l10n) ?? 'No missions');
     final showArt =
         stage != null && MediaQuery.textScalerOf(context).scale(1) <= 1.5;
     return OrionSurface(

@@ -20,9 +20,6 @@ void main() {
   StageDefinition bossArrivalStage() {
     return StageDefinition(
       id: 'boss-arrival-stage',
-      name: 'Boss Arrival Stage',
-      mapLabel: 'Arrival',
-      description: 'Real summoning boss opening wave one',
       pathCells: BoardLayout.pathCells,
       waves: const [
         WaveDefinition(
@@ -41,9 +38,6 @@ void main() {
   StageDefinition scriptedThenBossStage() {
     return StageDefinition(
       id: 'scripted-then-boss-stage',
-      name: 'Scripted Then Boss Stage',
-      mapLabel: 'Mixed',
-      description: 'Real drones then a real summoning boss',
       pathCells: BoardLayout.pathCells,
       waves: [
         WaveDefinition(

@@ -8,6 +8,8 @@ import 'package:orion/game/rules/module_offer_picker.dart';
 import 'package:orion/game/rules/run_module_unlocks.dart';
 
 import 'game_test_fixtures.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
 
 /// Six-member squad (the `squadMaxSize` ceiling) spanning six distinct
 /// styles — the shared "deploy freely" fixture for this file. Tests that
@@ -234,7 +236,7 @@ void main() {
       expect(firstPreview.missionWaveTotal, 8);
       expect(
         firstPreview.groups.map(
-          (group) => '${group.enemyCount} ${group.label}',
+          (group) => '${group.enemyCount} ${group.label(englishL10n)}',
         ),
         ['8 Walkers'],
       );
@@ -249,7 +251,7 @@ void main() {
       expect(secondPreview!.waveNumber, 2);
       expect(
         secondPreview.groups.map(
-          (group) => '${group.enemyCount} ${group.label}',
+          (group) => '${group.enemyCount} ${group.label(englishL10n)}',
         ),
         ['8 Walkers', '2 Scrap-plated Walkers'],
       );
@@ -263,9 +265,6 @@ void main() {
     test('snapshot preview uses selected stage single-group waves', () {
       final stage = StageDefinition(
         id: 'preview-stage',
-        name: 'Preview Stage',
-        mapLabel: 'Preview',
-        description: 'Stage for preview tests',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: [
           WaveDefinition(
@@ -309,7 +308,7 @@ void main() {
       expect(preview.groups.single.enemyCount, 3);
       // Custom (non-catalog) stats fall back to the generic Frostbitten
       // label — but the regen trait and recommendations stay intact.
-      expect(preview.groups.single.label, 'Frostbitten');
+      expect(preview.groups.single.label(englishL10n), 'Frostbitten');
       expect(preview.groups.single.traits, {EnemyTrait.regen});
       expect(preview.clearBonus, 42);
       expect(preview.recommendedTowerTypes, [TowerType.laser]);
@@ -335,9 +334,6 @@ void main() {
     test('custom final wave previews and pays zero despite authored bonus', () {
       final stage = StageDefinition(
         id: 'final-bonus-stage',
-        name: 'Final Bonus Stage',
-        mapLabel: 'Final',
-        description: 'One final wave with an authored clear bonus',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [WaveDefinition(groups: [], clearBonus: 30)],
         modifiers: const [StageModifier.enhancedClearBonus],
@@ -1012,9 +1008,6 @@ void main() {
     test('uses selected stage waves for mission progress', () {
       final stage = StageDefinition(
         id: 'test-stage',
-        name: 'Test Stage',
-        mapLabel: 'Test',
-        description: 'Test stage',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: GameBalance.waves.take(2).toList(growable: false),
         unlockDependencies: const [],
@@ -1027,8 +1020,6 @@ void main() {
 
       expect(session.stage, stage);
       expect(session.snapshot().stageId, 'test-stage');
-      expect(session.snapshot().stageName, 'Test Stage');
-      expect(session.snapshot().stageLabel, 'Test');
       expect(session.snapshot().missionWaveTotal, 2);
 
       expect(session.startWave(), isTrue);
@@ -1044,9 +1035,6 @@ void main() {
     test('uses selected stage path for placement blocking', () {
       final stage = StageDefinition(
         id: 'path-stage',
-        name: 'Path Stage',
-        mapLabel: 'Path',
-        description: 'Test stage',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: GameBalance.waves,
         unlockDependencies: const [],
@@ -1080,9 +1068,6 @@ void main() {
     test('rejects selected stages without waves', () {
       final stage = StageDefinition(
         id: 'empty-stage',
-        name: 'Empty Stage',
-        mapLabel: 'Empty',
-        description: 'Invalid stage',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
         unlockDependencies: const [],
@@ -1212,9 +1197,6 @@ void main() {
     test('snapshot and payout share the stage clear bonus', () {
       final stage = StageDefinition(
         id: 'clear-bonus-stage',
-        name: 'Clear Bonus Stage',
-        mapLabel: 'Bonus',
-        description: 'Two empty waves',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [
           WaveDefinition(groups: [], clearBonus: 30),
@@ -2148,9 +2130,6 @@ void main() {
       ];
       final stage = StageDefinition(
         id: 'endless-distinct-stage',
-        name: 'Endless Distinct Stage',
-        mapLabel: 'Distinct',
-        description: 'Distinct script with a boss in the final slot',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: waves,
         mapColumn: 0,
@@ -2182,7 +2161,7 @@ void main() {
             isA<BossDefinition>(),
             reason: 'wave ${index + 1} should be the scripted boss',
           );
-          expect(preview?.groups.single.label, 'Gatebreaker');
+          expect(preview?.groups.single.label(englishL10n), 'Gatebreaker');
         }
         completeWave(session);
         selectPendingModuleIfNeeded(session);
@@ -2212,9 +2191,6 @@ void main() {
     test('pays the scripted boss-wave clear bonus instead of zeroing it', () {
       final stage = StageDefinition(
         id: 'endless-boss-stage',
-        name: 'Endless Boss Stage',
-        mapLabel: 'Boss',
-        description: 'Boss wave with an authored clear bonus',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [
           WaveDefinition(groups: [], clearBonus: 30),
@@ -2240,7 +2216,7 @@ void main() {
 
       final bossPreview = session.snapshot().nextWavePreview;
       expect(bossPreview, isNotNull);
-      expect(bossPreview!.groups.single.label, 'Gatebreaker');
+      expect(bossPreview!.groups.single.label(englishL10n), 'Gatebreaker');
       expect(bossPreview.clearBonus, 50);
 
       completeWave(session);

@@ -10,9 +10,6 @@ class OrionCampaign {
   static final List<StageDefinition> stages = List.unmodifiable([
     StageDefinition(
       id: stageOneId,
-      name: 'Ember Road',
-      mapLabel: 'Ember',
-      description: 'First patrol on the road to the Hearth.',
       pathCells: BoardLayout.pathCells,
       waves: GameBalance.waves,
       unlockDependencies: const [],
@@ -26,10 +23,6 @@ class OrionCampaign {
     ),
     StageDefinition(
       id: 'nebula-relay',
-      name: 'Frozen Rail Yard',
-      mapLabel: 'Rail Yard',
-      description:
-          'Ice-shelled walkers advance through a curved rail approach.',
       pathCells: _nebulaRelayPath,
       waves: _nebulaRelayWaves,
       unlockDependencies: const [stageOneId],
@@ -44,9 +37,6 @@ class OrionCampaign {
     ),
     StageDefinition(
       id: 'salvage-rift',
-      name: 'Sunken Depot',
-      mapLabel: 'Depot',
-      description: 'Optional supply patrol through fast crawlers.',
       pathCells: _salvageRiftPath,
       waves: _salvageRiftWaves,
       unlockDependencies: const ['nebula-relay'],
@@ -62,9 +52,6 @@ class OrionCampaign {
     ),
     StageDefinition(
       id: 'asteroid-foundry',
-      name: 'Dead Foundry',
-      mapLabel: 'Foundry',
-      description: 'Scrap-plated enemies cross a long industrial road.',
       pathCells: _asteroidFoundryPath,
       waves: _asteroidFoundryWaves,
       unlockDependencies: const ['nebula-relay'],
@@ -79,10 +66,6 @@ class OrionCampaign {
     ),
     StageDefinition(
       id: 'aurora-gate',
-      name: 'Aurora Gate',
-      mapLabel: 'Gate',
-      description:
-          'Ice-shelled and regrowing Frostbitten test different defenses.',
       pathCells: _auroraGatePath,
       waves: _auroraGateWaves,
       unlockDependencies: const ['asteroid-foundry'],
@@ -97,9 +80,6 @@ class OrionCampaign {
     ),
     StageDefinition(
       id: 'void-bastion',
-      name: 'White Bastion',
-      mapLabel: 'Bastion',
-      description: 'Optional fortress route crowded with brutes.',
       pathCells: _voidBastionPath,
       waves: _voidBastionWaves,
       unlockDependencies: const ['aurora-gate'],
@@ -118,9 +98,6 @@ class OrionCampaign {
     ),
     StageDefinition(
       id: 'singularity-core',
-      name: 'The Cold Heart',
-      mapLabel: 'Cold Heart',
-      description: 'Final patrol confronts every Frostbitten threat.',
       pathCells: _singularityCorePath,
       waves: _singularityCoreWaves,
       unlockDependencies: const ['aurora-gate'],

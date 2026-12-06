@@ -24,9 +24,6 @@ void main() {
   StageDefinition oneShotStage() {
     return StageDefinition(
       id: 'build-phase-stage',
-      name: 'Build Phase Stage',
-      mapLabel: 'Build',
-      description: 'Single fragile wave for build-phase update tests',
       pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
       waves: const [
         WaveDefinition(

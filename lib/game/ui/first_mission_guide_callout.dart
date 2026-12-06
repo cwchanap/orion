@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+import '../l10n/tip_text.dart';
 import '../onboarding/contextual_tips.dart';
 import '../onboarding/first_mission_guide.dart';
 import 'orion_surface.dart';
@@ -118,7 +120,7 @@ class ContextualTipCallout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _GuideCallout(
-      copy: contextualTipCopy(tip),
+      copy: tip.copy(context.l10n),
       showSkip: false,
       anchorKey: anchorKey,
       targetPoint: targetPoint,

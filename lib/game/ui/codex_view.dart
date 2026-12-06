@@ -5,6 +5,13 @@ import 'package:flutter/rendering.dart';
 
 import '../campaign/campaign_progress.dart';
 import '../codex/codex_data.dart';
+import '../l10n/character_text.dart';
+import '../l10n/codex_text.dart';
+import '../l10n/enemy_text.dart';
+import '../l10n/l10n.dart';
+import '../l10n/stage_modifier_text.dart';
+import '../l10n/stage_text.dart';
+import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
 import 'orion_atlas_sprite.dart';
@@ -372,11 +379,12 @@ class _CodexViewState extends State<CodexView> {
   Widget _body() {
     final controller = _scrollControllers[_section];
     final query = _searchController.text;
+    final l10n = context.l10n;
     List<Widget> children;
     switch (_section) {
       case 0:
         final characters = CodexData.characters
-            .where((c) => codexMatches(query, c.searchTerms))
+            .where((c) => codexMatches(query, c.searchTerms(l10n)))
             .toList();
         if (characters.isEmpty) {
           children = const [];
@@ -394,10 +402,10 @@ class _CodexViewState extends State<CodexView> {
         ];
       case 1:
         final traits = CodexData.traits
-            .where((tr) => codexMatches(query, tr.searchTerms))
+            .where((tr) => codexMatches(query, tr.codexSearchTerms(l10n)))
             .toList();
         final enemies = CodexData.enemies
-            .where((e) => codexMatches(query, e.searchTerms))
+            .where((e) => codexMatches(query, e.searchTerms(l10n)))
             .toList();
         final enemyDetail = enemies.isEmpty
             ? null
@@ -415,7 +423,8 @@ class _CodexViewState extends State<CodexView> {
                 radius: 14,
                 child: Column(
                   children: [
-                    for (final tr in traits) _line(tr.label, tr.effect),
+                    for (final tr in traits)
+                      _line(tr.label(l10n), tr.effect(l10n)),
                   ],
                 ),
               ),
@@ -432,7 +441,7 @@ class _CodexViewState extends State<CodexView> {
         final uiTheme = OrionUiTheme.of(context);
         children = [
           for (final ef in CodexData.effects.where(
-            (ef) => codexMatches(query, ef.searchTerms),
+            (ef) => codexMatches(query, ef.searchTerms(l10n)),
           ))
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
@@ -443,7 +452,7 @@ class _CodexViewState extends State<CodexView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      ef.title,
+                      ef.title(l10n),
                       style: OrionTypography.microLabel(
                         size: 11,
                         color: uiTheme.textMuted,
@@ -451,7 +460,7 @@ class _CodexViewState extends State<CodexView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      ef.description,
+                      ef.description(l10n),
                       style: OrionTypography.microLabel(
                         size: 10,
                         color: uiTheme.textMuted,
@@ -460,7 +469,7 @@ class _CodexViewState extends State<CodexView> {
                     if (ef.relatedCharacters.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Used by: ${ef.relatedCharacters.map((member) => '${member.displayName} (${member.signatureName})').join(', ')}',
+                        'Used by: ${ef.relatedCharacters.map((member) => '${member.displayName(l10n)} (${member.signatureName(l10n)})').join(', ')}',
                         style: OrionTypography.microLabel(
                           color: uiTheme.textMuted,
                         ),
@@ -475,7 +484,7 @@ class _CodexViewState extends State<CodexView> {
         children = [
           for (final s in CodexData.stagesFor(
             widget.progress,
-          ).where((s) => codexMatches(query, s.searchTerms)))
+          ).where((s) => codexMatches(query, s.searchTerms(l10n))))
             _stageCard(s),
         ];
     }
@@ -519,7 +528,7 @@ class _CodexViewState extends State<CodexView> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = _tileColumns(constraints.maxWidth, [
-            for (final c in characters) c.label,
+            for (final c in characters) c.label(context.l10n),
           ]);
           return Column(
             children: [
@@ -563,7 +572,7 @@ class _CodexViewState extends State<CodexView> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = _tileColumns(constraints.maxWidth, [
-            for (final e in enemies) e.label,
+            for (final e in enemies) e.label(context.l10n),
           ]);
           return Column(
             children: [
@@ -634,7 +643,7 @@ class _CodexViewState extends State<CodexView> {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final rankColor = t.character.rank.orionColor(uiTheme);
     final heading = Text(
-      t.label.toUpperCase(),
+      t.label(context.l10n).toUpperCase(),
       style: OrionTypography.readout(size: 20, color: uiTheme.textPrimary),
     );
     final rankLine = Row(
@@ -655,7 +664,7 @@ class _CodexViewState extends State<CodexView> {
         const SizedBox(width: 8),
         Flexible(
           child: Text(
-            t.character.role,
+            t.character.role(context.l10n),
             overflow: TextOverflow.ellipsis,
             maxLines: 2,
             style: OrionTypography.microLabel(
@@ -703,7 +712,7 @@ class _CodexViewState extends State<CodexView> {
                       ],
                       const SizedBox(height: 4),
                       Text(
-                        t.character.fullName,
+                        t.character.fullName(context.l10n),
                         style: OrionTypography.microLabel(
                           size: 10,
                           color: uiTheme.textMuted,
@@ -723,7 +732,7 @@ class _CodexViewState extends State<CodexView> {
             ),
             const SizedBox(height: 8),
             Text(
-              t.character.bio,
+              t.character.bio(context.l10n),
               style: OrionTypography.microLabel(
                 size: 10,
                 color: uiTheme.textMuted,
@@ -822,11 +831,13 @@ class _CodexViewState extends State<CodexView> {
       style: OrionTypography.readout(size: 14, color: uiTheme.creditGold),
     );
     final title = Text(
-      showOwner ? '${signature.label} — ${t.label}' : signature.label,
+      showOwner
+          ? '${t.character.signatureName(context.l10n)} — ${t.label(context.l10n)}'
+          : t.character.signatureName(context.l10n),
       style: OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
     );
     final description = Text(
-      signature.description,
+      signature.specialization.role(context.l10n),
       style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
     );
     return Padding(
@@ -1053,7 +1064,7 @@ class _CodexViewState extends State<CodexView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              e.label.toUpperCase(),
+              e.label(context.l10n).toUpperCase(),
               style: OrionTypography.readout(
                 size: 20,
                 color: uiTheme.textPrimary,
@@ -1067,7 +1078,7 @@ class _CodexViewState extends State<CodexView> {
                   art: OrionArt.previewGroup(
                     WavePreviewGroup(
                       enemyCount: 1,
-                      label: e.label,
+                      archetype: e.archetype,
                       traits: e.traits.toSet(),
                     ),
                   ),
@@ -1076,7 +1087,7 @@ class _CodexViewState extends State<CodexView> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    e.roleDescription,
+                    e.roleDescription(context.l10n),
                     style: OrionTypography.microLabel(
                       size: 10,
                       color: uiTheme.textMuted,
@@ -1090,7 +1101,9 @@ class _CodexViewState extends State<CodexView> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Wrap(
                   spacing: 6,
-                  children: [for (final tr in e.traits) _badge(tr.label)],
+                  children: [
+                    for (final tr in e.traits) _badge(tr.label(context.l10n)),
+                  ],
                 ),
               ),
             const SizedBox(height: 8),
@@ -1103,6 +1116,10 @@ class _CodexViewState extends State<CodexView> {
 
   Widget _stageCard(CodexStageEntry s) {
     final uiTheme = OrionUiTheme.of(context);
+    final rewardLabel = s.stage.rewardLabel(
+      context.l10n,
+      isCleared: s.isCleared,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       child: OrionSurface(
@@ -1115,7 +1132,7 @@ class _CodexViewState extends State<CodexView> {
               children: [
                 Flexible(
                   child: Text(
-                    '${s.stage.name} (${s.stage.mapLabel})',
+                    '${s.stage.name(context.l10n)} (${s.stage.mapLabel(context.l10n)})',
                     style: OrionTypography.microLabel(
                       size: 11,
                       color: uiTheme.textMuted,
@@ -1133,23 +1150,30 @@ class _CodexViewState extends State<CodexView> {
             ),
             const SizedBox(height: 4),
             Text(
-              s.stage.description,
+              s.stage.description(context.l10n),
               style: OrionTypography.microLabel(
                 size: 10,
                 color: uiTheme.textMuted,
               ),
             ),
             const SizedBox(height: 6),
-            for (final m in s.modifiers) _line(m.title, m.description),
-            // stageRewardLabel already prefixes uncleared rewards with
+            if (s.modifiers.isEmpty)
+              _line(
+                context.l10n.stageModifierStandardTitle,
+                context.l10n.stageModifierStandardDescription,
+              )
+            else
+              for (final m in s.modifiers)
+                _line(m.title(context.l10n), m.description(context.l10n)),
+            // rewardLabel already prefixes uncleared rewards with
             // "Reward: " (and returns the bare amount when cleared), so render
             // it as a standalone label rather than a keyed row to avoid a
             // duplicated "Reward Reward: ..." string.
-            if (s.rewardLabel != null)
+            if (rewardLabel != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 1),
                 child: Text(
-                  s.rewardLabel!,
+                  rewardLabel,
                   style: OrionTypography.microLabel(
                     size: 10,
                     color: uiTheme.textMuted,
@@ -1414,7 +1438,7 @@ class _CodexTile extends StatelessWidget {
     final rankColor = entry.character.rank.orionColor(uiTheme);
     return _CodexCardTile(
       tileKey: ValueKey('codex-tile-${entry.character.name}'),
-      label: entry.label,
+      label: entry.label(context.l10n),
       selected: selected,
       onSelect: onSelect,
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
@@ -1439,7 +1463,7 @@ class _CodexTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            entry.label,
+            entry.label(context.l10n),
             textAlign: TextAlign.center,
             style: OrionTypography.microLabel(
               size: 10,
@@ -1471,7 +1495,7 @@ class _EnemyTile extends StatelessWidget {
     ].nonNulls.toList();
     return _CodexCardTile(
       tileKey: ValueKey('codex-enemy-tile-${entry.archetype.name}'),
-      label: entry.label,
+      label: entry.label(context.l10n),
       selected: selected,
       onSelect: onSelect,
       padding: const EdgeInsets.all(8),
@@ -1484,7 +1508,7 @@ class _EnemyTile extends StatelessWidget {
               art: OrionArt.previewGroup(
                 WavePreviewGroup(
                   enemyCount: 1,
-                  label: entry.label,
+                  archetype: entry.archetype,
                   traits: entry.traits.toSet(),
                 ),
               ),
@@ -1493,7 +1517,7 @@ class _EnemyTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            entry.label,
+            entry.label(context.l10n),
             textAlign: TextAlign.center,
             style: OrionTypography.microLabel(
               size: 10,

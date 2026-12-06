@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../campaign/stage_modifier_metadata.dart';
+import '../l10n/l10n.dart';
+import '../l10n/stage_modifier_text.dart';
+import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import 'acquired_run_module_control.dart';
 import 'command_toast.dart';
@@ -179,12 +181,9 @@ class _MissionChromeState extends State<MissionChrome> {
       squad: widget.snapshot.squad,
       onStartWave: widget.onStartWave,
       modifierTitles: widget.snapshot.stageModifiers.isEmpty
-          ? [StageModifierMetadata.standardConditions.title]
+          ? [context.l10n.stageModifierStandardTitle]
           : widget.snapshot.stageModifiers
-                .map(
-                  (modifier) =>
-                      StageModifierMetadata.forModifier(modifier).title,
-                )
+                .map((modifier) => modifier.title(context.l10n))
                 .toList(growable: false),
       collapseRequested:
           widget.snapshot.selectedCell != null ||
@@ -488,10 +487,10 @@ class TowerRadialActions extends StatelessWidget {
             if (targetingGuideAnchorKey != null)
               KeyedSubtree(
                 key: targetingGuideAnchorKey,
-                child: _targetingSurface(t, labelStyle),
+                child: _targetingSurface(context, t, labelStyle),
               )
             else
-              _targetingSurface(t, labelStyle),
+              _targetingSurface(context, t, labelStyle),
           ],
         ),
       ),
@@ -510,7 +509,11 @@ class TowerRadialActions extends StatelessWidget {
 
   /// The bottom targeting action, unchanged; split out only so the
   /// optional contextual-tip anchor can wrap it.
-  Widget _targetingSurface(OrionUiTheme t, TextStyle labelStyle) {
+  Widget _targetingSurface(
+    BuildContext context,
+    OrionUiTheme t,
+    TextStyle labelStyle,
+  ) {
     final tower = snapshot.selectedTower!;
     final build = snapshot.phase == GamePhase.build;
     final ink = build ? t.systemCyan : t.textMuted;
@@ -518,7 +521,8 @@ class TowerRadialActions extends StatelessWidget {
       t,
       IconButton(
         constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
-        tooltip: 'Targeting: ${tower.targetingMode.label}. Change targeting',
+        tooltip:
+            'Targeting: ${tower.targetingMode.label(context.l10n)}. Change targeting',
         onPressed: build
             ? () => onTargetingChanged(
                 TowerTargetingMode.values[(tower.targetingMode.index + 1) %
@@ -530,7 +534,7 @@ class TowerRadialActions extends StatelessWidget {
           children: [
             Icon(Icons.my_location, color: ink, size: 22),
             Text(
-              tower.targetingMode.label.toUpperCase(),
+              tower.targetingMode.label(context.l10n).toUpperCase(),
               style: labelStyle.copyWith(color: ink),
             ),
           ],

@@ -2,6 +2,8 @@ import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 import 'package:flame/flame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -435,9 +437,14 @@ void main() {
             ),
           ),
         );
-        expect(find.text(mode.label.toUpperCase()), findsOneWidget);
+        expect(
+          find.text(mode.label(englishL10n).toUpperCase()),
+          findsOneWidget,
+        );
         await tester.tap(
-          find.byTooltip('Targeting: ${mode.label}. Change targeting'),
+          find.byTooltip(
+            'Targeting: ${mode.label(englishL10n)}. Change targeting',
+          ),
         );
         expect(
           calls,

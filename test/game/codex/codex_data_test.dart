@@ -1,11 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
-import 'package:orion/game/campaign/stage_modifier_metadata.dart';
-import 'package:orion/game/campaign/stage_reward_label.dart';
 import 'package:orion/game/codex/codex_data.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/tower_stats_resolver.dart';
+
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/codex_text.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_modifier_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 
 /// The four combat variants with no playable member: they may stay in the
 /// internal enums but must never surface in the Codex.
@@ -24,15 +30,16 @@ void main() {
         Character.values,
       );
       for (final entry in CodexData.characters) {
-        expect(entry.label, entry.character.displayName);
+        expect(
+          entry.label(englishL10n),
+          entry.character.displayName(englishL10n),
+        );
       }
     });
 
     test('each entry exposes exactly its fixed signature', () {
       for (final entry in CodexData.characters) {
         expect(entry.signature.specialization, entry.character.signature);
-        expect(entry.signature.label, entry.character.signatureName);
-        expect(entry.signature.description, entry.character.signature.role);
         expect(
           entry.signature.specializedStats,
           TowerStatsResolver.resolve(
@@ -153,9 +160,13 @@ void main() {
       );
       for (final entry in CodexData.characters) {
         expect(entry.signature.specialization, isIn(playable));
-        for (final term in entry.searchTerms) {
+        for (final term in entry.searchTerms(englishL10n)) {
           for (final spec in _unusedSignatures) {
-            expect(term, isNot(contains(spec.label)), reason: spec.name);
+            expect(
+              term,
+              isNot(contains(spec.label(englishL10n))),
+              reason: spec.name,
+            );
           }
         }
       }
@@ -166,9 +177,9 @@ void main() {
     test('covers every EnemyArchetype with matching stats and label', () {
       expect(CodexData.enemies.length, EnemyArchetype.values.length);
       for (final entry in CodexData.enemies) {
-        expect(entry.label, entry.archetype.label);
+        expect(entry.label(englishL10n), entry.archetype.label(englishL10n));
         expect(entry.stats, GameBalance.enemyArchetype(entry.archetype));
-        expect(entry.roleDescription, isNotEmpty);
+        expect(entry.roleDescription(englishL10n), isNotEmpty);
         // Traits follow enum order, not the Set's insertion order.
         expect(
           entry.traits,
@@ -183,17 +194,17 @@ void main() {
       // not. A swap back to 'armored'/'shielded' fails here.
       final armored = CodexData.enemies
           .firstWhere((e) => e.archetype == EnemyArchetype.armoredDrone)
-          .roleDescription;
+          .roleDescription(englishL10n);
       expect(armored, contains('versus Scrap-plated enemies'));
       expect(armored, isNot(contains('armored enemies')));
       final shieldDamage = CodexData.effects
-          .firstWhere((e) => e.id == 'shieldDamage')
-          .description;
+          .firstWhere((e) => e.effect == CodexEffect.shieldDamage)
+          .description(englishL10n);
       expect(shieldDamage, contains("Ice-shelled enemies' shields"));
       expect(shieldDamage, isNot(contains('shielded enemies')));
       final armorShred = CodexData.effects
-          .firstWhere((e) => e.id == 'armorShred')
-          .description;
+          .firstWhere((e) => e.effect == CodexEffect.armorShred)
+          .description(englishL10n);
       expect(armorShred, contains("a Scrap-plated enemy's damage reduction"));
       expect(armorShred, isNot(contains('armored enemy')));
     });
@@ -201,10 +212,10 @@ void main() {
 
   group('traits', () {
     test('covers every EnemyTrait with non-empty effect text', () {
-      expect(CodexData.traits.length, EnemyTrait.values.length);
+      expect(CodexData.traits, EnemyTrait.values);
       for (final entry in CodexData.traits) {
-        expect(entry.label, entry.trait.label);
-        expect(entry.effect, isNotEmpty);
+        expect(entry.label(englishL10n), isNotEmpty);
+        expect(entry.effect(englishL10n), isNotEmpty);
       }
     });
   });
@@ -223,10 +234,10 @@ void main() {
     ];
 
     test('has the nine glossary ids in fixed order', () {
-      expect(CodexData.effects.map((e) => e.id).toList(), expectedIds);
+      expect(CodexData.effects.map((e) => e.effect.name).toList(), expectedIds);
       for (final e in CodexData.effects) {
-        expect(e.title, isNotEmpty);
-        expect(e.description, isNotEmpty);
+        expect(e.title(englishL10n), isNotEmpty);
+        expect(e.description(englishL10n), isNotEmpty);
       }
     });
 
@@ -236,7 +247,7 @@ void main() {
         expect(
           e.relatedCharacters,
           equals(e.relatedCharacters.toSet().toList()),
-          reason: '${e.id} repeats a member',
+          reason: '${e.effect.name} repeats a member',
         );
         for (final member in e.relatedCharacters) {
           expect(member, isIn(Character.values));
@@ -255,7 +266,7 @@ void main() {
       final slowMembers = Character.values.where(hasSlow).toSet();
       expect(
         CodexData.effects
-            .firstWhere((e) => e.id == 'slow')
+            .firstWhere((e) => e.effect == CodexEffect.slow)
             .relatedCharacters
             .toSet(),
         slowMembers,
@@ -272,19 +283,22 @@ void main() {
           expect(
             e.relatedCharacters.map((member) => member.signature),
             isNot(contains(spec)),
-            reason: '${e.id} advertises ${spec.label}',
+            reason: '${e.effect.name} advertises ${spec.label(englishL10n)}',
           );
           expect(
-            e.searchTerms.join(' '),
-            isNot(contains(spec.label)),
-            reason: '${e.id} search terms mention ${spec.label}',
+            e.searchTerms(englishL10n).join(' '),
+            isNot(contains(spec.label(englishL10n))),
+            reason:
+                '${e.effect.name} search terms mention ${spec.label(englishL10n)}',
           );
         }
       }
       // A spot check: drones resolve to Tetsuo's Interceptor Bay only —
       // never Hunter Bay.
       expect(
-        CodexData.effects.firstWhere((e) => e.id == 'drones').relatedCharacters,
+        CodexData.effects
+            .firstWhere((e) => e.effect == CodexEffect.drones)
+            .relatedCharacters,
         [Character.tetsuo],
       );
     });
@@ -317,31 +331,26 @@ void main() {
       );
     });
 
-    test('modifiers map via StageModifierMetadata, with standard fallback', () {
+    test('modifiers are the stage modifiers; none means standard', () {
       final entries = CodexData.stagesFor(CampaignProgress());
       for (final entry in entries) {
-        if (entry.stage.modifiers.isEmpty) {
-          expect(entry.modifiers, [StageModifierMetadata.standardConditions]);
-        } else {
-          expect(entry.modifiers, [
-            for (final m in entry.stage.modifiers)
-              StageModifierMetadata.forModifier(m),
-          ]);
-        }
+        expect(entry.modifiers, entry.stage.modifiers);
       }
+      // A stage without modifiers still searches as Standard Conditions.
+      final standard = entries.firstWhere((e) => e.modifiers.isEmpty);
+      expect(
+        codexMatches('Standard Conditions', standard.searchTerms(englishL10n)),
+        isTrue,
+      );
     });
 
-    test('rewardLabel mirrors stageRewardLabel using progress.isCleared', () {
-      final progress = CampaignProgress();
-      final entries = CodexData.stagesFor(progress);
-      for (final entry in entries) {
-        expect(
-          entry.rewardLabel,
-          stageRewardLabel(
-            entry.stage,
-            isCleared: progress.isCleared(entry.stage.id),
-          ),
-        );
+    test('isCleared mirrors progress.isCleared', () {
+      final progress = CampaignProgress().recordResult(
+        OrionCampaign.stageOneId,
+        StageResult.fromVictoryBaseHealth(20, startingBaseHealth: 20),
+      );
+      for (final entry in CodexData.stagesFor(progress)) {
+        expect(entry.isCleared, progress.isCleared(entry.stage.id));
       }
     });
   });
@@ -349,11 +358,11 @@ void main() {
   group('codexMatches', () {
     test('empty or whitespace query matches entries in every category', () {
       final samples = <Iterable<String>>[
-        CodexData.characters.first.searchTerms,
-        CodexData.enemies.first.searchTerms,
-        CodexData.traits.first.searchTerms,
-        CodexData.effects.first.searchTerms,
-        CodexData.stagesFor(CampaignProgress()).first.searchTerms,
+        CodexData.characters.first.searchTerms(englishL10n),
+        CodexData.enemies.first.searchTerms(englishL10n),
+        CodexData.traits.first.codexSearchTerms(englishL10n),
+        CodexData.effects.first.searchTerms(englishL10n),
+        CodexData.stagesFor(CampaignProgress()).first.searchTerms(englishL10n),
       ];
       for (final terms in samples) {
         expect(codexMatches('', terms), isTrue);
@@ -364,7 +373,7 @@ void main() {
     test('normalizes case and whitespace around the whole query string', () {
       final haruto = CodexData.characters
           .firstWhere((c) => c.character == Character.haruto)
-          .searchTerms;
+          .searchTerms(englishL10n);
       expect(codexMatches('STEADY VOLLEY', haruto), isTrue);
       expect(codexMatches('  steady volley  ', haruto), isTrue);
       // A mid-term fragment matches: substring, not exact equality.
@@ -379,12 +388,18 @@ void main() {
     test('each signature name or role description finds its member', () {
       for (final entry in CodexData.characters) {
         expect(
-          codexMatches(entry.character.signatureName, entry.searchTerms),
+          codexMatches(
+            entry.character.signatureName(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
           isTrue,
           reason: entry.character.name,
         );
         expect(
-          codexMatches(entry.signature.description, entry.searchTerms),
+          codexMatches(
+            entry.signature.specialization.role(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
           isTrue,
           reason: entry.character.name,
         );
@@ -397,23 +412,30 @@ void main() {
       // playable labels, never the unused combat variants.
       for (final entry in CodexData.characters) {
         expect(
-          codexMatches(entry.character.style.label, entry.searchTerms),
+          codexMatches(
+            entry.character.style.label(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
           isTrue,
-          reason: '${entry.character.name} / ${entry.character.style.label}',
+          reason:
+              '${entry.character.name} / ${entry.character.style.label(englishL10n)}',
         );
         expect(
-          codexMatches(entry.signature.specialization.label, entry.searchTerms),
+          codexMatches(
+            entry.signature.specialization.label(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
           isTrue,
           reason:
               '${entry.character.name} / '
-              '${entry.signature.specialization.label}',
+              '${entry.signature.specialization.label(englishL10n)}',
         );
       }
     });
 
     test('playable alias queries resolve to the right members', () {
       Set<Character> hits(String query) => CodexData.characters
-          .where((c) => codexMatches(query, c.searchTerms))
+          .where((c) => codexMatches(query, c.searchTerms(englishL10n)))
           .map((c) => c.character)
           .toSet();
 
@@ -427,7 +449,9 @@ void main() {
 
     test('querying "Steady Volley" finds exactly Haruto', () {
       final hits = CodexData.characters
-          .where((c) => codexMatches('Steady Volley', c.searchTerms))
+          .where(
+            (c) => codexMatches('Steady Volley', c.searchTerms(englishL10n)),
+          )
           .toList();
       expect(hits, hasLength(1));
       expect(hits.single.character, Character.haruto);
@@ -437,7 +461,12 @@ void main() {
       for (final spec in _unusedSignatures) {
         expect(
           CodexData.characters
-              .where((c) => codexMatches(spec.label, c.searchTerms))
+              .where(
+                (c) => codexMatches(
+                  spec.label(englishL10n),
+                  c.searchTerms(englishL10n),
+                ),
+              )
               .toList(),
           isEmpty,
           reason: spec.name,
@@ -447,35 +476,83 @@ void main() {
 
     test('label, authored role, or trait label finds each enemy', () {
       for (final enemy in CodexData.enemies) {
-        expect(codexMatches(enemy.label, enemy.searchTerms), isTrue);
-        expect(codexMatches(enemy.roleDescription, enemy.searchTerms), isTrue);
+        expect(
+          codexMatches(
+            enemy.label(englishL10n),
+            enemy.searchTerms(englishL10n),
+          ),
+          isTrue,
+        );
+        expect(
+          codexMatches(
+            enemy.roleDescription(englishL10n),
+            enemy.searchTerms(englishL10n),
+          ),
+          isTrue,
+        );
         for (final trait in enemy.traits) {
-          expect(codexMatches(trait.label, enemy.searchTerms), isTrue);
+          expect(
+            codexMatches(
+              trait.label(englishL10n),
+              enemy.searchTerms(englishL10n),
+            ),
+            isTrue,
+          );
         }
       }
     });
 
     test('glossary trait entries match their label and effect description', () {
       for (final trait in CodexData.traits) {
-        expect(codexMatches(trait.label, trait.searchTerms), isTrue);
-        expect(codexMatches(trait.effect, trait.searchTerms), isTrue);
+        expect(
+          codexMatches(
+            trait.label(englishL10n),
+            trait.codexSearchTerms(englishL10n),
+          ),
+          isTrue,
+        );
+        expect(
+          codexMatches(
+            trait.effect(englishL10n),
+            trait.codexSearchTerms(englishL10n),
+          ),
+          isTrue,
+        );
       }
     });
 
     test('effect titles, descriptions, and related member names match', () {
       for (final effect in CodexData.effects) {
-        expect(codexMatches(effect.title, effect.searchTerms), isTrue);
-        expect(codexMatches(effect.description, effect.searchTerms), isTrue);
+        expect(
+          codexMatches(
+            effect.title(englishL10n),
+            effect.searchTerms(englishL10n),
+          ),
+          isTrue,
+        );
+        expect(
+          codexMatches(
+            effect.description(englishL10n),
+            effect.searchTerms(englishL10n),
+          ),
+          isTrue,
+        );
         for (final member in effect.relatedCharacters) {
           expect(
-            codexMatches(member.displayName, effect.searchTerms),
+            codexMatches(
+              member.displayName(englishL10n),
+              effect.searchTerms(englishL10n),
+            ),
             isTrue,
-            reason: '${effect.id} / ${member.name}',
+            reason: '${effect.effect.name} / ${member.name}',
           );
           expect(
-            codexMatches(member.signatureName, effect.searchTerms),
+            codexMatches(
+              member.signatureName(englishL10n),
+              effect.searchTerms(englishL10n),
+            ),
             isTrue,
-            reason: '${effect.id} / ${member.name}',
+            reason: '${effect.effect.name} / ${member.name}',
           );
         }
       }
@@ -483,15 +560,42 @@ void main() {
 
     test('stage name, map label, description, and modifier text match', () {
       for (final entry in CodexData.stagesFor(CampaignProgress())) {
-        expect(codexMatches(entry.stage.name, entry.searchTerms), isTrue);
-        expect(codexMatches(entry.stage.mapLabel, entry.searchTerms), isTrue);
         expect(
-          codexMatches(entry.stage.description, entry.searchTerms),
+          codexMatches(
+            entry.stage.name(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
+          isTrue,
+        );
+        expect(
+          codexMatches(
+            entry.stage.mapLabel(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
+          isTrue,
+        );
+        expect(
+          codexMatches(
+            entry.stage.description(englishL10n),
+            entry.searchTerms(englishL10n),
+          ),
           isTrue,
         );
         for (final modifier in entry.modifiers) {
-          expect(codexMatches(modifier.title, entry.searchTerms), isTrue);
-          expect(codexMatches(modifier.description, entry.searchTerms), isTrue);
+          expect(
+            codexMatches(
+              modifier.title(englishL10n),
+              entry.searchTerms(englishL10n),
+            ),
+            isTrue,
+          );
+          expect(
+            codexMatches(
+              modifier.description(englishL10n),
+              entry.searchTerms(englishL10n),
+            ),
+            isTrue,
+          );
         }
       }
     });
@@ -502,7 +606,7 @@ void main() {
       ).where((e) => e.status == StageProgressStatus.locked);
       expect(locked, isNotEmpty);
       for (final entry in locked) {
-        expect(codexMatches('locked', entry.searchTerms), isFalse);
+        expect(codexMatches('locked', entry.searchTerms(englishL10n)), isFalse);
       }
     });
 
@@ -513,10 +617,16 @@ void main() {
       );
       // Alpha's authored prose and standard-conditions text contain no
       // digits, so any hit could only come from the wave count.
-      expect(codexMatches('${alpha.waveCount}', alpha.searchTerms), isFalse);
+      expect(
+        codexMatches('${alpha.waveCount}', alpha.searchTerms(englishL10n)),
+        isFalse,
+      );
 
-      final rewarded = entries.firstWhere((e) => e.rewardLabel != null);
-      expect(codexMatches('reward:', rewarded.searchTerms), isFalse);
+      final rewarded = entries.firstWhere((e) => e.stage.reward != null);
+      expect(
+        codexMatches('reward:', rewarded.searchTerms(englishL10n)),
+        isFalse,
+      );
     });
   });
 }

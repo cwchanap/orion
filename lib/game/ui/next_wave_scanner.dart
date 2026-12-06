@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/character_text.dart';
+import '../l10n/enemy_text.dart';
+import '../l10n/l10n.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
 import 'orion_atlas_sprite.dart';
@@ -359,10 +362,11 @@ class WaveScannerScene extends StatelessWidget {
                                         if (i > 0) const SizedBox(width: 10),
                                         Semantics(
                                           key: ValueKey('preview-group-$i'),
-                                          label: '${g.enemyCount} ${g.label}',
+                                          label:
+                                              '${g.enemyCount} ${g.label(context.l10n)}',
                                           excludeSemantics: true,
                                           child: Tooltip(
-                                            message: g.label,
+                                            message: g.label(context.l10n),
                                             child: ConstrainedBox(
                                               constraints: BoxConstraints(
                                                 minWidth:
@@ -471,7 +475,7 @@ class WaveScannerScene extends StatelessWidget {
                                           size: 10,
                                         ),
                                         OrionTitle(
-                                          boss.label,
+                                          boss.label(context.l10n),
                                           color: t.textPrimary,
                                           size: 22,
                                         ),
@@ -494,7 +498,7 @@ class WaveScannerScene extends StatelessWidget {
                             container: true,
                             explicitChildNodes: true,
                             label:
-                                'Recommended members: ${recommendedMembers.map((m) => m.displayName).join(', ')}',
+                                'Recommended members: ${recommendedMembers.map((m) => m.displayName(context.l10n)).join(', ')}',
                             child: Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -521,7 +525,7 @@ class WaveScannerScene extends StatelessWidget {
                                             cacheWidth: 112,
                                           ),
                                           OrionText.micro(
-                                            member.displayName,
+                                            member.displayName(context.l10n),
                                             color: t.textMuted,
                                             size: 10,
                                           ),
@@ -573,7 +577,8 @@ class WaveScannerScene extends StatelessWidget {
   }
 }
 
-String _traitSemanticLabel(EnemyTrait trait) => '${trait.label} trait';
+String _traitSemanticLabel(AppLocalizations l10n, EnemyTrait trait) =>
+    '${trait.label(l10n)} trait';
 
 class _TraitBadge extends StatelessWidget {
   const _TraitBadge({required this.trait});
@@ -586,7 +591,9 @@ class _TraitBadge extends StatelessWidget {
     final art = OrionArt.trait(trait);
     return Semantics(
       image: true,
-      label: art?.semanticLabel ?? _traitSemanticLabel(trait),
+      label:
+          art?.semanticLabel(context.l10n) ??
+          _traitSemanticLabel(context.l10n, trait),
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: BoxDecoration(
