@@ -107,7 +107,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get specializationDeepFreeze => '深凍';
 
   @override
-  String get specializationDeepFreezeRole => '最強かつ最長の減速。火力を捨てて敵を足止めします。';
+  String get specializationDeepFreezeRole => '最強かつ最長の減速。火力と引き換えに敵を足止めします。';
 
   @override
   String get specializationFrostbite => '凍傷';
@@ -150,7 +150,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get specializationReplicatorNanitesRole =>
-      '持続ダメージに優れた安定の腐食。装甲削りは控えめです。';
+      'バランス型の腐食。持続ダメージを与え、装甲削りは控えめです。';
 
   @override
   String get specializationSingularityWell => '特異点井戸';
@@ -619,7 +619,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stageSunkenDepotMapLabel => '補給所';
 
   @override
-  String get stageSunkenDepotDescription => '素早いクローラーの群れを抜ける、任意の補給巡回です。';
+  String get stageSunkenDepotDescription => '素早いクローラーの群れを抜ける、サブの補給巡回です。';
 
   @override
   String get stageDeadFoundryName => '死せる鋳造所';
@@ -646,7 +646,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stageWhiteBastionMapLabel => '堡塁';
 
   @override
-  String get stageWhiteBastionDescription => 'ブルートがひしめく、任意の要塞ルートです。';
+  String get stageWhiteBastionDescription => 'ブルートがひしめく、サブの要塞ルートです。';
 
   @override
   String get stageColdHeartName => '冷たき心臓';
@@ -758,7 +758,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tipBossWave => 'ボスが接近中。スキャナーを確認して、守りを固めましょう。';
 
   @override
-  String get tipSignature => '固有スキルの準備完了。この仲間をティア3まで強化すると発動します。';
+  String get tipSignature => '固有スキルの準備完了。この仲間をティア3まで強化すると習得します。';
 
   @override
   String get tipTargeting => 'ターゲット設定。この仲間が優先して狙う敵を選べます。';
@@ -944,7 +944,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chromeMaxLevel => '最大レベル';
+  String get chromeMaxLevel => '最大ティア';
 
   @override
   String get chromeUpgrade => '強化';
@@ -1195,6 +1195,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get inspectorSpokenRowSeparator => '。';
+
+  @override
   String inspectorValueSeconds(String value) {
     return '$value秒';
   }
@@ -1281,7 +1284,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inspectorStatDroneLife => '稼働時間';
 
   @override
-  String get inspectorStatDroneFire => 'ドローン間隔';
+  String get inspectorStatDroneFire => 'ドローン攻撃間隔';
 
   @override
   String get commonListSeparator => '、';
@@ -1973,7 +1976,7 @@ class AppLocalizationsJa extends AppLocalizations {
     int optionalCleared,
     int optionalTotal,
   ) {
-    return 'キャンペーン完了。メイン$cleared/$totalステージ、任意$optionalCleared/$optionalTotalステージ。';
+    return 'キャンペーン完了。メイン$cleared/$totalステージ、サブ$optionalCleared/$optionalTotalステージ。';
   }
 
   @override
@@ -1983,7 +1986,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mapBadgeOptional(int cleared, int total) {
-    return '任意 $cleared/$total';
+    return 'サブ $cleared/$total';
   }
 
   @override
@@ -2002,7 +2005,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapNodeMainMission => 'メイン任務';
 
   @override
-  String get mapNodeOptionalMission => '任意任務';
+  String get mapNodeOptionalMission => 'サブ任務';
 
   @override
   String mapNodeMedal(String medal) {
@@ -2028,7 +2031,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapQualifierNextMain => '次のメイン';
 
   @override
-  String get mapQualifierOptional => '任意';
+  String get mapQualifierOptional => 'サブ';
 
   @override
   String get mapQualifierReplay => 'リプレイ';
@@ -2082,7 +2085,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get briefingSilverCriterion => '銀';
 
   @override
-  String get briefingBadgeOptional => '任意';
+  String get briefingBadgeOptional => 'サブ';
 
   @override
   String get briefingBadgePrimary => 'メイン';
@@ -2228,7 +2231,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String briefingSquadTokenSemantics(int position, String name, int level) {
-    return '編成$position人目：$name、レベル$level。有効化すると外します。';
+    return '編成$position人目：$name、レベル$level。ダブルタップで外します。';
   }
 
   @override
@@ -2470,7 +2473,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get codexStatFireRate => '発射速度';
+  String get codexStatFireRate => '基本発射間隔';
 
   @override
   String get codexStatUpgradeCost => '強化コスト';

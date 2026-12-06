@@ -422,6 +422,8 @@
   "@inspectorSignatureSemantics": {"placeholders": {"name": {"type": "String"}, "signature": {"type": "String"}, "body": {"type": "String"}}},
   "inspectorSpokenRow": "{label} {from} to {to}",
   "@inspectorSpokenRow": {"placeholders": {"label": {"type": "String"}, "from": {"type": "String"}, "to": {"type": "String"}}},
+  "inspectorSpokenRowSeparator": ". ",
+  "@inspectorSpokenRowSeparator": {"description": "Joins the spoken stat-change rows of an upgrade or signature preview."},
   "inspectorValueSeconds": "{value}s",
   "@inspectorValueSeconds": {"placeholders": {"value": {"type": "String"}}, "description": "A duration in seconds shown in a stat row."},
   "inspectorSpokenSeconds": "{value} seconds",

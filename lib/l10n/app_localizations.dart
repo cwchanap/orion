@@ -2191,6 +2191,12 @@ abstract class AppLocalizations {
   /// **'{label} {from} to {to}'**
   String inspectorSpokenRow(String label, String from, String to);
 
+  /// Joins the spoken stat-change rows of an upgrade or signature preview.
+  ///
+  /// In en, this message translates to:
+  /// **'. '**
+  String get inspectorSpokenRowSeparator;
+
   /// A duration in seconds shown in a stat row.
   ///
   /// In en, this message translates to:

@@ -126,7 +126,7 @@ class _OrionAppState extends State<OrionApp> with WidgetsBindingObserver {
       locale: language.locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: OrionGamePage(language: language, onLanguageChanged: _setLanguage),
+      home: OrionGamePage(onLanguageChanged: _setLanguage),
     );
   }
 }

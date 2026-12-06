@@ -27,22 +27,19 @@ class FeedbackSettingsResult {
 /// store live in the page, never here — replay is a plain async callback.
 /// The language is the exception to the draft: a tap applies at once through
 /// [onLanguageChanged] (the app persists it and rebuilds in that language
-/// while the sheet stays open), and the sheet only mirrors the selection.
+/// while the sheet stays open), and the highlighted chip always follows the
+/// locale the sheet is actually shown in.
 class FeedbackSettingsSheet extends StatefulWidget {
   const FeedbackSettingsSheet({
     super.key,
     required this.initialPreferences,
     required this.reduceMotion,
-    this.language = AppLanguage.en,
     this.onLanguageChanged,
     this.onReplayTutorial,
   });
 
   final FeedbackPreferences initialPreferences;
   final bool reduceMotion;
-
-  /// The language selected when the sheet opens.
-  final AppLanguage language;
 
   /// Invoked on every Language chip tap, before Done.
   final ValueChanged<AppLanguage>? onLanguageChanged;
@@ -58,7 +55,6 @@ class FeedbackSettingsSheet extends StatefulWidget {
 
 class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
   late FeedbackPreferences _draft = widget.initialPreferences;
-  late AppLanguage _language = widget.language;
   bool _isReplayInFlight = false;
   bool _isReplayConfirmed = false;
 
@@ -83,15 +79,13 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
     }
   }
 
-  void _selectLanguage(AppLanguage language) {
-    setState(() => _language = language);
-    widget.onLanguageChanged?.call(language);
-  }
-
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
+    final activeLanguage = resolveDeviceLanguage([
+      Localizations.localeOf(context),
+    ]);
     // The row reads disabled unless the page supplied a callback and no
     // replay is in flight or already confirmed.
     final canReplay =
@@ -137,8 +131,9 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                               Expanded(
                                 child: _LanguageChip(
                                   language: language,
-                                  selected: language == _language,
-                                  onTap: () => _selectLanguage(language),
+                                  selected: language == activeLanguage,
+                                  onTap: () =>
+                                      widget.onLanguageChanged?.call(language),
                                 ),
                               ),
                             ],

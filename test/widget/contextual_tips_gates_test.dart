@@ -514,8 +514,6 @@ void main() {
       ref.game!,
       commandDeckSnapshot(
         stageId: 'nebula-relay',
-        stageName: 'Nebula Relay',
-        stageLabel: 'NR',
         nextWavePreview: _bossPreview(),
       ),
     );

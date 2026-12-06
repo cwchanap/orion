@@ -44,8 +44,6 @@ GameSnapshot commandDeckSnapshot({
   int? waveHostilesRemaining,
   int? waveClearBonus,
   String stageId = 'outpost-alpha',
-  String stageName = 'Ember Road',
-  String stageLabel = 'Ember',
   List<TowerType> unlockedTowerTypes = const [
     TowerType.laser,
     TowerType.rocket,

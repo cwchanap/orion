@@ -1254,6 +1254,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get inspectorSpokenRowSeparator => '. ';
+
+  @override
   String inspectorValueSeconds(String value) {
     return '${value}s';
   }
