@@ -415,6 +415,8 @@
 
   "commonCancel": "キャンセル",
 
+  "sheetScrimLabel": "スクリム",
+
   "salvageDialogTitle": "仲間を撤収しますか？",
   "salvageDialogBody": "{amount}ゴールドを回収します。",
   "salvageRecall": "撤収",
@@ -712,7 +714,7 @@
   "codexGold": "{amount}G",
   "codexMultiplier": "×{value}",
   "codexForDuration": "{amount}（{duration}）",
-  "codexStatFireRate": "基本発射間隔",
+  "codexStatFireRate": "発射間隔",
   "codexStatUpgradeCost": "強化コスト",
   "codexStatSplashRadius": "爆風半径",
   "codexStatArmorShred": "装甲削り",

@@ -415,6 +415,8 @@
 
   "commonCancel": "取消",
 
+  "sheetScrimLabel": "紗罩",
+
   "salvageDialogTitle": "召回成員？",
   "salvageDialogBody": "回收 {amount} 金幣。",
   "salvageRecall": "召回",
@@ -712,7 +714,7 @@
   "codexGold": "{amount} 金幣",
   "codexMultiplier": "×{value}",
   "codexForDuration": "{amount}，持續 {duration}",
-  "codexStatFireRate": "基礎射擊間隔",
+  "codexStatFireRate": "射擊間隔",
   "codexStatUpgradeCost": "強化費用",
   "codexStatSplashRadius": "濺射半徑",
   "codexStatArmorShred": "碎甲",
