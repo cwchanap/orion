@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/character_text.dart';
+import '../l10n/l10n.dart';
+import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
 import 'orion_surface.dart';
@@ -80,7 +83,7 @@ class TowerInspector extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               OrionTitle(
-                tower.character.displayName,
+                tower.character.displayName(context.l10n),
                 size: 22,
                 color: uiTheme.textPrimary,
               ),
@@ -89,12 +92,12 @@ class TowerInspector extends StatelessWidget {
                 tower.specialization == null
                     ? 'Lv.${tower.characterLevel} • '
                           'Tier ${tower.level} '
-                          '(${tower.type.label})'
+                          '(${tower.type.label(context.l10n)})'
                     : 'Lv.${tower.characterLevel} • '
                           'Tier ${tower.level} • '
                           // Canonical member signature name — the legacy
                           // specialization label stays off player surfaces.
-                          '${tower.character.signatureName}',
+                          '${tower.character.signatureName(context.l10n)}',
                 color: uiTheme.textMuted,
                 size: 10,
               ),
@@ -614,7 +617,7 @@ class _ProgressionActions extends StatelessWidget {
             character: character,
             // The heading already carries the canonical member signature
             // name; the body is the shared role sentence alone.
-            body: character.signature.role,
+            body: character.signature.role(context.l10n),
           ),
         ],
       );
@@ -641,7 +644,10 @@ class _ProgressionActions extends StatelessWidget {
         ),
         if (isSignatureStep) ...[
           const SizedBox(height: 6),
-          _SignaturePanel(character: character, body: character.signature.role),
+          _SignaturePanel(
+            character: character,
+            body: character.signature.role(context.l10n),
+          ),
         ],
         if (rows.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -680,8 +686,8 @@ class _SignaturePanel extends StatelessWidget {
       container: true,
       excludeSemantics: true,
       label:
-          "${character.displayName}'s signature: "
-          '${character.signatureName} — $body',
+          "${character.displayName(context.l10n)}'s signature: "
+          '${character.signatureName(context.l10n)} — $body',
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
@@ -705,7 +711,7 @@ class _SignaturePanel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    character.signatureName.toUpperCase(),
+                    character.signatureName(context.l10n).toUpperCase(),
                     style: OrionTypography.microLabel(
                       size: 11,
                       color: uiTheme.systemViolet,
@@ -760,7 +766,7 @@ class _TargetingActions extends StatelessWidget {
             var widest = 0.0;
             for (final mode in modes) {
               final painter = TextPainter(
-                text: TextSpan(text: mode.label, style: style),
+                text: TextSpan(text: mode.label(context.l10n), style: style),
                 textDirection: TextDirection.ltr,
                 textScaler: scaler,
               )..layout();
@@ -844,7 +850,7 @@ class _TargetingCell extends StatelessWidget {
       button: true,
       enabled: enabled,
       selected: selected,
-      label: mode.label,
+      label: mode.label(context.l10n),
       onTap: enabled ? onTap : null,
       excludeSemantics: true,
       child: Tooltip(
@@ -898,7 +904,7 @@ class _TargetingCell extends StatelessWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          mode.label,
+                          mode.label(context.l10n),
                           textAlign: TextAlign.center,
                           style: OrionTypography.microLabel(
                             size: 11,
@@ -910,7 +916,7 @@ class _TargetingCell extends StatelessWidget {
                       ],
                     )
                   : Text(
-                      mode.label,
+                      mode.label(context.l10n),
                       style: OrionTypography.microLabel(
                         size: 11,
                         color: !enabled ? uiTheme.textDim : uiTheme.textMuted,

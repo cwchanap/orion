@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/orion_finders.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/ui/orion_game_page.dart';
@@ -320,7 +322,10 @@ void main() {
 
     expect(findOrionTitle('Field Module 1 of 3'), findsOneWidget);
     for (final id in offer.moduleIds) {
-      expect(find.text(runModuleDefinition(id).title), findsOneWidget);
+      expect(
+        find.text(runModuleDefinition(id).title(englishL10n)),
+        findsOneWidget,
+      );
     }
 
     await tester.tap(find.text('Heavy Caliber'));
@@ -435,8 +440,6 @@ Future<OrionDefenseGame?> _pumpStageWithSelectedTower(
     missionWaveTotal: snapshot.missionWaveTotal,
     wavesCleared: snapshot.wavesCleared,
     stageId: snapshot.stageId,
-    stageName: snapshot.stageName,
-    stageLabel: snapshot.stageLabel,
     unlockedTowerTypes: snapshot.unlockedTowerTypes,
     squad: snapshot.squad,
     squadLevels: snapshot.squadLevels,

@@ -20,6 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
 
 const _testSquad = [
   Character.haruto,
@@ -757,7 +759,9 @@ void main() {
     );
     final name = find.descendant(
       of: card,
-      matching: find.text(Character.haruto.displayName.toUpperCase()),
+      matching: find.text(
+        Character.haruto.displayName(englishL10n).toUpperCase(),
+      ),
     );
 
     expect(

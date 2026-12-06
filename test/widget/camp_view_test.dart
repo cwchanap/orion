@@ -18,6 +18,9 @@ import 'package:orion/game/ui/tower_stat_scale.dart';
 import '../support/orion_finders.dart';
 import '../support/backdrop_cover_probe.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 
 const _productViewport = Size(390, 844);
 
@@ -318,10 +321,13 @@ void main() {
     expect(find.text('SIGNATURE SKILL'), findsOneWidget);
     expect(find.text('BATTLE TIER 3'), findsOneWidget);
     expect(find.text('Steady Volley'), findsOneWidget);
-    expect(find.text(Character.haruto.signature.role), findsOneWidget);
+    expect(
+      find.text(Character.haruto.signature.role(englishL10n)),
+      findsOneWidget,
+    );
 
     // Bio and the combat stat bars.
-    expect(find.text(Character.haruto.bio), findsOneWidget);
+    expect(find.text(Character.haruto.bio(englishL10n)), findsOneWidget);
     expect(find.text('DAMAGE'), findsOneWidget);
     expect(find.text('FIRE'), findsOneWidget);
     expect(find.text('RANGE'), findsOneWidget);
@@ -793,8 +799,8 @@ void main() {
       );
       expect(portrait.fallbackIcon, Icons.person, reason: character.name);
       expect(
-        portrait.semanticLabel,
-        '${character.displayName} portrait',
+        portrait.semanticLabel(englishL10n),
+        '${character.displayName(englishL10n)} portrait',
         reason: character.name,
       );
       final chibi = OrionArt.characterChibi(character);

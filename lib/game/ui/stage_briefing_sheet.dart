@@ -6,7 +6,12 @@ import 'package:flutter/material.dart';
 import '../campaign/campaign_progress.dart';
 import '../campaign/orion_campaign.dart';
 import '../campaign/stage_definition.dart';
-import '../campaign/stage_modifier_metadata.dart';
+import '../l10n/character_text.dart';
+import '../l10n/enemy_text.dart';
+import '../l10n/l10n.dart';
+import '../l10n/module_text.dart';
+import '../l10n/stage_modifier_text.dart';
+import '../l10n/stage_text.dart';
 import '../models/game_models.dart';
 import '../rules/stage_scrip_rules.dart';
 import '../util/format.dart';
@@ -360,11 +365,21 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
     final result = widget.result;
     final isOptional = !stage.isMainPath;
     final accent = isOptional ? uiTheme.systemViolet : uiTheme.systemCyan;
+    final l10n = context.l10n;
     final metadata = stage.modifiers.isEmpty
-        ? [StageModifierMetadata.standardConditions]
-        : stage.modifiers
-              .map(StageModifierMetadata.forModifier)
-              .toList(growable: false);
+        ? [
+            (
+              title: l10n.stageModifierStandardTitle,
+              description: l10n.stageModifierStandardDescription,
+            ),
+          ]
+        : [
+            for (final modifier in stage.modifiers)
+              (
+                title: modifier.title(l10n),
+                description: modifier.description(l10n),
+              ),
+          ];
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     const headerHeight = 64.0;
     final heroHeight = (MediaQuery.sizeOf(context).height * 0.4).clamp(
@@ -605,7 +620,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                   color: medalColor(uiTheme, result.medal),
                                   title: 'BEST RESULT',
                                   detail:
-                                      'Best: ${result.medal.label} • '
+                                      'Best: ${result.medal.label(l10n)} • '
                                       '${result.bestBaseHealth} hearth health',
                                 ),
                                 const SizedBox(height: 7),
@@ -630,6 +645,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                   color: uiTheme.systemViolet,
                                   title: 'BLUEPRINT',
                                   detail: _briefingBlueprintLabel(
+                                    l10n,
                                     runModuleDefinition(blueprint),
                                     recovered: result != null,
                                   ),
@@ -802,7 +818,7 @@ class _BriefingIdentity extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: OrionTitle(
-            stage.name,
+            stage.name(context.l10n),
             textAlign: TextAlign.center,
             maxLines: 1,
             color: uiTheme.textPrimary,
@@ -833,7 +849,7 @@ class _BriefingThreatProfile extends StatelessWidget {
         art: OrionArt.previewGroup(
           WavePreviewGroup(
             enemyCount: threat.enemies,
-            label: EnemyArchetype.basicDrone.label,
+            archetype: EnemyArchetype.basicDrone,
             traits: const {},
           ),
         ),
@@ -847,14 +863,14 @@ class _BriefingThreatProfile extends StatelessWidget {
         value: '${threat.armored}',
         // Canonical trait vocabulary (EnemyTrait.label), uppercased to match
         // the sheet's display style — never the legacy ARMORED shorthand.
-        label: EnemyTrait.armored.label.toUpperCase(),
+        label: EnemyTrait.armored.label(context.l10n).toUpperCase(),
         color: threat.armored > 0 ? uiTheme.warningOrange : uiTheme.textMuted,
         horizontal: horizontal,
       ),
       _ThreatFigure(
         art: OrionArt.trait(EnemyTrait.shielded)!,
         value: '${threat.shielded}',
-        label: EnemyTrait.shielded.label.toUpperCase(),
+        label: EnemyTrait.shielded.label(context.l10n).toUpperCase(),
         color: threat.shielded > 0 ? uiTheme.systemViolet : uiTheme.textMuted,
         horizontal: horizontal,
       ),
@@ -891,8 +907,8 @@ class _BriefingThreatProfile extends StatelessWidget {
               final widestLabel =
                   [
                         'HOSTILES',
-                        EnemyTrait.armored.label.toUpperCase(),
-                        EnemyTrait.shielded.label.toUpperCase(),
+                        EnemyTrait.armored.label(context.l10n).toUpperCase(),
+                        EnemyTrait.shielded.label(context.l10n).toUpperCase(),
                       ]
                       .map((label) => _measureLabel(context, label, labelStyle))
                       .reduce(math.max);
@@ -1729,11 +1745,12 @@ class _BriefingIntelRow extends StatelessWidget {
 /// its exact effect, with the committed-clear signal flipping the status
 /// prefix. Mirrors the Mission Report's `Blueprint recovered: <name>` copy.
 String _briefingBlueprintLabel(
+  AppLocalizations l10n,
   RunModuleDefinition module, {
   required bool recovered,
 }) =>
     '${recovered ? 'Blueprint recovered' : 'Blueprint locked'}: '
-    '${module.title} • ${module.effectText}';
+    '${module.title(l10n)} • ${module.effectText(l10n)}';
 
 String _briefingRewardLabel(CampaignReward reward, {required bool earned}) {
   // Persistent campaign rewards are granted once per stage when it is first
@@ -1924,7 +1941,7 @@ class _BriefingSquadToken extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          'Squad member $position: ${member.displayName}, level $level. '
+          'Squad member $position: ${member.displayName(context.l10n)}, level $level. '
           'Activate to remove.',
       child: OrionSurface(
         role: OrionSurfaceRole.card,
@@ -1988,7 +2005,7 @@ class _BriefingSquadToken extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        member.displayName,
+                        member.displayName(context.l10n),
                         style: OrionTypography.readout(
                           size: 10,
                           color: uiTheme.textPrimary,
@@ -2041,7 +2058,7 @@ class _BriefingSquadPick extends StatelessWidget {
       button: true,
       selected: selected,
       label:
-          '${member.displayName}, level $level'
+          '${member.displayName(context.l10n)}, level $level'
           '${selected ? ', in squad' : ''}',
       child: OrionSurface(
         role: OrionSurfaceRole.card,
@@ -2078,7 +2095,7 @@ class _BriefingSquadPick extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        member.displayName,
+                        member.displayName(context.l10n),
                         style: selected
                             ? OrionTypography.readout(
                                 size: 10,

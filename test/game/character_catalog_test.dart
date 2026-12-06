@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+
 void main() {
   group('Character catalog', () {
     test('defines exactly the 12 approved roster entries in Camp order', () {
@@ -129,14 +132,18 @@ void main() {
             reason: '${character.name} missing from expected roster',
           );
           expect(character.rank, expected!.rank, reason: character.name);
-          expect(character.fullName, expected.fullName, reason: character.name);
+          expect(
+            character.fullName(englishL10n),
+            expected.fullName,
+            reason: character.name,
+          );
           expect(
             character.signature,
             expected.signature,
             reason: character.name,
           );
           expect(
-            character.signatureName,
+            character.signatureName(englishL10n),
             expected.signatureName,
             reason: character.name,
           );
@@ -177,22 +184,30 @@ void main() {
 
     test('every entry has non-empty role, bio and signature name', () {
       for (final character in Character.values) {
-        expect(character.role, isNotEmpty, reason: character.name);
-        expect(character.bio, isNotEmpty, reason: character.name);
-        expect(character.signatureName, isNotEmpty, reason: character.name);
+        expect(character.role(englishL10n), isNotEmpty, reason: character.name);
+        expect(character.bio(englishL10n), isNotEmpty, reason: character.name);
+        expect(
+          character.signatureName(englishL10n),
+          isNotEmpty,
+          reason: character.name,
+        );
       }
     });
 
     test('displayName is the capitalized stable save key', () {
       for (final character in Character.values) {
-        expect(character.displayName, isNotEmpty, reason: character.name);
         expect(
-          character.displayName,
+          character.displayName(englishL10n),
+          isNotEmpty,
+          reason: character.name,
+        );
+        expect(
+          character.displayName(englishL10n),
           character.name[0].toUpperCase() + character.name.substring(1),
           reason: character.name,
         );
       }
-      expect(Character.shiori.displayName, 'Shiori');
+      expect(Character.shiori.displayName(englishL10n), 'Shiori');
     });
 
     test('name keys round-trip through asNameMap for persistence', () {

@@ -4,20 +4,8 @@ import '../models/game_models.dart';
 /// tips went away with the HPA-922 roster pivot: squad membership already
 /// tells the player what they field, so the remaining lessons are the boss
 /// warning, the fixed-signature step, targeting modes and stage modifiers.
+/// The copy for each tip lives in `l10n/tip_text.dart`.
 enum ContextualTip { bossWave, signature, targeting, stageModifier }
-
-/// Exact design copy per tip; exhaustive over the enum so adding a tip
-/// without copy is a compile error.
-String contextualTipCopy(ContextualTip tip) => switch (tip) {
-  ContextualTip.bossWave =>
-    'Boss ahead. Check the scanner and prepare your defense.',
-  ContextualTip.signature =>
-    'Signature ready. Upgrade this member to tier 3 to apply it.',
-  ContextualTip.targeting =>
-    'Targeting modes. Choose which enemies this member attacks first.',
-  ContextualTip.stageModifier =>
-    'Stage modifier. These conditions change how this mission plays.',
-};
 
 /// The placed tower the signature tip points at while nothing is
 /// selected: the first tier-2 tower whose fixed signature step (the

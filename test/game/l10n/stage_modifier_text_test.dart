@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orion/game/campaign/stage_modifier_metadata.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_modifier_text.dart';
 import 'package:orion/game/models/game_models.dart';
 
 void main() {
   test('every modifier has non-empty metadata', () {
     for (final modifier in StageModifier.values) {
-      final metadata = StageModifierMetadata.forModifier(modifier);
-      expect(metadata.title, isNotEmpty);
-      expect(metadata.description, isNotEmpty);
+      expect(modifier.title(englishL10n), isNotEmpty);
+      expect(modifier.description(englishL10n), isNotEmpty);
     }
   });
 
@@ -26,11 +26,7 @@ void main() {
       StageModifier.amplifiedGravityWells: 'Gravity Surge',
     };
     for (final MapEntry(key: modifier, value: title) in titles.entries) {
-      expect(
-        StageModifierMetadata.forModifier(modifier).title,
-        title,
-        reason: modifier.name,
-      );
+      expect(modifier.title(englishL10n), title, reason: modifier.name);
     }
     // Every modifier is covered by the pinned table.
     expect(titles.keys.toSet(), StageModifier.values.toSet());
@@ -38,27 +34,20 @@ void main() {
 
   test('numeric copy matches GameBalance tuning', () {
     expect(
-      StageModifierMetadata.forModifier(
-        StageModifier.shieldRecharge,
-      ).description,
+      StageModifier.shieldRecharge.description(englishL10n),
       'Ice-shelled enemies recharge 10% max shields per second after '
       '3 seconds without damage.',
     );
     expect(
-      StageModifierMetadata.forModifier(
-        StageModifier.amplifiedGravityWells,
-      ).description,
+      StageModifier.amplifiedGravityWells.description(englishL10n),
       'Gravity Field fields gain 20% radius and 25% duration.',
     );
   });
 
   test('defines the standard-conditions fallback', () {
+    expect(englishL10n.stageModifierStandardTitle, 'Standard Conditions');
     expect(
-      StageModifierMetadata.standardConditions.title,
-      'Standard Conditions',
-    );
-    expect(
-      StageModifierMetadata.standardConditions.description,
+      englishL10n.stageModifierStandardDescription,
       'No environmental modifiers',
     );
   });

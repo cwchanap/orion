@@ -3,6 +3,11 @@ import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/tower_stats_resolver.dart';
 
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+import 'package:orion/game/l10n/tower_text.dart';
+
 void main() {
   group('GameBalance', () {
     test('matches the approved starting economy and base health', () {
@@ -87,7 +92,7 @@ void main() {
         expect(specializations, hasLength(2));
         for (final specialization in specializations) {
           expect(specialization.type, entry.key);
-          expect(specialization.label, isNotEmpty);
+          expect(specialization.label(englishL10n), isNotEmpty);
         }
       }
     });
@@ -114,7 +119,7 @@ void main() {
 
       expect(TowerSpecialization.values, expectedLabels.keys.toList());
       for (final entry in expectedLabels.entries) {
-        expect(entry.key.label, entry.value);
+        expect(entry.key.label(englishL10n), entry.value);
       }
     });
 
@@ -820,7 +825,9 @@ void main() {
       expect(preview.missionWaveTotal, 8);
       expect(preview.clearBonus, 80);
       expect(
-        preview.groups.map((group) => '${group.enemyCount} ${group.label}'),
+        preview.groups.map(
+          (group) => '${group.enemyCount} ${group.label(englishL10n)}',
+        ),
         ['20 Crawlers', '4 Brutes'],
       );
       expect(preview.traits.toList(), [EnemyTrait.swarm, EnemyTrait.heavy]);
@@ -875,7 +882,7 @@ void main() {
           effectiveClearBonus: wave.clearBonus,
         );
 
-        expect(preview.groups.single.label, entry.value);
+        expect(preview.groups.single.label(englishL10n), entry.value);
       }
     });
 
@@ -907,7 +914,7 @@ void main() {
           effectiveClearBonus: wave.clearBonus,
         );
 
-        expect(preview.groups.single.label, 'Frostbitten');
+        expect(preview.groups.single.label(englishL10n), 'Frostbitten');
         expect(preview.groups.single.traits.toList(), [
           EnemyTrait.armored,
           EnemyTrait.shielded,
@@ -948,7 +955,11 @@ void main() {
 
       expect(
         () => preview.groups.add(
-          WavePreviewGroup(enemyCount: 1, label: 'Walkers', traits: const {}),
+          WavePreviewGroup(
+            enemyCount: 1,
+            archetype: EnemyArchetype.basicDrone,
+            traits: const {},
+          ),
         ),
         throwsUnsupportedError,
       );
@@ -1230,7 +1241,7 @@ void main() {
         (b) => b.summonMechanic != null,
       );
       expect(summoners, hasLength(1));
-      expect(summoners.single.name, 'Gatebreaker');
+      expect(summoners.single.name(englishL10n), 'Gatebreaker');
     });
 
     test('Relay Breaker pairs shield and armor with their traits', () {
@@ -1247,21 +1258,22 @@ void main() {
           expect(
             boss.traits,
             contains(EnemyTrait.shielded),
-            reason: '${boss.name} has shield without shielded trait',
+            reason:
+                '${boss.name(englishL10n)} has shield without shielded trait',
           );
         }
         if (boss.armorReduction > 0) {
           expect(
             boss.traits,
             contains(EnemyTrait.armored),
-            reason: '${boss.name} has armor without armored trait',
+            reason: '${boss.name(englishL10n)} has armor without armored trait',
           );
         }
         if (boss.regenPerSecond > 0) {
           expect(
             boss.traits,
             contains(EnemyTrait.regen),
-            reason: '${boss.name} has regen without regen trait',
+            reason: '${boss.name(englishL10n)} has regen without regen trait',
           );
         }
       }
@@ -1289,7 +1301,7 @@ void main() {
         unlockedTowerTypes: const [],
         effectiveClearBonus: wave.clearBonus,
       );
-      expect(preview.groups.last.label, 'Gatebreaker');
+      expect(preview.groups.last.label(englishL10n), 'Gatebreaker');
       expect(preview.groups.last.boss, same(GameBalance.relayBreaker));
       expect(preview.bossGroups.map((g) => g.boss), [GameBalance.relayBreaker]);
     });
@@ -1306,36 +1318,40 @@ void main() {
           unlockedTowerTypes: const [],
           effectiveClearBonus: 0,
         );
-        expect(preview.groups.single.boss, same(boss), reason: boss.name);
-        expect(preview.bossGroups.single.label, boss.name, reason: boss.name);
+        expect(
+          preview.groups.single.boss,
+          same(boss),
+          reason: boss.name(englishL10n),
+        );
+        expect(
+          preview.bossGroups.single.label(englishL10n),
+          boss.name(englishL10n),
+          reason: boss.name(englishL10n),
+        );
       }
     });
 
-    test(
-      'an ordinary group whose label coincides with a boss name is not a boss',
-      () {
-        final group = WavePreviewGroup(
-          enemyCount: 6,
-          label: GameBalance.relayBreaker.name,
-          traits: const {},
-        );
-        final preview = WavePreview(
-          waveNumber: 4,
-          missionWaveTotal: 8,
-          groups: [group],
-          traits: const {},
-          clearBonus: 0,
-          recommendedTowerTypes: const [],
-        );
-        expect(group.boss, isNull);
-        expect(preview.bossGroups, isEmpty);
-      },
-    );
+    test('an ordinary group carries no boss', () {
+      final group = WavePreviewGroup(
+        enemyCount: 6,
+        archetype: EnemyArchetype.basicDrone,
+        traits: const {},
+      );
+      final preview = WavePreview(
+        waveNumber: 4,
+        missionWaveTotal: 8,
+        groups: [group],
+        traits: const {},
+        clearBonus: 0,
+        recommendedTowerTypes: const [],
+      );
+      expect(group.boss, isNull);
+      expect(preview.bossGroups, isEmpty);
+    });
 
-    test('a boss with arbitrary display copy still resolves as a boss', () {
+    test('a group carrying a boss definition resolves as a boss', () {
       final group = WavePreviewGroup(
         enemyCount: 1,
-        label: 'Something Entirely Different',
         traits: const {},
         boss: GameBalance.swarmQueen,
       );
@@ -1357,8 +1373,8 @@ void main() {
     /// particular the generic Frostbitten fallback — means authored content
     /// lost its explicit label.
     final shippedLabels = <String>{
-      for (final a in EnemyArchetype.values) a.label,
-      for (final b in GameBalance.bosses) b.name,
+      for (final a in EnemyArchetype.values) a.label(englishL10n),
+      for (final b in GameBalance.bosses) b.name(englishL10n),
     };
 
     test('every shipped wave group previews an exact catalog label', () {
@@ -1373,14 +1389,14 @@ void main() {
             effectiveClearBonus: stage.waves[w].clearBonus,
           );
           for (final group in preview.groups) {
-            labels.add(group.label);
+            labels.add(group.label(englishL10n));
             expect(
               shippedLabels,
-              contains(group.label),
+              contains(group.label(englishL10n)),
               reason: '${stage.id} wave ${w + 1}',
             );
             expect(
-              group.label,
+              group.label(englishL10n),
               isNot('Frostbitten'),
               reason: '${stage.id} wave ${w + 1} fell back to the generic',
             );
@@ -1408,7 +1424,7 @@ void main() {
       };
       final archetypeLabels = <EnemyStats, String>{
         for (final a in EnemyArchetype.values)
-          GameBalance.enemyArchetype(a): a.label,
+          GameBalance.enemyArchetype(a): a.label(englishL10n),
       };
       expect(archetypeLabels, hasLength(EnemyArchetype.values.length));
 
@@ -1436,7 +1452,7 @@ void main() {
                   'authored catalog',
             );
             expect(
-              preview.groups[g].label,
+              preview.groups[g].label(englishL10n),
               expected,
               reason: '${stage.id} wave ${w + 1} group $g',
             );
@@ -1493,10 +1509,14 @@ void main() {
       );
       for (final stage in OrionCampaign.stages) {
         final (name, mapLabel, description) = table[stage.id]!;
-        expect(stage.name, name, reason: '${stage.id} name');
-        expect(stage.mapLabel, mapLabel, reason: '${stage.id} map label');
+        expect(stage.name(englishL10n), name, reason: '${stage.id} name');
         expect(
-          stage.description,
+          stage.mapLabel(englishL10n),
+          mapLabel,
+          reason: '${stage.id} map label',
+        );
+        expect(
+          stage.description(englishL10n),
           description,
           reason: '${stage.id} description',
         );

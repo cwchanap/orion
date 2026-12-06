@@ -108,9 +108,6 @@ void main() {
     test('zero-default test stages award nothing without throwing', () {
       final stage = StageDefinition(
         id: 'zero-scrip',
-        name: 'Zero Scrip',
-        mapLabel: 'Zero',
-        description: 'Fixture stage without Scrip fields',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
         mapColumn: 0,
@@ -148,9 +145,6 @@ StageDefinition _scripStage({
 }) {
   return StageDefinition(
     id: 'scrip-fixture',
-    name: 'Scrip Fixture',
-    mapLabel: 'Fixture',
-    description: 'Fixture stage with custom Scrip fields',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [],
     firstClearScrip: firstClearScrip,

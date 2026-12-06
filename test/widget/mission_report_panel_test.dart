@@ -20,6 +20,9 @@ import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 
 void main() {
   testWidgets('a defeated hull is marked as danger, not healthy', (
@@ -38,6 +41,7 @@ void main() {
       await _pumpPanel(
         tester,
         projectLossReport(
+          l10n: englishL10n,
           snapshot: _syntheticSnapshot(
             phase: GamePhase.lost,
             baseHealth: health,
@@ -387,11 +391,14 @@ void main() {
   });
 
   group('painted title enlargement (fix round 2)', () {
-    for (final stage in const [
-      'Outpost Alpha',
-      'Asteroid Foundry',
-      'Singularity Core',
+    // The title is the stage's name, so vary the stage itself: a short
+    // two-word name, the longest three-word name, and a short closer.
+    for (final stageId in const [
+      'outpost-alpha',
+      'nebula-relay',
+      'singularity-core',
     ]) {
+      final stage = OrionCampaign.stageById(stageId).name(englishL10n);
       for (final size in const [Size(360, 640), Size(390, 844)]) {
         final label = '${size.width.toInt()}x${size.height.toInt()}';
         final slug = stage.toLowerCase().replaceAll(' ', '-');
@@ -402,7 +409,7 @@ void main() {
           final collect = _collectLayoutErrors();
           final content = _victoryContent(
             MissionSaveState.saved,
-            stageName: stage,
+            stageId: stageId,
           );
           await _pumpScaledReport(
             tester,
@@ -579,8 +586,11 @@ void main() {
 
     final definition = runModuleDefinition(RunModuleId.heavyCaliber);
     await _openDetails(tester);
-    expect(find.textContaining(definition.title), findsOneWidget);
-    expect(find.textContaining(definition.effectText), findsOneWidget);
+    expect(find.textContaining(definition.title(englishL10n)), findsOneWidget);
+    expect(
+      find.textContaining(definition.effectText(englishL10n)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('empty module IDs show the projected empty-state copy', (
@@ -782,7 +792,9 @@ void main() {
     // Module content/count and reward as subordinate sections.
     expect(find.textContaining('Heavy Caliber'), findsOneWidget);
     expect(
-      find.textContaining(runModuleDefinition(RunModuleId.heavyCaliber).title),
+      find.textContaining(
+        runModuleDefinition(RunModuleId.heavyCaliber).title(englishL10n),
+      ),
       findsOneWidget,
     );
     expect(find.text('Blueprint fragment'), findsOneWidget);
@@ -1195,6 +1207,7 @@ void main() {
       await _pumpPanel(
         tester,
         projectVictoryReport(
+          l10n: englishL10n,
           snapshot: _syntheticSnapshot(),
           result: const StageResult(medal: StageMedal.clear, bestBaseHealth: 8),
           priorSavedResult: null,
@@ -1562,6 +1575,7 @@ void main() {
         await _pumpPanel(
           tester,
           projectVictoryReport(
+            l10n: englishL10n,
             snapshot: _syntheticSnapshot(),
             result: const StageResult(
               medal: StageMedal.gold,
@@ -1842,7 +1856,7 @@ GameSnapshot _syntheticSnapshot({
   int? missionWaveTotal = 8,
   int wavesCleared = 0,
   GamePhase phase = GamePhase.won,
-  String stageName = 'Ember Road',
+  String stageId = 'outpost-alpha',
 }) {
   return commandDeckSnapshot(
     phase: phase,
@@ -1852,9 +1866,7 @@ GameSnapshot _syntheticSnapshot({
     waveNumber: waveNumber,
     missionWaveTotal: missionWaveTotal,
     wavesCleared: wavesCleared,
-    stageId: 'outpost-alpha',
-    stageName: stageName,
-    stageLabel: 'Ember',
+    stageId: stageId,
     unlockedTowerTypes: const [TowerType.laser, TowerType.cryo],
     acquiredRunModules: modules,
   );
@@ -1864,10 +1876,11 @@ MissionReportContent _victoryContent(
   MissionSaveState saveState, {
   List<RunModuleId> moduleIds = const [],
   List<MissionRewardFact> rewards = const [],
-  String stageName = 'Ember Road',
+  String stageId = 'outpost-alpha',
 }) {
   return projectVictoryReport(
-    snapshot: _syntheticSnapshot(modules: moduleIds, stageName: stageName),
+    l10n: englishL10n,
+    snapshot: _syntheticSnapshot(modules: moduleIds, stageId: stageId),
     result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
     priorSavedResult: null,
     saveState: saveState,
@@ -1895,6 +1908,7 @@ MissionReportContent _victoryContentNullSaveState() {
 
 MissionReportContent _lossContent() {
   return projectLossReport(
+    l10n: englishL10n,
     snapshot: _syntheticSnapshot(
       phase: GamePhase.lost,
       baseHealth: 0,
@@ -1912,6 +1926,7 @@ MissionReportContent _endlessContent(
   List<RunModuleId> moduleIds = const [],
 }) {
   return projectEndlessReport(
+    l10n: englishL10n,
     snapshot: _syntheticSnapshot(
       phase: GamePhase.lost,
       baseHealth: 0,

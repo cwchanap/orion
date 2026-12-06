@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+import '../l10n/stage_text.dart';
 import '../models/game_models.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_surface.dart';
@@ -78,7 +80,7 @@ class MissionStatusHud extends StatelessWidget {
         container: true,
         excludeSemantics: true,
         label:
-            '${snapshot.stageName}. '
+            '${snapshot.stageName(context.l10n)}. '
             '$waveLabel, '
             '${_missionPhaseLabel(snapshot)}',
         child: _MissionStatusAnchor(
@@ -294,7 +296,7 @@ class _MissionStatusAnchor extends StatelessWidget {
       textScaler: textScaler,
     );
     return Tooltip(
-      message: snapshot.stageName,
+      message: snapshot.stageName(context.l10n),
       excludeFromSemantics: true,
       // Artboard 1a stacks the wave group: the count on top, the phase
       // centred beneath it. The stage name is not in the band at all there —
