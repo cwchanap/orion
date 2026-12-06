@@ -33,6 +33,7 @@ final class MissionReportContent {
     this.emptyModulesText,
     this.saveState,
     this.saveText,
+    this.saveIsNotice = false,
     required List<MissionRewardFact> rewards,
     required this.nextOpportunityText,
   }) : moduleIds = List.unmodifiable(moduleIds),
@@ -50,6 +51,10 @@ final class MissionReportContent {
   final String? emptyModulesText;
   final MissionSaveState? saveState;
   final String? saveText;
+
+  /// Whether [saveText] only informs (nothing was there to save) instead of
+  /// reporting a save result, so the panel draws an info icon, not a check.
+  final bool saveIsNotice;
   final List<MissionRewardFact> rewards;
   final String nextOpportunityText;
 }
@@ -80,13 +85,19 @@ MissionReportContent projectVictoryReport({
 }) {
   final comparison = compareMissionResult(result, priorSavedResult);
   final comparisonText = switch (comparison) {
-    MissionResultComparison.firstClear => 'New first-clear result',
-    MissionResultComparison.medalImproved =>
-      'Medal improved: ${priorSavedResult!.medal.label(l10n)} → ${result.medal.label(l10n)}',
-    MissionResultComparison.baseHealthImproved =>
-      'Hearth health improved: ${priorSavedResult!.bestBaseHealth} → ${result.bestBaseHealth}',
-    MissionResultComparison.retained =>
-      'Saved best retained: ${priorSavedResult!.medal.label(l10n)} • ${priorSavedResult.bestBaseHealth} hearth health',
+    MissionResultComparison.firstClear => l10n.reportFirstClear,
+    MissionResultComparison.medalImproved => l10n.reportMedalImproved(
+      priorSavedResult!.medal.label(l10n),
+      result.medal.label(l10n),
+    ),
+    MissionResultComparison.baseHealthImproved => l10n.reportHearthImproved(
+      priorSavedResult!.bestBaseHealth,
+      result.bestBaseHealth,
+    ),
+    MissionResultComparison.retained => l10n.reportBestRetained(
+      priorSavedResult!.medal.label(l10n),
+      priorSavedResult.bestBaseHealth,
+    ),
   };
 
   return MissionReportContent(
@@ -94,37 +105,42 @@ MissionReportContent projectVictoryReport({
     stageId: snapshot.stageId,
     stageName: snapshot.stageName(l10n),
     didWin: true,
-    outcomeText:
-        '${result.medal.label(l10n)} medal • Hearth ${result.bestBaseHealth}/${snapshot.startingBaseHealth}',
+    outcomeText: l10n.reportVictoryOutcome(
+      result.medal.label(l10n),
+      result.bestBaseHealth,
+      snapshot.startingBaseHealth,
+    ),
     result: result,
     comparison: comparison,
     comparisonText: comparisonText,
     moduleIds: snapshot.acquiredRunModules,
     emptyModulesText: snapshot.acquiredRunModules.isEmpty
-        ? 'No Field Modules acquired'
+        ? l10n.reportNoModules
         : null,
     saveState: saveState,
     saveText: switch (saveState) {
-      MissionSaveState.saving => 'Saving result…',
+      MissionSaveState.saving => l10n.reportSaving,
       MissionSaveState.saved =>
         comparison == MissionResultComparison.retained
             // HPA-923: a retained best still credited this run's Scrip
             // award — the copy must not imply nothing was earned.
-            ? 'Result saved. Best medal unchanged.'
-            : 'Saved.',
-      MissionSaveState.failed => 'Save failed — progress unchanged.',
+            ? l10n.reportSavedRetained
+            : l10n.reportSaved,
+      MissionSaveState.failed => l10n.reportSaveFailed,
     },
     rewards: rewards,
-    nextOpportunityText: switch (saveState) {
-      MissionSaveState.saving =>
-        'Saving must finish before you replay or leave.',
-      MissionSaveState.saved =>
-        'Replay for a better result or continue on the Patrol Map.',
-      MissionSaveState.failed =>
-        'Retry saving, or return without keeping this result.',
-    },
+    nextOpportunityText: _nextOpportunityText(l10n, saveState),
   );
 }
+
+String _nextOpportunityText(
+  AppLocalizations l10n,
+  MissionSaveState saveState,
+) => switch (saveState) {
+  MissionSaveState.saving => l10n.reportNextSaving,
+  MissionSaveState.saved => l10n.reportNextSaved,
+  MissionSaveState.failed => l10n.reportNextFailed,
+};
 
 MissionReportContent projectEndlessReport({
   required AppLocalizations l10n,
@@ -135,47 +151,41 @@ MissionReportContent projectEndlessReport({
 }) {
   final wavesCleared = snapshot.wavesCleared;
   final improved = wavesCleared > (priorBest ?? 0);
-  final outcomeWaveUnit = wavesCleared == 1 ? 'wave' : 'waves';
   return MissionReportContent(
     snapshot: snapshot,
     stageId: snapshot.stageId,
     stageName: snapshot.stageName(l10n),
     didWin: false,
-    outcomeText: 'Survived $wavesCleared $outcomeWaveUnit',
+    outcomeText: l10n.reportEndlessSurvived(wavesCleared),
     comparisonText: priorBest == null
         ? improved
-              ? 'New best!'
-              : 'No endless best yet'
+              ? l10n.reportNewBest
+              : l10n.reportNoEndlessBest
         : improved
-        ? 'New best! Previous: $priorBest ${priorBest == 1 ? 'wave' : 'waves'}'
-        : 'Best: $priorBest ${priorBest == 1 ? 'wave' : 'waves'}',
+        ? l10n.reportNewBestPrevious(priorBest)
+        : l10n.reportBest(priorBest),
     moduleIds: snapshot.acquiredRunModules,
     emptyModulesText: snapshot.acquiredRunModules.isEmpty
-        ? 'No Field Modules acquired'
+        ? l10n.reportNoModules
         : null,
     saveState: saveState,
     saveText: switch (saveState) {
-      MissionSaveState.saving => 'Saving result…',
+      MissionSaveState.saving => l10n.reportSaving,
       MissionSaveState.saved =>
         improved
-            ? 'Saved.'
+            ? l10n.reportSaved
             : priorBest == null
-            ? 'No result to save.'
-            : 'Best result already saved.',
+            ? l10n.reportNoResultToSave
+            : l10n.reportBestAlreadySaved,
       MissionSaveState.failed =>
         savedBest == null
-            ? 'Save failed — progress unchanged.'
-            : 'Save failed — best $savedBest ${savedBest == 1 ? 'wave' : 'waves'} kept.',
+            ? l10n.reportSaveFailed
+            : l10n.reportSaveFailedBestKept(savedBest),
     },
+    saveIsNotice:
+        saveState == MissionSaveState.saved && !improved && priorBest == null,
     rewards: const [],
-    nextOpportunityText: switch (saveState) {
-      MissionSaveState.saving =>
-        'Saving must finish before you replay or leave.',
-      MissionSaveState.saved =>
-        'Replay for a better result or continue on the Patrol Map.',
-      MissionSaveState.failed =>
-        'Retry saving, or return without keeping this result.',
-    },
+    nextOpportunityText: _nextOpportunityText(l10n, saveState),
   );
 }
 
@@ -188,13 +198,15 @@ MissionReportContent projectLossReport({
     stageId: snapshot.stageId,
     stageName: snapshot.stageName(l10n),
     didWin: false,
-    outcomeText:
-        'Reached Wave ${snapshot.waveNumber}/${snapshot.missionWaveTotal}',
+    outcomeText: l10n.reportLossOutcome(
+      snapshot.waveNumber,
+      snapshot.missionWaveTotal ?? snapshot.waveNumber,
+    ),
     moduleIds: snapshot.acquiredRunModules,
     emptyModulesText: snapshot.acquiredRunModules.isEmpty
-        ? 'No Field Modules acquired'
+        ? l10n.reportNoModules
         : null,
     rewards: const [],
-    nextOpportunityText: 'Adjust your build and retry when ready.',
+    nextOpportunityText: l10n.reportNextLoss,
   );
 }

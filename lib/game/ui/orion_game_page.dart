@@ -54,15 +54,22 @@ import 'world_map_view.dart';
 
 enum _ShellView { title, worldMap, codex, camp, flare, stage }
 
-/// Persistence-failure breadcrumb surfaced on both the active view and the
-/// world map. Hoisted to a top-level constant so retry paths can match and
-/// clear the stale map breadcrumb without re-string-literalizing it.
-const String _persistenceFailureMessage = 'Could not save campaign progress.';
+/// What a menu breadcrumb reports, so the page can recognise and clear one
+/// without reading its (translated) text. [loadFailed] and [saveFailed] are
+/// the campaign persistence failures surfaced on both the active view and the
+/// world map; [feedbackSaveFailed] is the feedback-settings failure on the
+/// world map; [purchaseRejected] is a refused level-up or flare.
+enum _NoticeKind {
+  loadFailed,
+  saveFailed,
+  feedbackSaveFailed,
+  purchaseRejected,
+  other,
+}
 
-/// Feedback-failure breadcrumb surfaced on the world map. Hoisted to a
-/// top-level constant so a later successful save can match and clear the
-/// stale breadcrumb without re-string-literalizing it.
-const String _feedbackSaveFailureMessage = 'Could not save feedback settings.';
+/// A menu breadcrumb: the [text] the player reads in the language it was
+/// raised in, and the [kind] the page matches on.
+typedef _Notice = ({_NoticeKind kind, String text});
 
 class OrionGamePage extends StatefulWidget {
   const OrionGamePage({
@@ -145,8 +152,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
   Map<Character, int> get _ownedLevels => _committed.ownedLevels;
   List<Character> get _squad => _committed.squad;
   CampaignProgressStore? _store;
-  String? _mapFeedback;
-  String? _shellFeedback;
+  _Notice? _mapFeedback;
+  _Notice? _shellFeedback;
+  // The strings for the breadcrumbs and reward facts this state raises; kept
+  // in step with the active language in didChangeDependencies, so it is
+  // also safe to read from save callbacks that outlive the widget.
+  AppLocalizations _l10n = englishL10n;
   FeedbackPreferences _feedbackPreferences = const FeedbackPreferences();
   FeedbackPreferencesStore? _feedbackPreferencesStore;
   bool _feedbackPreferencesLoaded = false;
@@ -316,8 +327,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The board draws boss name plates itself, so it follows the language.
-    _game?.l10n = context.l10n;
+    // The board draws boss name plates and raises its toasts itself, so it
+    // follows the language too.
+    _l10n = context.l10n;
+    _game?.l10n = _l10n;
     if (_didPrecacheCommandDeckAssets) return;
     _didPrecacheCommandDeckAssets = true;
     for (final fileName in const [
@@ -435,7 +448,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
         _firstMissionGuideCompleted = guideRead.value ?? false;
         _firstMissionGuideNeedsInference = guideRead.value == null;
         _seenTips = seenTips;
-        _mapFeedback = 'Could not load campaign progress.';
+        _mapFeedback = _notice(
+          _NoticeKind.loadFailed,
+          _l10n.campaignLoadFailed,
+        );
         _isLoading = false;
       });
     }
@@ -666,7 +682,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       medalEarned: _progress.totalMedalRank,
       medalTotal: _campaignMedalTotal,
       busy: _isBusy,
-      feedback: _mapFeedback,
+      feedback: _mapFeedback?.text,
       onContinue: continueAvailable
           ? () => _showStageBriefing(recommended)
           : null,
@@ -735,7 +751,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 _progress,
                 OrionCampaign.stages,
               ),
-              feedback: _mapFeedback,
+              feedback: _mapFeedback?.text,
               isSavingProgress: _isSavingProgress,
               isResetting: _isResetting,
               onStageSelected: _showStageBriefing,
@@ -752,7 +768,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
           _feedbackPreferencesLoaded && !_isSavingFeedback && !_isBusy,
       onDestinationSelected: _openMenuDestination,
       onOpenSettings: _feedbackPreferencesLoaded ? _openFeedbackSettings : null,
-      feedback: _activeView == _ShellView.worldMap ? null : _shellFeedback,
+      feedback: _activeView == _ShellView.worldMap
+          ? null
+          : _shellFeedback?.text,
       child: body,
     );
   }
@@ -770,7 +788,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'CAMPAIGN PROGRESS UNAVAILABLE',
+              context.l10n.campaignUnavailableTitle,
               textAlign: TextAlign.center,
               maxLines: 2,
               style: OrionTypography.microLabel(
@@ -780,7 +798,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Purchases stay off until the profile loads.',
+              context.l10n.campaignUnavailableBody,
               textAlign: TextAlign.center,
               maxLines: 2,
               style: OrionTypography.microLabel(
@@ -791,7 +809,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
             const SizedBox(height: 14),
             OrionPrimaryButton(
               key: const ValueKey('campaign-load-retry'),
-              label: 'RETRY',
+              label: context.l10n.campaignRetry,
               icon: Icons.refresh_rounded,
               onPressed: _isRetryingCampaign ? null : _retryCampaignFromShell,
               loading: _isRetryingCampaign,
@@ -802,7 +820,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  'Retry failed — could not load campaign progress.',
+                  context.l10n.campaignRetryFailed,
                   key: const ValueKey('campaign-load-retry-error'),
                   textAlign: TextAlign.center,
                   style: OrionTypography.microLabel(
@@ -1390,7 +1408,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
           _firstMissionGuideCompleted =
               guideCompleted ?? freezeInferredCompletion;
         }
-        if (_mapFeedback == 'Could not load campaign progress.') {
+        if (_mapFeedback?.kind == _NoticeKind.loadFailed) {
           _mapFeedback = null;
         }
       });
@@ -1544,8 +1562,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (!briefingMatches) {
       if (mounted) {
         setState(() {
-          _mapFeedback =
-              'Campaign progress recovered — review squad before launching.';
+          _mapFeedback = _notice(_NoticeKind.other, _l10n.campaignRecovered);
         });
       }
       if (sheetContext.mounted) {
@@ -1595,7 +1612,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
           committed.withLevelUp(character, expectedLevel: displayedLevel),
       onCommitted: (_) {
         _emitFeedbackBestEffort(_gameFeedback.characterLeveledUp);
-        if (_isPurchaseFeedbackMessage(_shellFeedback)) {
+        if (_isPurchaseFeedback(_shellFeedback)) {
           _shellFeedback = null;
         }
       },
@@ -1606,42 +1623,44 @@ class _OrionGamePageState extends State<OrionGamePage> {
           return;
         }
         setState(() {
-          _setActiveDestinationFeedback(_levelUpRejectionMessage(character));
+          _setActiveDestinationFeedback(_levelUpRejection(character));
         });
       },
-      onFailed: () => _setActiveDestinationFeedback(_persistenceFailureMessage),
+      onFailed: _setPersistenceFailureFeedback,
     );
   }
 
-  String _levelUpRejectionMessage(Character character) {
+  _Notice _levelUpRejection(Character character) {
     final level = _committed.ownedLevels[character];
-    if (level == null) {
-      return 'Could not complete level up.';
-    }
-    final cost = GameBalance.levelUpCost(level);
-    if (cost == null) {
-      return 'Already at max level.';
-    }
-    if (_committed.scrip < cost) {
-      return 'Not enough Scrip.';
-    }
-    return 'Could not complete level up.';
+    final cost = level == null ? null : GameBalance.levelUpCost(level);
+    return _notice(
+      _NoticeKind.purchaseRejected,
+      level == null
+          ? _l10n.campaignLevelUpFailed
+          : cost == null
+          ? _l10n.campaignMaxLevel
+          : _committed.scrip < cost
+          ? _l10n.campaignNotEnoughScrip
+          : _l10n.campaignLevelUpFailed,
+    );
   }
 
-  String _flareRejectionMessage(int count) {
-    if (FlareRules.allowedPackCounts.contains(count) &&
-        _committed.scrip < count * GameBalance.flareCost) {
-      return 'Not enough Scrip.';
-    }
-    return 'Could not fire flare.';
+  _Notice _flareRejection(int count) {
+    final cannotAfford =
+        FlareRules.allowedPackCounts.contains(count) &&
+        _committed.scrip < count * GameBalance.flareCost;
+    return _notice(
+      _NoticeKind.purchaseRejected,
+      cannotAfford ? _l10n.campaignNotEnoughScrip : _l10n.campaignFlareFailed,
+    );
   }
 
-  static bool _isPurchaseFeedbackMessage(String? message) =>
-      message == _persistenceFailureMessage ||
-      message == 'Not enough Scrip.' ||
-      message == 'Already at max level.' ||
-      message == 'Could not complete level up.' ||
-      message == 'Could not fire flare.';
+  static bool _isPurchaseFeedback(_Notice? notice) =>
+      notice?.kind == _NoticeKind.saveFailed ||
+      notice?.kind == _NoticeKind.purchaseRejected;
+
+  static _Notice _notice(_NoticeKind kind, String text) =>
+      (kind: kind, text: text);
 
   /// The Flare screen's purchase (HPA-923 task 5): one atomic queued write
   /// that charges the full pack upfront, recruits each new draw at level 1
@@ -1687,7 +1706,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         }
         setState(() {
           _flareResult = batch;
-          if (_isPurchaseFeedbackMessage(_shellFeedback)) {
+          if (_isPurchaseFeedback(_shellFeedback)) {
             _shellFeedback = null;
           }
         });
@@ -1705,10 +1724,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
       onRejected: (_) {
         if (!mounted) return;
         setState(() {
-          _setActiveDestinationFeedback(_flareRejectionMessage(count));
+          _setActiveDestinationFeedback(_flareRejection(count));
         });
       },
-      onFailed: () => _setActiveDestinationFeedback(_persistenceFailureMessage),
+      onFailed: _setPersistenceFailureFeedback,
     );
   }
 
@@ -1789,7 +1808,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         return false;
       }
       setState(() {
-        _setActiveDestinationFeedback(_feedbackSaveFailureMessage);
+        _setActiveDestinationFeedback(_feedbackSaveFailure());
       });
       return false;
     }
@@ -1803,10 +1822,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
       setState(() {
         _feedbackPreferences = updated;
         _feedbackPreferencesLoaded = true;
-        if (_mapFeedback == _feedbackSaveFailureMessage) {
+        if (_mapFeedback?.kind == _NoticeKind.feedbackSaveFailed) {
           _mapFeedback = null;
         }
-        if (_shellFeedback == _feedbackSaveFailureMessage) {
+        if (_shellFeedback?.kind == _NoticeKind.feedbackSaveFailed) {
           _shellFeedback = null;
         }
       });
@@ -1818,7 +1837,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         return false;
       }
       setState(() {
-        _setActiveDestinationFeedback(_feedbackSaveFailureMessage);
+        _setActiveDestinationFeedback(_feedbackSaveFailure());
       });
     } finally {
       _isSavingFeedback = false;
@@ -1839,9 +1858,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
   void _startStage(StageDefinition stage, RunMode mode) {
     if (_isSavingProgress || _isResetting) {
       setState(() {
-        _mapFeedback = _isResetting
-            ? 'Resetting campaign…'
-            : 'Saving campaign progress…';
+        _mapFeedback = _notice(
+          _NoticeKind.other,
+          _isResetting ? _l10n.campaignResetting : _l10n.campaignSaving,
+        );
       });
       return;
     }
@@ -1903,7 +1923,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
 
   void _showLockedStageFeedback(StageDefinition stage) {
     setState(() {
-      _mapFeedback = '${stage.name(context.l10n)} is locked.';
+      _mapFeedback = _notice(
+        _NoticeKind.other,
+        _l10n.campaignStageLocked(stage.name(_l10n)),
+      );
     });
   }
 
@@ -2094,7 +2117,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       ),
       onCommitted: (_) {
         if (saveSequence == _endlessSaveSequence) {
-          if (_mapFeedback == _persistenceFailureMessage) {
+          if (_mapFeedback?.kind == _NoticeKind.saveFailed) {
             _mapFeedback = null;
           }
           _setMissionSaveState(MissionSaveState.saved);
@@ -2160,6 +2183,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (result == null || _missionStageId == null) {
       return null;
     }
+    final l10n = _l10n;
     // recordResult() makes the same keep decision inside the queued write:
     // an improving run replaces the record, a non-improving run retains it.
     final prior = _missionPriorResult;
@@ -2169,27 +2193,24 @@ class _OrionGamePageState extends State<OrionGamePage> {
       // nothing about the medal is pending, unsaved or retryable. The
       // Scrip fact alone carries the run's pending/credited/failed story.
       return MissionRewardFact(
-        title: 'Best medal kept: ${prior.medal.label(context.l10n)}',
-        detail:
-            '${prior.bestBaseHealth} hearth health already on record — '
-            'this run did not replace it.',
+        title: l10n.rewardBestMedalKept(prior.medal.label(l10n)),
+        detail: l10n.rewardBestMedalKeptDetail(prior.bestBaseHealth),
       );
     }
     // Improving or first clear: the run's own result is the record this
     // transaction writes, so its medal honestly tracks the save state.
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
-        title: 'Best medal pending: ${result.medal.label(context.l10n)}',
-        detail:
-            '${result.bestBaseHealth} hearth health — commits with this save.',
+        title: l10n.rewardBestMedalPending(result.medal.label(l10n)),
+        detail: l10n.rewardBestMedalPendingDetail(result.bestBaseHealth),
       ),
       MissionSaveState.saved => MissionRewardFact(
-        title: 'Best medal saved: ${result.medal.label(context.l10n)}',
-        detail: '${result.bestBaseHealth} hearth health on record.',
+        title: l10n.rewardBestMedalSaved(result.medal.label(l10n)),
+        detail: l10n.rewardBestMedalSavedDetail(result.bestBaseHealth),
       ),
-      MissionSaveState.failed => const MissionRewardFact(
-        title: 'Best medal not saved',
-        detail: 'Retry Save to keep this run on record.',
+      MissionSaveState.failed => MissionRewardFact(
+        title: l10n.rewardBestMedalNotSaved,
+        detail: l10n.rewardBestMedalNotSavedDetail,
       ),
       null => null,
     };
@@ -2205,21 +2226,21 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (blueprint == null) {
       return null;
     }
+    final l10n = _l10n;
     final module = runModuleDefinition(blueprint);
 
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
-        title: 'Blueprint recovery pending',
-        detail:
-            '${module.title(context.l10n)} unlocks after this result is saved.',
+        title: l10n.rewardBlueprintPending,
+        detail: l10n.rewardBlueprintPendingDetail(module.title(l10n)),
       ),
       MissionSaveState.saved => MissionRewardFact(
-        title: 'Blueprint recovered: ${module.title(context.l10n)}',
-        detail: 'Available in Field Module drafts on future runs.',
+        title: l10n.rewardBlueprintRecovered(module.title(l10n)),
+        detail: l10n.rewardBlueprintRecoveredDetail,
       ),
-      MissionSaveState.failed => const MissionRewardFact(
-        title: 'Blueprint not recovered',
-        detail: 'Retry Save to keep this first-clear reward.',
+      MissionSaveState.failed => MissionRewardFact(
+        title: l10n.rewardBlueprintNotRecovered,
+        detail: l10n.rewardBlueprintNotRecoveredDetail,
       ),
       null => null,
     };
@@ -2230,19 +2251,20 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (award == null) {
       return null;
     }
+    final l10n = _l10n;
 
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
-        title: 'Scrip pending',
-        detail: '${grouped(award)} Scrip after this result is saved.',
+        title: l10n.rewardScripPending,
+        detail: l10n.rewardScripPendingDetail(grouped(award)),
       ),
       MissionSaveState.saved => MissionRewardFact(
-        title: 'Scrip credited: ${grouped(award)}',
-        detail: 'Added to your Scrip wallet.',
+        title: l10n.rewardScripCredited(grouped(award)),
+        detail: l10n.rewardScripCreditedDetail,
       ),
       MissionSaveState.failed => MissionRewardFact(
-        title: 'Scrip not credited',
-        detail: 'Retry Save to keep this ${grouped(award)} Scrip award.',
+        title: l10n.rewardScripNotCredited,
+        detail: l10n.rewardScripNotCreditedDetail(grouped(award)),
       ),
       null => null,
     };
@@ -2262,9 +2284,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (_missionSaveState == MissionSaveState.saving) {
       final isEndless = _game?.snapshot.isEndless ?? false;
       if (isEndless && _activeView == _ShellView.stage && _game != null) {
-        _game!.overrideFeedback(
-          'Saving Endless best… Finish saving before returning.',
-        );
+        _game!.overrideFeedback(_l10n.toastSavingEndlessBest);
       }
       return;
     }
@@ -2276,14 +2296,20 @@ class _OrionGamePageState extends State<OrionGamePage> {
             : _committed.progress.endlessBestFor(_missionStageId!);
         final committedEarlier =
             savedBest != null && savedBest > (_endlessPriorBest ?? 0);
-        _mapFeedback = committedEarlier
-            ? 'Endless save failed — best $savedBest ${savedBest == 1 ? 'wave' : 'waves'} kept.'
-            : 'Endless best was not saved.';
+        _mapFeedback = _notice(
+          _NoticeKind.other,
+          committedEarlier
+              ? _l10n.campaignEndlessSaveFailedBestKept(savedBest)
+              : _l10n.campaignEndlessNotSaved,
+        );
       } else {
         final scripAward = _missionScripAward;
-        _mapFeedback = scripAward != null && scripAward > 0
-            ? 'Mission result and ${grouped(scripAward)} Scrip were not saved.'
-            : 'Mission result was not saved.';
+        _mapFeedback = _notice(
+          _NoticeKind.other,
+          scripAward != null && scripAward > 0
+              ? _l10n.campaignMissionScripNotSaved(grouped(scripAward))
+              : _l10n.campaignMissionNotSaved,
+        );
       }
     }
     _returnToMap();
@@ -2353,7 +2379,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: OrionTitle(
-                          'Reset Campaign',
+                          context.l10n.settingsResetCampaign,
                           color: uiTheme.textPrimary,
                         ),
                       ),
@@ -2387,14 +2413,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
                     children: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Cancel'),
+                        child: Text(context.l10n.commonCancel),
                       ),
                       TextButton(
                         style: TextButton.styleFrom(
                           foregroundColor: uiTheme.dangerRed,
                         ),
                         onPressed: () => Navigator.of(context).pop(true),
-                        child: const Text('Reset'),
+                        child: Text(context.l10n.resetCampaignConfirm),
                       ),
                     ],
                   ),
@@ -2423,7 +2449,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
       }
 
       setState(() {
-        _setActiveDestinationFeedback('Could not reset campaign progress.');
+        _setActiveDestinationFeedback(
+          _notice(_NoticeKind.other, _l10n.campaignResetFailed),
+        );
       });
       return;
     }
@@ -2461,7 +2489,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
         }
         _mapFeedback = null;
         _shellFeedback = null;
-        _setActiveDestinationFeedback('Campaign reset.');
+        _setActiveDestinationFeedback(
+          _notice(_NoticeKind.other, _l10n.campaignResetDone),
+        );
         _pendingSaves = 0;
         _isSavingProgress = false;
       });
@@ -2474,7 +2504,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
       // during the drain, so no save is skipped. New saves capture the new
       // generation and persist normally.
       setState(() {
-        _setActiveDestinationFeedback('Could not reset campaign progress.');
+        _setActiveDestinationFeedback(
+          _notice(_NoticeKind.other, _l10n.campaignResetFailed),
+        );
       });
     } finally {
       _isResetting = false;
@@ -2508,7 +2540,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
   /// Exhaustive on [_ShellView] so a new destination can never silently
   /// fall back to the hidden map breadcrumb — the old `camp || codex`
   /// branch did exactly that to Flare errors.
-  void _setActiveDestinationFeedback(String message) {
+  void _setActiveDestinationFeedback(_Notice message) {
     switch (_activeView) {
       case _ShellView.camp || _ShellView.codex || _ShellView.flare:
         _shellFeedback = message;
@@ -2517,14 +2549,23 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
   }
 
+  _Notice _persistenceFailure() =>
+      _notice(_NoticeKind.saveFailed, _l10n.campaignSaveFailed);
+
+  _Notice _feedbackSaveFailure() =>
+      _notice(_NoticeKind.feedbackSaveFailed, _l10n.campaignFeedbackSaveFailed);
+
+  void _setPersistenceFailureFeedback() =>
+      _setActiveDestinationFeedback(_persistenceFailure());
+
   void _showCampaignPersistenceFailure() {
-    const message = _persistenceFailureMessage;
+    final message = _persistenceFailure();
     final game = _game;
     setState(() {
       _mapFeedback = message; // always; preserves HPA-94 breadcrumb behavior
     });
     if (_activeView == _ShellView.stage && game != null) {
-      game.overrideFeedback(message);
+      game.overrideFeedback(message.text, tone: FeedbackTone.danger);
     }
   }
 }

@@ -35,7 +35,7 @@ class MissionReportPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final actions = _actions();
+    final actions = _actions(context.l10n);
     final uiTheme = OrionUiTheme.of(context);
 
     return Material(
@@ -100,16 +100,16 @@ class MissionReportPanel extends StatelessWidget {
     );
   }
 
-  List<_MissionAction> _actions() {
+  List<_MissionAction> _actions(AppLocalizations l10n) {
     if (!content.didWin && content.saveState == null) {
       return [
         _MissionAction(
-          label: 'Retry',
+          label: l10n.reportRetry,
           icon: Icons.restart_alt,
           onPressed: onReplay,
         ),
         _MissionAction(
-          label: 'Patrol Map',
+          label: l10n.commonPatrolMap,
           icon: Icons.map,
           onPressed: onReturnToMap,
           tonal: true,
@@ -118,12 +118,16 @@ class MissionReportPanel extends StatelessWidget {
     }
 
     final replayLabel = content.snapshot.isEndless
-        ? 'Replay Endless'
-        : 'Replay Mission';
+        ? l10n.reportReplayEndless
+        : l10n.reportReplayMission;
     return switch (content.saveState) {
       MissionSaveState.saving || null => [
         _MissionAction(label: replayLabel, icon: Icons.replay),
-        _MissionAction(label: 'Patrol Map', icon: Icons.map, tonal: true),
+        _MissionAction(
+          label: l10n.commonPatrolMap,
+          icon: Icons.map,
+          tonal: true,
+        ),
       ],
       MissionSaveState.saved => [
         _MissionAction(
@@ -132,7 +136,7 @@ class MissionReportPanel extends StatelessWidget {
           onPressed: onReplay,
         ),
         _MissionAction(
-          label: 'Patrol Map',
+          label: l10n.commonPatrolMap,
           icon: Icons.map,
           onPressed: onReturnToMap,
           tonal: true,
@@ -140,12 +144,12 @@ class MissionReportPanel extends StatelessWidget {
       ],
       MissionSaveState.failed => [
         _MissionAction(
-          label: 'Retry Save',
+          label: l10n.reportRetrySave,
           icon: Icons.save,
           onPressed: onRetrySave,
         ),
         _MissionAction(
-          label: 'Patrol Map (Unsaved)',
+          label: l10n.reportPatrolMapUnsaved,
           icon: Icons.map,
           onPressed: onReturnToMap,
           tonal: true,
@@ -234,8 +238,8 @@ class _ReportBackdrop extends StatelessWidget {
           child: Semantics(
             label: result == null
                 ? isEndless
-                      ? 'Endless run over'
-                      : 'Mission failed'
+                      ? context.l10n.reportEndlessOverSemantics
+                      : context.l10n.reportMissionFailedSemantics
                 : null,
             excludeSemantics: result == null,
             child: Image.asset(
@@ -273,11 +277,12 @@ class _ReportBody extends StatelessWidget {
     final outcomeColor = content.didWin
         ? uiTheme.creditGold
         : uiTheme.dangerRed;
+    final l10n = context.l10n;
     final outcomeSemantics = content.didWin
-        ? 'Victory'
+        ? l10n.reportVictory
         : isEndless
-        ? 'Endless Run Over'
-        : 'Mission Failed';
+        ? l10n.reportEndlessRunOver
+        : l10n.reportMissionFailed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,7 +291,7 @@ class _ReportBody extends StatelessWidget {
         if (content.didWin) ...[
           Center(
             child: OrionText.micro(
-              'ROUTE SECURED',
+              l10n.reportRouteSecured,
               size: 11,
               color: outcomeColor,
             ),
@@ -307,7 +312,7 @@ class _ReportBody extends StatelessWidget {
         if (result != null) ...[
           const SizedBox(height: 48),
           Semantics(
-            label: '${result.medal.label(context.l10n)} medal',
+            label: l10n.reportMedalSemantics(result.medal.label(l10n)),
             excludeSemantics: true,
             child: _MedalCriteriaRow(medal: result.medal),
           ),
@@ -326,7 +331,7 @@ class _ReportBody extends StatelessWidget {
                   })
                 >[
                   (
-                    label: 'HEARTH',
+                    label: l10n.reportStatHearth,
                     value:
                         '${snapshot.baseHealth}/${snapshot.startingBaseHealth}',
                     color: baseHealthColor(snapshot, uiTheme),
@@ -334,7 +339,7 @@ class _ReportBody extends StatelessWidget {
                     art: OrionArt.trait(EnemyTrait.shielded),
                   ),
                   (
-                    label: 'WAVES',
+                    label: l10n.reportStatWaves,
                     value: snapshot.missionWaveTotal == null
                         ? '${snapshot.wavesCleared}'
                         : '${snapshot.waveNumber}/${snapshot.missionWaveTotal}',
@@ -343,7 +348,7 @@ class _ReportBody extends StatelessWidget {
                     art: null,
                   ),
                   (
-                    label: 'GOLD',
+                    label: l10n.reportStatGold,
                     value: '${snapshot.gold}',
                     color: uiTheme.creditGold,
                     icon: Icons.hexagon,
@@ -393,7 +398,11 @@ class _ReportBody extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         if (content.saveText != null)
-          _SaveStateRow(state: content.saveState, text: content.saveText!),
+          _SaveStateRow(
+            state: content.saveState,
+            text: content.saveText!,
+            isNotice: content.saveIsNotice,
+          ),
         if (content.comparisonText != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -412,7 +421,7 @@ class _ReportBody extends StatelessWidget {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: OrionText.micro(
-            'MISSION DETAILS',
+            l10n.reportDetails,
             color: uiTheme.textMuted,
             size: 10,
           ),
@@ -526,14 +535,15 @@ class _MedalCriteriaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     final criteria = [
-      (tier: 1, label: 'CLEARED', color: uiTheme.medalBronze),
+      (tier: 1, label: l10n.reportCriterionCleared, color: uiTheme.medalBronze),
       (
         tier: 2,
-        label: '${GameBalance.silverMedalThreshold}+ HEARTH',
+        label: l10n.reportCriterionHearth(GameBalance.silverMedalThreshold),
         color: uiTheme.medalSilver,
       ),
-      (tier: 3, label: 'NO LEAKS', color: uiTheme.creditGold),
+      (tier: 3, label: l10n.reportCriterionNoLeaks, color: uiTheme.creditGold),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -675,7 +685,11 @@ class _RewardsPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          OrionText.micro('REWARDS', color: uiTheme.creditGold, size: 10),
+          OrionText.micro(
+            context.l10n.reportRewards,
+            color: uiTheme.creditGold,
+            size: 10,
+          ),
           const SizedBox(height: 8),
           for (var index = 0; index < rewards.length; index++) ...[
             if (index > 0) const SizedBox(height: 8),
@@ -758,10 +772,17 @@ class _ReportStat extends StatelessWidget {
 }
 
 class _SaveStateRow extends StatelessWidget {
-  const _SaveStateRow({required this.state, required this.text});
+  const _SaveStateRow({
+    required this.state,
+    required this.text,
+    required this.isNotice,
+  });
 
   final MissionSaveState? state;
   final String text;
+
+  /// The row informs rather than reports a save, so it shows an info icon.
+  final bool isNotice;
 
   @override
   Widget build(BuildContext context) {
@@ -774,9 +795,7 @@ class _SaveStateRow extends StatelessWidget {
     final icon = switch (state) {
       MissionSaveState.saving => Icons.sync,
       MissionSaveState.saved =>
-        text == 'No result to save.'
-            ? Icons.info_outline
-            : Icons.check_circle_outline,
+        isNotice ? Icons.info_outline : Icons.check_circle_outline,
       MissionSaveState.failed => Icons.error_outline,
       null => Icons.info_outline,
     };
@@ -784,7 +803,11 @@ class _SaveStateRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: stateColor, semanticLabel: 'Save status'),
+        Icon(
+          icon,
+          color: stateColor,
+          semanticLabel: context.l10n.reportSaveStatus,
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

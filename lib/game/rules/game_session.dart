@@ -161,6 +161,7 @@ class GameSession {
     GridPosition? selectedCell,
     PlacedTower? selectedTower,
     String? feedback,
+    FeedbackTone feedbackTone = FeedbackTone.neutral,
     bool isPaused = false,
     bool bossActive = false,
     double speedMultiplier = 1,
@@ -218,6 +219,7 @@ class GameSession {
           selectedCell != null &&
           BoardLayout.isBuildableCell(selectedCell, pathCells: stage.pathCells),
       feedback: feedback,
+      feedbackTone: feedbackTone,
       isPaused: isPaused,
       bossActive: bossActive,
       speedMultiplier: speedMultiplier,

@@ -148,12 +148,13 @@ class _NextWaveScannerState extends State<NextWaveScanner> {
       (total, group) => total + group.enemyCount,
     );
     final previewWaveTotal = widget.preview.missionWaveTotal;
+    final l10n = context.l10n;
     final nextWaveLabel = previewWaveTotal == null
-        ? 'Next wave ${widget.preview.waveNumber}'
-        : 'Next wave ${widget.preview.waveNumber} of $previewWaveTotal';
+        ? l10n.scannerNextWave(widget.preview.waveNumber)
+        : l10n.scannerNextWaveOf(widget.preview.waveNumber, previewWaveTotal);
     final unreadLabel = _hasUnreadPreview
-        ? 'New wave preview available. $nextWaveLabel. $totalEnemyCount enemies.'
-        : '$nextWaveLabel. $totalEnemyCount enemies.';
+        ? l10n.scannerCollapsedUnreadSemantics(nextWaveLabel, totalEnemyCount)
+        : l10n.scannerCollapsedSemantics(nextWaveLabel, totalEnemyCount);
 
     return Semantics(
       key: const ValueKey('next-wave-scanner-collapsed-semantics'),
@@ -163,7 +164,7 @@ class _NextWaveScannerState extends State<NextWaveScanner> {
       label: unreadLabel,
       onTap: widget.collapseRequested ? null : toggle,
       child: Tooltip(
-        message: 'Expand next-wave scanner',
+        message: l10n.scannerExpand,
         excludeFromSemantics: true,
         child: ExcludeSemantics(
           // The gesture detector owns the full 48dp control (opaque), not just
@@ -293,7 +294,7 @@ class WaveScannerScene extends StatelessWidget {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'Collapse next-wave scanner',
+                        tooltip: context.l10n.scannerCollapse,
                         autofocus: true,
                         onPressed: onClose,
                         icon: const Icon(Icons.close),
@@ -305,14 +306,19 @@ class WaveScannerScene extends StatelessWidget {
                           spacing: 12,
                           children: [
                             OrionText.micro(
-                              'INBOUND',
+                              context.l10n.scannerInbound,
                               color: t.warningOrange,
                               size: 10,
                             ),
                             Semantics(
                               label: previewWaveTotal == null
-                                  ? 'Next wave ${preview.waveNumber}'
-                                  : 'Next wave ${preview.waveNumber}/$previewWaveTotal',
+                                  ? context.l10n.scannerNextWave(
+                                      preview.waveNumber,
+                                    )
+                                  : context.l10n.scannerNextWaveSlash(
+                                      preview.waveNumber,
+                                      previewWaveTotal,
+                                    ),
                               excludeSemantics: true,
                               child: OrionReadout(
                                 value: '${preview.waveNumber}'.padLeft(2, '0'),
@@ -362,8 +368,11 @@ class WaveScannerScene extends StatelessWidget {
                                         if (i > 0) const SizedBox(width: 10),
                                         Semantics(
                                           key: ValueKey('preview-group-$i'),
-                                          label:
-                                              '${g.enemyCount} ${g.label(context.l10n)}',
+                                          label: context.l10n
+                                              .previewGroupSemantics(
+                                                g.enemyCount,
+                                                g.label(context.l10n),
+                                              ),
                                           excludeSemantics: true,
                                           child: Tooltip(
                                             message: g.label(context.l10n),
@@ -426,22 +435,35 @@ class WaveScannerScene extends StatelessWidget {
                                       ),
                                     if (preview.clearBonus > 0)
                                       Semantics(
-                                        label:
-                                            'Clear bonus ${preview.clearBonus} gold',
+                                        label: context.l10n
+                                            .previewClearBonusSemantics(
+                                              preview.clearBonus,
+                                            ),
                                         excludeSemantics: true,
                                         child: OrionText.micro(
-                                          'CLEAR +${preview.clearBonus}',
+                                          context.l10n.scannerClear(
+                                            preview.clearBonus,
+                                          ),
                                           color: t.creditGold,
                                           size: 10,
                                         ),
                                       ),
                                     if (preview.enemyHealthMultiplier > 1)
                                       Semantics(
-                                        label:
-                                            'Enemies +${percent(preview.enemyHealthMultiplier - 1)} health',
+                                        label: context.l10n
+                                            .scannerEnemyHealthSemantics(
+                                              percent(
+                                                preview.enemyHealthMultiplier -
+                                                    1,
+                                              ),
+                                            ),
                                         excludeSemantics: true,
                                         child: OrionText.micro(
-                                          'ENEMIES +${percent(preview.enemyHealthMultiplier - 1)} HEALTH',
+                                          context.l10n.scannerEnemyHealth(
+                                            percent(
+                                              preview.enemyHealthMultiplier - 1,
+                                            ),
+                                          ),
                                           color: t.warningOrange,
                                           size: 10,
                                         ),
@@ -470,7 +492,9 @@ class WaveScannerScene extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         OrionText.micro(
-                                          'WAVE ${preview.waveNumber} · BOSS',
+                                          context.l10n.scannerBossHeading(
+                                            preview.waveNumber,
+                                          ),
                                           color: t.systemViolet,
                                           size: 10,
                                         ),
@@ -489,7 +513,7 @@ class WaveScannerScene extends StatelessWidget {
                         if (recommendedMembers.isNotEmpty) ...[
                           const SizedBox(height: 20),
                           OrionText.micro(
-                            'RECOMMENDED COUNTERS',
+                            context.l10n.scannerRecommendedCounters,
                             size: 10,
                             color: t.textMuted,
                           ),
@@ -497,8 +521,11 @@ class WaveScannerScene extends StatelessWidget {
                           Semantics(
                             container: true,
                             explicitChildNodes: true,
-                            label:
-                                'Recommended members: ${recommendedMembers.map((m) => m.displayName(context.l10n)).join(', ')}',
+                            label: context.l10n.scannerRecommendedSemantics(
+                              recommendedMembers
+                                  .map((m) => m.displayName(context.l10n))
+                                  .join(context.l10n.commonListSeparator),
+                            ),
                             child: Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -541,7 +568,11 @@ class WaveScannerScene extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 20),
                             child: Semantics(
-                              label: 'Modifiers: ${modifierTitles.join(', ')}',
+                              label: context.l10n.scannerModifiersSemantics(
+                                modifierTitles.join(
+                                  context.l10n.commonListSeparator,
+                                ),
+                              ),
                               child: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
@@ -563,7 +594,7 @@ class WaveScannerScene extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   child: OrionPrimaryButton(
-                    label: 'START WAVE',
+                    label: context.l10n.scannerStartWave,
                     icon: Icons.play_arrow,
                     onPressed: onStartWave,
                   ),
@@ -578,7 +609,7 @@ class WaveScannerScene extends StatelessWidget {
 }
 
 String _traitSemanticLabel(AppLocalizations l10n, EnemyTrait trait) =>
-    '${trait.label(l10n)} trait';
+    l10n.scannerTraitSemantics(trait.label(l10n));
 
 class _TraitBadge extends StatelessWidget {
   const _TraitBadge({required this.trait});

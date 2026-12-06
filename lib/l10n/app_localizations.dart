@@ -1606,6 +1606,1474 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A persistent field ticks damage on enemies inside for its duration and may also slow them.'**
   String get codexEffectGravityFieldDescription;
+
+  /// No description provided for @toastSelectOpenCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an open cell first.'**
+  String get toastSelectOpenCell;
+
+  /// No description provided for @toastSelectMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a member first.'**
+  String get toastSelectMember;
+
+  /// No description provided for @toastHoldToRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to recall.'**
+  String get toastHoldToRecall;
+
+  /// No description provided for @toastRecallBetweenWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall members between waves.'**
+  String get toastRecallBetweenWaves;
+
+  /// No description provided for @toastRecalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalled for {amount} gold.'**
+  String toastRecalled(int amount);
+
+  /// No description provided for @toastTargetingBuildOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Targeting can only change during build phase.'**
+  String get toastTargetingBuildOnly;
+
+  /// No description provided for @toastWaveCannotStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave cannot start right now.'**
+  String get toastWaveCannotStart;
+
+  /// No description provided for @toastFinishWaveBeforeReturning.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the active wave before returning.'**
+  String get toastFinishWaveBeforeReturning;
+
+  /// No description provided for @toastDeployBetweenWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy members between waves.'**
+  String get toastDeployBetweenWaves;
+
+  /// No description provided for @toastChooseFieldModule.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Field Module first.'**
+  String get toastChooseFieldModule;
+
+  /// No description provided for @toastSelectBoardCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a cell on the board.'**
+  String get toastSelectBoardCell;
+
+  /// No description provided for @toastCannotDeployOnPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot deploy on the enemy path.'**
+  String get toastCannotDeployOnPath;
+
+  /// No description provided for @toastCellOccupied.
+  ///
+  /// In en, this message translates to:
+  /// **'That cell already has a member.'**
+  String get toastCellOccupied;
+
+  /// No description provided for @toastNotEnoughGoldToDeploy.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough gold for that member.'**
+  String get toastNotEnoughGoldToDeploy;
+
+  /// No description provided for @toastNotInSquad.
+  ///
+  /// In en, this message translates to:
+  /// **'That member is not in this squad.'**
+  String get toastNotInSquad;
+
+  /// No description provided for @toastAlreadyDeployed.
+  ///
+  /// In en, this message translates to:
+  /// **'That member is already deployed.'**
+  String get toastAlreadyDeployed;
+
+  /// No description provided for @toastCannotPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot place a member there.'**
+  String get toastCannotPlace;
+
+  /// No description provided for @toastUpgradeBetweenWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade members between waves.'**
+  String get toastUpgradeBetweenWaves;
+
+  /// No description provided for @toastSignatureReached.
+  ///
+  /// In en, this message translates to:
+  /// **'That member already carries their signature.'**
+  String get toastSignatureReached;
+
+  /// No description provided for @toastNotEnoughGoldToUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough gold to upgrade that member.'**
+  String get toastNotEnoughGoldToUpgrade;
+
+  /// No description provided for @commonPatrolMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Patrol Map'**
+  String get commonPatrolMap;
+
+  /// No description provided for @chromeInspectMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect member'**
+  String get chromeInspectMember;
+
+  /// No description provided for @chromeTargetingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Targeting: {mode}. Change targeting'**
+  String chromeTargetingTooltip(String mode);
+
+  /// No description provided for @chromeMaxLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Max level'**
+  String get chromeMaxLevel;
+
+  /// No description provided for @chromeUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade'**
+  String get chromeUpgrade;
+
+  /// No description provided for @chromeUpgradeCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade {cost}'**
+  String chromeUpgradeCost(int cost);
+
+  /// No description provided for @hudPhasePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get hudPhasePaused;
+
+  /// No description provided for @hudPhaseBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build'**
+  String get hudPhaseBuild;
+
+  /// No description provided for @hudPhaseWaveActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave Active'**
+  String get hudPhaseWaveActive;
+
+  /// No description provided for @hudPhaseWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Won'**
+  String get hudPhaseWon;
+
+  /// No description provided for @hudPhaseLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost'**
+  String get hudPhaseLost;
+
+  /// No description provided for @hudWaveEndless.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless. Wave {wave}'**
+  String hudWaveEndless(int wave);
+
+  /// No description provided for @hudWaveOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave {wave} of {total}'**
+  String hudWaveOf(int wave, int total);
+
+  /// No description provided for @hudHearthSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Hearth {health} of {max}'**
+  String hudHearthSemantics(int health, int max);
+
+  /// Screen-reader summary of the stage, wave and phase in the top status band.
+  ///
+  /// In en, this message translates to:
+  /// **'{stage}. {wave}, {phase}'**
+  String hudStatusSemantics(String stage, String wave, String phase);
+
+  /// No description provided for @hudGoldSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold {amount}'**
+  String hudGoldSemantics(int amount);
+
+  /// No description provided for @hudAutoStartWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start waves'**
+  String get hudAutoStartWaves;
+
+  /// No description provided for @hudAutoStartCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start waves, {seconds} seconds'**
+  String hudAutoStartCountdown(int seconds);
+
+  /// No description provided for @hudResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get hudResume;
+
+  /// No description provided for @hudPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get hudPause;
+
+  /// No description provided for @hudAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get hudAuto;
+
+  /// Compact auto-start countdown shown on the pacing chip.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String hudAutoCountdownShort(int seconds);
+
+  /// No description provided for @hudGameSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Game speed'**
+  String get hudGameSpeed;
+
+  /// The speeds are multipliers such as 2x.
+  ///
+  /// In en, this message translates to:
+  /// **'Game speed {speed}, tap for {next}'**
+  String hudGameSpeedSemantics(String speed, String next);
+
+  /// No description provided for @hudSpeedSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed {speed}'**
+  String hudSpeedSemantics(String speed);
+
+  /// No description provided for @dockStartNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Now'**
+  String get dockStartNow;
+
+  /// No description provided for @dockStartWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Wave'**
+  String get dockStartWave;
+
+  /// Short label on the wave start button.
+  ///
+  /// In en, this message translates to:
+  /// **'START'**
+  String get dockStartShort;
+
+  /// No description provided for @previewGroupSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} {label}'**
+  String previewGroupSemantics(int count, String label);
+
+  /// No description provided for @previewGroupBossSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} {label}, boss'**
+  String previewGroupBossSemantics(int count, String label);
+
+  /// No description provided for @dockIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'INCOMING'**
+  String get dockIncoming;
+
+  /// No description provided for @dockIncomingSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming'**
+  String get dockIncomingSemantics;
+
+  /// No description provided for @dockIncomingEnemies.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming enemies'**
+  String get dockIncomingEnemies;
+
+  /// No description provided for @dockBoss.
+  ///
+  /// In en, this message translates to:
+  /// **'BOSS'**
+  String get dockBoss;
+
+  /// No description provided for @dockFoes.
+  ///
+  /// In en, this message translates to:
+  /// **'FOES'**
+  String get dockFoes;
+
+  /// No description provided for @dockWaveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave {wave}'**
+  String dockWaveShort(int wave);
+
+  /// No description provided for @dockHostilesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} hostiles left'**
+  String dockHostilesLeft(int count);
+
+  /// No description provided for @previewClearBonusSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear bonus {bonus} gold'**
+  String previewClearBonusSemantics(int bonus);
+
+  /// No description provided for @dockClearBonus.
+  ///
+  /// In en, this message translates to:
+  /// **'+{bonus} clear'**
+  String dockClearBonus(int bonus);
+
+  /// No description provided for @dockHostilesResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'{resolved} of {total} hostiles resolved'**
+  String dockHostilesResolved(int resolved, int total);
+
+  /// No description provided for @dockDropToDeploy.
+  ///
+  /// In en, this message translates to:
+  /// **'DROP TO DEPLOY'**
+  String get dockDropToDeploy;
+
+  /// No description provided for @dockOnField.
+  ///
+  /// In en, this message translates to:
+  /// **'ON FIELD'**
+  String get dockOnField;
+
+  /// Shown on a dragged member card the squad cannot afford yet.
+  ///
+  /// In en, this message translates to:
+  /// **'need {amount} more'**
+  String dockNeedMore(int amount);
+
+  /// No description provided for @dockLifted.
+  ///
+  /// In en, this message translates to:
+  /// **'LIFTED'**
+  String get dockLifted;
+
+  /// Screen-reader label of a squad card in the build rail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, rank {rank}, level {level}, {state, select, onField{already on field} other{ready}}, cost {cost}, {affordability, select, affordable{affordable} other{unaffordable}}, place on selected cell'**
+  String dockCardSemantics(
+    String name,
+    String rank,
+    int level,
+    String state,
+    int cost,
+    String affordability,
+  );
+
+  /// No description provided for @targetingModeFirstTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Target the enemy furthest along the path'**
+  String get targetingModeFirstTooltip;
+
+  /// No description provided for @targetingModeStrongestTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Target the enemy with the highest health'**
+  String get targetingModeStrongestTooltip;
+
+  /// No description provided for @targetingModeWeakestTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Target the enemy with the lowest health'**
+  String get targetingModeWeakestTooltip;
+
+  /// No description provided for @targetingModeClosestTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Target the enemy closest to this member'**
+  String get targetingModeClosestTooltip;
+
+  /// No description provided for @targetingModeShieldedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Ice-shelled enemies first'**
+  String get targetingModeShieldedTooltip;
+
+  /// No description provided for @targetingModeArmoredTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Scrap-plated enemies first'**
+  String get targetingModeArmoredTooltip;
+
+  /// Tower inspector subtitle for a member that has no signature yet; {style} is the combat style name.
+  ///
+  /// In en, this message translates to:
+  /// **'Lv.{level} • Tier {tier} ({style})'**
+  String inspectorSubtitleStyle(int level, int tier, String style);
+
+  /// No description provided for @inspectorSubtitleSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Lv.{level} • Tier {tier} • {signature}'**
+  String inspectorSubtitleSignature(int level, int tier, String signature);
+
+  /// No description provided for @inspectorClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close inspector'**
+  String get inspectorClose;
+
+  /// No description provided for @inspectorMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get inspectorMax;
+
+  /// No description provided for @inspectorTargeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Targeting'**
+  String get inspectorTargeting;
+
+  /// No description provided for @inspectorSignatureHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'SIGNATURE'**
+  String get inspectorSignatureHeading;
+
+  /// No description provided for @inspectorSignatureStepHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'SIGNATURE - TIER 3'**
+  String get inspectorSignatureStepHeading;
+
+  /// No description provided for @inspectorUpgradeStepHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'UPGRADE - TIER {tier}'**
+  String inspectorUpgradeStepHeading(int tier);
+
+  /// {rows} is the spoken list of stat changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature preview. {rows}'**
+  String inspectorSignaturePreview(String rows);
+
+  /// No description provided for @inspectorUpgradePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade preview. {rows}'**
+  String inspectorUpgradePreview(String rows);
+
+  /// No description provided for @inspectorSignatureSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s signature: {signature} — {body}'**
+  String inspectorSignatureSemantics(
+    String name,
+    String signature,
+    String body,
+  );
+
+  /// No description provided for @inspectorSpokenRow.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} {from} to {to}'**
+  String inspectorSpokenRow(String label, String from, String to);
+
+  /// A duration in seconds shown in a stat row.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}s'**
+  String inspectorValueSeconds(String value);
+
+  /// No description provided for @inspectorSpokenSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} seconds'**
+  String inspectorSpokenSeconds(String value);
+
+  /// No description provided for @inspectorValuePerSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}/s'**
+  String inspectorValuePerSecond(String value);
+
+  /// No description provided for @inspectorSpokenPerSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} per second'**
+  String inspectorSpokenPerSecond(String value);
+
+  /// No description provided for @inspectorStatDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Damage'**
+  String get inspectorStatDamage;
+
+  /// No description provided for @inspectorStatFire.
+  ///
+  /// In en, this message translates to:
+  /// **'Fire'**
+  String get inspectorStatFire;
+
+  /// No description provided for @inspectorStatRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get inspectorStatRange;
+
+  /// No description provided for @inspectorStatChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain'**
+  String get inspectorStatChain;
+
+  /// No description provided for @inspectorStatPierce.
+  ///
+  /// In en, this message translates to:
+  /// **'Pierce'**
+  String get inspectorStatPierce;
+
+  /// No description provided for @inspectorStatSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow'**
+  String get inspectorStatSlow;
+
+  /// No description provided for @inspectorStatSplash.
+  ///
+  /// In en, this message translates to:
+  /// **'Splash'**
+  String get inspectorStatSplash;
+
+  /// No description provided for @inspectorStatCorrosion.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrosion'**
+  String get inspectorStatCorrosion;
+
+  /// No description provided for @inspectorStatShotSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Shot speed'**
+  String get inspectorStatShotSpeed;
+
+  /// No description provided for @inspectorStatSlowPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow power'**
+  String get inspectorStatSlowPower;
+
+  /// No description provided for @inspectorStatPierceWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Pierce width'**
+  String get inspectorStatPierceWidth;
+
+  /// No description provided for @inspectorStatChainRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain range'**
+  String get inspectorStatChainRange;
+
+  /// No description provided for @inspectorStatChainDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain dmg'**
+  String get inspectorStatChainDamage;
+
+  /// No description provided for @inspectorStatCorrodeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrode time'**
+  String get inspectorStatCorrodeTime;
+
+  /// No description provided for @inspectorStatShred.
+  ///
+  /// In en, this message translates to:
+  /// **'Shred'**
+  String get inspectorStatShred;
+
+  /// No description provided for @inspectorStatField.
+  ///
+  /// In en, this message translates to:
+  /// **'Field'**
+  String get inspectorStatField;
+
+  /// No description provided for @inspectorStatFieldTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Field time'**
+  String get inspectorStatFieldTime;
+
+  /// No description provided for @inspectorStatFieldPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Field pulse'**
+  String get inspectorStatFieldPulse;
+
+  /// No description provided for @inspectorStatDrones.
+  ///
+  /// In en, this message translates to:
+  /// **'Drones'**
+  String get inspectorStatDrones;
+
+  /// No description provided for @inspectorStatMaxDrones.
+  ///
+  /// In en, this message translates to:
+  /// **'Max drones'**
+  String get inspectorStatMaxDrones;
+
+  /// No description provided for @inspectorStatDroneDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Drone dmg'**
+  String get inspectorStatDroneDamage;
+
+  /// No description provided for @inspectorStatDroneLife.
+  ///
+  /// In en, this message translates to:
+  /// **'Drone life'**
+  String get inspectorStatDroneLife;
+
+  /// No description provided for @inspectorStatDroneFire.
+  ///
+  /// In en, this message translates to:
+  /// **'Drone fire'**
+  String get inspectorStatDroneFire;
+
+  /// Joins the items of a spoken or inline list.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get commonListSeparator;
+
+  /// No description provided for @scannerNextWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Next wave {wave}'**
+  String scannerNextWave(int wave);
+
+  /// No description provided for @scannerNextWaveOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Next wave {wave} of {total}'**
+  String scannerNextWaveOf(int wave, int total);
+
+  /// No description provided for @scannerNextWaveSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Next wave {wave}/{total}'**
+  String scannerNextWaveSlash(int wave, int total);
+
+  /// {wave} is the already-formed next-wave phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'{wave}. {count} enemies.'**
+  String scannerCollapsedSemantics(String wave, int count);
+
+  /// No description provided for @scannerCollapsedUnreadSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'New wave preview available. {wave}. {count} enemies.'**
+  String scannerCollapsedUnreadSemantics(String wave, int count);
+
+  /// No description provided for @scannerExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand next-wave scanner'**
+  String get scannerExpand;
+
+  /// No description provided for @scannerCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse next-wave scanner'**
+  String get scannerCollapse;
+
+  /// No description provided for @scannerInbound.
+  ///
+  /// In en, this message translates to:
+  /// **'INBOUND'**
+  String get scannerInbound;
+
+  /// No description provided for @scannerClear.
+  ///
+  /// In en, this message translates to:
+  /// **'CLEAR +{bonus}'**
+  String scannerClear(int bonus);
+
+  /// {bonus} is a formatted percentage such as 25%.
+  ///
+  /// In en, this message translates to:
+  /// **'Enemies +{bonus} health'**
+  String scannerEnemyHealthSemantics(String bonus);
+
+  /// No description provided for @scannerEnemyHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'ENEMIES +{bonus} HEALTH'**
+  String scannerEnemyHealth(String bonus);
+
+  /// No description provided for @scannerBossHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'WAVE {wave} · BOSS'**
+  String scannerBossHeading(int wave);
+
+  /// No description provided for @scannerRecommendedCounters.
+  ///
+  /// In en, this message translates to:
+  /// **'RECOMMENDED COUNTERS'**
+  String get scannerRecommendedCounters;
+
+  /// No description provided for @scannerRecommendedSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended members: {members}'**
+  String scannerRecommendedSemantics(String members);
+
+  /// No description provided for @scannerModifiersSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Modifiers: {modifiers}'**
+  String scannerModifiersSemantics(String modifiers);
+
+  /// No description provided for @scannerStartWave.
+  ///
+  /// In en, this message translates to:
+  /// **'START WAVE'**
+  String get scannerStartWave;
+
+  /// No description provided for @scannerTraitSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{trait} trait'**
+  String scannerTraitSemantics(String trait);
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @salvageDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall member?'**
+  String get salvageDialogTitle;
+
+  /// No description provided for @salvageDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover {amount} gold.'**
+  String salvageDialogBody(int amount);
+
+  /// No description provided for @salvageRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall'**
+  String get salvageRecall;
+
+  /// No description provided for @salvageSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall for {amount}'**
+  String salvageSemantics(int amount);
+
+  /// No description provided for @salvageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to recall, or activate to confirm'**
+  String get salvageHint;
+
+  /// No description provided for @salvageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to recall +{amount}'**
+  String salvageTooltip(int amount);
+
+  /// No description provided for @salvageHoldToRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'HOLD TO RECALL'**
+  String get salvageHoldToRecall;
+
+  /// No description provided for @acquiredModulesSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Modules acquired: {count}'**
+  String acquiredModulesSemantics(int count);
+
+  /// No description provided for @acquiredModulesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Modules {count}'**
+  String acquiredModulesChip(int count);
+
+  /// No description provided for @acquiredModulesCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse acquired Field Modules'**
+  String get acquiredModulesCollapse;
+
+  /// No description provided for @moduleDraftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Module {number} of {total}'**
+  String moduleDraftTitle(int number, int total);
+
+  /// No description provided for @moduleDraftAffectsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Affects every member you deploy'**
+  String get moduleDraftAffectsAll;
+
+  /// No description provided for @moduleDraftAffectsDeployed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Affects your {count} deployed member} other{Affects your {count} deployed members}}'**
+  String moduleDraftAffectsDeployed(int count);
+
+  /// No description provided for @moduleDraftBenefitsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Benefits {type} members you deploy later'**
+  String moduleDraftBenefitsLater(String type);
+
+  /// No description provided for @moduleDraftAffectsDeployedType.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Affects your {count} deployed {type} member} other{Affects your {count} deployed {type} members}}'**
+  String moduleDraftAffectsDeployedType(int count, String type);
+
+  /// No description provided for @moduleDraftCardSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}. {effect} Affinity: {affinity}'**
+  String moduleDraftCardSemantics(String title, String effect, String affinity);
+
+  /// No description provided for @moduleDraftCardContextSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}. {effect} Affinity: {affinity}. {context}'**
+  String moduleDraftCardContextSemantics(
+    String title,
+    String effect,
+    String affinity,
+    String context,
+  );
+
+  /// No description provided for @moduleAcquiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} — {effect}'**
+  String moduleAcquiredLabel(String title, String effect);
+
+  /// No description provided for @commonGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get commonGotIt;
+
+  /// No description provided for @guideBuildCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap an empty cell to deploy here.'**
+  String get guideBuildCell;
+
+  /// No description provided for @guideTowerCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a squad member.'**
+  String get guideTowerCard;
+
+  /// No description provided for @guideStartWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the wave when you\'re ready. Your squad fires on their own.'**
+  String get guideStartWave;
+
+  /// No description provided for @guideUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a deployed member, then Upgrade between waves.'**
+  String get guideUpgrade;
+
+  /// No description provided for @guideSalvageModule.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Modules last only for this mission.'**
+  String get guideSalvageModule;
+
+  /// No description provided for @guideScanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the scanner before the next wave.'**
+  String get guideScanner;
+
+  /// No description provided for @guideSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip tutorial'**
+  String get guideSkip;
+
+  /// No description provided for @reportFirstClear.
+  ///
+  /// In en, this message translates to:
+  /// **'New first-clear result'**
+  String get reportFirstClear;
+
+  /// No description provided for @reportMedalImproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Medal improved: {from} → {to}'**
+  String reportMedalImproved(String from, String to);
+
+  /// No description provided for @reportHearthImproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Hearth health improved: {from} → {to}'**
+  String reportHearthImproved(int from, int to);
+
+  /// No description provided for @reportBestRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved best retained: {medal} • {health} hearth health'**
+  String reportBestRetained(String medal, int health);
+
+  /// No description provided for @reportVictoryOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'{medal} medal • Hearth {health}/{max}'**
+  String reportVictoryOutcome(String medal, int health, int max);
+
+  /// No description provided for @reportNoModules.
+  ///
+  /// In en, this message translates to:
+  /// **'No Field Modules acquired'**
+  String get reportNoModules;
+
+  /// No description provided for @reportSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving result…'**
+  String get reportSaving;
+
+  /// No description provided for @reportSavedRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Result saved. Best medal unchanged.'**
+  String get reportSavedRetained;
+
+  /// No description provided for @reportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get reportSaved;
+
+  /// No description provided for @reportSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed — progress unchanged.'**
+  String get reportSaveFailed;
+
+  /// No description provided for @reportNextSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving must finish before you replay or leave.'**
+  String get reportNextSaving;
+
+  /// No description provided for @reportNextSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay for a better result or continue on the Patrol Map.'**
+  String get reportNextSaved;
+
+  /// No description provided for @reportNextFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry saving, or return without keeping this result.'**
+  String get reportNextFailed;
+
+  /// No description provided for @reportNextLoss.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust your build and retry when ready.'**
+  String get reportNextLoss;
+
+  /// No description provided for @reportEndlessSurvived.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Survived {count} wave} other{Survived {count} waves}}'**
+  String reportEndlessSurvived(int count);
+
+  /// No description provided for @reportNewBest.
+  ///
+  /// In en, this message translates to:
+  /// **'New best!'**
+  String get reportNewBest;
+
+  /// No description provided for @reportNoEndlessBest.
+  ///
+  /// In en, this message translates to:
+  /// **'No endless best yet'**
+  String get reportNoEndlessBest;
+
+  /// No description provided for @reportNewBestPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{New best! Previous: {count} wave} other{New best! Previous: {count} waves}}'**
+  String reportNewBestPrevious(int count);
+
+  /// No description provided for @reportBest.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Best: {count} wave} other{Best: {count} waves}}'**
+  String reportBest(int count);
+
+  /// No description provided for @reportNoResultToSave.
+  ///
+  /// In en, this message translates to:
+  /// **'No result to save.'**
+  String get reportNoResultToSave;
+
+  /// No description provided for @reportBestAlreadySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Best result already saved.'**
+  String get reportBestAlreadySaved;
+
+  /// No description provided for @reportSaveFailedBestKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Save failed — best {count} wave kept.} other{Save failed — best {count} waves kept.}}'**
+  String reportSaveFailedBestKept(int count);
+
+  /// No description provided for @reportLossOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached Wave {wave}/{total}'**
+  String reportLossOutcome(int wave, int total);
+
+  /// No description provided for @reportRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get reportRetry;
+
+  /// No description provided for @reportReplayEndless.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay Endless'**
+  String get reportReplayEndless;
+
+  /// No description provided for @reportReplayMission.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay Mission'**
+  String get reportReplayMission;
+
+  /// No description provided for @reportRetrySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry Save'**
+  String get reportRetrySave;
+
+  /// No description provided for @reportPatrolMapUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Patrol Map (Unsaved)'**
+  String get reportPatrolMapUnsaved;
+
+  /// No description provided for @reportEndlessOverSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless run over'**
+  String get reportEndlessOverSemantics;
+
+  /// No description provided for @reportMissionFailedSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission failed'**
+  String get reportMissionFailedSemantics;
+
+  /// No description provided for @reportVictory.
+  ///
+  /// In en, this message translates to:
+  /// **'Victory'**
+  String get reportVictory;
+
+  /// No description provided for @reportEndlessRunOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless Run Over'**
+  String get reportEndlessRunOver;
+
+  /// No description provided for @reportMissionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission Failed'**
+  String get reportMissionFailed;
+
+  /// No description provided for @reportRouteSecured.
+  ///
+  /// In en, this message translates to:
+  /// **'ROUTE SECURED'**
+  String get reportRouteSecured;
+
+  /// No description provided for @reportMedalSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{medal} medal'**
+  String reportMedalSemantics(String medal);
+
+  /// No description provided for @reportStatHearth.
+  ///
+  /// In en, this message translates to:
+  /// **'HEARTH'**
+  String get reportStatHearth;
+
+  /// No description provided for @reportStatWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'WAVES'**
+  String get reportStatWaves;
+
+  /// No description provided for @reportStatGold.
+  ///
+  /// In en, this message translates to:
+  /// **'GOLD'**
+  String get reportStatGold;
+
+  /// No description provided for @reportDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'MISSION DETAILS'**
+  String get reportDetails;
+
+  /// No description provided for @reportCriterionCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'CLEARED'**
+  String get reportCriterionCleared;
+
+  /// No description provided for @reportCriterionHearth.
+  ///
+  /// In en, this message translates to:
+  /// **'{threshold}+ HEARTH'**
+  String reportCriterionHearth(int threshold);
+
+  /// No description provided for @reportCriterionNoLeaks.
+  ///
+  /// In en, this message translates to:
+  /// **'NO LEAKS'**
+  String get reportCriterionNoLeaks;
+
+  /// No description provided for @reportRewards.
+  ///
+  /// In en, this message translates to:
+  /// **'REWARDS'**
+  String get reportRewards;
+
+  /// No description provided for @reportSaveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Save status'**
+  String get reportSaveStatus;
+
+  /// No description provided for @toastSavingEndlessBest.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving Endless best… Finish saving before returning.'**
+  String get toastSavingEndlessBest;
+
+  /// No description provided for @campaignLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load campaign progress.'**
+  String get campaignLoadFailed;
+
+  /// No description provided for @campaignSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save campaign progress.'**
+  String get campaignSaveFailed;
+
+  /// No description provided for @campaignFeedbackSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save feedback settings.'**
+  String get campaignFeedbackSaveFailed;
+
+  /// No description provided for @campaignRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Campaign progress recovered — review squad before launching.'**
+  String get campaignRecovered;
+
+  /// No description provided for @campaignResetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Resetting campaign…'**
+  String get campaignResetting;
+
+  /// No description provided for @campaignSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving campaign progress…'**
+  String get campaignSaving;
+
+  /// No description provided for @campaignStageLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{stage} is locked.'**
+  String campaignStageLocked(String stage);
+
+  /// No description provided for @campaignResetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reset campaign progress.'**
+  String get campaignResetFailed;
+
+  /// No description provided for @campaignResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Campaign reset.'**
+  String get campaignResetDone;
+
+  /// No description provided for @campaignLevelUpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete level up.'**
+  String get campaignLevelUpFailed;
+
+  /// No description provided for @campaignMaxLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Already at max level.'**
+  String get campaignMaxLevel;
+
+  /// No description provided for @campaignNotEnoughScrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough Scrip.'**
+  String get campaignNotEnoughScrip;
+
+  /// No description provided for @campaignFlareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fire flare.'**
+  String get campaignFlareFailed;
+
+  /// No description provided for @campaignUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CAMPAIGN PROGRESS UNAVAILABLE'**
+  String get campaignUnavailableTitle;
+
+  /// No description provided for @campaignUnavailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases stay off until the profile loads.'**
+  String get campaignUnavailableBody;
+
+  /// No description provided for @campaignRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'RETRY'**
+  String get campaignRetry;
+
+  /// No description provided for @campaignRetryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry failed — could not load campaign progress.'**
+  String get campaignRetryFailed;
+
+  /// No description provided for @campaignEndlessSaveFailedBestKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Endless save failed — best {count} wave kept.} other{Endless save failed — best {count} waves kept.}}'**
+  String campaignEndlessSaveFailedBestKept(int count);
+
+  /// No description provided for @campaignEndlessNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless best was not saved.'**
+  String get campaignEndlessNotSaved;
+
+  /// {scrip} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission result and {scrip} Scrip were not saved.'**
+  String campaignMissionScripNotSaved(String scrip);
+
+  /// No description provided for @campaignMissionNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission result was not saved.'**
+  String get campaignMissionNotSaved;
+
+  /// No description provided for @resetCampaignConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetCampaignConfirm;
+
+  /// No description provided for @rewardBestMedalKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Best medal kept: {medal}'**
+  String rewardBestMedalKept(String medal);
+
+  /// No description provided for @rewardBestMedalKeptDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{health} hearth health already on record — this run did not replace it.'**
+  String rewardBestMedalKeptDetail(int health);
+
+  /// No description provided for @rewardBestMedalPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Best medal pending: {medal}'**
+  String rewardBestMedalPending(String medal);
+
+  /// No description provided for @rewardBestMedalPendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{health} hearth health — commits with this save.'**
+  String rewardBestMedalPendingDetail(int health);
+
+  /// No description provided for @rewardBestMedalSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Best medal saved: {medal}'**
+  String rewardBestMedalSaved(String medal);
+
+  /// No description provided for @rewardBestMedalSavedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{health} hearth health on record.'**
+  String rewardBestMedalSavedDetail(int health);
+
+  /// No description provided for @rewardBestMedalNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Best medal not saved'**
+  String get rewardBestMedalNotSaved;
+
+  /// No description provided for @rewardBestMedalNotSavedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry Save to keep this run on record.'**
+  String get rewardBestMedalNotSavedDetail;
+
+  /// No description provided for @rewardBlueprintPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint recovery pending'**
+  String get rewardBlueprintPending;
+
+  /// No description provided for @rewardBlueprintPendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{module} unlocks after this result is saved.'**
+  String rewardBlueprintPendingDetail(String module);
+
+  /// No description provided for @rewardBlueprintRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint recovered: {module}'**
+  String rewardBlueprintRecovered(String module);
+
+  /// No description provided for @rewardBlueprintRecoveredDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Available in Field Module drafts on future runs.'**
+  String get rewardBlueprintRecoveredDetail;
+
+  /// No description provided for @rewardBlueprintNotRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint not recovered'**
+  String get rewardBlueprintNotRecovered;
+
+  /// No description provided for @rewardBlueprintNotRecoveredDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry Save to keep this first-clear reward.'**
+  String get rewardBlueprintNotRecoveredDetail;
+
+  /// No description provided for @rewardScripPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrip pending'**
+  String get rewardScripPending;
+
+  /// {amount} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} Scrip after this result is saved.'**
+  String rewardScripPendingDetail(String amount);
+
+  /// No description provided for @rewardScripCredited.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrip credited: {amount}'**
+  String rewardScripCredited(String amount);
+
+  /// No description provided for @rewardScripCreditedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your Scrip wallet.'**
+  String get rewardScripCreditedDetail;
+
+  /// No description provided for @rewardScripNotCredited.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrip not credited'**
+  String get rewardScripNotCredited;
+
+  /// No description provided for @rewardScripNotCreditedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry Save to keep this {amount} Scrip award.'**
+  String rewardScripNotCreditedDetail(String amount);
 }
 
 class _AppLocalizationsDelegate

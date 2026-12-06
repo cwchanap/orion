@@ -91,26 +91,6 @@ const _vocabularyAllowlist = <(String, String)>{
     'sector-caption-\${stage.id}',
   ), // stable widget key per route stage caption
   (
-    'lib/game/ui/tower_inspector.dart',
-    'Drones',
-  ), // Scrap Drones bay drone-count stat (kept mechanical term)
-  (
-    'lib/game/ui/tower_inspector.dart',
-    'Drone dmg',
-  ), // Scrap Drones bay per-drone damage stat (kept mechanical term)
-  (
-    'lib/game/ui/tower_inspector.dart',
-    'Drone life',
-  ), // Scrap Drones bay drone-lifetime stat (kept mechanical term)
-  (
-    'lib/game/ui/tower_inspector.dart',
-    'Drone fire',
-  ), // Scrap Drones bay drone attack-interval stat (kept mechanical term)
-  (
-    'lib/game/ui/tower_inspector.dart',
-    'Max drones',
-  ), // Scrap Drones bay active-cap stat (kept mechanical term)
-  (
     'lib/game/ui/camp_view.dart',
     'DRONE DMG',
   ), // Camp secondary-metric label for the Scrap Drones bay
@@ -136,6 +116,11 @@ const _arbVocabularyAllowlist = <String>{
   'moduleSalvagedDronesEffect', // Scrap Workshop boosts the bay's drones
   'codexEffectDronesTitle', // Codex Scrap Drones effect title
   'codexEffectDronesDescription', // Codex Scrap Drones effect copy
+  'inspectorStatDrones', // Scrap Drones bay drone-count stat (mechanical term)
+  'inspectorStatMaxDrones', // Scrap Drones bay active-cap stat
+  'inspectorStatDroneDamage', // Scrap Drones bay per-drone damage stat
+  'inspectorStatDroneLife', // Scrap Drones bay drone-lifetime stat
+  'inspectorStatDroneFire', // Scrap Drones bay drone attack-interval stat
 };
 
 /// Every player-facing value in the English ARB (placeholders metadata and

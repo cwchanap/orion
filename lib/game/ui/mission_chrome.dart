@@ -281,6 +281,7 @@ class _MissionChromeState extends State<MissionChrome> {
                 CommandToast(
                   key: const ValueKey('mission-command-toast'),
                   feedback: widget.snapshot.feedback,
+                  tone: widget.snapshot.feedbackTone,
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -348,12 +349,12 @@ class WorldMapAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     return Tooltip(
-      message: 'Patrol Map',
+      message: context.l10n.commonPatrolMap,
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
         enabled: enabled,
-        label: 'Patrol Map',
+        label: context.l10n.commonPatrolMap,
         onTap: enabled ? onWorldMap : null,
         excludeSemantics: true,
         child: GestureDetector(
@@ -450,10 +451,10 @@ class TowerRadialActions extends StatelessWidget {
             if (upgradeGuideAnchorKey != null)
               KeyedSubtree(
                 key: upgradeGuideAnchorKey,
-                child: _upgradeSurface(t, labelStyle),
+                child: _upgradeSurface(context, t, labelStyle),
               )
             else
-              _upgradeSurface(t, labelStyle),
+              _upgradeSurface(context, t, labelStyle),
             const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -463,7 +464,7 @@ class TowerRadialActions extends StatelessWidget {
                   SizedBox.square(
                     dimension: 56,
                     child: IconButton(
-                      tooltip: 'Inspect member',
+                      tooltip: context.l10n.chromeInspectMember,
                       onPressed: onInspect,
                       icon: const Icon(Icons.info_outline),
                     ),
@@ -521,8 +522,9 @@ class TowerRadialActions extends StatelessWidget {
       t,
       IconButton(
         constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
-        tooltip:
-            'Targeting: ${tower.targetingMode.label(context.l10n)}. Change targeting',
+        tooltip: context.l10n.chromeTargetingTooltip(
+          tower.targetingMode.label(context.l10n),
+        ),
         onPressed: build
             ? () => onTargetingChanged(
                 TowerTargetingMode.values[(tower.targetingMode.index + 1) %
@@ -546,7 +548,11 @@ class TowerRadialActions extends StatelessWidget {
   /// The top Upgrade surface, unchanged; split out only so the
   /// optional guide anchor can wrap it. One action walks all three tiers;
   /// the tier-2→3 step applies the member's fixed signature.
-  Widget _upgradeSurface(OrionUiTheme t, TextStyle labelStyle) {
+  Widget _upgradeSurface(
+    BuildContext context,
+    OrionUiTheme t,
+    TextStyle labelStyle,
+  ) {
     final tower = snapshot.selectedTower!;
     final stats = snapshot.selectedTowerStats;
     final nextCost = stats?.nextUpgradeCost;
@@ -559,7 +565,11 @@ class TowerRadialActions extends StatelessWidget {
       t,
       IconButton(
         constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
-        tooltip: tower.canUpgrade ? 'Upgrade ${nextCost ?? ''}' : 'Max level',
+        tooltip: !tower.canUpgrade
+            ? context.l10n.chromeMaxLevel
+            : nextCost == null
+            ? context.l10n.chromeUpgrade
+            : context.l10n.chromeUpgradeCost(nextCost),
         onPressed: tower.canUpgrade && canUpgrade ? onUpgrade : null,
         icon: Column(
           mainAxisSize: MainAxisSize.min,

@@ -4,6 +4,10 @@ enum GamePhase { build, wave, won, lost }
 
 enum RunMode { mission, endless }
 
+/// How the command toast presents a feedback message. The raiser of the
+/// message picks it, so the toast never has to read the (translated) text.
+enum FeedbackTone { neutral, warning, danger }
+
 /// The internal combat style behind each squad member. Player-facing names
 /// live in the ARB files (`towerType.label(l10n)` in `l10n/tower_text.dart`).
 enum TowerType {
@@ -687,6 +691,7 @@ class GameSnapshot {
     required this.selectedTower,
     this.selectedCellBuildable = true,
     required this.feedback,
+    this.feedbackTone = FeedbackTone.neutral,
     required this.isPaused,
     this.bossActive = false,
     required this.speedMultiplier,
@@ -740,6 +745,9 @@ class GameSnapshot {
   /// behavior.
   final bool selectedCellBuildable;
   final String? feedback;
+
+  /// The tone [feedback] is presented in; meaningless while it is null.
+  final FeedbackTone feedbackTone;
   final bool isPaused;
   final bool bossActive;
   final double speedMultiplier;

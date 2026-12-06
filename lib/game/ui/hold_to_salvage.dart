@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart'
     show DeviceGestureSettings, computeHitSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../l10n/l10n.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
 
@@ -243,16 +245,16 @@ class _HoldToSalvageState extends State<HoldToSalvage>
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Recall member?'),
-        content: Text('Recover ${widget.refund} gold.'),
+        title: Text(context.l10n.salvageDialogTitle),
+        content: Text(context.l10n.salvageDialogBody(widget.refund)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Recall'),
+            child: Text(context.l10n.salvageRecall),
           ),
         ],
       ),
@@ -268,12 +270,12 @@ class _HoldToSalvageState extends State<HoldToSalvage>
       key: const ValueKey('tower-sell-semantics'),
       button: true,
       enabled: enabled,
-      label: 'Recall for ${widget.refund}',
-      hint: 'Hold to recall, or activate to confirm',
+      label: context.l10n.salvageSemantics(widget.refund),
+      hint: context.l10n.salvageHint,
       onTap: enabled ? _confirm : null,
       excludeSemantics: true,
       child: Tooltip(
-        message: 'Hold to recall +${widget.refund}',
+        message: context.l10n.salvageTooltip(widget.refund),
         triggerMode: TooltipTriggerMode.manual,
         child: FocusableActionDetector(
           shortcuts: const {
@@ -363,7 +365,7 @@ class _HoldToSalvageState extends State<HoldToSalvage>
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: OrionText.micro(
-                                    'HOLD TO RECALL',
+                                    context.l10n.salvageHoldToRecall,
                                     color: t.dangerRed,
                                     size: 10,
                                   ),

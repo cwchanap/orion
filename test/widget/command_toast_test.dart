@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/command_toast.dart';
 import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 
 Widget toastHost(
   String? feedback, {
+  FeedbackTone tone = FeedbackTone.neutral,
   int revision = 0,
   bool disableAnimations = false,
 }) {
@@ -17,6 +19,7 @@ Widget toastHost(
         child: CommandToast(
           key: const ValueKey('test-command-toast'),
           feedback: feedback,
+          tone: tone,
         ),
       ),
     ),
@@ -168,35 +171,75 @@ void main() {
     }
   });
 
-  testWidgets('feedback maps to danger, warning, and neutral tones', (
+  testWidgets('the raised tone picks the text color, whatever the wording', (
     tester,
   ) async {
-    final cases = <({String feedback, Color color})>[
-      (feedback: 'Wave failed.', color: OrionUiTheme.dark.dangerRed),
+    final cases = <({String feedback, FeedbackTone tone, Color color})>[
       (
-        feedback: 'Could not save campaign progress.',
+        feedback: 'Wave failed.',
+        tone: FeedbackTone.danger,
         color: OrionUiTheme.dark.dangerRed,
       ),
-      (feedback: 'Not enough gold.', color: OrionUiTheme.dark.warningOrange),
       (
-        feedback: 'Railgun locked until wave 4.',
+        feedback: 'Could not save campaign progress.',
+        tone: FeedbackTone.danger,
+        color: OrionUiTheme.dark.dangerRed,
+      ),
+      (
+        feedback: 'Not enough gold.',
+        tone: FeedbackTone.warning,
         color: OrionUiTheme.dark.warningOrange,
       ),
       (
         feedback: 'Wave cannot start right now.',
+        tone: FeedbackTone.warning,
         color: OrionUiTheme.dark.warningOrange,
       ),
-      (feedback: 'Tower placed.', color: OrionUiTheme.dark.systemCyan),
+      (
+        feedback: 'Tower placed.',
+        tone: FeedbackTone.neutral,
+        color: OrionUiTheme.dark.systemCyan,
+      ),
+      // Wording never decides: danger-sounding copy raised neutral stays
+      // neutral, which is what keeps the toast right in every language.
+      (
+        feedback: 'Could not do that.',
+        tone: FeedbackTone.neutral,
+        color: OrionUiTheme.dark.systemCyan,
+      ),
+      (
+        feedback: '足りません',
+        tone: FeedbackTone.warning,
+        color: OrionUiTheme.dark.warningOrange,
+      ),
     ];
 
     for (final testCase in cases) {
-      await tester.pumpWidget(toastHost(testCase.feedback));
+      await tester.pumpWidget(
+        toastHost(testCase.feedback, tone: testCase.tone),
+      );
       // The toast's chrome is a fixed emphasized tier now (no per-instance
       // border tint); tone still reaches the player through the message's
       // text color.
       final text = tester.widget<Text>(find.text(testCase.feedback));
       expect(text.style?.color, testCase.color, reason: testCase.feedback);
     }
+  });
+
+  testWidgets('a new message takes its own tone, not the previous one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(toastHost('Oops', tone: FeedbackTone.danger));
+    expect(
+      tester.widget<Text>(find.text('Oops')).style?.color,
+      OrionUiTheme.dark.dangerRed,
+    );
+
+    await tester.pumpWidget(toastHost('Fine', revision: 1));
+    expect(
+      tester.widget<Text>(find.text('Fine')).style?.color,
+      OrionUiTheme.dark.systemCyan,
+    );
   });
 
   testWidgets('feedback text is limited to two lines', (tester) async {

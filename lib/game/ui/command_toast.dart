@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../models/game_models.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
@@ -10,10 +11,14 @@ class CommandToast extends StatefulWidget {
   const CommandToast({
     super.key,
     required this.feedback,
+    this.tone = FeedbackTone.neutral,
     this.visibleDuration = orionHullPulseDuration,
   });
 
   final String? feedback;
+
+  /// How [feedback] is presented, chosen by whoever raised it.
+  final FeedbackTone tone;
   final Duration visibleDuration;
 
   @override
@@ -24,12 +29,13 @@ class _CommandToastState extends State<CommandToast> {
   Timer? _timer;
   GlobalKey<_CommandToastMessageState>? _messageKey;
   String? _latchedMessage;
+  FeedbackTone _latchedTone = FeedbackTone.neutral;
   bool _visible = false;
 
   @override
   void initState() {
     super.initState();
-    _accept(widget.feedback, notify: false);
+    _accept(widget.feedback, widget.tone, notify: false);
   }
 
   @override
@@ -40,7 +46,7 @@ class _CommandToastState extends State<CommandToast> {
     if (_visible && widget.visibleDuration != oldWidget.visibleDuration) {
       _startTimer();
     }
-    _accept(widget.feedback, notify: true);
+    _accept(widget.feedback, widget.tone, notify: true);
   }
 
   // Every non-null input is a feedback event, including repeats: the game
@@ -48,12 +54,13 @@ class _CommandToastState extends State<CommandToast> {
   // driven publishes pass null), so two identical strings back to back mean
   // the player repeated the rejected action and must see the toast again.
   // Null keeps the current toast latched until its timer expires.
-  void _accept(String? input, {required bool notify}) {
+  void _accept(String? input, FeedbackTone tone, {required bool notify}) {
     if (input == null) return;
 
     final wasVisible = _visible;
     void updateState() {
       _latchedMessage = input;
+      _latchedTone = tone;
       _visible = true;
       if (!wasVisible || _messageKey == null) {
         _messageKey = GlobalKey<_CommandToastMessageState>();
@@ -84,11 +91,10 @@ class _CommandToastState extends State<CommandToast> {
       context,
     ).clamp(maxScaleFactor: 1.15);
     final message = _latchedMessage;
-    final tone = message == null ? _ToastTone.neutral : _toneFor(message);
-    final toneColor = switch (tone) {
-      _ToastTone.danger => uiTheme.dangerRed,
-      _ToastTone.warning => uiTheme.warningOrange,
-      _ToastTone.neutral => uiTheme.systemCyan,
+    final toneColor = switch (_latchedTone) {
+      FeedbackTone.danger => uiTheme.dangerRed,
+      FeedbackTone.warning => uiTheme.warningOrange,
+      FeedbackTone.neutral => uiTheme.systemCyan,
     };
 
     final toast = _visible && message != null
@@ -123,19 +129,6 @@ class _CommandToastState extends State<CommandToast> {
         ),
       ),
     );
-  }
-
-  _ToastTone _toneFor(String message) {
-    final lowercase = message.toLowerCase();
-    if (lowercase.contains('failed') || lowercase.startsWith('could not')) {
-      return _ToastTone.danger;
-    }
-    if (lowercase.contains('not enough') ||
-        lowercase.contains('locked') ||
-        lowercase.contains('cannot')) {
-      return _ToastTone.warning;
-    }
-    return _ToastTone.neutral;
   }
 
   @override
@@ -194,5 +187,3 @@ class _CommandToastMessageState extends State<_CommandToastMessage> {
     );
   }
 }
-
-enum _ToastTone { danger, warning, neutral }

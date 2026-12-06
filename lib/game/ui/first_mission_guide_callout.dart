@@ -58,18 +58,7 @@ class FirstMissionGuideCallout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _GuideCallout(
-      copy: switch (step) {
-        FirstMissionGuideStep.buildCell => 'Tap an empty cell to deploy here.',
-        FirstMissionGuideStep.towerCard => 'Pick a squad member.',
-        FirstMissionGuideStep.startWave =>
-          "Start the wave when you're ready. Your squad fires on their own.",
-        FirstMissionGuideStep.upgrade =>
-          'Tap a deployed member, then Upgrade between waves.',
-        FirstMissionGuideStep.salvageModule =>
-          'Field Modules last only for this mission.',
-        FirstMissionGuideStep.scanner =>
-          'Check the scanner before the next wave.',
-      },
+      copy: step.copy(context.l10n),
       showSkip: true,
       anchorKey: anchorKey,
       targetPoint: targetPoint,
@@ -445,7 +434,7 @@ class _GuideCalloutState extends State<_GuideCallout> {
                         ),
                         onPressed: widget.onSkip,
                         child: Text(
-                          'Skip tutorial',
+                          context.l10n.guideSkip,
                           style: OrionTypography.readout(
                             size: 12,
                             color: uiTheme.textMuted,
@@ -461,7 +450,7 @@ class _GuideCalloutState extends State<_GuideCallout> {
                         ),
                         onPressed: widget.onDone,
                         child: Text(
-                          'Got it',
+                          context.l10n.commonGotIt,
                           style: OrionTypography.readout(
                             size: 12,
                             color: uiTheme.systemCyan,
