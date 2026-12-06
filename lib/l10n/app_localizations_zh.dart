@@ -55,528 +55,500 @@ class AppLocalizationsZh extends AppLocalizations {
       '重置會清除全部存檔：已招募的成員、成員等級、小隊、路線成績（獎章與藍圖）、無盡模式紀錄和營券。此操作無法復原。';
 
   @override
-  String get towerTypeLaser => 'Direct Fire';
+  String get towerTypeLaser => '直射';
 
   @override
-  String get towerTypeRocket => 'Fire Blast';
+  String get towerTypeRocket => '火焰爆破';
 
   @override
-  String get towerTypeCryo => 'Frost';
+  String get towerTypeCryo => '冰霜';
 
   @override
-  String get towerTypeRailgun => 'Piercing Shot';
+  String get towerTypeRailgun => '穿透射擊';
 
   @override
-  String get towerTypeIonChain => 'Chain Lightning';
+  String get towerTypeIonChain => '連鎖閃電';
 
   @override
-  String get towerTypeNanite => 'Corrosion';
+  String get towerTypeNanite => '腐蝕';
 
   @override
-  String get towerTypeGravityWell => 'Gravity Field';
+  String get towerTypeGravityWell => '重力場';
 
   @override
-  String get towerTypeDroneBay => 'Scrap Drones';
+  String get towerTypeDroneBay => '廢鐵無人機';
 
   @override
-  String get specializationPulseLaser => 'Pulse Laser';
+  String get specializationPulseLaser => '脈衝雷射';
 
   @override
-  String get specializationPulseLaserRole =>
-      'Maximized fire rate for concentrated single-target damage.';
+  String get specializationPulseLaserRole => '射速最大化，專注輸出單一目標的傷害。';
 
   @override
-  String get specializationPrismLaser => 'Prism Laser';
+  String get specializationPrismLaser => '稜鏡雷射';
 
   @override
-  String get specializationPrismLaserRole =>
-      'Each shot splits to one nearby target at reduced damage.';
+  String get specializationPrismLaserRole => '每發光束會分裂，以較低傷害攻擊附近另一個目標。';
 
   @override
-  String get specializationSiegeRocket => 'Siege Rocket';
+  String get specializationSiegeRocket => '攻城火箭';
 
   @override
-  String get specializationSiegeRocketRole =>
-      'Heaviest single hit with the largest splash radius.';
+  String get specializationSiegeRocketRole => '單發傷害最高，爆炸範圍最大。';
 
   @override
-  String get specializationClusterRocket => 'Cluster Rocket';
+  String get specializationClusterRocket => '集束火箭';
 
   @override
-  String get specializationClusterRocketRole =>
-      'Detonates into clustered sub-explosions across the impact area.';
+  String get specializationClusterRocketRole => '引爆後在衝擊區域炸出連串小型爆炸。';
 
   @override
-  String get specializationDeepFreeze => 'Deep Freeze';
+  String get specializationDeepFreeze => '深度冰凍';
 
   @override
-  String get specializationDeepFreezeRole =>
-      'The strongest, longest slow; locks enemies down at the cost of raw damage.';
+  String get specializationDeepFreezeRole => '減速最強、持續最久；犧牲基礎傷害，換取將敵人牢牢鎖死。';
 
   @override
-  String get specializationFrostbite => 'Frostbite';
+  String get specializationFrostbite => '凍傷';
 
   @override
-  String get specializationFrostbiteRole =>
-      'Balanced slow that deals bonus damage to already-slowed enemies.';
+  String get specializationFrostbiteRole => '均衡的減速，對已被減速的敵人造成額外傷害。';
 
   @override
-  String get specializationLanceRailgun => 'Lance Railgun';
+  String get specializationLanceRailgun => '長槍軌道砲';
 
   @override
-  String get specializationLanceRailgunRole =>
-      'Maximum pierce — punches through the most targets in a line.';
+  String get specializationLanceRailgunRole => '穿透數最高，一線貫穿最多目標。';
 
   @override
-  String get specializationMagneticRailgun => 'Magnetic Railgun';
+  String get specializationMagneticRailgun => '磁力軌道砲';
 
   @override
-  String get specializationMagneticRailgunRole =>
-      'Trades pierce for bonus damage versus Scrap-plated enemies.';
+  String get specializationMagneticRailgunRole => '以穿透數換取對廢鐵裝甲敵人的額外傷害。';
 
   @override
-  String get specializationStormRelay => 'Storm Relay';
+  String get specializationStormRelay => '風暴中繼';
 
   @override
-  String get specializationStormRelayRole =>
-      'The longest chain lightning, jumping to the most targets.';
+  String get specializationStormRelayRole => '連鎖最長的閃電，可跳向最多目標。';
 
   @override
-  String get specializationOverloadRelay => 'Overload Relay';
+  String get specializationOverloadRelay => '過載中繼';
 
   @override
-  String get specializationOverloadRelayRole =>
-      'Trades chain count for bonus damage versus Ice-shelled enemies.';
+  String get specializationOverloadRelayRole => '以連鎖數換取對冰殼敵人的額外傷害。';
 
   @override
-  String get specializationDissolverNanites => 'Dissolver Nanites';
+  String get specializationDissolverNanites => '溶解奈米機';
 
   @override
-  String get specializationDissolverNanitesRole =>
-      'Peak corrosion and armor shred to strip the heaviest plating.';
+  String get specializationDissolverNanitesRole => '腐蝕與碎甲達到巔峰，專剝最厚重的裝甲。';
 
   @override
-  String get specializationReplicatorNanites => 'Replicator Nanites';
+  String get specializationReplicatorNanites => '複製奈米機';
 
   @override
-  String get specializationReplicatorNanitesRole =>
-      'Balanced corrosion stream with sustained damage and lighter shred.';
+  String get specializationReplicatorNanitesRole => '均衡的腐蝕流，持續傷害較高，碎甲較弱。';
 
   @override
-  String get specializationSingularityWell => 'Singularity Well';
+  String get specializationSingularityWell => '奇點重力井';
 
   @override
-  String get specializationSingularityWellRole =>
-      'The largest, longest-lasting field — also slows enemies caught inside.';
+  String get specializationSingularityWellRole => '範圍最大、持續最久的力場，並使困在其中的敵人減速。';
 
   @override
-  String get specializationCrushWell => 'Crush Well';
+  String get specializationCrushWell => '碾壓重力井';
 
   @override
-  String get specializationCrushWellRole =>
-      'A tighter, concentrated field for a focused kill zone.';
+  String get specializationCrushWellRole => '範圍更小、更集中的力場，打造集火殺戮區。';
 
   @override
-  String get specializationInterceptorBay => 'Interceptor Bay';
+  String get specializationInterceptorBay => '攔截機庫';
 
   @override
-  String get specializationInterceptorBayRole =>
-      'More, faster-firing drones for broad interception.';
+  String get specializationInterceptorBayRole => '無人機更多、射速更快，適合大範圍攔截。';
 
   @override
-  String get specializationHunterBay => 'Hunter Bay';
+  String get specializationHunterBay => '獵殺機庫';
 
   @override
-  String get specializationHunterBayRole =>
-      'Fewer, harder-hitting drones that persist longer.';
+  String get specializationHunterBayRole => '無人機較少但傷害更高，存活更久。';
 
   @override
-  String get characterHikariFullName => 'Hikari Amatsu, Dawnbringer';
+  String get characterHikariFullName => '天都光「破曉者」';
 
   @override
-  String get characterHikariPlainName => 'Hikari Amatsu';
+  String get characterHikariPlainName => '天都光';
 
   @override
-  String get characterHikariShortName => 'Hikari';
+  String get characterHikariShortName => '光';
 
   @override
-  String get characterHikariRole => 'Prism laser vanguard';
+  String get characterHikariRole => '稜鏡雷射先鋒';
 
   @override
-  String get characterHikariBio =>
-      'First light of the Last Hearth. Her split-beam volleys break the front of every assault.';
+  String get characterHikariBio => '最後爐火迎來的第一道曙光。她的分裂光束齊射，能擊潰每一波攻勢的最前線。';
 
   @override
-  String get characterHikariSignature => 'Dawnbreak';
+  String get characterHikariSignature => '破曉';
 
   @override
-  String get characterJinFullName => 'Jin Kamishiro, the Thawed One';
+  String get characterJinFullName => '神代迅「解凍者」';
 
   @override
-  String get characterJinPlainName => 'Jin Kamishiro';
+  String get characterJinPlainName => '神代迅';
 
   @override
-  String get characterJinShortName => 'Jin';
+  String get characterJinShortName => '迅';
 
   @override
-  String get characterJinRole => 'Deep-freeze controller';
+  String get characterJinRole => '深凍控場手';
 
   @override
-  String get characterJinBio =>
-      'Pulled from the ice and still half-frozen, Jin locks whole columns in place so the Hearth can breathe.';
+  String get characterJinBio => '從冰層中被拉了出來，身體仍有一半凍著。迅能把整列敵人鎖在原地，讓爐火得以喘息。';
 
   @override
-  String get characterJinSignature => 'Absolute Zero';
+  String get characterJinSignature => '絕對零度';
 
   @override
-  String get characterAkaneFullName => 'Akane Hinomori';
+  String get characterAkaneFullName => '火之森茜';
 
   @override
-  String get characterAkanePlainName => 'Akane Hinomori';
+  String get characterAkanePlainName => '火之森茜';
 
   @override
-  String get characterAkaneShortName => 'Akane';
+  String get characterAkaneShortName => '茜';
 
   @override
-  String get characterAkaneRole => 'Siege rocket bombardier';
+  String get characterAkaneRole => '攻城火箭轟炸手';
 
   @override
-  String get characterAkaneBio =>
-      'Keeper of the Hearth\'s biggest guns, Akane answers every armored push with one overwhelming barrage.';
+  String get characterAkaneBio => '爐火最大火砲的守護者。面對每一次裝甲部隊的推進，茜都以一輪壓倒性的砲擊回應。';
 
   @override
-  String get characterAkaneSignature => 'Hearthfire';
+  String get characterAkaneSignature => '爐焰';
 
   @override
-  String get characterRenFullName => 'Ren Kurosawa';
+  String get characterRenFullName => '黑澤蓮';
 
   @override
-  String get characterRenPlainName => 'Ren Kurosawa';
+  String get characterRenPlainName => '黑澤蓮';
 
   @override
-  String get characterRenShortName => 'Ren';
+  String get characterRenShortName => '蓮';
 
   @override
-  String get characterRenRole => 'Gravity field anchor';
+  String get characterRenRole => '重力場核心';
 
   @override
-  String get characterRenBio =>
-      'A quiet tactician who bends the field itself, dragging attackers into singularities they cannot escape.';
+  String get characterRenBio => '沉默寡言的戰術家，連力場本身都能被他扭曲，把來犯者拖進無法逃脫的奇點。';
 
   @override
-  String get characterRenSignature => 'Crushing Field';
+  String get characterRenSignature => '碾壓力場';
 
   @override
-  String get characterElenaFullName => 'Elena Volkova';
+  String get characterElenaFullName => '艾蓮娜·沃爾科娃';
 
   @override
-  String get characterElenaPlainName => 'Elena Volkova';
+  String get characterElenaPlainName => '艾蓮娜·沃爾科娃';
 
   @override
-  String get characterElenaShortName => 'Elena';
+  String get characterElenaShortName => '艾蓮娜';
 
   @override
-  String get characterElenaRole => 'Anti-armor railgunner';
+  String get characterElenaRole => '反裝甲軌道砲手';
 
   @override
-  String get characterElenaBio =>
-      'A marksman who reads plating like scripture; her magnetized rounds find the seam in every hull.';
+  String get characterElenaBio => '能把裝甲當經文來讀的神射手；她的磁化彈藥，總能找到每一層外殼的縫隙。';
 
   @override
-  String get characterElenaSignature => 'Heat Sight';
+  String get characterElenaSignature => '熱感瞄準';
 
   @override
-  String get characterShioriFullName => 'Dr. Shiori Kusanagi';
+  String get characterShioriFullName => '草薙栞博士';
 
   @override
-  String get characterShioriPlainName => 'Dr. Shiori Kusanagi';
+  String get characterShioriPlainName => '草薙栞博士';
 
   @override
-  String get characterShioriShortName => 'Shiori';
+  String get characterShioriShortName => '栞';
 
   @override
-  String get characterShioriRole => 'Nanite corrosion specialist';
+  String get characterShioriRole => '奈米腐蝕專家';
 
   @override
-  String get characterShioriBio =>
-      'The Hearth\'s resident chemist. Her dissolver swarms strip armor molecule by molecule.';
+  String get characterShioriBio => '營地的常駐化學家。她的溶解奈米蟲群，會一個分子、一個分子地剝除裝甲。';
 
   @override
-  String get characterShioriSignature => 'Dissolving Serum';
+  String get characterShioriSignature => '溶解血清';
 
   @override
-  String get characterRinFullName => 'Rin Fuyutsuki';
+  String get characterRinFullName => '冬月凜';
 
   @override
-  String get characterRinPlainName => 'Rin Fuyutsuki';
+  String get characterRinPlainName => '冬月凜';
 
   @override
-  String get characterRinShortName => 'Rin';
+  String get characterRinShortName => '凜';
 
   @override
-  String get characterRinRole => 'Frostbite skirmisher';
+  String get characterRinRole => '凍傷游擊手';
 
   @override
-  String get characterRinBio =>
-      'Quick, cold and relentless — Rin punishes anything already slowed by the winter line.';
+  String get characterRinBio => '迅捷、冰冷、毫不留情——任何已被寒冬防線拖慢腳步的敵人，凜都不會放過。';
 
   @override
-  String get characterRinSignature => 'Frostbite';
+  String get characterRinSignature => '凍傷';
 
   @override
-  String get characterKaitoFullName => 'Kaito Narumi';
+  String get characterKaitoFullName => '鳴海海斗';
 
   @override
-  String get characterKaitoPlainName => 'Kaito Narumi';
+  String get characterKaitoPlainName => '鳴海海斗';
 
   @override
-  String get characterKaitoShortName => 'Kaito';
+  String get characterKaitoShortName => '海斗';
 
   @override
-  String get characterKaitoRole => 'Storm chain gunner';
+  String get characterKaitoRole => '風暴連鎖砲手';
 
   @override
-  String get characterKaitoBio =>
-      'A self-taught engineer whose relay coils arc lightning across whole packs of attackers.';
+  String get characterKaitoBio => '自學成才的工程師，他的中繼線圈能讓閃電竄過整群來襲者。';
 
   @override
-  String get characterKaitoSignature => 'Live Wire';
+  String get characterKaitoSignature => '高壓線';
 
   @override
-  String get characterSayoFullName => 'Sayo Kitami';
+  String get characterSayoFullName => '北見紗夜';
 
   @override
-  String get characterSayoPlainName => 'Sayo Kitami';
+  String get characterSayoPlainName => '北見紗夜';
 
   @override
-  String get characterSayoShortName => 'Sayo';
+  String get characterSayoShortName => '紗夜';
 
   @override
-  String get characterSayoRole => 'Piercing railgunner';
+  String get characterSayoRole => '穿透軌道砲手';
 
   @override
-  String get characterSayoBio =>
-      'Patient and precise, Sayo lines up shots that skewer an entire column in one discharge.';
+  String get characterSayoBio => '沉著而精準，紗夜會等敵人排成一列，一發擊穿整條隊伍。';
 
   @override
-  String get characterSayoSignature => 'Through Shot';
+  String get characterSayoSignature => '貫穿一擊';
 
   @override
-  String get characterTetsuoFullName => 'Tetsuo Kanda';
+  String get characterTetsuoFullName => '神田鐵雄';
 
   @override
-  String get characterTetsuoPlainName => 'Tetsuo Kanda';
+  String get characterTetsuoPlainName => '神田鐵雄';
 
   @override
-  String get characterTetsuoShortName => 'Tetsuo';
+  String get characterTetsuoShortName => '鐵雄';
 
   @override
-  String get characterTetsuoRole => 'Drone bay handler';
+  String get characterTetsuoRole => '無人機庫操作員';
 
   @override
-  String get characterTetsuoBio =>
-      'A salvage-yard tinkerer whose patched-together interceptors swarm anything that slips the line.';
+  String get characterTetsuoBio => '廢料場出身的修理匠，他用零件拼湊成的攔截機群，會圍攻任何突破防線的敵人。';
 
   @override
-  String get characterTetsuoSignature => 'Scrap Swarm';
+  String get characterTetsuoSignature => '廢鐵蜂群';
 
   @override
-  String get characterHarutoFullName => 'Haruto Sakaki';
+  String get characterHarutoFullName => '榊陽翔';
 
   @override
-  String get characterHarutoPlainName => 'Haruto Sakaki';
+  String get characterHarutoPlainName => '榊陽翔';
 
   @override
-  String get characterHarutoShortName => 'Haruto';
+  String get characterHarutoShortName => '陽翔';
 
   @override
-  String get characterHarutoRole => 'Pulse laser gunner';
+  String get characterHarutoRole => '脈衝雷射槍手';
 
   @override
-  String get characterHarutoBio =>
-      'One of the Hearth\'s newest defenders. Nothing fancy — a steady volley that never misses twice.';
+  String get characterHarutoBio => '爐火最新的守護者之一。沒有花俏的招式，只有一輪絕不會連續失手的穩定齊射。';
 
   @override
-  String get characterHarutoSignature => 'Steady Volley';
+  String get characterHarutoSignature => '穩定齊射';
 
   @override
-  String get characterMioFullName => 'Mio Tachibana';
+  String get characterMioFullName => '橘澪';
 
   @override
-  String get characterMioPlainName => 'Mio Tachibana';
+  String get characterMioPlainName => '橘澪';
 
   @override
-  String get characterMioShortName => 'Mio';
+  String get characterMioShortName => '澪';
 
   @override
-  String get characterMioRole => 'Cluster rocket rocketeer';
+  String get characterMioRole => '集束火箭炮手';
 
   @override
-  String get characterMioBio =>
-      'The Hearth\'s cook turned rocketeer; her cluster shells burst over attackers like a kitchen flare.';
+  String get characterMioBio => '營地的廚師轉職成火箭炮手；她的集束彈在來襲者頭上炸開，宛如廚房裡竄起的火光。';
 
   @override
-  String get characterMioSignature => 'Kitchen Fire';
+  String get characterMioSignature => '廚房大火';
 
   @override
-  String get enemyTraitArmored => 'Scrap-plated';
+  String get enemyTraitArmored => '廢鐵裝甲';
 
   @override
-  String get enemyTraitShielded => 'Ice-shelled';
+  String get enemyTraitShielded => '冰殼';
 
   @override
-  String get enemyTraitSwarm => 'Crawlers';
+  String get enemyTraitSwarm => '爬行者';
 
   @override
-  String get enemyTraitRegen => 'Regrowing';
+  String get enemyTraitRegen => '再生';
 
   @override
-  String get enemyTraitHeavy => 'Brute';
+  String get enemyTraitHeavy => '巨屍';
 
   @override
-  String get enemyArchetypeBasicDrone => 'Walkers';
+  String get enemyArchetypeBasicDrone => '行屍';
 
   @override
-  String get enemyArchetypeBasicEliteDrone => 'Elite Walkers';
+  String get enemyArchetypeBasicEliteDrone => '精英行屍';
 
   @override
-  String get enemyArchetypeArmoredDrone => 'Scrap-plated Walkers';
+  String get enemyArchetypeArmoredDrone => '廢鐵裝甲行屍';
 
   @override
-  String get enemyArchetypeShieldedDrone => 'Ice-shelled Walkers';
+  String get enemyArchetypeShieldedDrone => '冰殼行屍';
 
   @override
-  String get enemyArchetypeSwarmDrone => 'Crawlers';
+  String get enemyArchetypeSwarmDrone => '爬行者';
 
   @override
-  String get enemyArchetypeRegenDrone => 'Regrowing Walkers';
+  String get enemyArchetypeRegenDrone => '再生行屍';
 
   @override
-  String get enemyArchetypeHeavyDrone => 'Brutes';
+  String get enemyArchetypeHeavyDrone => '巨屍';
 
   @override
-  String get enemyArchetypeArmoredHeavyDrone => 'Scrap-plated Brutes';
+  String get enemyArchetypeArmoredHeavyDrone => '廢鐵裝甲巨屍';
 
   @override
-  String get enemyArchetypeRegenHeavyDrone => 'Regrowing Brutes';
+  String get enemyArchetypeRegenHeavyDrone => '再生巨屍';
 
   @override
-  String get enemyFallbackLabel => 'Frostbitten';
+  String get enemyFallbackLabel => '霜噬者';
 
   @override
-  String get bossGatebreaker => 'Gatebreaker';
+  String get bossGatebreaker => '破門者';
 
   @override
-  String get bossRimeMatriarch => 'Rime Matriarch';
+  String get bossRimeMatriarch => '霧凇女王';
 
   @override
-  String get bossBroodMother => 'Brood Mother';
+  String get bossBroodMother => '孵育之母';
 
   @override
-  String get bossScrapColossus => 'Scrap Colossus';
+  String get bossScrapColossus => '廢鐵巨像';
 
   @override
-  String get bossThawlessWarden => 'Thawless Warden';
+  String get bossThawlessWarden => '永凍看守者';
 
   @override
-  String get bossCorpseHauler => 'Corpse Hauler';
+  String get bossCorpseHauler => '運屍者';
 
   @override
-  String get bossFrostHeart => 'The Frost Heart';
+  String get bossFrostHeart => '霜之心';
 
   @override
-  String get targetingModeFirst => 'First';
+  String get targetingModeFirst => '最前';
 
   @override
-  String get targetingModeStrongest => 'Strongest';
+  String get targetingModeStrongest => '最強';
 
   @override
-  String get targetingModeWeakest => 'Weakest';
+  String get targetingModeWeakest => '最弱';
 
   @override
-  String get targetingModeClosest => 'Closest';
+  String get targetingModeClosest => '最近';
 
   @override
-  String get targetingModeShielded => 'Ice-shelled';
+  String get targetingModeShielded => '冰殼';
 
   @override
-  String get targetingModeArmored => 'Scrap-plated';
+  String get targetingModeArmored => '廢鐵裝甲';
 
   @override
-  String get moduleAffinityUniversal => 'Universal';
+  String get moduleAffinityUniversal => '通用';
 
   @override
-  String get moduleHeavyCaliberTitle => 'Heavy Caliber';
+  String get moduleHeavyCaliberTitle => '重型口徑';
 
   @override
-  String get moduleOverclockRelayTitle => 'Quickened Hands';
+  String get moduleOverclockRelayTitle => '疾手';
 
   @override
-  String get moduleLongSightTitle => 'Long Sight';
+  String get moduleLongSightTitle => '遠視';
 
   @override
-  String get moduleEmergencySalvageTitle => 'Emergency Supplies';
+  String get moduleEmergencySalvageTitle => '緊急補給';
 
   @override
-  String get moduleCryoReservoirTitle => 'Deep Rime';
+  String get moduleCryoReservoirTitle => '深霜';
 
   @override
-  String get moduleRocketFusingTitle => 'Wide Flame';
+  String get moduleRocketFusingTitle => '廣焰';
 
   @override
-  String get moduleRelayCalibrationTitle => 'Watch Training';
+  String get moduleRelayCalibrationTitle => '守望訓練';
 
   @override
-  String get moduleRelayArcTitle => 'Forked Lightning';
+  String get moduleRelayArcTitle => '分岔閃電';
 
   @override
-  String get moduleSalvagedDronesTitle => 'Scrap Workshop';
+  String get moduleSalvagedDronesTitle => '廢鐵工坊';
 
   @override
-  String get moduleFoundryNanitesTitle => 'Corrosive Serum';
+  String get moduleFoundryNanitesTitle => '腐蝕血清';
 
   @override
-  String get moduleAuroraFocusTitle => 'Steady Aim';
+  String get moduleAuroraFocusTitle => '穩定瞄準';
 
   @override
-  String get moduleSiegeRoundsTitle => 'Piercing Rounds';
+  String get moduleSiegeRoundsTitle => '穿透彈';
 
   @override
-  String get moduleGravityEchoTitle => 'Gravity Echo';
+  String get moduleGravityEchoTitle => '重力迴響';
 
   @override
   String moduleHeavyCaliberEffect(String damage, String interval) {
-    return 'All member damage rises $damage; attack interval rises $interval.';
+    return '所有成員傷害提高 $damage；攻擊間隔增加 $interval。';
   }
 
   @override
   String moduleOverclockRelayEffect(String interval, String damage) {
-    return 'Attack interval drops $interval; all member damage drops $damage.';
+    return '攻擊間隔縮短 $interval；所有成員傷害降低 $damage。';
   }
 
   @override
   String moduleLongSightEffect(String range) {
-    return 'All members gain $range range.';
+    return '所有成員射程增加 $range。';
   }
 
   @override
   String moduleEmergencySalvageEffect(int gold) {
-    return 'Gain $gold gold immediately.';
+    return '立即獲得 $gold 金幣。';
   }
 
   @override
   String moduleCryoReservoirEffect(String seconds) {
-    return 'Frost slows last $seconds seconds longer.';
+    return '冰霜減速的持續時間增加 $seconds 秒。';
   }
 
   @override
   String moduleRocketFusingEffect(String splash, String damage) {
-    return 'Fire Blast splash grows $splash; damage drops $damage.';
+    return '火焰爆破的濺射範圍擴大 $splash；傷害降低 $damage。';
   }
 
   @override
   String moduleRelayCalibrationEffect(String range, String interval) {
-    return 'All members gain $range range; attack interval drops $interval.';
+    return '所有成員射程增加 $range；攻擊間隔縮短 $interval。';
   }
 
   @override
@@ -584,25 +556,24 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Chain Lightning arcs to $count more targets.',
-      one: 'Chain Lightning arcs to $count more target.',
+      other: '連鎖閃電可多彈跳 $count 個目標。',
     );
     return '$_temp0';
   }
 
   @override
   String moduleSalvagedDronesEffect(String damage) {
-    return 'Drone attacks deal $damage more damage.';
+    return '無人機攻擊傷害提高 $damage。';
   }
 
   @override
   String moduleFoundryNanitesEffect(String damage) {
-    return 'Corrosion impact and corrosion damage rise $damage.';
+    return '腐蝕衝擊與腐蝕傷害提高 $damage。';
   }
 
   @override
   String moduleAuroraFocusEffect(String interval) {
-    return 'Direct Fire attack interval drops $interval.';
+    return '直射的攻擊間隔縮短 $interval。';
   }
 
   @override
@@ -610,90 +581,82 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Piercing Shot projectiles pierce $count more targets.',
-      one: 'Piercing Shot projectiles pierce $count more target.',
+      other: '穿透射擊的投射物可多穿透 $count 個目標。',
     );
     return '$_temp0';
   }
 
   @override
   String moduleGravityEchoEffect(String radius) {
-    return 'Gravity Field radius grows $radius.';
+    return '重力場半徑擴大 $radius。';
   }
 
   @override
-  String get stageEmberRoadName => 'Ember Road';
+  String get stageEmberRoadName => '餘燼之路';
 
   @override
-  String get stageEmberRoadMapLabel => 'Ember';
+  String get stageEmberRoadMapLabel => '餘燼';
 
   @override
-  String get stageEmberRoadDescription =>
-      'First patrol on the road to the Hearth.';
+  String get stageEmberRoadDescription => '前往爐火途中的第一次巡邏。';
 
   @override
-  String get stageFrozenRailYardName => 'Frozen Rail Yard';
+  String get stageFrozenRailYardName => '冰封調車場';
 
   @override
-  String get stageFrozenRailYardMapLabel => 'Rail Yard';
+  String get stageFrozenRailYardMapLabel => '調車場';
 
   @override
-  String get stageFrozenRailYardDescription =>
-      'Ice-shelled walkers advance through a curved rail approach.';
+  String get stageFrozenRailYardDescription => '冰殼行屍沿著彎曲的鐵道逼近。';
 
   @override
-  String get stageSunkenDepotName => 'Sunken Depot';
+  String get stageSunkenDepotName => '沉陷補給站';
 
   @override
-  String get stageSunkenDepotMapLabel => 'Depot';
+  String get stageSunkenDepotMapLabel => '補給站';
 
   @override
-  String get stageSunkenDepotDescription =>
-      'Optional supply patrol through fast crawlers.';
+  String get stageSunkenDepotDescription => '支線補給巡邏，沿途盡是疾行的爬行者。';
 
   @override
-  String get stageDeadFoundryName => 'Dead Foundry';
+  String get stageDeadFoundryName => '死寂鑄造廠';
 
   @override
-  String get stageDeadFoundryMapLabel => 'Foundry';
+  String get stageDeadFoundryMapLabel => '鑄造廠';
 
   @override
-  String get stageDeadFoundryDescription =>
-      'Scrap-plated enemies cross a long industrial road.';
+  String get stageDeadFoundryDescription => '廢鐵裝甲的敵人穿越漫長的工業道路。';
 
   @override
-  String get stageAuroraGateName => 'Aurora Gate';
+  String get stageAuroraGateName => '極光之門';
 
   @override
-  String get stageAuroraGateMapLabel => 'Gate';
+  String get stageAuroraGateMapLabel => '極光門';
 
   @override
-  String get stageAuroraGateDescription =>
-      'Ice-shelled and regrowing Frostbitten test different defenses.';
+  String get stageAuroraGateDescription => '冰殼與再生的霜噬者，考驗著截然不同的防線。';
 
   @override
-  String get stageWhiteBastionName => 'White Bastion';
+  String get stageWhiteBastionName => '白色堡壘';
 
   @override
-  String get stageWhiteBastionMapLabel => 'Bastion';
+  String get stageWhiteBastionMapLabel => '堡壘';
 
   @override
-  String get stageWhiteBastionDescription =>
-      'Optional fortress route crowded with brutes.';
+  String get stageWhiteBastionDescription => '擠滿巨屍的支線要塞路線。';
 
   @override
-  String get stageColdHeartName => 'The Cold Heart';
+  String get stageColdHeartName => '冰冷之心';
 
   @override
-  String get stageColdHeartMapLabel => 'Cold Heart';
+  String get stageColdHeartMapLabel => '冷心';
 
   @override
-  String get stageColdHeartDescription =>
-      'Final patrol confronts every Frostbitten threat.';
+  String get stageColdHeartDescription => '最後一次巡邏，將直面所有霜噬者的威脅。';
 
   @override
   String stageRewardBonusGold(int amount) {
-    return '+$amount Gold';
+    return '+$amount 金幣';
   }
 
   @override
@@ -703,458 +666,435 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stageRewardPending(String reward) {
-    return 'Reward: $reward';
+    return '獎勵：$reward';
   }
 
   @override
-  String get medalClear => 'Clear';
+  String get medalClear => '通關章';
 
   @override
-  String get medalSilver => 'Silver';
+  String get medalSilver => '銀章';
 
   @override
-  String get medalGold => 'Gold';
+  String get medalGold => '金章';
 
   @override
-  String get stageModifierStandardTitle => 'Standard Conditions';
+  String get stageModifierStandardTitle => '標準環境';
 
   @override
-  String get stageModifierStandardDescription => 'No environmental modifiers';
+  String get stageModifierStandardDescription => '無環境條件';
 
   @override
-  String get stageModifierShieldRechargeTitle => 'Refreezing Shells';
+  String get stageModifierShieldRechargeTitle => '再凍冰殼';
 
   @override
   String stageModifierShieldRechargeDescription(String rate, String delay) {
-    return 'Ice-shelled enemies recharge $rate max shields per second after $delay seconds without damage.';
+    return '冰殼敵人在 $delay 秒未受傷害後，每秒回復 $rate 的最大護盾。';
   }
 
   @override
-  String get stageModifierSwarmBountyTitle => 'Crawler Bounty';
+  String get stageModifierSwarmBountyTitle => '爬行者懸賞';
 
   @override
   String stageModifierSwarmBountyDescription(String bonus) {
-    return 'Crawlers grant $bonus more kill gold, rounded to whole gold.';
+    return '擊殺爬行者的金幣增加 $bonus，四捨五入為整數。';
   }
 
   @override
-  String get stageModifierReinforcedArmorTitle => 'Reinforced Plating';
+  String get stageModifierReinforcedArmorTitle => '強化裝甲';
 
   @override
   String stageModifierReinforcedArmorDescription(int points) {
-    return 'Scrap-plated enemies gain $points percentage points of armor.';
+    return '廢鐵裝甲敵人的護甲提高 $points 個百分點。';
   }
 
   @override
-  String get stageModifierRegenPressurePulsesTitle => 'Regrowing Hordes';
+  String get stageModifierRegenPressurePulsesTitle => '再生屍潮';
 
   @override
   String stageModifierRegenPressurePulsesDescription(int count) {
-    return 'Regrowing enemies arrive in bursts of $count.';
+    return '再生敵人會成群湧來，每群 $count 隻。';
   }
 
   @override
-  String get stageModifierReducedStartingHealthTitle => 'Fading Hearth';
+  String get stageModifierReducedStartingHealthTitle => '衰弱爐火';
 
   @override
   String stageModifierReducedStartingHealthDescription(int amount) {
-    return 'Begin with $amount less Hearth health.';
+    return '開局時爐火生命減少 $amount。';
   }
 
   @override
-  String get stageModifierEnhancedClearBonusTitle => 'Supply Cache';
+  String get stageModifierEnhancedClearBonusTitle => '補給儲藏';
 
   @override
   String stageModifierEnhancedClearBonusDescription(String bonus) {
-    return 'Wave clear bonuses are increased by $bonus.';
+    return '波次清場獎勵增加 $bonus。';
   }
 
   @override
-  String get stageModifierEnemySpeedSurgeTitle => 'Blizzard Rush';
+  String get stageModifierEnemySpeedSurgeTitle => '暴雪疾襲';
 
   @override
   String stageModifierEnemySpeedSurgeDescription(String bonus) {
-    return 'Enemies move $bonus faster.';
+    return '敵人移動速度加快 $bonus。';
   }
 
   @override
-  String get stageModifierAmplifiedGravityWellsTitle => 'Gravity Surge';
+  String get stageModifierAmplifiedGravityWellsTitle => '重力激增';
 
   @override
   String stageModifierAmplifiedGravityWellsDescription(
     String radius,
     String duration,
   ) {
-    return 'Gravity Field fields gain $radius radius and $duration duration.';
+    return '重力場的半徑增加 $radius，持續時間增加 $duration。';
   }
 
   @override
-  String get tipBossWave =>
-      'Boss ahead. Check the scanner and prepare your defense.';
+  String get tipBossWave => '前方有首領。請查看掃描器，做好防禦準備。';
 
   @override
-  String get tipSignature =>
-      'Signature ready. Upgrade this member to tier 3 to apply it.';
+  String get tipSignature => '專屬技能就緒。將此成員升到第 3 階即可啟用。';
 
   @override
-  String get tipTargeting =>
-      'Targeting modes. Choose which enemies this member attacks first.';
+  String get tipTargeting => '鎖定模式。選擇此成員優先攻擊的敵人。';
 
   @override
-  String get tipStageModifier =>
-      'Stage modifier. These conditions change how this mission plays.';
+  String get tipStageModifier => '關卡條件。這些條件會改變本次任務的玩法。';
 
   @override
-  String get codexTraitArmoredEffect =>
-      'Reduces incoming damage by a flat percentage.';
+  String get codexTraitArmoredEffect => '以固定比例減免所受傷害。';
 
   @override
   String get codexTraitShieldedEffect =>
-      'Carries a shield that absorbs damage before health. Shield recharge is not inherent — it only occurs on stages whose modifier profile grants it.';
+      '帶有護盾，會先於生命吸收傷害。護盾不會自行回復，只有關卡條件允許時才會重新凝結。';
 
   @override
-  String get codexTraitSwarmEffect =>
-      'Fast and fragile; arrives in large numbers.';
+  String get codexTraitSwarmEffect => '速度快、身軀脆弱，成群湧來。';
 
   @override
-  String get codexTraitRegenEffect =>
-      'Regenerates health continuously. Corrosion suppresses regeneration while it lasts.';
+  String get codexTraitRegenEffect => '持續回復生命。腐蝕效果持續期間會壓制再生。';
 
   @override
-  String get codexTraitHeavyEffect => 'High health; slow but durable.';
+  String get codexTraitHeavyEffect => '生命值高，行動遲緩但耐打。';
 
   @override
-  String get codexEnemyBasicDroneRole =>
-      'Standard fodder — modest health and no defenses.';
+  String get codexEnemyBasicDroneRole => '一般雜兵，生命普通，沒有任何防禦。';
 
   @override
-  String get codexEnemyBasicEliteDroneRole =>
-      'A tougher baseline walker with notably more health.';
+  String get codexEnemyBasicEliteDroneRole => '更強韌的基本款行屍，生命明顯更高。';
 
   @override
   String get codexEnemyArmoredDroneRole =>
-      'Reduces incoming damage by a flat percentage. Counter with armor shred or members that deal bonus damage versus Scrap-plated enemies.';
+      '以固定比例減免所受傷害。可用碎甲，或對廢鐵裝甲敵人有額外傷害的成員來剋制。';
 
   @override
-  String get codexEnemyShieldedDroneRole =>
-      'Absorbs hits with a shield before health. Recharge only happens on stages that grant it.';
+  String get codexEnemyShieldedDroneRole => '先以護盾承受攻擊，之後才損失生命。只有特定關卡才會回復護盾。';
 
   @override
-  String get codexEnemySwarmDroneRole => 'Fast, fragile, and numerous.';
+  String get codexEnemySwarmDroneRole => '速度快、身軀脆弱，數量眾多。';
 
   @override
-  String get codexEnemyRegenDroneRole =>
-      'Heals itself over time; corrosion pauses the regeneration.';
+  String get codexEnemyRegenDroneRole => '會隨時間自我修復；腐蝕可使再生暫停。';
 
   @override
-  String get codexEnemyHeavyDroneRole => 'A slow, high-health bruiser.';
+  String get codexEnemyHeavyDroneRole => '行動遲緩、生命極高的壯碩敵人。';
 
   @override
-  String get codexEnemyArmoredHeavyDroneRole =>
-      'A heavy frame with armor — extremely durable.';
+  String get codexEnemyArmoredHeavyDroneRole => '身軀龐大又披著裝甲，極為耐打。';
 
   @override
-  String get codexEnemyRegenHeavyDroneRole =>
-      'A heavy frame that regenerates health.';
+  String get codexEnemyRegenHeavyDroneRole => '身軀龐大且能再生生命。';
 
   @override
-  String get codexEffectSlowTitle => 'Slow';
+  String get codexEffectSlowTitle => '減速';
 
   @override
-  String get codexEffectSlowDescription =>
-      'Reduces enemy move speed. The strongest slow in play takes effect — slows do not stack additively.';
+  String get codexEffectSlowDescription => '降低敵人的移動速度。只有當下最強的減速會生效，減速不會疊加。';
 
   @override
-  String get codexEffectCorrosionTitle => 'Corrosion';
+  String get codexEffectCorrosionTitle => '腐蝕';
 
   @override
-  String get codexEffectCorrosionDescription =>
-      'Applies damage over time on hit and shreds armor for the duration.';
+  String get codexEffectCorrosionDescription => '命中後造成持續傷害，並在持續期間削減護甲。';
 
   @override
-  String get codexEffectArmorShredTitle => 'Armor Shred';
+  String get codexEffectArmorShredTitle => '碎甲';
 
   @override
   String get codexEffectArmorShredDescription =>
-      'Temporarily reduces a Scrap-plated enemy\'s damage reduction while corrosion is active. A stronger application overrides a weaker one rather than stacking, and the reduction resets when corrosion expires.';
+      '腐蝕作用期間，暫時降低廢鐵裝甲敵人的減傷。較強的效果會覆蓋較弱的，而不是疊加；腐蝕結束後，減傷會恢復原狀。';
 
   @override
-  String get codexEffectShieldDamageTitle => 'Shield Damage';
+  String get codexEffectShieldDamageTitle => '護盾傷害';
 
   @override
-  String get codexEffectShieldDamageDescription =>
-      'A damage multiplier applied only against Ice-shelled enemies\' shields.';
+  String get codexEffectShieldDamageDescription => '只對冰殼敵人的護盾生效的傷害倍率。';
 
   @override
-  String get codexEffectPierceTitle => 'Pierce';
+  String get codexEffectPierceTitle => '穿透';
 
   @override
-  String get codexEffectPierceDescription =>
-      'A projectile passes through multiple enemies in a line.';
+  String get codexEffectPierceDescription => '投射物會貫穿同一直線上的多名敵人。';
 
   @override
-  String get codexEffectChainTitle => 'Chain Lightning';
+  String get codexEffectChainTitle => '連鎖閃電';
 
   @override
-  String get codexEffectChainDescription =>
-      'Lightning jumps from the primary target to nearby enemies, with falloff on each jump.';
+  String get codexEffectChainDescription => '閃電從主要目標跳向附近的敵人，每次跳躍傷害遞減。';
 
   @override
-  String get codexEffectSplashTitle => 'Splash';
+  String get codexEffectSplashTitle => '濺射';
 
   @override
-  String get codexEffectSplashDescription =>
-      'Area damage around the impact point hits every enemy in radius.';
+  String get codexEffectSplashDescription => '命中點周圍的範圍傷害，會波及範圍內所有敵人。';
 
   @override
-  String get codexEffectDronesTitle => 'Scrap Drones';
+  String get codexEffectDronesTitle => '廢鐵無人機';
 
   @override
   String get codexEffectDronesDescription =>
-      'The member launches autonomous drones that engage targets until they expire (up to a per-bay active cap).';
+      '成員會放出自主運作的無人機攻擊目標，直到存活時間結束（每座機庫有同時在場的數量上限）。';
 
   @override
-  String get codexEffectGravityFieldTitle => 'Gravity Field';
+  String get codexEffectGravityFieldTitle => '重力場';
 
   @override
   String get codexEffectGravityFieldDescription =>
-      'A persistent field ticks damage on enemies inside for its duration and may also slow them.';
+      '持續存在的力場，在持續期間定時對範圍內的敵人造成傷害，也可能使其減速。';
 
   @override
-  String get toastSelectOpenCell => 'Select an open cell first.';
+  String get toastSelectOpenCell => '請先選擇一個空格。';
 
   @override
-  String get toastSelectMember => 'Select a member first.';
+  String get toastSelectMember => '請先選擇成員。';
 
   @override
-  String get toastHoldToRecall => 'Hold to recall.';
+  String get toastHoldToRecall => '長按以召回。';
 
   @override
-  String get toastRecallBetweenWaves => 'Recall members between waves.';
+  String get toastRecallBetweenWaves => '請在波次之間召回成員。';
 
   @override
   String toastRecalled(int amount) {
-    return 'Recalled for $amount gold.';
+    return '已召回，回收 $amount 金幣。';
   }
 
   @override
-  String get toastTargetingBuildOnly =>
-      'Targeting can only change during build phase.';
+  String get toastTargetingBuildOnly => '鎖定模式只能在整備階段變更。';
 
   @override
-  String get toastWaveCannotStart => 'Wave cannot start right now.';
+  String get toastWaveCannotStart => '目前無法開始波次。';
 
   @override
-  String get toastFinishWaveBeforeReturning =>
-      'Finish the active wave before returning.';
+  String get toastFinishWaveBeforeReturning => '請先結束目前的波次再返回。';
 
   @override
-  String get toastDeployBetweenWaves => 'Deploy members between waves.';
+  String get toastDeployBetweenWaves => '請在波次之間部署成員。';
 
   @override
-  String get toastChooseFieldModule => 'Choose a Field Module first.';
+  String get toastChooseFieldModule => '請先選擇一個戰地模組。';
 
   @override
-  String get toastSelectBoardCell => 'Select a cell on the board.';
+  String get toastSelectBoardCell => '請在戰場上選擇一個格子。';
 
   @override
-  String get toastCannotDeployOnPath => 'Cannot deploy on the enemy path.';
+  String get toastCannotDeployOnPath => '無法部署在敵人行進的路線上。';
 
   @override
-  String get toastCellOccupied => 'That cell already has a member.';
+  String get toastCellOccupied => '該格已有成員。';
 
   @override
-  String get toastNotEnoughGoldToDeploy => 'Not enough gold for that member.';
+  String get toastNotEnoughGoldToDeploy => '金幣不足，無法部署該成員。';
 
   @override
-  String get toastNotInSquad => 'That member is not in this squad.';
+  String get toastNotInSquad => '該成員不在這支小隊中。';
 
   @override
-  String get toastAlreadyDeployed => 'That member is already deployed.';
+  String get toastAlreadyDeployed => '該成員已經部署。';
 
   @override
-  String get toastCannotPlace => 'Cannot place a member there.';
+  String get toastCannotPlace => '無法在該處部署成員。';
 
   @override
-  String get toastUpgradeBetweenWaves => 'Upgrade members between waves.';
+  String get toastUpgradeBetweenWaves => '請在波次之間強化成員。';
 
   @override
-  String get toastSignatureReached =>
-      'That member already carries their signature.';
+  String get toastSignatureReached => '該成員已擁有專屬技能。';
 
   @override
-  String get toastNotEnoughGoldToUpgrade =>
-      'Not enough gold to upgrade that member.';
+  String get toastNotEnoughGoldToUpgrade => '金幣不足，無法強化該成員。';
 
   @override
-  String get commonPatrolMap => 'Patrol Map';
+  String get commonPatrolMap => '巡邏地圖';
 
   @override
-  String get chromeInspectMember => 'Inspect member';
+  String get chromeInspectMember => '查看成員';
 
   @override
   String chromeTargetingTooltip(String mode) {
-    return 'Targeting: $mode. Change targeting';
+    return '鎖定：$mode。變更鎖定模式';
   }
 
   @override
-  String get chromeMaxLevel => 'Max level';
+  String get chromeMaxLevel => '已達上限';
 
   @override
-  String get chromeUpgrade => 'Upgrade';
+  String get chromeUpgrade => '強化';
 
   @override
   String chromeUpgradeCost(int cost) {
-    return 'Upgrade $cost';
+    return '強化 $cost';
   }
 
   @override
-  String get hudPhasePaused => 'Paused';
+  String get hudPhasePaused => '暫停';
 
   @override
-  String get hudPhaseBuild => 'Build';
+  String get hudPhaseBuild => '整備';
 
   @override
-  String get hudPhaseWaveActive => 'Wave Active';
+  String get hudPhaseWaveActive => '波次進行';
 
   @override
-  String get hudPhaseWon => 'Won';
+  String get hudPhaseWon => '勝利';
 
   @override
-  String get hudPhaseLost => 'Lost';
+  String get hudPhaseLost => '失敗';
 
   @override
   String hudWaveEndless(int wave) {
-    return 'Endless. Wave $wave';
+    return '無盡模式。第 $wave 波';
   }
 
   @override
   String hudWaveOf(int wave, int total) {
-    return 'Wave $wave of $total';
+    return '第 $wave/$total 波';
   }
 
   @override
   String hudHearthSemantics(int health, int max) {
-    return 'Hearth $health of $max';
+    return '爐火生命 $health/$max';
   }
 
   @override
   String hudStatusSemantics(String stage, String wave, String phase) {
-    return '$stage. $wave, $phase';
+    return '$stage。$wave，$phase';
   }
 
   @override
   String hudGoldSemantics(int amount) {
-    return 'Gold $amount';
+    return '金幣 $amount';
   }
 
   @override
-  String get hudAutoStartWaves => 'Auto-start waves';
+  String get hudAutoStartWaves => '自動開始波次';
 
   @override
   String hudAutoStartCountdown(int seconds) {
-    return 'Auto-start waves, $seconds seconds';
+    return '自動開始波次，$seconds 秒';
   }
 
   @override
-  String get hudResume => 'Resume';
+  String get hudResume => '繼續';
 
   @override
-  String get hudPause => 'Pause';
+  String get hudPause => '暫停';
 
   @override
-  String get hudAuto => 'Auto';
+  String get hudAuto => '自動';
 
   @override
   String hudAutoCountdownShort(int seconds) {
-    return '${seconds}s';
+    return '$seconds秒';
   }
 
   @override
-  String get hudGameSpeed => 'Game speed';
+  String get hudGameSpeed => '遊戲速度';
 
   @override
   String hudGameSpeedSemantics(String speed, String next) {
-    return 'Game speed $speed, tap for $next';
+    return '遊戲速度 $speed，點選切換為 $next';
   }
 
   @override
   String hudSpeedSemantics(String speed) {
-    return 'Speed $speed';
+    return '速度 $speed';
   }
 
   @override
-  String get dockStartNow => 'Start Now';
+  String get dockStartNow => '立即開始';
 
   @override
-  String get dockStartWave => 'Start Wave';
+  String get dockStartWave => '開始波次';
 
   @override
-  String get dockStartShort => 'START';
+  String get dockStartShort => '開始';
 
   @override
   String previewGroupSemantics(int count, String label) {
-    return '$count $label';
+    return '$count 名$label';
   }
 
   @override
   String previewGroupBossSemantics(int count, String label) {
-    return '$count $label, boss';
+    return '$count 名$label，首領';
   }
 
   @override
-  String get dockIncoming => 'INCOMING';
+  String get dockIncoming => '來襲';
 
   @override
-  String get dockIncomingSemantics => 'Incoming';
+  String get dockIncomingSemantics => '來襲';
 
   @override
-  String get dockIncomingEnemies => 'Incoming enemies';
+  String get dockIncomingEnemies => '來襲敵人';
 
   @override
-  String get dockBoss => 'BOSS';
+  String get dockBoss => '首領';
 
   @override
-  String get dockFoes => 'FOES';
+  String get dockFoes => '敵人';
 
   @override
   String dockWaveShort(int wave) {
-    return 'Wave $wave';
+    return '第 $wave 波';
   }
 
   @override
   String dockHostilesLeft(int count) {
-    return '$count hostiles left';
+    return '剩餘 $count 名敵人';
   }
 
   @override
   String previewClearBonusSemantics(int bonus) {
-    return 'Clear bonus $bonus gold';
+    return '清場獎勵 $bonus 金幣';
   }
 
   @override
   String dockClearBonus(int bonus) {
-    return '+$bonus clear';
+    return '+$bonus 清場';
   }
 
   @override
   String dockHostilesResolved(int resolved, int total) {
-    return '$resolved of $total hostiles resolved';
+    return '已處理 $resolved/$total 名敵人';
   }
 
   @override
-  String get dockDropToDeploy => 'DROP TO DEPLOY';
+  String get dockDropToDeploy => '拖放以部署';
 
   @override
-  String get dockOnField => 'ON FIELD';
+  String get dockOnField => '場上';
 
   @override
   String dockNeedMore(int amount) {
-    return 'need $amount more';
+    return '還差 $amount';
   }
 
   @override
-  String get dockLifted => 'LIFTED';
+  String get dockLifted => '拖曳中';
 
   @override
   String dockCardSemantics(
@@ -1166,76 +1106,72 @@ class AppLocalizationsZh extends AppLocalizations {
     String affordability,
   ) {
     String _temp0 = intl.Intl.selectLogic(state, {
-      'onField': 'already on field',
-      'other': 'ready',
+      'onField': '已在場上',
+      'other': '可部署',
     });
     String _temp1 = intl.Intl.selectLogic(affordability, {
-      'affordable': 'affordable',
-      'other': 'unaffordable',
+      'affordable': '金幣足夠',
+      'other': '金幣不足',
     });
-    return '$name, rank $rank, level $level, $_temp0, cost $cost, $_temp1, place on selected cell';
+    return '$name，階級 $rank，等級 $level，$_temp0，費用 $cost，$_temp1，放置到所選格子';
   }
 
   @override
-  String get targetingModeFirstTooltip =>
-      'Target the enemy furthest along the path';
+  String get targetingModeFirstTooltip => '攻擊沿路線前進最遠的敵人';
 
   @override
-  String get targetingModeStrongestTooltip =>
-      'Target the enemy with the highest health';
+  String get targetingModeStrongestTooltip => '攻擊生命值最高的敵人';
 
   @override
-  String get targetingModeWeakestTooltip =>
-      'Target the enemy with the lowest health';
+  String get targetingModeWeakestTooltip => '攻擊生命值最低的敵人';
 
   @override
-  String get targetingModeClosestTooltip =>
-      'Target the enemy closest to this member';
+  String get targetingModeClosestTooltip => '攻擊離此成員最近的敵人';
 
   @override
-  String get targetingModeShieldedTooltip => 'Target Ice-shelled enemies first';
+  String get targetingModeShieldedTooltip => '優先攻擊冰殼敵人';
 
   @override
-  String get targetingModeArmoredTooltip => 'Target Scrap-plated enemies first';
+  String get targetingModeArmoredTooltip => '優先攻擊廢鐵裝甲敵人';
 
   @override
   String inspectorSubtitleStyle(int level, int tier, String style) {
-    return 'Lv.$level • Tier $tier ($style)';
+    return 'Lv.$level • 第 $tier 階（$style）';
   }
 
   @override
   String inspectorSubtitleSignature(int level, int tier, String signature) {
-    return 'Lv.$level • Tier $tier • $signature';
+    return 'Lv.$level • 第 $tier 階 • $signature';
   }
 
   @override
-  String get inspectorClose => 'Close inspector';
+  String get inspectorClose => '關閉成員資訊';
 
   @override
-  String get inspectorMax => 'Max';
+  String get inspectorMax => '已滿';
 
   @override
-  String get inspectorTargeting => 'Targeting';
+  String get inspectorTargeting => '鎖定';
 
   @override
-  String get inspectorSignatureHeading => 'SIGNATURE';
+  String get inspectorSignatureHeading => '專屬技能';
 
   @override
-  String get inspectorSignatureStepHeading => 'SIGNATURE - TIER 3';
+  String get inspectorSignatureStepHeading => '專屬技能 - 第 3 階';
 
   @override
   String inspectorUpgradeStepHeading(int tier) {
-    return 'UPGRADE - TIER $tier';
+    return '強化 - 第 $tier 階';
   }
 
   @override
   String inspectorSignaturePreview(String rows) {
-    return 'Signature preview. $rows';
+    return '專屬技能預覽。$rows';
   }
 
   @override
   String inspectorUpgradePreview(String rows) {
-    return 'Upgrade preview. $rows';
+    return '強化預覽。$rows';
   }
 
   @override
@@ -1244,246 +1180,245 @@ class AppLocalizationsZh extends AppLocalizations {
     String signature,
     String body,
   ) {
-    return '$name\'s signature: $signature — $body';
+    return '$name的專屬技能：$signature——$body';
   }
 
   @override
   String inspectorSpokenRow(String label, String from, String to) {
-    return '$label $from to $to';
+    return '$label從 $from 變為 $to';
   }
 
   @override
   String inspectorValueSeconds(String value) {
-    return '${value}s';
+    return '$value秒';
   }
 
   @override
   String inspectorSpokenSeconds(String value) {
-    return '$value seconds';
+    return '$value 秒';
   }
 
   @override
   String inspectorValuePerSecond(String value) {
-    return '$value/s';
+    return '$value/秒';
   }
 
   @override
   String inspectorSpokenPerSecond(String value) {
-    return '$value per second';
+    return '每秒 $value';
   }
 
   @override
-  String get inspectorStatDamage => 'Damage';
+  String get inspectorStatDamage => '傷害';
 
   @override
-  String get inspectorStatFire => 'Fire';
+  String get inspectorStatFire => '射速';
 
   @override
-  String get inspectorStatRange => 'Range';
+  String get inspectorStatRange => '射程';
 
   @override
-  String get inspectorStatChain => 'Chain';
+  String get inspectorStatChain => '連鎖';
 
   @override
-  String get inspectorStatPierce => 'Pierce';
+  String get inspectorStatPierce => '穿透';
 
   @override
-  String get inspectorStatSlow => 'Slow';
+  String get inspectorStatSlow => '減速';
 
   @override
-  String get inspectorStatSplash => 'Splash';
+  String get inspectorStatSplash => '濺射';
 
   @override
-  String get inspectorStatCorrosion => 'Corrosion';
+  String get inspectorStatCorrosion => '腐蝕';
 
   @override
-  String get inspectorStatShotSpeed => 'Shot speed';
+  String get inspectorStatShotSpeed => '彈速';
 
   @override
-  String get inspectorStatSlowPower => 'Slow power';
+  String get inspectorStatSlowPower => '減速強度';
 
   @override
-  String get inspectorStatPierceWidth => 'Pierce width';
+  String get inspectorStatPierceWidth => '穿透寬度';
 
   @override
-  String get inspectorStatChainRange => 'Chain range';
+  String get inspectorStatChainRange => '連鎖範圍';
 
   @override
-  String get inspectorStatChainDamage => 'Chain dmg';
+  String get inspectorStatChainDamage => '連鎖傷害';
 
   @override
-  String get inspectorStatCorrodeTime => 'Corrode time';
+  String get inspectorStatCorrodeTime => '腐蝕時間';
 
   @override
-  String get inspectorStatShred => 'Shred';
+  String get inspectorStatShred => '碎甲';
 
   @override
-  String get inspectorStatField => 'Field';
+  String get inspectorStatField => '力場';
 
   @override
-  String get inspectorStatFieldTime => 'Field time';
+  String get inspectorStatFieldTime => '力場時間';
 
   @override
-  String get inspectorStatFieldPulse => 'Field pulse';
+  String get inspectorStatFieldPulse => '力場脈衝';
 
   @override
-  String get inspectorStatDrones => 'Drones';
+  String get inspectorStatDrones => '無人機';
 
   @override
-  String get inspectorStatMaxDrones => 'Max drones';
+  String get inspectorStatMaxDrones => '無人機上限';
 
   @override
-  String get inspectorStatDroneDamage => 'Drone dmg';
+  String get inspectorStatDroneDamage => '無人機傷害';
 
   @override
-  String get inspectorStatDroneLife => 'Drone life';
+  String get inspectorStatDroneLife => '無人機壽命';
 
   @override
-  String get inspectorStatDroneFire => 'Drone fire';
+  String get inspectorStatDroneFire => '無人機射速';
 
   @override
-  String get commonListSeparator => ', ';
+  String get commonListSeparator => '、';
 
   @override
   String scannerNextWave(int wave) {
-    return 'Next wave $wave';
+    return '下一波（第 $wave 波）';
   }
 
   @override
   String scannerNextWaveOf(int wave, int total) {
-    return 'Next wave $wave of $total';
+    return '下一波（第 $wave/$total 波）';
   }
 
   @override
   String scannerNextWaveSlash(int wave, int total) {
-    return 'Next wave $wave/$total';
+    return '下一波（$wave/$total）';
   }
 
   @override
   String scannerCollapsedSemantics(String wave, int count) {
-    return '$wave. $count enemies.';
+    return '$wave。$count 名敵人。';
   }
 
   @override
   String scannerCollapsedUnreadSemantics(String wave, int count) {
-    return 'New wave preview available. $wave. $count enemies.';
+    return '有新的波次預覽。$wave。$count 名敵人。';
   }
 
   @override
-  String get scannerExpand => 'Expand next-wave scanner';
+  String get scannerExpand => '展開下一波掃描器';
 
   @override
-  String get scannerCollapse => 'Collapse next-wave scanner';
+  String get scannerCollapse => '收合下一波掃描器';
 
   @override
-  String get scannerInbound => 'INBOUND';
+  String get scannerInbound => '來襲';
 
   @override
   String scannerClear(int bonus) {
-    return 'CLEAR +$bonus';
+    return '清場 +$bonus';
   }
 
   @override
   String scannerEnemyHealthSemantics(String bonus) {
-    return 'Enemies +$bonus health';
+    return '敵人生命 +$bonus';
   }
 
   @override
   String scannerEnemyHealth(String bonus) {
-    return 'ENEMIES +$bonus HEALTH';
+    return '敵人生命 +$bonus';
   }
 
   @override
   String scannerBossHeading(int wave) {
-    return 'WAVE $wave · BOSS';
+    return '第 $wave 波 · 首領';
   }
 
   @override
-  String get scannerRecommendedCounters => 'RECOMMENDED COUNTERS';
+  String get scannerRecommendedCounters => '推薦剋制';
 
   @override
   String scannerRecommendedSemantics(String members) {
-    return 'Recommended members: $members';
+    return '推薦成員：$members';
   }
 
   @override
   String scannerModifiersSemantics(String modifiers) {
-    return 'Modifiers: $modifiers';
+    return '條件：$modifiers';
   }
 
   @override
-  String get scannerStartWave => 'START WAVE';
+  String get scannerStartWave => '開始波次';
 
   @override
   String scannerTraitSemantics(String trait) {
-    return '$trait trait';
+    return '$trait特性';
   }
 
   @override
-  String get commonCancel => 'Cancel';
+  String get commonCancel => '取消';
 
   @override
-  String get salvageDialogTitle => 'Recall member?';
+  String get salvageDialogTitle => '召回成員？';
 
   @override
   String salvageDialogBody(int amount) {
-    return 'Recover $amount gold.';
+    return '回收 $amount 金幣。';
   }
 
   @override
-  String get salvageRecall => 'Recall';
+  String get salvageRecall => '召回';
 
   @override
   String salvageSemantics(int amount) {
-    return 'Recall for $amount';
+    return '召回，回收 $amount';
   }
 
   @override
-  String get salvageHint => 'Hold to recall, or activate to confirm';
+  String get salvageHint => '長按以召回，或啟用以確認';
 
   @override
   String salvageTooltip(int amount) {
-    return 'Hold to recall +$amount';
+    return '長按召回 +$amount';
   }
 
   @override
-  String get salvageHoldToRecall => 'HOLD TO RECALL';
+  String get salvageHoldToRecall => '長按召回';
 
   @override
   String acquiredModulesSemantics(int count) {
-    return 'Field Modules acquired: $count';
+    return '已取得的戰地模組：$count';
   }
 
   @override
   String acquiredModulesChip(int count) {
-    return 'Modules $count';
+    return '模組 $count';
   }
 
   @override
-  String get acquiredModulesCollapse => 'Collapse acquired Field Modules';
+  String get acquiredModulesCollapse => '收合已取得的戰地模組';
 
   @override
   String moduleDraftTitle(int number, int total) {
-    return 'Field Module $number of $total';
+    return '戰地模組 $number/$total';
   }
 
   @override
-  String get moduleDraftAffectsAll => 'Affects every member you deploy';
+  String get moduleDraftAffectsAll => '影響你部署的每一名成員';
 
   @override
   String moduleDraftAffectsDeployed(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Affects your $count deployed members',
-      one: 'Affects your $count deployed member',
+      other: '影響你已部署的 $count 名成員',
     );
     return '$_temp0';
   }
 
   @override
   String moduleDraftBenefitsLater(String type) {
-    return 'Benefits $type members you deploy later';
+    return '之後部署的$type成員也會受益';
   }
 
   @override
@@ -1491,8 +1426,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Affects your $count deployed $type members',
-      one: 'Affects your $count deployed $type member',
+      other: '影響你已部署的 $count 名$type成員',
     );
     return '$_temp0';
   }
@@ -1503,7 +1437,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String effect,
     String affinity,
   ) {
-    return '$title. $effect Affinity: $affinity';
+    return '$title。$effect 適性：$affinity';
   }
 
   @override
@@ -1513,117 +1447,110 @@ class AppLocalizationsZh extends AppLocalizations {
     String affinity,
     String context,
   ) {
-    return '$title. $effect Affinity: $affinity. $context';
+    return '$title。$effect 適性：$affinity。$context';
   }
 
   @override
   String moduleAcquiredLabel(String title, String effect) {
-    return '$title — $effect';
+    return '$title：$effect';
   }
 
   @override
-  String get commonGotIt => 'Got it';
+  String get commonGotIt => '知道了';
 
   @override
-  String get guideBuildCell => 'Tap an empty cell to deploy here.';
+  String get guideBuildCell => '點選空格，在此處部署。';
 
   @override
-  String get guideTowerCard => 'Pick a squad member.';
+  String get guideTowerCard => '選擇一名小隊成員。';
 
   @override
-  String get guideStartWave =>
-      'Start the wave when you\'re ready. Your squad fires on their own.';
+  String get guideStartWave => '準備好就開始波次，小隊會自動開火。';
 
   @override
-  String get guideUpgrade =>
-      'Tap a deployed member, then Upgrade between waves.';
+  String get guideUpgrade => '點選已部署的成員，並在波次之間按「強化」。';
 
   @override
-  String get guideSalvageModule => 'Field Modules last only for this mission.';
+  String get guideSalvageModule => '戰地模組僅在本次任務中有效。';
 
   @override
-  String get guideScanner => 'Check the scanner before the next wave.';
+  String get guideScanner => '下一波開始前，先看看掃描器。';
 
   @override
-  String get guideSkip => 'Skip tutorial';
+  String get guideSkip => '略過教學';
 
   @override
-  String get reportFirstClear => 'New first-clear result';
+  String get reportFirstClear => '首次通關的新成績';
 
   @override
   String reportMedalImproved(String from, String to) {
-    return 'Medal improved: $from → $to';
+    return '獎章提升：$from → $to';
   }
 
   @override
   String reportHearthImproved(int from, int to) {
-    return 'Hearth health improved: $from → $to';
+    return '爐火生命提升：$from → $to';
   }
 
   @override
   String reportBestRetained(String medal, int health) {
-    return 'Saved best retained: $medal • $health hearth health';
+    return '已保留最佳紀錄：$medal • 爐火生命 $health';
   }
 
   @override
   String reportVictoryOutcome(String medal, int health, int max) {
-    return '$medal medal • Hearth $health/$max';
+    return '$medal • 爐火 $health/$max';
   }
 
   @override
-  String get reportNoModules => 'No Field Modules acquired';
+  String get reportNoModules => '未取得任何戰地模組';
 
   @override
-  String get reportSaving => 'Saving result…';
+  String get reportSaving => '正在儲存結果…';
 
   @override
-  String get reportSavedRetained => 'Result saved. Best medal unchanged.';
+  String get reportSavedRetained => '結果已儲存，最佳獎章維持不變。';
 
   @override
-  String get reportSaved => 'Saved.';
+  String get reportSaved => '已儲存。';
 
   @override
-  String get reportSaveFailed => 'Save failed — progress unchanged.';
+  String get reportSaveFailed => '儲存失敗，進度未變更。';
 
   @override
-  String get reportNextSaving =>
-      'Saving must finish before you replay or leave.';
+  String get reportNextSaving => '請等儲存完成，再重玩或離開。';
 
   @override
-  String get reportNextSaved =>
-      'Replay for a better result or continue on the Patrol Map.';
+  String get reportNextSaved => '可重玩以取得更好的成績，或回到巡邏地圖繼續前進。';
 
   @override
-  String get reportNextFailed =>
-      'Retry saving, or return without keeping this result.';
+  String get reportNextFailed => '請重試儲存，或不保留此結果直接返回。';
 
   @override
-  String get reportNextLoss => 'Adjust your build and retry when ready.';
+  String get reportNextLoss => '調整部署，準備好後再挑戰一次。';
 
   @override
   String reportEndlessSurvived(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Survived $count waves',
-      one: 'Survived $count wave',
+      other: '撐過 $count 波',
     );
     return '$_temp0';
   }
 
   @override
-  String get reportNewBest => 'New best!';
+  String get reportNewBest => '新紀錄！';
 
   @override
-  String get reportNoEndlessBest => 'No endless best yet';
+  String get reportNoEndlessBest => '尚無無盡模式紀錄';
 
   @override
   String reportNewBestPrevious(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'New best! Previous: $count waves',
-      one: 'New best! Previous: $count wave',
+      other: '新紀錄！先前：$count 波',
     );
     return '$_temp0';
   }
@@ -1633,414 +1560,404 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Best: $count waves',
-      one: 'Best: $count wave',
+      other: '最佳：$count 波',
     );
     return '$_temp0';
   }
 
   @override
-  String get reportNoResultToSave => 'No result to save.';
+  String get reportNoResultToSave => '沒有可儲存的結果。';
 
   @override
-  String get reportBestAlreadySaved => 'Best result already saved.';
+  String get reportBestAlreadySaved => '最佳成績已儲存。';
 
   @override
   String reportSaveFailedBestKept(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Save failed — best $count waves kept.',
-      one: 'Save failed — best $count wave kept.',
+      other: '儲存失敗，已保留最佳紀錄 $count 波。',
     );
     return '$_temp0';
   }
 
   @override
   String reportLossOutcome(int wave, int total) {
-    return 'Reached Wave $wave/$total';
+    return '抵達第 $wave/$total 波';
   }
 
   @override
-  String get reportRetry => 'Retry';
+  String get reportRetry => '重試';
 
   @override
-  String get reportReplayEndless => 'Replay Endless';
+  String get reportReplayEndless => '重玩無盡模式';
 
   @override
-  String get reportReplayMission => 'Replay Mission';
+  String get reportReplayMission => '重玩任務';
 
   @override
-  String get reportRetrySave => 'Retry Save';
+  String get reportRetrySave => '重試儲存';
 
   @override
-  String get reportPatrolMapUnsaved => 'Patrol Map (Unsaved)';
+  String get reportPatrolMapUnsaved => '巡邏地圖（未儲存）';
 
   @override
-  String get reportEndlessOverSemantics => 'Endless run over';
+  String get reportEndlessOverSemantics => '無盡模式結束';
 
   @override
-  String get reportMissionFailedSemantics => 'Mission failed';
+  String get reportMissionFailedSemantics => '任務失敗';
 
   @override
-  String get reportVictory => 'Victory';
+  String get reportVictory => '勝利';
 
   @override
-  String get reportEndlessRunOver => 'Endless Run Over';
+  String get reportEndlessRunOver => '無盡模式結束';
 
   @override
-  String get reportMissionFailed => 'Mission Failed';
+  String get reportMissionFailed => '任務失敗';
 
   @override
-  String get reportRouteSecured => 'ROUTE SECURED';
+  String get reportRouteSecured => '路線已確保';
 
   @override
   String reportMedalSemantics(String medal) {
-    return '$medal medal';
+    return '$medal';
   }
 
   @override
-  String get reportStatHearth => 'HEARTH';
+  String get reportStatHearth => '爐火';
 
   @override
-  String get reportStatWaves => 'WAVES';
+  String get reportStatWaves => '波次';
 
   @override
-  String get reportStatGold => 'GOLD';
+  String get reportStatGold => '金幣';
 
   @override
-  String get reportDetails => 'MISSION DETAILS';
+  String get reportDetails => '任務詳情';
 
   @override
-  String get reportCriterionCleared => 'CLEARED';
+  String get reportCriterionCleared => '通關';
 
   @override
   String reportCriterionHearth(int threshold) {
-    return '$threshold+ HEARTH';
+    return '$threshold+ 爐火';
   }
 
   @override
-  String get reportCriterionNoLeaks => 'NO LEAKS';
+  String get reportCriterionNoLeaks => '零漏網';
 
   @override
-  String get reportRewards => 'REWARDS';
+  String get reportRewards => '獎勵';
 
   @override
-  String get reportSaveStatus => 'Save status';
+  String get reportSaveStatus => '儲存狀態';
 
   @override
-  String get toastSavingEndlessBest =>
-      'Saving Endless best… Finish saving before returning.';
+  String get toastSavingEndlessBest => '正在儲存無盡模式最佳紀錄…請等儲存完成再返回。';
 
   @override
-  String get campaignLoadFailed => 'Could not load campaign progress.';
+  String get campaignLoadFailed => '無法載入戰役進度。';
 
   @override
-  String get campaignSaveFailed => 'Could not save campaign progress.';
+  String get campaignSaveFailed => '無法儲存戰役進度。';
 
   @override
-  String get campaignFeedbackSaveFailed => 'Could not save feedback settings.';
+  String get campaignFeedbackSaveFailed => '無法儲存回饋設定。';
 
   @override
-  String get campaignRecovered =>
-      'Campaign progress recovered — review squad before launching.';
+  String get campaignRecovered => '戰役進度已還原——出擊前請先確認小隊。';
 
   @override
-  String get campaignResetting => 'Resetting campaign…';
+  String get campaignResetting => '正在重置戰役…';
 
   @override
-  String get campaignSaving => 'Saving campaign progress…';
+  String get campaignSaving => '正在儲存戰役進度…';
 
   @override
   String campaignStageLocked(String stage) {
-    return '$stage is locked.';
+    return '$stage尚未解鎖。';
   }
 
   @override
-  String get campaignResetFailed => 'Could not reset campaign progress.';
+  String get campaignResetFailed => '無法重置戰役進度。';
 
   @override
-  String get campaignResetDone => 'Campaign reset.';
+  String get campaignResetDone => '戰役已重置。';
 
   @override
-  String get campaignLevelUpFailed => 'Could not complete level up.';
+  String get campaignLevelUpFailed => '無法完成升級。';
 
   @override
-  String get campaignMaxLevel => 'Already at max level.';
+  String get campaignMaxLevel => '已達最高等級。';
 
   @override
-  String get campaignNotEnoughScrip => 'Not enough Scrip.';
+  String get campaignNotEnoughScrip => '營券不足。';
 
   @override
-  String get campaignFlareFailed => 'Could not fire flare.';
+  String get campaignFlareFailed => '無法發射信號彈。';
 
   @override
-  String get campaignUnavailableTitle => 'CAMPAIGN PROGRESS UNAVAILABLE';
+  String get campaignUnavailableTitle => '無法讀取戰役進度';
 
   @override
-  String get campaignUnavailableBody =>
-      'Purchases stay off until the profile loads.';
+  String get campaignUnavailableBody => '在進度載入完成前，無法進行購買。';
 
   @override
-  String get campaignRetry => 'RETRY';
+  String get campaignRetry => '重試';
 
   @override
-  String get campaignRetryFailed =>
-      'Retry failed — could not load campaign progress.';
+  String get campaignRetryFailed => '重試失敗，無法載入戰役進度。';
 
   @override
   String campaignEndlessSaveFailedBestKept(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Endless save failed — best $count waves kept.',
-      one: 'Endless save failed — best $count wave kept.',
+      other: '無盡模式儲存失敗，已保留最佳紀錄 $count 波。',
     );
     return '$_temp0';
   }
 
   @override
-  String get campaignEndlessNotSaved => 'Endless best was not saved.';
+  String get campaignEndlessNotSaved => '無盡模式最佳紀錄未儲存。';
 
   @override
   String campaignMissionScripNotSaved(String scrip) {
-    return 'Mission result and $scrip Scrip were not saved.';
+    return '任務結果與 $scrip 營券未儲存。';
   }
 
   @override
-  String get campaignMissionNotSaved => 'Mission result was not saved.';
+  String get campaignMissionNotSaved => '任務結果未儲存。';
 
   @override
-  String get resetCampaignConfirm => 'Reset';
+  String get resetCampaignConfirm => '重置';
 
   @override
   String rewardBestMedalKept(String medal) {
-    return 'Best medal kept: $medal';
+    return '保留最佳獎章：$medal';
   }
 
   @override
   String rewardBestMedalKeptDetail(int health) {
-    return '$health hearth health already on record — this run did not replace it.';
+    return '已有爐火生命 $health 的紀錄，本次未取代。';
   }
 
   @override
   String rewardBestMedalPending(String medal) {
-    return 'Best medal pending: $medal';
+    return '最佳獎章待儲存：$medal';
   }
 
   @override
   String rewardBestMedalPendingDetail(int health) {
-    return '$health hearth health — commits with this save.';
+    return '爐火生命 $health，將隨本次儲存一併寫入。';
   }
 
   @override
   String rewardBestMedalSaved(String medal) {
-    return 'Best medal saved: $medal';
+    return '已儲存最佳獎章：$medal';
   }
 
   @override
   String rewardBestMedalSavedDetail(int health) {
-    return '$health hearth health on record.';
+    return '已記錄爐火生命 $health。';
   }
 
   @override
-  String get rewardBestMedalNotSaved => 'Best medal not saved';
+  String get rewardBestMedalNotSaved => '最佳獎章未儲存';
 
   @override
-  String get rewardBestMedalNotSavedDetail =>
-      'Retry Save to keep this run on record.';
+  String get rewardBestMedalNotSavedDetail => '重試儲存，即可記錄本次成績。';
 
   @override
-  String get rewardBlueprintPending => 'Blueprint recovery pending';
+  String get rewardBlueprintPending => '藍圖待回收';
 
   @override
   String rewardBlueprintPendingDetail(String module) {
-    return '$module unlocks after this result is saved.';
+    return '儲存此結果後，將解鎖$module。';
   }
 
   @override
   String rewardBlueprintRecovered(String module) {
-    return 'Blueprint recovered: $module';
+    return '已回收藍圖：$module';
   }
 
   @override
-  String get rewardBlueprintRecoveredDetail =>
-      'Available in Field Module drafts on future runs.';
+  String get rewardBlueprintRecoveredDetail => '往後的任務中，會出現在戰地模組的選項裡。';
 
   @override
-  String get rewardBlueprintNotRecovered => 'Blueprint not recovered';
+  String get rewardBlueprintNotRecovered => '藍圖未回收';
 
   @override
-  String get rewardBlueprintNotRecoveredDetail =>
-      'Retry Save to keep this first-clear reward.';
+  String get rewardBlueprintNotRecoveredDetail => '重試儲存，即可保留這份首次通關獎勵。';
 
   @override
-  String get rewardScripPending => 'Scrip pending';
+  String get rewardScripPending => '營券待入帳';
 
   @override
   String rewardScripPendingDetail(String amount) {
-    return '$amount Scrip after this result is saved.';
+    return '儲存此結果後，將入帳 $amount 營券。';
   }
 
   @override
   String rewardScripCredited(String amount) {
-    return 'Scrip credited: $amount';
+    return '已入帳營券：$amount';
   }
 
   @override
-  String get rewardScripCreditedDetail => 'Added to your Scrip wallet.';
+  String get rewardScripCreditedDetail => '已加入你的營券餘額。';
 
   @override
-  String get rewardScripNotCredited => 'Scrip not credited';
+  String get rewardScripNotCredited => '營券未入帳';
 
   @override
   String rewardScripNotCreditedDetail(String amount) {
-    return 'Retry Save to keep this $amount Scrip award.';
+    return '重試儲存，即可保留這份 $amount 營券獎勵。';
   }
 
   @override
-  String get commonRoutes => 'Routes';
+  String get commonRoutes => '路線';
 
   @override
-  String get commonCamp => 'Camp';
+  String get commonCamp => '營地';
 
   @override
-  String get commonCodex => 'Codex';
+  String get commonCodex => '圖鑑';
 
   @override
-  String get commonSignalFlare => 'Signal Flare';
+  String get commonSignalFlare => '信號彈';
 
   @override
-  String get commonCampaignComplete => 'CAMPAIGN COMPLETE';
+  String get commonCampaignComplete => '戰役完成';
 
   @override
   String commonMedalsSemantics(int earned, int total) {
-    return '$earned of $total campaign medals';
+    return '戰役獎章 $earned/$total';
   }
 
   @override
   String commonScripSemantics(String amount) {
-    return '$amount Scrip';
+    return '$amount 營券';
   }
 
   @override
-  String get titleContinue => 'Continue';
+  String get titleContinue => '繼續';
 
   @override
-  String get titleEyebrow => 'CAMP ORION // THE WATCH';
+  String get titleEyebrow => '獵戶營地 // 守望隊';
 
   @override
-  String get titleTagline => 'KEEP THE HEARTH LIT';
+  String get titleTagline => '讓爐火長明';
 
   @override
-  String get titleCommandDeck => 'ORION // COMMAND DECK';
+  String get titleCommandDeck => '獵戶 // 指揮台';
 
   @override
-  String get titleNoMissions => 'No missions';
+  String get titleNoMissions => '沒有任務';
 
   @override
-  String get titleAllRoutesCleared => 'All routes cleared';
+  String get titleAllRoutesCleared => '所有路線已通關';
 
   @override
-  String get titleCampaignNextMission => 'CAMPAIGN / NEXT MISSION';
+  String get titleCampaignNextMission => '戰役 / 下一個任務';
 
   @override
-  String get menuKickerPatrolMap => 'CAMP ORION';
+  String get menuKickerPatrolMap => '獵戶營地';
 
   @override
-  String get menuKickerCamp => 'CHARACTER ROSTER';
+  String get menuKickerCamp => '角色名冊';
 
   @override
-  String get menuKickerFlare => 'RECRUIT SURVIVORS';
+  String get menuKickerFlare => '招募倖存者';
 
   @override
-  String get menuKickerCodex => 'FIELD MANUAL';
+  String get menuKickerCodex => '戰地手冊';
 
   @override
-  String get menuTabMap => 'Map';
+  String get menuTabMap => '地圖';
 
   @override
-  String get menuTabFlare => 'Flare';
+  String get menuTabFlare => '信號彈';
 
   @override
   String artBoss(String name) {
-    return '$name boss';
+    return '$name首領';
   }
 
   @override
   String artPortrait(String name) {
-    return '$name portrait';
+    return '$name的肖像';
   }
 
   @override
   String artChibi(String name) {
-    return '$name chibi';
+    return '$name的迷你造型';
   }
 
   @override
   String artFace(String name) {
-    return '$name face';
+    return '$name的頭像';
   }
 
   @override
   String artThreat(String label) {
-    return 'Threat: $label';
+    return '威脅：$label';
   }
 
   @override
   String artTrait(String label) {
-    return '$label trait';
+    return '$label特性';
   }
 
   @override
-  String get artPatrolMapBackdrop => 'Patrol map backdrop';
+  String get artPatrolMapBackdrop => '巡邏地圖背景';
 
   @override
-  String get artCampBackdrop => 'Camp backdrop';
+  String get artCampBackdrop => '營地背景';
 
   @override
-  String get artDebriefBackdrop => 'Mission debrief backdrop';
+  String get artDebriefBackdrop => '任務報告背景';
 
   @override
-  String get artCommandCenterBackdrop => 'Command center backdrop';
+  String get artCommandCenterBackdrop => '指揮中心背景';
 
   @override
   String artStageCrest(String stage) {
-    return '$stage crest';
+    return '$stage徽章';
   }
 
   @override
   String artStageKeyArt(String stage) {
-    return '$stage route key art';
+    return '$stage路線主視覺圖';
   }
 
   @override
-  String get artVictoryBanner => 'Victory banner art';
+  String get artVictoryBanner => '勝利橫幅圖';
 
   @override
-  String get artDefeatBanner => 'Defeat banner art';
+  String get artDefeatBanner => '失敗橫幅圖';
 
   @override
   String artSpecializationEffect(String label) {
-    return '$label effect';
+    return '$label特效';
   }
 
   @override
   String artTower(String type) {
-    return '$type tower';
+    return '$type類型圖像';
   }
 
   @override
-  String get mapNoStages => 'No stages available';
+  String get mapNoStages => '沒有可用的關卡';
 
   @override
   String mapSummaryInProgress(int cleared, int total) {
-    return 'Main $cleared of $total stages cleared';
+    return '主線已通關 $cleared/$total 個關卡';
   }
 
   @override
   String mapSummaryComplete(int cleared, int total) {
-    return 'Campaign complete. Main $cleared of $total stages.';
+    return '戰役完成。主線 $cleared/$total 個關卡。';
   }
 
   @override
@@ -2050,80 +1967,79 @@ class AppLocalizationsZh extends AppLocalizations {
     int optionalCleared,
     int optionalTotal,
   ) {
-    return 'Campaign complete. Main $cleared of $total stages, optional $optionalCleared of $optionalTotal stages.';
+    return '戰役完成。主線 $cleared/$total 個關卡，支線 $optionalCleared/$optionalTotal 個關卡。';
   }
 
   @override
   String mapBadgeMain(int cleared, int total) {
-    return 'MAIN $cleared/$total';
+    return '主線 $cleared/$total';
   }
 
   @override
   String mapBadgeOptional(int cleared, int total) {
-    return 'OPTIONAL $cleared/$total';
+    return '支線 $cleared/$total';
   }
 
   @override
-  String get mapChallengeBadgeEarned =>
-      'Challenge Badge Earned - All side stages cleared';
+  String get mapChallengeBadgeEarned => '已獲得挑戰徽章 - 所有支線關卡皆已通關';
 
   @override
-  String get mapAllRoutesSecured => 'ALL ROUTES SECURED';
+  String get mapAllRoutesSecured => '所有路線已確保';
 
   @override
-  String get mapSwipeUp => 'SWIPE UP FOR MISSION';
+  String get mapSwipeUp => '上滑查看任務';
 
   @override
-  String get mapNextFlag => 'NEXT';
+  String get mapNextFlag => '下一關';
 
   @override
-  String get mapNodeMainMission => 'Main mission';
+  String get mapNodeMainMission => '主線任務';
 
   @override
-  String get mapNodeOptionalMission => 'Optional mission';
+  String get mapNodeOptionalMission => '支線任務';
 
   @override
   String mapNodeMedal(String medal) {
-    return 'Medal • $medal';
+    return '獎章 • $medal';
   }
 
   @override
-  String get mapNodeBlueprintRecovered => 'Blueprint • Recovered';
+  String get mapNodeBlueprintRecovered => '藍圖 • 已回收';
 
   @override
-  String get mapNodeBlueprintLocked => 'Blueprint • Locked';
+  String get mapNodeBlueprintLocked => '藍圖 • 未解鎖';
 
   @override
-  String get commonStatusCleared => 'Cleared';
+  String get commonStatusCleared => '已通關';
 
   @override
-  String get mapStatusOpen => 'Open';
+  String get mapStatusOpen => '開放';
 
   @override
-  String get commonStatusLocked => 'Locked';
+  String get commonStatusLocked => '未解鎖';
 
   @override
-  String get mapQualifierNextMain => 'NEXT MAIN';
+  String get mapQualifierNextMain => '下一主線';
 
   @override
-  String get mapQualifierOptional => 'OPTIONAL';
+  String get mapQualifierOptional => '支線';
 
   @override
-  String get mapQualifierReplay => 'REPLAY';
+  String get mapQualifierReplay => '重玩';
 
   @override
   String mapRouteQualifier(String number, String qualifier) {
-    return 'ROUTE $number / $qualifier';
+    return '路線 $number / $qualifier';
   }
 
   @override
   String mapDestinationSemantics(String stage) {
-    return 'Briefing for $stage';
+    return '$stage任務簡報';
   }
 
   @override
   String mapDestinationHint(String qualifier, int waves, int health) {
-    return '$qualifier. $waves waves. $health Hearth health.';
+    return '$qualifier。$waves 波。爐火生命 $health。';
   }
 
   @override
@@ -2133,298 +2049,292 @@ class AppLocalizationsZh extends AppLocalizations {
     int health,
     String modifiers,
   ) {
-    return '$qualifier. $waves waves. $health Hearth health. Modifiers: $modifiers.';
+    return '$qualifier。$waves 波。爐火生命 $health。條件：$modifiers。';
   }
 
   @override
-  String get mapDeploy => 'Deploy';
+  String get mapDeploy => '出擊';
 
   @override
-  String get briefingFactWaves => 'WAVES';
+  String get briefingFactWaves => '波次';
 
   @override
-  String get briefingFactHearth => 'HEARTH';
+  String get briefingFactHearth => '爐火';
 
   @override
-  String get briefingFactStart => 'START';
+  String get briefingFactStart => '起始';
 
   @override
-  String get briefingGoldCriterion => 'GOLD · NO LEAKS';
+  String get briefingGoldCriterion => '金章 · 零漏網';
 
   @override
   String briefingSilverCriterionTitle(int health) {
-    return '$health+ HEARTH';
+    return '$health+ 爐火';
   }
 
   @override
-  String get briefingSilverCriterion => 'SILVER';
+  String get briefingSilverCriterion => '銀章';
 
   @override
-  String get briefingBadgeOptional => 'OPTIONAL';
+  String get briefingBadgeOptional => '支線';
 
   @override
-  String get briefingBadgePrimary => 'PRIMARY';
+  String get briefingBadgePrimary => '主線';
 
   @override
   String briefingRoute(String number) {
-    return 'ROUTE $number';
+    return '路線 $number';
   }
 
   @override
-  String get briefingConditions => 'CONDITIONS';
+  String get briefingConditions => '條件';
 
   @override
-  String get briefingSalvage => 'SALVAGE';
+  String get briefingSalvage => '戰利品';
 
   @override
-  String get briefingBestResult => 'BEST RESULT';
+  String get briefingBestResult => '最佳成績';
 
   @override
   String briefingBestDetail(String medal, int health) {
-    return 'Best: $medal • $health hearth health';
+    return '最佳：$medal • 爐火生命 $health';
   }
 
   @override
-  String get briefingEndless => 'ENDLESS';
+  String get briefingEndless => '無盡模式';
 
   @override
-  String get briefingNoEndlessRun => 'No endless run yet';
+  String get briefingNoEndlessRun => '尚未挑戰無盡模式';
 
   @override
   String briefingEndlessBest(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Endless best: $count waves',
-      one: 'Endless best: $count wave',
+      other: '無盡模式最佳：$count 波',
     );
     return '$_temp0';
   }
 
   @override
-  String get briefingBlueprint => 'BLUEPRINT';
+  String get briefingBlueprint => '藍圖';
 
   @override
   String briefingBlueprintRecovered(String module, String effect) {
-    return 'Blueprint recovered: $module • $effect';
+    return '已回收藍圖：$module • $effect';
   }
 
   @override
   String briefingBlueprintLocked(String module, String effect) {
-    return 'Blueprint locked: $module • $effect';
+    return '藍圖未解鎖：$module • $effect';
   }
 
   @override
   String briefingRewardEarned(String reward) {
-    return 'Reward earned: $reward';
+    return '已獲得獎勵：$reward';
   }
 
   @override
   String briefingRewardPending(String reward) {
-    return 'Completion reward: $reward';
+    return '通關獎勵：$reward';
   }
 
   @override
-  String get briefingChallengeBadge => 'Challenge Badge';
+  String get briefingChallengeBadge => '挑戰徽章';
 
   @override
-  String get briefingSavingSquad => 'Saving squad…';
+  String get briefingSavingSquad => '正在儲存小隊…';
 
   @override
-  String get briefingSaveFailed =>
-      'Could not save squad changes — tap a launch action to retry.';
+  String get briefingSaveFailed => '無法儲存小隊變更——點選任一出擊按鈕即可重試。';
 
   @override
-  String get briefingStartMission => 'Start Mission';
+  String get briefingStartMission => '開始任務';
 
   @override
-  String get briefingDeployKicker => 'DEPLOY';
+  String get briefingDeployKicker => '出擊';
 
   @override
-  String get briefingReplayMission => 'Replay Mission';
+  String get briefingReplayMission => '重玩任務';
 
   @override
-  String get briefingReplayKicker => 'REPLAY';
+  String get briefingReplayKicker => '重玩';
 
   @override
-  String get briefingEndlessAction => 'Endless';
+  String get briefingEndlessAction => '無盡模式';
 
   @override
-  String get briefingDismiss => 'Dismiss';
+  String get briefingDismiss => '關閉';
 
   @override
-  String get briefingHostiles => 'HOSTILES';
+  String get briefingHostiles => '敵人';
 
   @override
-  String get briefingThreatProfile => 'THREAT PROFILE';
+  String get briefingThreatProfile => '威脅分析';
 
   @override
-  String get briefingModifier => 'MODIFIER';
+  String get briefingModifier => '條件';
 
   @override
-  String get briefingScripReward => 'SCRIP REWARD';
+  String get briefingScripReward => '營券獎勵';
 
   @override
-  String get briefingScripFirstClear => 'FIRST CLEAR';
+  String get briefingScripFirstClear => '首次通關';
 
   @override
-  String get briefingScripReplayClear => 'REPLAY CLEAR';
+  String get briefingScripReplayClear => '重複通關';
 
   @override
-  String get briefingScripGoldMedal => 'GOLD MEDAL';
+  String get briefingScripGoldMedal => '金章';
 
   @override
-  String get briefingScripClaimed => 'CLAIMED';
+  String get briefingScripClaimed => '已領取';
 
   @override
   String briefingScripNote(int silver, int gold) {
-    return 'The run’s medal lifts the variable award — Silver +$silver%, Gold +$gold%.';
+    return '本次獲得的獎章會提高變動獎勵——銀章 +$silver%，金章 +$gold%。';
   }
 
   @override
   String briefingScripNoteClaimed(int silver, int gold) {
-    return 'Mission replays only — Endless runs pay no Scrip. The run’s medal lifts the variable award — Silver +$silver%, Gold +$gold%.';
+    return '僅限重玩任務——無盡模式不發放營券。本次獲得的獎章會提高變動獎勵——銀章 +$silver%，金章 +$gold%。';
   }
 
   @override
   String briefingScripFlareGuarantee(int count) {
-    return 'First clear pays for at least $count Signal Flares.';
+    return '首次通關的營券，至少足夠發射 $count 發信號彈。';
   }
 
   @override
-  String get briefingYourSquad => 'YOUR SQUAD';
+  String get briefingYourSquad => '你的小隊';
 
   @override
-  String get briefingSquadEdit => 'EDIT';
+  String get briefingSquadEdit => '編輯';
 
   @override
-  String get briefingSquadDone => 'DONE';
+  String get briefingSquadDone => '完成';
 
   @override
-  String get briefingSquadFull => 'Squad is full — remove a member first.';
+  String get briefingSquadFull => '小隊已滿——請先移除一名成員。';
 
   @override
-  String get briefingSquadEmpty =>
-      'Select at least one squad member to deploy.';
+  String get briefingSquadEmpty => '請至少選擇一名小隊成員才能出擊。';
 
   @override
   String briefingSquadTokenSemantics(int position, String name, int level) {
-    return 'Squad member $position: $name, level $level. Activate to remove.';
+    return '小隊成員 $position：$name，等級 $level。啟用即可移除。';
   }
 
   @override
   String briefingSquadPickSemantics(String name, int level) {
-    return '$name, level $level';
+    return '$name，等級 $level';
   }
 
   @override
   String briefingSquadPickInSquadSemantics(String name, int level) {
-    return '$name, level $level, in squad';
+    return '$name，等級 $level，已在小隊中';
   }
 
   @override
-  String get commonBack => 'Back';
+  String get commonBack => '返回';
 
   @override
   String campRecruitedChipSemantics(int count, int total) {
-    return '$count of $total characters recruited';
+    return '已招募 $count/$total 名角色';
   }
 
   @override
   String campRecruitedCount(int count, int total) {
-    return '$count OF $total RECRUITED';
+    return '已招募 $count/$total';
   }
 
   @override
   String campSquadCount(int count, int max) {
-    return 'SQUAD $count/$max';
+    return '小隊 $count/$max';
   }
 
   @override
-  String get campSquadTag => 'SQUAD';
+  String get campSquadTag => '小隊';
 
   @override
-  String get campNotRecruited => 'NOT RECRUITED';
+  String get campNotRecruited => '未招募';
 
   @override
   String campCardSemantics(String name, String rank, int level) {
-    return '$name, rank $rank, level $level';
+    return '$name，階級 $rank，等級 $level';
   }
 
   @override
   String campCardSquadSemantics(String name, String rank, int level) {
-    return '$name, rank $rank, level $level, squad member';
+    return '$name，階級 $rank，等級 $level，小隊成員';
   }
 
   @override
   String campCardLockedSemantics(String rank) {
-    return 'Locked character, rank $rank, not recruited';
+    return '未解鎖的角色，階級 $rank，尚未招募';
   }
 
   @override
-  String get campSheetTitle => 'CHARACTER SHEET';
+  String get campSheetTitle => '角色資料';
 
   @override
-  String get campMaxLevelReached => 'MAX LEVEL REACHED';
+  String get campMaxLevelReached => '已達最高等級';
 
   @override
   String commonNeedsScrip(String price) {
-    return 'NEEDS $price SCRIP';
+    return '需要 $price 營券';
   }
 
   @override
-  String get commonSaving => 'SAVING…';
+  String get commonSaving => '儲存中…';
 
   @override
-  String get campSignatureSkill => 'SIGNATURE SKILL';
+  String get campSignatureSkill => '專屬技能';
 
   @override
-  String get campBattleTier3 => 'BATTLE TIER 3';
+  String get campBattleTier3 => '戰鬥第 3 階';
 
   @override
-  String get campLevelUp => 'LEVEL UP';
+  String get campLevelUp => '升級';
 
   @override
   String campLevelUpCost(String cost) {
-    return 'LEVEL UP · $cost';
+    return '升級 · $cost';
   }
 
   @override
-  String get flareBannerCopy =>
-      'Fire a flare over the snow. Whoever sees it walks in to join the camp.';
+  String get flareBannerCopy => '朝著雪原發射一發信號彈，看見的人便會循光前來加入營地。';
 
   @override
-  String get flareDuplicateNote =>
-      'Already in camp? Their spare dog tag is traded for Scrip automatically.';
+  String get flareDuplicateNote => '已經在營地了？多出來的狗牌會自動換成營券。';
 
   @override
   String flareRatesSemantics(String rates) {
-    return 'Drop rates: $rates';
+    return '出現機率：$rates';
   }
 
   @override
-  String get flareWhoAnswers => 'WHO ANSWERS';
+  String get flareWhoAnswers => '誰會回應';
 
   @override
   String flareFireOne(String cost) {
-    return 'FIRE FLARE · $cost';
+    return '發射信號彈 · $cost';
   }
 
   @override
   String flareFirePack(int count, String cost) {
-    return 'FIRE $count · $cost';
+    return '發射 $count 發 · $cost';
   }
 
   @override
-  String get flareBeaconSemantics => 'Signal flare climbing into the night sky';
+  String get flareBeaconSemantics => '信號彈升向夜空';
 
   @override
   String flareFiredCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count FLARES FIRED',
-      one: '$count FLARE FIRED',
+      other: '已發射 $count 發信號彈',
     );
     return '$_temp0';
   }
@@ -2434,182 +2344,180 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count new recruits',
-      one: 'New recruit',
-      zero: 'No new recruits',
+      other: '新成員 $count 名',
+      zero: '沒有新成員',
     );
     return '$_temp0';
   }
 
   @override
-  String get flareFireAgain => 'FIRE AGAIN';
+  String get flareFireAgain => '再發一次';
 
   @override
-  String get flareToRoster => 'TO ROSTER';
+  String get flareToRoster => '前往名冊';
 
   @override
   String flareDogTagsTraded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count SPARE DOG TAGS TRADED',
-      one: '$count SPARE DOG TAG TRADED',
+      other: '已兌換 $count 枚多餘狗牌',
     );
     return '$_temp0';
   }
 
   @override
   String flareRefundTotal(String amount) {
-    return '+$amount Scrip';
+    return '+$amount 營券';
   }
 
   @override
-  String get flareBalance => 'BALANCE';
+  String get flareBalance => '餘額';
 
   @override
   String flareDrawNewSemantics(String name, String rank) {
-    return '$name, rank $rank, new recruit';
+    return '$name，階級 $rank，新成員';
   }
 
   @override
   String flareDrawDuplicateSemantics(String name, String rank, String refund) {
-    return '$name, rank $rank, duplicate, +$refund Scrip refund';
+    return '$name，階級 $rank，重複，退還 $refund 營券';
   }
 
   @override
-  String get flareDrawNew => 'NEW';
+  String get flareDrawNew => '新';
 
   @override
   String flareDrawRefund(String amount) {
-    return '+$amount SCRIP';
+    return '+$amount 營券';
   }
 
   @override
-  String get flareNewRecruit => 'NEW RECRUIT';
+  String get flareNewRecruit => '新成員';
 
   @override
   String flareMarqueeSemantics(String name, String rank) {
-    return '$name, rank $rank, could answer the flare';
+    return '$name，階級 $rank，可能回應信號彈';
   }
 
   @override
-  String get commonClear => 'Clear';
+  String get commonClear => '清除';
 
   @override
-  String get codexTabCharacters => 'Characters';
+  String get codexTabCharacters => '角色';
 
   @override
-  String get codexTabEnemies => 'Enemies';
+  String get codexTabEnemies => '敵人';
 
   @override
-  String get codexTabEffects => 'Effects';
+  String get codexTabEffects => '效果';
 
   @override
-  String get codexTabStages => 'Stages';
+  String get codexTabStages => '關卡';
 
   @override
-  String get codexSearchCharacters => 'Search characters';
+  String get codexSearchCharacters => '搜尋角色';
 
   @override
-  String get codexSearchEnemies => 'Search enemies';
+  String get codexSearchEnemies => '搜尋敵人';
 
   @override
-  String get codexSearchEffects => 'Search effects';
+  String get codexSearchEffects => '搜尋效果';
 
   @override
-  String get codexSearchStages => 'Search stages';
+  String get codexSearchStages => '搜尋關卡';
 
   @override
   String codexNoMatches(String section) {
-    return 'No matches in $section';
+    return '「$section」中沒有符合的結果';
   }
 
   @override
   String codexUsedBy(String members) {
-    return 'Used by: $members';
+    return '使用者：$members';
   }
 
   @override
   String codexUsedByMember(String name, String signature) {
-    return '$name ($signature)';
+    return '$name（$signature）';
   }
 
   @override
   String codexRank(String rank) {
-    return 'RANK $rank';
+    return '階級 $rank';
   }
 
   @override
   String codexGold(int amount) {
-    return '${amount}g';
+    return '$amount 金幣';
   }
 
   @override
   String codexMultiplier(String value) {
-    return 'x$value';
+    return '×$value';
   }
 
   @override
   String codexForDuration(String amount, String duration) {
-    return '$amount for $duration';
+    return '$amount，持續 $duration';
   }
 
   @override
-  String get codexStatFireRate => 'Fire rate';
+  String get codexStatFireRate => '射速';
 
   @override
-  String get codexStatUpgradeCost => 'Upgrade cost';
+  String get codexStatUpgradeCost => '強化費用';
 
   @override
-  String get codexStatSplashRadius => 'Splash radius';
+  String get codexStatSplashRadius => '濺射半徑';
 
   @override
-  String get codexStatArmorShred => 'Armor shred';
+  String get codexStatArmorShred => '碎甲';
 
   @override
-  String get codexStatVsShield => 'vs Shield';
+  String get codexStatVsShield => '對護盾';
 
   @override
-  String get codexStatVsScrapPlated => 'vs Scrap-plated';
+  String get codexStatVsScrapPlated => '對廢鐵裝甲';
 
   @override
-  String get codexStatVsSlowed => 'vs Slowed';
+  String get codexStatVsSlowed => '對減速';
 
   @override
-  String get codexStatPrismSplit => 'Prism split';
+  String get codexStatPrismSplit => '稜鏡分裂';
 
   @override
-  String get codexStatClusterBurst => 'Cluster burst';
+  String get codexStatClusterBurst => '集束爆炸';
 
   @override
-  String get codexStatHealth => 'Health';
+  String get codexStatHealth => '生命';
 
   @override
-  String get codexStatSpeed => 'Speed';
+  String get codexStatSpeed => '速度';
 
   @override
-  String get codexStatBaseDamage => 'Base damage';
+  String get codexStatBaseDamage => '基礎傷害';
 
   @override
-  String get codexStatReward => 'Reward';
+  String get codexStatReward => '獎勵';
 
   @override
-  String get codexStatShield => 'Shield';
+  String get codexStatShield => '護盾';
 
   @override
-  String get codexStatArmor => 'Armor';
+  String get codexStatArmor => '護甲';
 
   @override
-  String get codexStatRegen => 'Regen';
+  String get codexStatRegen => '再生';
 
   @override
   String codexChainValue(int count, String range) {
-    return '$count (range $range)';
+    return '$count（範圍 $range）';
   }
 
   @override
   String codexFieldValue(String radius, String duration, String tick) {
-    return 'r $radius, ${duration}s, tick ${tick}s';
+    return '半徑 $radius，持續 $duration 秒，每 $tick 秒觸發';
   }
 
   @override
@@ -2620,40 +2528,40 @@ class AppLocalizationsZh extends AppLocalizations {
     String interval,
     String life,
   ) {
-    return '$count (cap $cap), $damage dmg / ${interval}s, ${life}s life';
+    return '$count（上限 $cap），傷害 $damage / $interval 秒，壽命 $life 秒';
   }
 
   @override
   String codexPrismSplitValue(String percent) {
-    return '$percent dmg';
+    return '$percent 傷害';
   }
 
   @override
-  String get codexSignature => 'Signature';
+  String get codexSignature => '專屬技能';
 
   @override
-  String get codexAllSignatures => 'All signatures';
+  String get codexAllSignatures => '全部專屬技能';
 
   @override
   String codexStageTitle(String name, String label) {
-    return '$name ($label)';
+    return '$name（$label）';
   }
 
   @override
   String codexStageMain(int count) {
-    return 'Main • $count waves';
+    return '主線 • $count 波';
   }
 
   @override
   String codexStageSide(int count) {
-    return 'Side • $count waves';
+    return '支線 • $count 波';
   }
 
   @override
-  String get codexStatusUnlocked => 'Unlocked';
+  String get codexStatusUnlocked => '已解鎖';
 
   @override
-  String get codexStatFireInterval => 'Fire interval';
+  String get codexStatFireInterval => '射擊間隔';
 
   @override
   String codexSignatureOwner(String signature, String member) {
