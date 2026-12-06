@@ -93,15 +93,7 @@ const _vocabularyAllowlist = <(String, String)>{
   (
     'lib/game/ui/camp_view.dart',
     'DRONE DMG',
-  ), // Camp secondary-metric label for the Scrap Drones bay
-  (
-    'lib/game/ui/codex_view.dart',
-    'Drone dmg',
-  ), // Codex secondary-metric label for the Scrap Drones bay
-  (
-    'lib/game/ui/codex_view.dart',
-    'Drones',
-  ), // Codex Scrap Drones specialty line (drone count, cap and stats)
+  ), // stable widget-key id of the Scrap Drones bay stat row (not shown text)
 };
 
 /// ARB keys exempt from the banned vocabulary: the legitimate scrap-drone

@@ -95,8 +95,8 @@ class OrionTitleView extends StatelessWidget {
                               OrionPrimaryButton(
                                 key: const ValueKey('title-primary-cta'),
                                 label: isContinueAvailable
-                                    ? 'Continue'
-                                    : 'Routes',
+                                    ? context.l10n.titleContinue
+                                    : context.l10n.commonRoutes,
                                 icon: isContinueAvailable
                                     ? Icons.play_arrow_rounded
                                     : Icons.map_rounded,
@@ -134,7 +134,7 @@ class OrionTitleView extends StatelessWidget {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            'ORION // COMMAND DECK',
+                            context.l10n.titleCommandDeck,
                             maxLines: 1,
                             style: OrionTypography.microLabel(
                               size: 10,
@@ -171,6 +171,10 @@ class _TitleBackdrop extends StatelessWidget {
   }
 }
 
+/// The wordmark is the game's name, not copy: it stays English (and is not an
+/// ARB key) in every language.
+const _wordmark = 'Last Hearth';
+
 class _TitleLockup extends StatelessWidget {
   const _TitleLockup();
 
@@ -188,7 +192,7 @@ class _TitleLockup extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            'CAMP ORION // THE WATCH',
+            context.l10n.titleEyebrow,
             maxLines: 1,
             style:
                 OrionTypography.microLabel(
@@ -215,7 +219,7 @@ class _TitleLockup extends StatelessWidget {
               children: [
                 ExcludeSemantics(
                   child: OrionTitle(
-                    'Last Hearth',
+                    _wordmark,
                     size: 84,
                     color: Colors.transparent,
                     shadows: [glow, lip],
@@ -225,7 +229,7 @@ class _TitleLockup extends StatelessWidget {
                   blendMode: BlendMode.srcIn,
                   shaderCallback: orionWordmarkFill.createShader,
                   child: OrionTitle(
-                    'Last Hearth',
+                    _wordmark,
                     size: 84,
                     color: uiTheme.textPrimary,
                   ),
@@ -246,7 +250,7 @@ class _TitleLockup extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    'KEEP THE HEARTH LIT',
+                    context.l10n.titleTagline,
                     maxLines: 1,
                     style: OrionTypography.microLabel(
                       size: 13,
@@ -306,10 +310,10 @@ class _CampaignCard extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final stage = this.stage;
     final headline = continueAvailable
-        ? (stage?.name(context.l10n) ?? 'No missions')
+        ? (stage?.name(context.l10n) ?? context.l10n.titleNoMissions)
         : campaignComplete
-        ? 'All routes cleared'
-        : (stage?.name(context.l10n) ?? 'No missions');
+        ? context.l10n.titleAllRoutesCleared
+        : (stage?.name(context.l10n) ?? context.l10n.titleNoMissions);
     final showArt =
         stage != null && MediaQuery.textScalerOf(context).scale(1) <= 1.5;
     return OrionSurface(
@@ -336,8 +340,8 @@ class _CampaignCard extends StatelessWidget {
               children: [
                 Text(
                   campaignComplete
-                      ? 'CAMPAIGN COMPLETE'
-                      : 'CAMPAIGN / NEXT MISSION',
+                      ? context.l10n.commonCampaignComplete
+                      : context.l10n.titleCampaignNextMission,
                   maxLines: 2,
                   style: OrionTypography.microLabel(
                     size: 10,
@@ -361,8 +365,10 @@ class _CampaignCard extends StatelessWidget {
                       icon: Icons.emoji_events,
                       iconColor: uiTheme.creditGold,
                       count: '$medalEarned/$medalTotal',
-                      semanticsLabel:
-                          '$medalEarned of $medalTotal campaign medals',
+                      semanticsLabel: context.l10n.commonMedalsSemantics(
+                        medalEarned,
+                        medalTotal,
+                      ),
                     ),
                   ],
                 ),
@@ -399,8 +405,8 @@ class _ShortcutRow extends StatelessWidget {
           child: _GhostAction(
             icon: Icons.map_rounded,
             iconColor: uiTheme.systemCyan,
-            label: 'Routes',
-            tooltip: 'Routes',
+            label: context.l10n.commonRoutes,
+            tooltip: context.l10n.commonRoutes,
             onPressed: busy ? null : onOpenSectors,
           ),
         ),
@@ -409,8 +415,8 @@ class _ShortcutRow extends StatelessWidget {
           child: _GhostAction(
             icon: Icons.groups_rounded,
             iconColor: uiTheme.systemViolet,
-            label: 'Camp',
-            tooltip: 'Camp',
+            label: context.l10n.commonCamp,
+            tooltip: context.l10n.commonCamp,
             onPressed: busy ? null : onOpenCamp,
           ),
         ),
@@ -419,8 +425,8 @@ class _ShortcutRow extends StatelessWidget {
           child: _GhostAction(
             icon: Icons.menu_book_rounded,
             iconColor: uiTheme.systemCyan,
-            label: 'Codex',
-            tooltip: 'Codex',
+            label: context.l10n.commonCodex,
+            tooltip: context.l10n.commonCodex,
             onPressed: busy ? null : onOpenCodex,
           ),
         ),
@@ -429,8 +435,8 @@ class _ShortcutRow extends StatelessWidget {
           child: _GhostAction(
             icon: Icons.settings_rounded,
             iconColor: uiTheme.textMuted,
-            label: 'Settings',
-            tooltip: 'Settings',
+            label: context.l10n.settingsTitle,
+            tooltip: context.l10n.settingsTitle,
             iconOnly: true,
             onPressed: busy ? null : onOpenSettings,
           ),

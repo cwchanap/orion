@@ -145,7 +145,7 @@ class _FlareViewState extends State<FlareView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'RECRUIT SURVIVORS',
+                        context.l10n.menuKickerFlare,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textScaler: MediaQuery.textScalerOf(
@@ -157,7 +157,7 @@ class _FlareViewState extends State<FlareView> {
                         ),
                       ),
                       OrionTitle(
-                        'Signal Flare',
+                        context.l10n.commonSignalFlare,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         color: uiTheme.textPrimary,
@@ -169,7 +169,9 @@ class _FlareViewState extends State<FlareView> {
                   icon: Icons.payments_rounded,
                   iconColor: uiTheme.creditGold,
                   count: grouped(scrip),
-                  semanticsLabel: '${grouped(scrip)} Scrip',
+                  semanticsLabel: context.l10n.commonScripSemantics(
+                    grouped(scrip),
+                  ),
                 ),
               ],
             ),
@@ -183,8 +185,7 @@ class _FlareViewState extends State<FlareView> {
                 const _FlareBeacon(),
                 const SizedBox(height: 8),
                 Text(
-                  'Fire a flare over the snow. Whoever sees it walks in to '
-                  'join the camp.',
+                  context.l10n.flareBannerCopy,
                   textAlign: TextAlign.center,
                   style: OrionTypography.microLabel(
                     size: 12,
@@ -207,8 +208,7 @@ class _FlareViewState extends State<FlareView> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Already in camp? Their spare dog tag is traded for '
-                        'Scrip automatically.',
+                        context.l10n.flareDuplicateNote,
                         style: OrionTypography.microLabel(
                           size: 11,
                           color: uiTheme.textMuted,
@@ -249,8 +249,11 @@ class _FlareViewState extends State<FlareView> {
 
   Widget _buildRatesPanel(OrionUiTheme uiTheme) {
     return Semantics(
-      label:
-          'Drop rates: ${_rarenessOrder.map((rank) => '${rank.label} ${_rateLabel(rank)}').join(', ')}',
+      label: context.l10n.flareRatesSemantics(
+        _rarenessOrder
+            .map((rank) => '${rank.label} ${_rateLabel(rank)}')
+            .join(context.l10n.commonListSeparator),
+      ),
       excludeSemantics: true,
       child: OrionSurface(
         role: OrionSurfaceRole.sheet,
@@ -263,7 +266,7 @@ class _FlareViewState extends State<FlareView> {
                 Container(width: 3, height: 12, color: uiTheme.systemCyan),
                 const SizedBox(width: 8),
                 Text(
-                  'WHO ANSWERS',
+                  context.l10n.flareWhoAnswers,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: OrionTypography.microLabel(
@@ -324,18 +327,23 @@ class _FlareViewState extends State<FlareView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (busy) _gateReason(uiTheme, 'SAVING…'),
+          if (busy) _gateReason(uiTheme, context.l10n.commonSaving),
           for (final count in FlareRules.allowedPackCounts) ...[
             if (!busy && widget.scrip < count * GameBalance.flareCost)
               _gateReason(
                 uiTheme,
-                'NEEDS ${grouped(count * GameBalance.flareCost)} SCRIP',
+                context.l10n.commonNeedsScrip(
+                  grouped(count * GameBalance.flareCost),
+                ),
               ),
             OrionPrimaryButton(
               key: ValueKey('flare-fire-$count'),
               label: count == 1
-                  ? 'FIRE FLARE · ${grouped(GameBalance.flareCost)}'
-                  : 'FIRE $count · ${grouped(count * GameBalance.flareCost)}',
+                  ? context.l10n.flareFireOne(grouped(GameBalance.flareCost))
+                  : context.l10n.flareFirePack(
+                      count,
+                      grouped(count * GameBalance.flareCost),
+                    ),
               icon: Icons.local_fire_department_rounded,
               onPressed:
                   widget.onFire != null &&
@@ -389,7 +397,7 @@ class _FlareViewState extends State<FlareView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${draws.length} FLARE${draws.length == 1 ? '' : 'S'} FIRED',
+                context.l10n.flareFiredCount(draws.length),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textScaler: MediaQuery.textScalerOf(
@@ -402,11 +410,7 @@ class _FlareViewState extends State<FlareView> {
               ),
               const SizedBox(height: 2),
               OrionTitle(
-                recruits.isEmpty
-                    ? 'No new recruits'
-                    : recruits.length == 1
-                    ? 'New recruit'
-                    : '${recruits.length} new recruits',
+                context.l10n.flareNewRecruitsTitle(recruits.length),
                 size: 24,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -441,7 +445,7 @@ class _FlareViewState extends State<FlareView> {
             children: [
               OrionPrimaryButton(
                 key: const ValueKey('flare-again'),
-                label: 'FIRE AGAIN',
+                label: context.l10n.flareFireAgain,
                 icon: Icons.replay_rounded,
                 onPressed: widget.onResultDone,
                 variant: OrionButtonVariant.secondary,
@@ -450,7 +454,7 @@ class _FlareViewState extends State<FlareView> {
               const SizedBox(height: 8),
               OrionPrimaryButton(
                 key: const ValueKey('flare-to-roster'),
-                label: 'TO ROSTER',
+                label: context.l10n.flareToRoster,
                 icon: Icons.groups_rounded,
                 onPressed: widget.onOpenRoster,
                 height: 52,
@@ -577,8 +581,7 @@ class _FlareViewState extends State<FlareView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '$duplicates SPARE DOG TAG${duplicates == 1 ? '' : 'S'} '
-                'TRADED',
+                context.l10n.flareDogTagsTraded(duplicates),
                 maxLines: 2,
                 softWrap: true,
                 overflow: TextOverflow.ellipsis,
@@ -599,7 +602,9 @@ class _FlareViewState extends State<FlareView> {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      '+${grouped(batch.totalScripRefund)} Scrip',
+                      context.l10n.flareRefundTotal(
+                        grouped(batch.totalScripRefund),
+                      ),
                       maxLines: 2,
                       softWrap: true,
                       overflow: TextOverflow.ellipsis,
@@ -618,7 +623,7 @@ class _FlareViewState extends State<FlareView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'BALANCE',
+                context.l10n.flareBalance,
                 maxLines: 1,
                 style: OrionTypography.microLabel(
                   size: 10,
@@ -671,9 +676,16 @@ class _DrawTile extends StatelessWidget {
     final rankColor = draw.rank.orionColor(uiTheme);
     final character = draw.character;
     return Semantics(
-      label:
-          '${character.displayName(context.l10n)}, rank ${character.rank.label}, '
-          '${draw.isNew ? 'new recruit' : 'duplicate, +${grouped(draw.scripRefund)} Scrip refund'}',
+      label: draw.isNew
+          ? context.l10n.flareDrawNewSemantics(
+              character.displayName(context.l10n),
+              character.rank.label,
+            )
+          : context.l10n.flareDrawDuplicateSemantics(
+              character.displayName(context.l10n),
+              character.rank.label,
+              grouped(draw.scripRefund),
+            ),
       child: ExcludeSemantics(
         child: Container(
           key: ValueKey('flare-draw-$index'),
@@ -732,7 +744,11 @@ class _DrawTile extends StatelessWidget {
                   right: 4,
                   bottom: 4,
                   child: Text(
-                    draw.isNew ? 'NEW' : '+${grouped(draw.scripRefund)} SCRIP',
+                    draw.isNew
+                        ? context.l10n.flareDrawNew
+                        : context.l10n.flareDrawRefund(
+                            grouped(draw.scripRefund),
+                          ),
                     maxLines: 2,
                     softWrap: true,
                     overflow: TextOverflow.ellipsis,
@@ -767,8 +783,10 @@ class _HeroCard extends StatelessWidget {
     final character = draw.character;
     final rankColor = draw.rank.orionColor(uiTheme);
     return Semantics(
-      label:
-          '${character.fullName(context.l10n)}, rank ${character.rank.label}, new recruit',
+      label: context.l10n.flareDrawNewSemantics(
+        character.fullName(context.l10n),
+        character.rank.label,
+      ),
       child: ExcludeSemantics(
         child: AspectRatio(
           aspectRatio: 0.7,
@@ -829,7 +847,7 @@ class _HeroCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          character.fullName(context.l10n).split(',').first,
+                          character.nameWithoutEpithet(context.l10n),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -839,7 +857,7 @@ class _HeroCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'NEW RECRUIT',
+                          context.l10n.flareNewRecruit,
                           maxLines: 2,
                           softWrap: true,
                           overflow: TextOverflow.ellipsis,
@@ -874,9 +892,10 @@ class _MarqueeCard extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final rankColor = character.rank.orionColor(uiTheme);
     return Semantics(
-      label:
-          '${character.fullName(context.l10n)}, rank ${character.rank.label}, could '
-          'answer the flare',
+      label: context.l10n.flareMarqueeSemantics(
+        character.fullName(context.l10n),
+        character.rank.label,
+      ),
       child: ExcludeSemantics(
         child: AspectRatio(
           aspectRatio: 0.72,
@@ -995,7 +1014,7 @@ class _FlareBeacon extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     return Semantics(
-      label: 'Signal flare climbing into the night sky',
+      label: context.l10n.flareBeaconSemantics,
       child: ExcludeSemantics(
         child: SizedBox(
           height: 64,

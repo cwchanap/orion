@@ -144,7 +144,7 @@ class _CampViewState extends State<CampView> {
               children: [
                 if (widget.onBack != null)
                   IconButton(
-                    tooltip: 'Back',
+                    tooltip: context.l10n.commonBack,
                     onPressed: widget.onBack,
                     icon: const Icon(Icons.arrow_back),
                   ),
@@ -154,7 +154,7 @@ class _CampViewState extends State<CampView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'CHARACTER ROSTER',
+                        context.l10n.menuKickerCamp,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textScaler: MediaQuery.textScalerOf(
@@ -166,7 +166,7 @@ class _CampViewState extends State<CampView> {
                         ),
                       ),
                       OrionTitle(
-                        'Camp',
+                        context.l10n.commonCamp,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         color: uiTheme.textPrimary,
@@ -179,9 +179,10 @@ class _CampViewState extends State<CampView> {
                   iconColor: uiTheme.systemViolet,
                   count:
                       '${widget.ownedLevels.length}/${Character.values.length}',
-                  semanticsLabel:
-                      '${widget.ownedLevels.length} of '
-                      '${Character.values.length} characters recruited',
+                  semanticsLabel: context.l10n.campRecruitedChipSemantics(
+                    widget.ownedLevels.length,
+                    Character.values.length,
+                  ),
                 ),
               ],
             ),
@@ -192,8 +193,10 @@ class _CampViewState extends State<CampView> {
             children: [
               Expanded(
                 child: Text(
-                  '${widget.ownedLevels.length} OF ${Character.values.length} '
-                  'RECRUITED',
+                  context.l10n.campRecruitedCount(
+                    widget.ownedLevels.length,
+                    Character.values.length,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: OrionTypography.microLabel(
@@ -203,7 +206,10 @@ class _CampViewState extends State<CampView> {
                 ),
               ),
               Text(
-                'SQUAD ${widget.squad.length}/${GameBalance.squadMaxSize}',
+                context.l10n.campSquadCount(
+                  widget.squad.length,
+                  GameBalance.squadMaxSize,
+                ),
                 maxLines: 1,
                 style: OrionTypography.microLabel(
                   size: 10,
@@ -224,7 +230,7 @@ class _CampViewState extends State<CampView> {
               final pillWidth =
                   _measureLabel(
                     context,
-                    'SQUAD',
+                    context.l10n.campSquadTag,
                     OrionTypography.microLabel(
                       size: 10,
                       color: uiTheme.systemViolet,
@@ -317,7 +323,7 @@ class _CharacterCard extends StatelessWidget {
       ),
     );
     final levelLine = Text(
-      owned ? 'Lv $level' : 'NOT RECRUITED',
+      owned ? 'Lv $level' : context.l10n.campNotRecruited,
       maxLines: 2,
       style: OrionTypography.microLabel(
         size: 10,
@@ -325,10 +331,19 @@ class _CharacterCard extends StatelessWidget {
       ),
     );
     return Semantics(
-      label: owned
-          ? '${character.displayName(context.l10n)}, rank ${character.rank.label}, '
-                'level $level${inSquad ? ', squad member' : ''}'
-          : 'Locked character, rank ${character.rank.label}, not recruited',
+      label: !owned
+          ? context.l10n.campCardLockedSemantics(character.rank.label)
+          : inSquad
+          ? context.l10n.campCardSquadSemantics(
+              character.displayName(context.l10n),
+              character.rank.label,
+              level!,
+            )
+          : context.l10n.campCardSemantics(
+              character.displayName(context.l10n),
+              character.rank.label,
+              level!,
+            ),
       button: owned,
       onTap: onTap,
       excludeSemantics: true,
@@ -445,7 +460,11 @@ class _CharacterCard extends StatelessWidget {
                         ),
                         // Inherits the ambient text scaler: large-text
                         // users get a larger tag.
-                        child: Text('SQUAD', maxLines: 1, style: squadStyle),
+                        child: Text(
+                          context.l10n.campSquadTag,
+                          maxLines: 1,
+                          style: squadStyle,
+                        ),
                       ),
                     );
                     // Rank + pill sit side by side only while the row can
@@ -461,7 +480,12 @@ class _CharacterCard extends StatelessWidget {
                         ? 20.0
                         : rankGlyphWidth + 6;
                     final pillWidth =
-                        _measureLabel(context, 'SQUAD', squadStyle) + 10;
+                        _measureLabel(
+                          context,
+                          context.l10n.campSquadTag,
+                          squadStyle,
+                        ) +
+                        10;
                     if (constraints.maxWidth >= rankWidth + pillWidth + 4) {
                       return Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -563,13 +587,20 @@ class _CharacterSheet extends StatelessWidget {
     // button in its loading state so a second press can't enqueue.
     final canBuy =
         onLevelUp != null && cost != null && scrip >= cost && !levelUpBusy;
-    final String? disabledReason = switch (cost) {
-      null => 'MAX LEVEL REACHED',
-      final price when scrip < price => 'NEEDS ${grouped(price)} SCRIP',
+    final l10n = context.l10n;
+    final gate = switch (cost) {
+      null => _LevelUpGate.maxLevel,
+      final price when scrip < price => _LevelUpGate.needsScrip,
       // An affordable press that is in flight must say so in text — the
       // button's loading spinner alone never announced the pending write.
-      _ when levelUpBusy => 'SAVING…',
+      _ when levelUpBusy => _LevelUpGate.saving,
       _ => null,
+    };
+    final String? disabledReason = switch (gate) {
+      null => null,
+      _LevelUpGate.maxLevel => l10n.campMaxLevelReached,
+      _LevelUpGate.needsScrip => l10n.commonNeedsScrip(grouped(cost!)),
+      _LevelUpGate.saving => l10n.commonSaving,
     };
 
     return KeyedSubtree(
@@ -582,13 +613,13 @@ class _CharacterSheet extends StatelessWidget {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: 'Back',
+                  tooltip: l10n.commonBack,
                   onPressed: onBack,
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
                 Expanded(
                   child: Text(
-                    'CHARACTER SHEET',
+                    l10n.campSheetTitle,
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -608,7 +639,7 @@ class _CharacterSheet extends StatelessWidget {
                   icon: Icons.payments_rounded,
                   iconColor: uiTheme.creditGold,
                   count: grouped(scrip),
-                  semanticsLabel: '${grouped(scrip)} Scrip',
+                  semanticsLabel: l10n.commonScripSemantics(grouped(scrip)),
                 ),
               ],
             ),
@@ -757,35 +788,42 @@ class _CharacterSheet extends StatelessWidget {
                   // read as a useless member.
                   if (stats.damage > 0)
                     _SheetStatBar(
-                      label: 'DAMAGE',
+                      statKey: 'DAMAGE',
+                      label: l10n.inspectorStatDamage.toUpperCase(),
                       value: number(stats.damage),
                       next: _levelNext(stats.damage, nextStats?.damage, number),
                       fill: scale.damageFill(stats),
                       barFill: orionBarDamage,
                     ),
                   _SheetStatBar(
-                    label: 'FIRE',
-                    value: '${cadence(stats.fireInterval)}s',
+                    statKey: 'FIRE',
+                    label: l10n.inspectorStatFire.toUpperCase(),
+                    value: l10n.inspectorValueSeconds(
+                      cadence(stats.fireInterval),
+                    ),
                     fill: scale.fireFill(stats),
                     barFill: orionBarFire,
                   ),
                   _SheetStatBar(
-                    label: 'RANGE',
+                    statKey: 'RANGE',
+                    label: l10n.inspectorStatRange.toUpperCase(),
                     value: number(stats.range),
                     fill: scale.rangeFill(stats),
                     barFill: orionBarRange,
                   ),
                   if (scale.secondaryMetric case final metric?)
                     _SheetStatBar(
-                      label: _sheetSecondaryLabel(metric),
+                      statKey: _sheetSecondaryKey(metric),
+                      label: _sheetSecondaryLabel(l10n, metric),
                       value: _sheetSecondaryValue(
+                        l10n,
                         metric,
                         metric.valueOf(stats),
                       ),
                       next: _levelNext(
                         metric.valueOf(stats),
                         nextStats == null ? null : metric.valueOf(nextStats),
-                        (value) => _sheetSecondaryValue(metric, value),
+                        (value) => _sheetSecondaryValue(l10n, metric, value),
                       ),
                       fill: scale.secondaryFill(stats) ?? 0,
                       barFill: orionBarSecondary,
@@ -801,7 +839,7 @@ class _CharacterSheet extends StatelessWidget {
                         Builder(
                           builder: (context) {
                             final heading = Text(
-                              'SIGNATURE SKILL',
+                              l10n.campSignatureSkill,
                               style: OrionTypography.microLabel(
                                 size: 10,
                                 color: uiTheme.systemViolet,
@@ -825,7 +863,7 @@ class _CharacterSheet extends StatelessWidget {
                                   vertical: 3,
                                 ),
                                 child: Text(
-                                  'BATTLE TIER 3',
+                                  l10n.campBattleTier3,
                                   maxLines: 1,
                                   style: OrionTypography.microLabel(
                                     size: 10,
@@ -901,7 +939,7 @@ class _CharacterSheet extends StatelessWidget {
                       // A pending write is an in-flight debit, not static
                       // copy — announce its arrival while focus sits on the
                       // now-disabled button.
-                      liveRegion: disabledReason == 'SAVING…',
+                      liveRegion: gate == _LevelUpGate.saving,
                       child: Text(
                         disabledReason,
                         textAlign: TextAlign.center,
@@ -911,7 +949,7 @@ class _CharacterSheet extends StatelessWidget {
                           // A pending write is progress, not a problem —
                           // only the unaffordable reason takes warning
                           // colour.
-                          color: cost == null || disabledReason == 'SAVING…'
+                          color: cost == null || gate == _LevelUpGate.saving
                               ? uiTheme.textMuted
                               : uiTheme.warningOrange,
                         ),
@@ -921,8 +959,8 @@ class _CharacterSheet extends StatelessWidget {
                 OrionPrimaryButton(
                   key: const ValueKey('level-up-button'),
                   label: cost == null
-                      ? 'LEVEL UP'
-                      : 'LEVEL UP · ${grouped(cost)}',
+                      ? l10n.campLevelUp
+                      : l10n.campLevelUpCost(grouped(cost)),
                   icon: Icons.upgrade_rounded,
                   onPressed: canBuy ? onLevelUp : null,
                   loading: levelUpBusy && cost != null && scrip >= cost,
@@ -936,6 +974,10 @@ class _CharacterSheet extends StatelessWidget {
     );
   }
 }
+
+/// Why the Level Up action is gated, when it is. Chosen from the numbers, so
+/// the wording and the colour both follow this rather than the displayed text.
+enum _LevelUpGate { maxLevel, needsScrip, saving }
 
 /// The next-level value for one channel as a '→ N' readout paired with
 /// the row's current value; null when the channel doesn't scale with
@@ -954,6 +996,7 @@ String? _levelNext(
 /// character's numbers read on the same scale as its deployed tower.
 class _SheetStatBar extends StatelessWidget {
   const _SheetStatBar({
+    required this.statKey,
     required this.label,
     required this.value,
     this.next,
@@ -961,6 +1004,9 @@ class _SheetStatBar extends StatelessWidget {
     required this.barFill,
   });
 
+  /// Stable English id used only to key the row's widgets (tests find them
+  /// by it); [label] is the localized text.
+  final String statKey;
   final String label;
   final String value;
 
@@ -990,7 +1036,7 @@ class _SheetStatBar extends StatelessWidget {
         if (next case final next?)
           Text(
             next,
-            key: ValueKey('sheet-stat-next-$label'),
+            key: ValueKey('sheet-stat-next-$statKey'),
             textAlign: TextAlign.end,
             maxLines: 1,
             style: OrionTypography.microLabel(
@@ -1010,7 +1056,7 @@ class _SheetStatBar extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
-            key: ValueKey('sheet-stat-fill-$label'),
+            key: ValueKey('sheet-stat-fill-$statKey'),
             widthFactor: fill,
             heightFactor: 1,
             child: DecoratedBox(
@@ -1063,7 +1109,7 @@ class _SheetStatBar extends StatelessWidget {
   }
 }
 
-String _sheetSecondaryLabel(TowerSecondaryMetric metric) => switch (metric) {
+String _sheetSecondaryKey(TowerSecondaryMetric metric) => switch (metric) {
   TowerSecondaryMetric.chainCount => 'CHAIN',
   TowerSecondaryMetric.pierceCount => 'PIERCE',
   TowerSecondaryMetric.slowDuration => 'SLOW',
@@ -1072,16 +1118,33 @@ String _sheetSecondaryLabel(TowerSecondaryMetric metric) => switch (metric) {
   TowerSecondaryMetric.droneDamage => 'DRONE DMG',
 };
 
+String _sheetSecondaryLabel(
+  AppLocalizations l10n,
+  TowerSecondaryMetric metric,
+) => switch (metric) {
+  TowerSecondaryMetric.chainCount => l10n.inspectorStatChain,
+  TowerSecondaryMetric.pierceCount => l10n.inspectorStatPierce,
+  TowerSecondaryMetric.slowDuration => l10n.inspectorStatSlow,
+  TowerSecondaryMetric.splashRadius => l10n.inspectorStatSplash,
+  TowerSecondaryMetric.corrosionDamagePerSecond => l10n.inspectorStatCorrosion,
+  TowerSecondaryMetric.droneDamage => l10n.inspectorStatDroneDamage,
+}.toUpperCase();
+
 /// The metric readout for the sheet — current and next values share it so
 /// the before→after pair always carries the same units.
-String _sheetSecondaryValue(TowerSecondaryMetric metric, double rawValue) {
+String _sheetSecondaryValue(
+  AppLocalizations l10n,
+  TowerSecondaryMetric metric,
+  double rawValue,
+) {
   final value = number(rawValue);
   return switch (metric) {
-    TowerSecondaryMetric.slowDuration => '${value}s',
+    TowerSecondaryMetric.slowDuration => l10n.inspectorValueSeconds(value),
     TowerSecondaryMetric.chainCount ||
     TowerSecondaryMetric.pierceCount ||
     TowerSecondaryMetric.splashRadius => value,
-    TowerSecondaryMetric.corrosionDamagePerSecond => '$value/s',
+    TowerSecondaryMetric.corrosionDamagePerSecond =>
+      l10n.inspectorValuePerSecond(value),
     TowerSecondaryMetric.droneDamage => value,
   };
 }
