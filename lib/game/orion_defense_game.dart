@@ -1167,6 +1167,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       towerVarietySheet: _towerVarietySheet,
       bossSheet: _bossSheet,
       bossName: bossDef?.name(l10n),
+      bossNameLocale: l10n.locale,
       onKilled: _handleEnemyKilled,
       onReachedBase: _handleEnemyReachedBase,
       radius: bossDef == null ? 11 : 20,

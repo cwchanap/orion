@@ -52,6 +52,13 @@ void main() {
     expect(zh.localeName, 'zh_Hant');
   });
 
+  testWidgets('maps its strings back to the app locale', (tester) async {
+    for (final language in AppLanguage.values) {
+      final l10n = await readL10n(tester, locale: language.locale);
+      expect(l10n.locale, language.locale);
+    }
+  });
+
   test('englishL10n serves widget-free code', () {
     expect(englishL10n.settingsLanguage, 'Language');
     expect(englishL10n.localeName, 'en');
