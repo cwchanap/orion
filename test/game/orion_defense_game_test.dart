@@ -36,6 +36,9 @@ import 'package:orion/game/ui/orion_ui_theme.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 import 'game_test_fixtures.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 
 /// Six-member deploy squad for game-level tests — first stand-in per used
 /// style (laser/cryo/railgun/gravityWell/droneBay) plus Haruto so named
@@ -1770,7 +1773,7 @@ void main() {
       final game = OrionDefenseGame(squad: testGameSquad);
 
       expect(game.stage, OrionCampaign.stageOne);
-      expect(game.snapshot.stageName, 'Ember Road');
+      expect(game.snapshot.stageName(englishL10n), 'Ember Road');
     });
 
     test('onLoad loads all sprite sheets including the boss sheet', () async {
@@ -1915,7 +1918,7 @@ void main() {
       final game = OrionDefenseGame(squad: testGameSquad, stage: stage);
 
       expect(game.stage, stage);
-      expect(game.snapshot.stageName, 'Frozen Rail Yard');
+      expect(game.snapshot.stageName(englishL10n), 'Frozen Rail Yard');
       expect(game.snapshot.missionWaveTotal, 8);
     });
 
@@ -2029,9 +2032,6 @@ void main() {
     test('calls onStageWon with a completion result after won snapshot', () {
       final stage = StageDefinition(
         id: 'one-wave-stage',
-        name: 'One Wave Stage',
-        mapLabel: 'One',
-        description: 'Stage with one empty wave',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [WaveDefinition(groups: [], clearBonus: 0)],
         unlockDependencies: const [],
@@ -3563,7 +3563,6 @@ void main() {
         baseDamage: 1,
         goldReward: 1,
         sprite: BossSprite.relayBreaker,
-        name: 'Synthetic Summoner',
         summonMechanic: SummonMechanic(
           interval: 100,
           firstDelay: 0.1,
@@ -3671,9 +3670,6 @@ void main() {
           );
           final stage = StageDefinition(
             id: 'group-transition',
-            name: 'Group Transition',
-            mapLabel: 'Transition',
-            description: 'Synthetic group transition stage',
             pathCells: const [
               GridPosition(0, 0),
               GridPosition(1, 0),
@@ -4357,7 +4353,7 @@ void main() {
     {
       const specialization = TowerSpecialization.singularityWell;
       test(
-        'tower component retains amplified stats through ${specialization.label}',
+        'tower component retains amplified stats through ${specialization.label(englishL10n)}',
         () {
           final game = OrionDefenseGame(
             squad: testGameSquad,
@@ -6050,9 +6046,6 @@ StageDefinition _modifierStage({
 }) {
   return StageDefinition(
     id: 'modifier-stage',
-    name: 'Modifier Stage',
-    mapLabel: 'Modifier',
-    description: 'Synthetic modifier integration stage',
     pathCells: const [
       GridPosition(0, 0),
       GridPosition(1, 0),
@@ -6080,9 +6073,6 @@ StageDefinition _modifierStage({
 StageDefinition _clearBonusStage({required int clearBonus, int waveCount = 2}) {
   return StageDefinition(
     id: 'clear-bonus-stage',
-    name: 'Clear Bonus Stage',
-    mapLabel: 'Bonus',
-    description: 'Stage with non-zero clear bonus for modifier tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: List<WaveDefinition>.generate(
       waveCount,
@@ -6100,9 +6090,6 @@ StageDefinition _clearBonusStage({required int clearBonus, int waveCount = 2}) {
 StageDefinition _singleEnemyStage() {
   return StageDefinition(
     id: 'single-enemy-stage',
-    name: 'Single Enemy Stage',
-    mapLabel: 'Single',
-    description: 'Stage with one enemy for pause timing tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6131,9 +6118,6 @@ StageDefinition _singleEnemyStage() {
 StageDefinition _twoEnemyDelayedSpawnStage() {
   return StageDefinition(
     id: 'two-enemy-delayed-spawn-stage',
-    name: 'Two Enemy Delayed Spawn Stage',
-    mapLabel: 'Delayed',
-    description: 'Stage with delayed second enemy for pause timing tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6163,9 +6147,6 @@ StageDefinition _twoEnemyDelayedSpawnStage() {
 StageDefinition _twoEnemyImmediateSpawnStage() {
   return StageDefinition(
     id: 'two-enemy-immediate-spawn-stage',
-    name: 'Two Enemy Immediate Spawn Stage',
-    mapLabel: 'Immediate',
-    description: 'Stage with two enemies for inspection tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6195,9 +6176,6 @@ StageDefinition _twoEnemyImmediateSpawnStage() {
 StageDefinition _bossSummonStage() {
   return StageDefinition(
     id: 'boss-summon-stage',
-    name: 'Boss Summon Stage',
-    mapLabel: 'Boss',
-    description: 'Stage with a summoning boss for minion spawn tests',
     pathCells: const [
       GridPosition(0, 0),
       GridPosition(1, 0),
@@ -6216,7 +6194,6 @@ StageDefinition _bossSummonStage() {
               baseDamage: 1,
               goldReward: 0,
               sprite: BossSprite.swarmQueen,
-              name: 'Swarm Queen',
               summonMechanic: SummonMechanic(
                 interval: 100,
                 firstDelay: 0.5,
@@ -6248,9 +6225,6 @@ StageDefinition _bossSummonStage() {
 StageDefinition _multipleBossStage() {
   return StageDefinition(
     id: 'multiple-boss-stage',
-    name: 'Multiple Boss Stage',
-    mapLabel: 'Bosses',
-    description: 'Two simultaneous bosses for snapshot projection tests',
     pathCells: [
       GridPosition(0, 0),
       GridPosition(1, 0),
@@ -6270,7 +6244,6 @@ StageDefinition _multipleBossStage() {
               baseDamage: 1,
               goldReward: 0,
               sprite: BossSprite.swarmQueen,
-              name: 'Test Boss',
             ),
           ),
         ],
@@ -6288,9 +6261,6 @@ StageDefinition _multipleBossStage() {
 StageDefinition _singleBossVictoryStage() {
   return StageDefinition(
     id: 'single-boss-victory-stage',
-    name: 'Single Boss Victory Stage',
-    mapLabel: 'Boss',
-    description: 'One boss for same-frame victory feedback tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6303,7 +6273,6 @@ StageDefinition _singleBossVictoryStage() {
               baseDamage: 1,
               goldReward: 0,
               sprite: BossSprite.swarmQueen,
-              name: 'Test Boss',
             ),
           ),
         ],
@@ -6321,9 +6290,6 @@ StageDefinition _singleBossVictoryStage() {
 StageDefinition _lethalSingleEnemyStage() {
   return StageDefinition(
     id: 'lethal-single-enemy-stage',
-    name: 'Lethal Single Enemy Stage',
-    mapLabel: 'Lethal',
-    description: 'Stage with one lethal enemy for loss reset tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6352,9 +6318,6 @@ StageDefinition _lethalSingleEnemyStage() {
 StageDefinition _oneEnemyStage({int waveCount = 1}) {
   return StageDefinition(
     id: 'one-enemy-stage',
-    name: 'One Enemy Stage',
-    mapLabel: 'One',
-    description: 'Stage with one enemy for orchestrator ticking tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: [
       for (var i = 0; i < waveCount; i += 1)
@@ -6387,9 +6350,6 @@ StageDefinition _oneEnemyStage({int waveCount = 1}) {
 StageDefinition _impactColocatedStage() {
   return StageDefinition(
     id: 'impact-colocated-stage',
-    name: 'Impact Colocated Stage',
-    mapLabel: 'Impact',
-    description: 'Two co-located durable enemies for impact sound tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(groups: [], clearBonus: 0),
@@ -6421,9 +6381,6 @@ StageDefinition _impactColocatedStage() {
 StageDefinition _twoEnemyStage() {
   return StageDefinition(
     id: 'two-enemy-stage',
-    name: 'Two Enemy Stage',
-    mapLabel: 'Two',
-    description: 'Stage with two simultaneous enemies for feedback tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6454,9 +6411,6 @@ StageDefinition _twoEnemyStage() {
 StageDefinition _twoEnemyDefeatStage() {
   return StageDefinition(
     id: 'two-enemy-defeat-stage',
-    name: 'Two Enemy Defeat Stage',
-    mapLabel: 'Defeat',
-    description: 'Stage with two lethal enemies for defeat-mid-tick tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: const [
       WaveDefinition(
@@ -6490,9 +6444,6 @@ StageDefinition _twoEnemyDefeatStage() {
 StageDefinition _droneBayUnlockStage() {
   return StageDefinition(
     id: 'drone-bay-unlock-stage',
-    name: 'Drone Bay Unlock Stage',
-    mapLabel: 'Drone',
-    description: 'Stage that unlocks the drone bay for sell tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: [
       for (var wave = 0; wave < 5; wave += 1)
@@ -6532,9 +6483,6 @@ StageDefinition _droneBayModuleRefreshStage() {
   );
   return StageDefinition(
     id: 'drone-bay-module-refresh-stage',
-    name: 'Drone Bay Module Refresh Stage',
-    mapLabel: 'Drone',
-    description: 'Stage that keeps a drone alive across module selection',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: [
       for (var wave = 0; wave < 5; wave += 1)
@@ -6571,10 +6519,6 @@ StageDefinition _gravityWellModuleRefreshStage() {
   );
   return StageDefinition(
     id: 'gravity-well-module-refresh-stage',
-    name: 'Gravity Well Module Refresh Stage',
-    mapLabel: 'Gravity',
-    description:
-        'Stage that keeps a gravity field alive across module selection',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: [
       for (var wave = 0; wave < 5; wave += 1)
@@ -6603,9 +6547,6 @@ StageDefinition _gravityWellUnlockStage({
 }) {
   return StageDefinition(
     id: 'gravity-well-unlock-stage',
-    name: 'Gravity Well Unlock Stage',
-    mapLabel: 'Gravity',
-    description: 'Stage that unlocks the gravity well for sell tests',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: [
       for (var wave = 0; wave < 4; wave += 1)
@@ -6640,9 +6581,6 @@ StageDefinition _gravityWellUnlockStage({
 StageDefinition _lethalGravityFieldStage() {
   return StageDefinition(
     id: 'lethal-gravity-field-stage',
-    name: 'Lethal Gravity Field Stage',
-    mapLabel: 'Gravity',
-    description: 'Two enemies share one lethal gravity field',
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: [
       for (var wave = 0; wave < 4; wave += 1)

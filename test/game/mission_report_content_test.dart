@@ -4,6 +4,7 @@ import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/mission_report_content.dart';
 import '../support/command_deck_fixtures.dart';
+import 'package:orion/game/l10n/l10n.dart';
 
 GameSnapshot terminalSnapshot({
   required GamePhase phase,
@@ -32,6 +33,7 @@ GameSnapshot terminalSnapshot({
 void main() {
   test('projects first clear while saving', () {
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(
         phase: GamePhase.won,
         modules: const [RunModuleId.heavyCaliber],
@@ -55,6 +57,7 @@ void main() {
 
   test('projects medal improvement from isBetterThan result', () {
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won, baseHealth: 20),
       result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
       priorSavedResult: const StageResult(
@@ -75,6 +78,7 @@ void main() {
 
   test('projects same-medal base-health improvement', () {
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won, baseHealth: 17),
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 17),
       priorSavedResult: const StageResult(
@@ -90,6 +94,7 @@ void main() {
 
   test('projects retained best with save copy that still credits Scrip', () {
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won, baseHealth: 14),
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       priorSavedResult: const StageResult(
@@ -111,6 +116,7 @@ void main() {
 
   test('projects failed save copy', () {
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won),
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       priorSavedResult: null,
@@ -126,6 +132,7 @@ void main() {
 
   test('projects loss without save state', () {
     final content = projectLossReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(
         phase: GamePhase.lost,
         baseHealth: 0,
@@ -141,12 +148,14 @@ void main() {
 
   test('projects empty module copy for victory and loss', () {
     final victory = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won),
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       priorSavedResult: null,
       saveState: MissionSaveState.saving,
     );
     final loss = projectLossReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.lost, baseHealth: 0),
     );
 
@@ -168,6 +177,7 @@ void main() {
       detail: 'Added to your Scrip wallet.',
     );
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won),
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       priorSavedResult: null,
@@ -180,6 +190,7 @@ void main() {
 
   test('victory rewards default to empty when omitted', () {
     final content = projectVictoryReport(
+      l10n: englishL10n,
       snapshot: terminalSnapshot(phase: GamePhase.won),
       result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       priorSavedResult: null,
@@ -202,6 +213,7 @@ void main() {
 
     test('first run projects a new best with saved copy', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(),
         priorBest: null,
         savedBest: 5,
@@ -224,6 +236,7 @@ void main() {
 
     test('new best reports the previous record', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(waveNumber: 18, wavesCleared: 17),
         priorBest: 12,
         savedBest: 17,
@@ -237,6 +250,7 @@ void main() {
 
     test('retained best reports the standing record', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(waveNumber: 13, wavesCleared: 12),
         priorBest: 20,
         savedBest: 20,
@@ -250,6 +264,7 @@ void main() {
 
     test('saving reuses the mission pending copy', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(),
         priorBest: null,
         savedBest: null,
@@ -265,6 +280,7 @@ void main() {
 
     test('failed with nothing committed keeps the progress-unchanged copy', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(),
         priorBest: null,
         savedBest: null,
@@ -282,6 +298,7 @@ void main() {
       // Mid-run record saves can commit before the final write fails: a run
       // that scored 5 against prior best 3 may still hold a committed 4.
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(waveNumber: 6, wavesCleared: 5),
         priorBest: 3,
         savedBest: 4,
@@ -298,6 +315,7 @@ void main() {
 
     test('uses singular wave when count is 1', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(waveNumber: 2, wavesCleared: 1),
         priorBest: 1,
         savedBest: 1,
@@ -309,6 +327,7 @@ void main() {
       expect(content.saveText, 'Save failed — best 1 wave kept.');
 
       final newBestContent = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(waveNumber: 3, wavesCleared: 2),
         priorBest: 1,
         savedBest: 1,
@@ -319,6 +338,7 @@ void main() {
 
     test('a wave-one defeat survived zero waves', () {
       final content = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(waveNumber: 1, wavesCleared: 0),
         priorBest: null,
         savedBest: null,
@@ -337,6 +357,7 @@ void main() {
 
     test('module ids pass through with the shared empty-state copy', () {
       final withModules = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: terminalSnapshot(
           phase: GamePhase.lost,
           baseHealth: 0,
@@ -349,6 +370,7 @@ void main() {
         saveState: MissionSaveState.saved,
       );
       final empty = projectEndlessReport(
+        l10n: englishL10n,
         snapshot: endlessDefeat(),
         priorBest: null,
         savedBest: 5,
@@ -367,6 +389,7 @@ void main() {
         'state', () {
       for (final saveState in MissionSaveState.values) {
         final content = projectEndlessReport(
+          l10n: englishL10n,
           snapshot: terminalSnapshot(
             phase: GamePhase.lost,
             baseHealth: 0,
@@ -396,6 +419,7 @@ void main() {
       );
       for (final saveState in MissionSaveState.values) {
         final content = projectVictoryReport(
+          l10n: englishL10n,
           snapshot: terminalSnapshot(phase: GamePhase.won, baseHealth: 20),
           result: result,
           priorSavedResult: null,

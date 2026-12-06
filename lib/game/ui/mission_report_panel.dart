@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../campaign/campaign_progress.dart';
+import '../l10n/l10n.dart';
+import '../l10n/stage_text.dart';
 import '../models/game_models.dart';
 import 'mission_command_hud.dart';
 import 'mission_report_content.dart';
@@ -305,7 +307,7 @@ class _ReportBody extends StatelessWidget {
         if (result != null) ...[
           const SizedBox(height: 48),
           Semantics(
-            label: '${result.medal.label} medal',
+            label: '${result.medal.label(context.l10n)} medal',
             excludeSemantics: true,
             child: _MedalCriteriaRow(medal: result.medal),
           ),

@@ -19,6 +19,8 @@ import '../feedback/game_feedback.dart';
 import '../feedback/game_music.dart';
 import '../l10n/app_language.dart';
 import '../l10n/l10n.dart';
+import '../l10n/module_text.dart';
+import '../l10n/stage_text.dart';
 import '../models/game_models.dart';
 import '../onboarding/contextual_tips.dart';
 import '../onboarding/first_mission_guide.dart';
@@ -314,6 +316,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The board draws boss name plates itself, so it follows the language.
+    _game?.l10n = context.l10n;
     if (_didPrecacheCommandDeckAssets) return;
     _didPrecacheCommandDeckAssets = true;
     for (final fileName in const [
@@ -1219,6 +1223,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                     child: snapshot.isEndless
                         ? MissionReportPanel(
                             content: projectEndlessReport(
+                              l10n: context.l10n,
                               snapshot: snapshot,
                               priorBest: _endlessPriorBest,
                               savedBest: _committed.progress.endlessBestFor(
@@ -1241,7 +1246,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
                                 : null,
                           )
                         : MissionReportPanel(
-                            content: projectLossReport(snapshot: snapshot),
+                            content: projectLossReport(
+                              l10n: context.l10n,
+                              snapshot: snapshot,
+                            ),
                             onReplay: _restartFromMissionReport,
                             onReturnToMap: _returnFromMissionReport,
                           ),
@@ -1252,6 +1260,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   Positioned.fill(
                     child: MissionReportPanel(
                       content: projectVictoryReport(
+                        l10n: context.l10n,
                         snapshot: snapshot,
                         result: _missionVictoryResult!,
                         priorSavedResult: _missionPriorResult,
@@ -1872,6 +1881,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       onEndlessWaveCleared: _saveEndlessBest,
       onReturnToMap: _returnFromMissionReport,
       gameFeedback: _gameFeedback,
+      l10n: context.l10n,
     );
     widget.onGameCreated?.call(game);
 
@@ -1893,7 +1903,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
 
   void _showLockedStageFeedback(StageDefinition stage) {
     setState(() {
-      _mapFeedback = '${stage.name} is locked.';
+      _mapFeedback = '${stage.name(context.l10n)} is locked.';
     });
   }
 
@@ -2159,7 +2169,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       // nothing about the medal is pending, unsaved or retryable. The
       // Scrip fact alone carries the run's pending/credited/failed story.
       return MissionRewardFact(
-        title: 'Best medal kept: ${prior.medal.label}',
+        title: 'Best medal kept: ${prior.medal.label(context.l10n)}',
         detail:
             '${prior.bestBaseHealth} hearth health already on record — '
             'this run did not replace it.',
@@ -2169,12 +2179,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // transaction writes, so its medal honestly tracks the save state.
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
-        title: 'Best medal pending: ${result.medal.label}',
+        title: 'Best medal pending: ${result.medal.label(context.l10n)}',
         detail:
             '${result.bestBaseHealth} hearth health — commits with this save.',
       ),
       MissionSaveState.saved => MissionRewardFact(
-        title: 'Best medal saved: ${result.medal.label}',
+        title: 'Best medal saved: ${result.medal.label(context.l10n)}',
         detail: '${result.bestBaseHealth} hearth health on record.',
       ),
       MissionSaveState.failed => const MissionRewardFact(
@@ -2200,10 +2210,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
         title: 'Blueprint recovery pending',
-        detail: '${module.title} unlocks after this result is saved.',
+        detail:
+            '${module.title(context.l10n)} unlocks after this result is saved.',
       ),
       MissionSaveState.saved => MissionRewardFact(
-        title: 'Blueprint recovered: ${module.title}',
+        title: 'Blueprint recovered: ${module.title(context.l10n)}',
         detail: 'Available in Field Module drafts on future runs.',
       ),
       MissionSaveState.failed => const MissionRewardFact(

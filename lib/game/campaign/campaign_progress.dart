@@ -17,14 +17,6 @@ enum StageMedal {
     };
   }
 
-  String get label {
-    return switch (this) {
-      StageMedal.clear => 'Clear',
-      StageMedal.silver => 'Silver',
-      StageMedal.gold => 'Gold',
-    };
-  }
-
   String get serializedName {
     return switch (this) {
       StageMedal.clear => 'clear',

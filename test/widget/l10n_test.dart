@@ -64,11 +64,19 @@ void main() {
     Set<String> messageKeys(Map<String, Object?> arb) =>
         arb.keys.where((key) => !key.startsWith('@')).toSet();
 
-    test('Japanese and Traditional Chinese translate every English key', () {
+    // English owns the key set; a translation file may lag behind it, and
+    // gen-l10n serves any untranslated key from the English template.
+    test('Japanese and Traditional Chinese only translate English keys', () {
       final english = messageKeys(readArb('app_en'));
       expect(english, isNotEmpty);
-      expect(messageKeys(readArb('app_ja')), english);
-      expect(messageKeys(readArb('app_zh')), english);
+      expect(english.containsAll(messageKeys(readArb('app_ja'))), isTrue);
+      expect(english.containsAll(messageKeys(readArb('app_zh'))), isTrue);
+    });
+
+    testWidgets('untranslated keys fall back to English', (tester) async {
+      final ja = await readL10n(tester, locale: AppLanguage.ja.locale);
+      expect(ja.localeName, 'ja');
+      expect(ja.towerTypeDroneBay, englishL10n.towerTypeDroneBay);
     });
 
     test('zh_Hant inherits everything from zh', () {

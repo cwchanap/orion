@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../campaign/campaign_progress.dart';
 import '../campaign/stage_definition.dart';
-import '../campaign/stage_modifier_metadata.dart';
-import '../campaign/stage_reward_label.dart';
+import '../l10n/l10n.dart';
+import '../l10n/stage_modifier_text.dart';
+import '../l10n/stage_text.dart';
 import '../rules/stage_modifier_rules.dart';
 import 'campaign_presentation.dart';
 import 'orion_atlas_sprite.dart';
@@ -735,7 +736,7 @@ class _IllustratedStageNode extends StatelessWidget {
       result,
       isNext,
     );
-    final rewardLabel = stageRewardLabel(stage, isCleared: isCleared);
+    final rewardLabel = stage.rewardLabel(context.l10n, isCleared: isCleared);
     // A committed clear is the only path to owning the stage's blueprint,
     // so the node's own cleared status is the Recovered/Locked signal.
     final blueprintRecovered = isCleared;
@@ -745,10 +746,10 @@ class _IllustratedStageNode extends StatelessWidget {
         ? 'Blueprint • Recovered'
         : 'Blueprint • Locked';
     final semanticsLabel = [
-      stage.name,
+      stage.name(context.l10n),
       stage.isMainPath ? 'Main mission' : 'Optional mission',
       if (isCleared && result != null)
-        'Medal • ${result!.medal.label}'
+        'Medal • ${result!.medal.label(context.l10n)}'
       else
         _statusLabel(status),
       ?rewardLabel,
@@ -1057,7 +1058,7 @@ class _NodeNameChip extends StatelessWidget {
           ],
           Flexible(
             child: Text(
-              stage.mapLabel,
+              stage.mapLabel(context.l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -1390,7 +1391,7 @@ class _MissionDestination extends StatelessWidget {
       stageModifiers: stage.modifiers,
     );
     final modifierTitles = stage.modifiers
-        .map((modifier) => StageModifierMetadata.forModifier(modifier).title)
+        .map((modifier) => modifier.title(context.l10n))
         .toList(growable: false);
     return OrionSurface(
       role: OrionSurfaceRole.sheet,
@@ -1398,7 +1399,7 @@ class _MissionDestination extends StatelessWidget {
       radius: 20,
       child: Semantics(
         button: true,
-        label: 'Briefing for ${stage.name}',
+        label: 'Briefing for ${stage.name(context.l10n)}',
         hint:
             '$qualifier. ${stage.waves.length} waves. '
             '$startingHull Hearth health.'
@@ -1457,7 +1458,7 @@ class _MissionDestination extends StatelessWidget {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          stage.name.toUpperCase(),
+                          stage.name(context.l10n).toUpperCase(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textScaler: MediaQuery.textScalerOf(

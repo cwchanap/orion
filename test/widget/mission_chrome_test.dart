@@ -19,6 +19,9 @@ import 'package:orion/game/ui/orion_ui_theme.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
 
 const _productViewport = Size(390, 844);
 
@@ -214,12 +217,11 @@ void main() {
                 groups: [
                   WavePreviewGroup(
                     enemyCount: 18,
-                    label: 'Crawlers',
+                    archetype: EnemyArchetype.swarmDrone,
                     traits: {EnemyTrait.swarm},
                   ),
                   WavePreviewGroup(
                     enemyCount: 1,
-                    label: 'Gatebreaker',
                     traits: {
                       EnemyTrait.armored,
                       EnemyTrait.shielded,
@@ -295,12 +297,11 @@ void main() {
             groups: [
               WavePreviewGroup(
                 enemyCount: 18,
-                label: 'Crawlers',
+                archetype: EnemyArchetype.swarmDrone,
                 traits: {EnemyTrait.swarm},
               ),
               WavePreviewGroup(
                 enemyCount: 1,
-                label: 'Gatebreaker',
                 traits: {
                   EnemyTrait.armored,
                   EnemyTrait.shielded,
@@ -450,9 +451,21 @@ void main() {
     addTearDown(tester.view.reset);
     final preview = commandDeckPreview(
       groups: [
-        WavePreviewGroup(enemyCount: 8, label: 'Walkers', traits: const {}),
-        WavePreviewGroup(enemyCount: 8, label: 'Shielded', traits: const {}),
-        WavePreviewGroup(enemyCount: 12, label: 'Swarm', traits: const {}),
+        WavePreviewGroup(
+          enemyCount: 8,
+          archetype: EnemyArchetype.basicDrone,
+          traits: const {},
+        ),
+        WavePreviewGroup(
+          enemyCount: 8,
+          archetype: EnemyArchetype.shieldedDrone,
+          traits: const {},
+        ),
+        WavePreviewGroup(
+          enemyCount: 12,
+          archetype: EnemyArchetype.swarmDrone,
+          traits: const {},
+        ),
       ],
     );
     await tester.pumpWidget(
@@ -482,9 +495,21 @@ void main() {
       addTearDown(tester.view.reset);
       final preview = commandDeckPreview(
         groups: [
-          WavePreviewGroup(enemyCount: 8, label: 'Walkers', traits: const {}),
-          WavePreviewGroup(enemyCount: 8, label: 'Shielded', traits: const {}),
-          WavePreviewGroup(enemyCount: 12, label: 'Swarm', traits: const {}),
+          WavePreviewGroup(
+            enemyCount: 8,
+            archetype: EnemyArchetype.basicDrone,
+            traits: const {},
+          ),
+          WavePreviewGroup(
+            enemyCount: 8,
+            archetype: EnemyArchetype.shieldedDrone,
+            traits: const {},
+          ),
+          WavePreviewGroup(
+            enemyCount: 12,
+            archetype: EnemyArchetype.swarmDrone,
+            traits: const {},
+          ),
         ],
         traits: EnemyTrait.values.toSet(),
       );
@@ -611,7 +636,7 @@ void main() {
           .map(
             (trait) => find.descendant(
               of: intel,
-              matching: find.text(trait.label.toUpperCase()),
+              matching: find.text(trait.label(englishL10n).toUpperCase()),
             ),
           )
           .where(isVisible)
@@ -630,7 +655,7 @@ void main() {
           .map(
             (trait) => find.descendant(
               of: intel,
-              matching: find.text(trait.label.toUpperCase()),
+              matching: find.text(trait.label(englishL10n).toUpperCase()),
             ),
           )
           .firstWhere((finder) => !isVisible(finder));
@@ -754,7 +779,7 @@ void main() {
       final visibleTraits = preview.traits.where((trait) {
         final label = find.descendant(
           of: intel,
-          matching: find.text(trait.label.toUpperCase()),
+          matching: find.text(trait.label(englishL10n).toUpperCase()),
         );
         final bounds = tester.getRect(label);
         return bounds.left >= viewport.left &&
@@ -1096,7 +1121,7 @@ void main() {
       final card = find.byKey(ValueKey('tower-card-${member.name}'));
       final name = find.descendant(
         of: card,
-        matching: find.text(member.displayName.toUpperCase()),
+        matching: find.text(member.displayName(englishL10n).toUpperCase()),
       );
       final price = find.descendant(
         of: card,
@@ -1283,7 +1308,7 @@ void main() {
     await tester.drag(scrollable, const Offset(0, -500));
     await tester.pumpAndSettle();
     final lastTrait = tester.getRect(
-      find.text(preview.traits.last.label.toUpperCase()),
+      find.text(preview.traits.last.label(englishL10n).toUpperCase()),
     );
     expect(lastTrait.top, greaterThanOrEqualTo(viewport.top));
     expect(lastTrait.bottom, lessThanOrEqualTo(viewport.bottom));

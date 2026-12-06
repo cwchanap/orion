@@ -10,6 +10,8 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
 
 void main() {
   testWidgets('capture each boss through the runtime atlas mapping', (
@@ -41,7 +43,7 @@ void main() {
                           size: const Size.square(70),
                         ),
                         Text(
-                          boss.name,
+                          boss.name(englishL10n),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,

@@ -31,10 +31,13 @@ const _tipSquad = [
 WavePreview _bossPreview({int waveNumber = 8}) => commandDeckPreview(
   waveNumber: waveNumber,
   groups: [
-    WavePreviewGroup(enemyCount: 6, label: 'Walkers', traits: const {}),
+    WavePreviewGroup(
+      enemyCount: 6,
+      archetype: EnemyArchetype.basicDrone,
+      traits: const {},
+    ),
     WavePreviewGroup(
       enemyCount: 1,
-      label: 'Gatebreaker',
       traits: const {},
       boss: GameBalance.relayBreaker,
     ),

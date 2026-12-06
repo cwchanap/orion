@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+import '../l10n/module_text.dart';
 import '../models/game_models.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
@@ -69,7 +71,11 @@ class RunModuleDraftPanel extends StatelessWidget {
 
 /// One line of current-run context for a draft card. Economy modules return
 /// null because their effect text already states the payoff directly.
-String? _beneficiaryContext(RunModuleDefinition definition, int count) {
+String? _beneficiaryContext(
+  AppLocalizations l10n,
+  RunModuleDefinition definition,
+  int count,
+) {
   if (!definition.affectsTowerStats) return null;
   final noun = count == 1 ? 'member' : 'members';
   if (definition.tower == null) {
@@ -77,7 +83,7 @@ String? _beneficiaryContext(RunModuleDefinition definition, int count) {
         ? 'Affects every member you deploy'
         : 'Affects your $count deployed $noun';
   }
-  final type = definition.affinityLabel;
+  final type = definition.affinityLabel(l10n);
   return count == 0
       ? 'Benefits $type members you deploy later'
       : 'Affects your $count deployed $type $noun';
@@ -97,13 +103,14 @@ class _RunModuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final runContext = _beneficiaryContext(definition, beneficiaryCount);
+    final l10n = context.l10n;
+    final runContext = _beneficiaryContext(l10n, definition, beneficiaryCount);
     return Semantics(
       button: true,
       enabled: true,
       label:
-          '${definition.title}. ${definition.effectText} '
-          'Affinity: ${definition.affinityLabel}'
+          '${definition.title(l10n)}. ${definition.effectText(l10n)} '
+          'Affinity: ${definition.affinityLabel(l10n)}'
           '${runContext == null ? '' : '. $runContext'}',
       onTap: onPressed,
       excludeSemantics: true,
@@ -124,7 +131,7 @@ class _RunModuleCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      definition.title,
+                      definition.title(l10n),
                       style: OrionTypography.microLabel(
                         size: 11,
                         color: uiTheme.textMuted,
@@ -132,7 +139,7 @@ class _RunModuleCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      definition.effectText,
+                      definition.effectText(l10n),
                       style: OrionTypography.microLabel(
                         size: 10,
                         color: uiTheme.textMuted,
@@ -140,7 +147,7 @@ class _RunModuleCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      definition.affinityLabel,
+                      definition.affinityLabel(l10n),
                       style: OrionTypography.microLabel(
                         color: uiTheme.systemCyan,
                       ),
@@ -193,11 +200,12 @@ class _AcquiredModuleLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     return OrionSurface(
       role: OrionSurfaceRole.card,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       child: Text(
-        '${definition.title} — ${definition.effectText}',
+        '${definition.title(l10n)} — ${definition.effectText(l10n)}',
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),

@@ -20,6 +20,9 @@ import 'package:orion/game/util/format.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 
 double? _statBarFill(WidgetTester tester, ValueKey<String> rowKey) {
   final row = find.byKey(rowKey);
@@ -299,10 +302,15 @@ void main() {
     // The tier-3 header names the member's canonical signature, not the
     // legacy specialization label.
     expect(
-      find.textContaining('Tier 3 • ${tower.character.signatureName}'),
+      find.textContaining(
+        'Tier 3 • ${tower.character.signatureName(englishL10n)}',
+      ),
       findsOneWidget,
     );
-    expect(find.textContaining(tower.character.signature.label), findsNothing);
+    expect(
+      find.textContaining(tower.character.signature.label(englishL10n)),
+      findsNothing,
+    );
     for (final specialization in GameBalance.specializationsFor(tower.type)) {
       expect(
         find.byKey(ValueKey('tower-specialization-${specialization.name}')),
@@ -379,12 +387,14 @@ void main() {
     expect(
       find.descendant(
         of: panel,
-        matching: find.text(tower.character.signatureName.toUpperCase()),
+        matching: find.text(
+          tower.character.signatureName(englishL10n).toUpperCase(),
+        ),
       ),
       findsOneWidget,
     );
     expect(
-      find.textContaining(tower.character.signature.label),
+      find.textContaining(tower.character.signature.label(englishL10n)),
       findsNothing,
       reason: 'the legacy specialization label must stay off the panel',
     );
@@ -844,14 +854,17 @@ void main() {
         ValueKey('tower-signature-${Character.jin.signature.name}'),
       );
       expect(panel, findsOneWidget);
-      expect(find.textContaining(Character.jin.signature.role), findsOneWidget);
+      expect(
+        find.textContaining(Character.jin.signature.role(englishL10n)),
+        findsOneWidget,
+      );
       final nameOccurrences = tester
           .widgetList<Text>(
             find.descendant(of: panel, matching: find.byType(Text)),
           )
           .where(
             (text) => (text.data ?? '').toUpperCase().contains(
-              Character.jin.signatureName.toUpperCase(),
+              Character.jin.signatureName(englishL10n).toUpperCase(),
             ),
           )
           .toList();
@@ -869,8 +882,8 @@ void main() {
           find.bySemanticsLabel(
             RegExp(
               "^Jin's signature: "
-              '${RegExp.escape(Character.jin.signatureName)} — '
-              '${RegExp.escape(Character.jin.signature.role)}\$',
+              '${RegExp.escape(Character.jin.signatureName(englishL10n))} — '
+              '${RegExp.escape(Character.jin.signature.role(englishL10n))}\$',
             ),
           ),
           findsOneWidget,
@@ -905,7 +918,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining(Character.haruto.signature.role),
+        find.textContaining(Character.haruto.signature.role(englishL10n)),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('tower-upgrade-preview')), findsNothing);
@@ -2467,7 +2480,7 @@ void main() {
           final cell = find.byKey(ValueKey('tower-target-${mode.name}'));
           final label = find.descendant(
             of: cell,
-            matching: find.text(mode.label),
+            matching: find.text(mode.label(englishL10n)),
           );
           expect(label, findsOneWidget, reason: mode.name);
           final cellRect = tester.getRect(cell);

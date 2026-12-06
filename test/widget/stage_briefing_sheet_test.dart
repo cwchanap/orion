@@ -9,7 +9,6 @@ import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
-import 'package:orion/game/campaign/stage_modifier_metadata.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
@@ -20,6 +19,10 @@ import 'package:orion/game/ui/stage_briefing_sheet.dart';
 import '../support/orion_finders.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_modifier_text.dart';
+import 'package:orion/game/l10n/module_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 
 const _productViewport = Size(390, 844);
 
@@ -279,7 +282,10 @@ void main() {
     tester,
   ) async {
     await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
-    expect(findOrionTitle(OrionCampaign.stageOne.name), findsOneWidget);
+    expect(
+      findOrionTitle(OrionCampaign.stageOne.name(englishL10n)),
+      findsOneWidget,
+    );
     expect(find.text('PRIMARY'), findsOneWidget);
 
     final optional = OrionCampaign.stages.firstWhere(
@@ -287,7 +293,7 @@ void main() {
     );
     await _dismissBriefing(tester);
     await _pumpBriefing(tester, stage: optional);
-    expect(findOrionTitle(optional.name), findsOneWidget);
+    expect(findOrionTitle(optional.name(englishL10n)), findsOneWidget);
     expect(find.text('OPTIONAL'), findsOneWidget);
     // HPA-1282: an optional route has no number to collide with a main
     // route's, so no ROUTE label is shown.
@@ -306,7 +312,7 @@ void main() {
     // which counts the optional Depot, so Dead Foundry read ROUTE 04 here
     // while the map called it ROUTE 03.
     final foundry = OrionCampaign.stages.firstWhere(
-      (stage) => stage.name == 'Dead Foundry',
+      (stage) => stage.name(englishL10n) == 'Dead Foundry',
     );
     expect(foundry.mainPathOrder, 3, reason: 'the map labels it 03 · Foundry');
     await _pumpBriefing(tester, stage: foundry);
@@ -319,7 +325,7 @@ void main() {
       expect(
         find.text('ROUTE ${stage.mainPathOrder.toString().padLeft(2, '0')}'),
         findsOneWidget,
-        reason: stage.name,
+        reason: stage.name(englishL10n),
       );
     }
   });
@@ -402,13 +408,13 @@ void main() {
       await _dismissBriefing(tester);
       await _pumpBriefing(tester, stage: modified);
       for (final modifier in modified.modifiers) {
-        final metadata = StageModifierMetadata.forModifier(modifier);
         expect(
-          find.bySemanticsLabel(metadata.title),
+          find.bySemanticsLabel(modifier.title(englishL10n)),
           findsOneWidget,
-          reason: '${metadata.title} is not announced anywhere in the briefing',
+          reason:
+              '${modifier.title(englishL10n)} is not announced anywhere in the briefing',
         );
-        expect(find.text(metadata.description), findsOneWidget);
+        expect(find.text(modifier.description(englishL10n)), findsOneWidget);
       }
     } finally {
       semanticsHandle.dispose();
@@ -451,40 +457,40 @@ void main() {
     );
   });
 
-  testWidgets(
-    'locked blueprint teaser shows the module name and exact effect',
-    (tester) async {
-      await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
+  testWidgets('locked blueprint teaser shows the module name and exact effect', (
+    tester,
+  ) async {
+    await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
 
-      final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
-      expect(
-        find.text('Blueprint locked: ${module.title} • ${module.effectText}'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Blueprint recovered'), findsNothing);
-      expect(find.text('BLUEPRINT'), findsOneWidget);
-    },
-  );
+    final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
+    expect(
+      find.text(
+        'Blueprint locked: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Blueprint recovered'), findsNothing);
+    expect(find.text('BLUEPRINT'), findsOneWidget);
+  });
 
-  testWidgets(
-    'committed result flips the briefing row to Blueprint recovered',
-    (tester) async {
-      await _pumpBriefing(
-        tester,
-        stage: OrionCampaign.stageOne,
-        result: const StageResult(medal: StageMedal.clear, bestBaseHealth: 5),
-      );
+  testWidgets('committed result flips the briefing row to Blueprint recovered', (
+    tester,
+  ) async {
+    await _pumpBriefing(
+      tester,
+      stage: OrionCampaign.stageOne,
+      result: const StageResult(medal: StageMedal.clear, bestBaseHealth: 5),
+    );
 
-      final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
-      expect(
-        find.text(
-          'Blueprint recovered: ${module.title} • ${module.effectText}',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Blueprint locked'), findsNothing);
-    },
-  );
+    final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
+    expect(
+      find.text(
+        'Blueprint recovered: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Blueprint locked'), findsNothing);
+  });
 
   testWidgets('side-stage briefing keeps SALVAGE and BLUEPRINT rows separate', (
     tester,
@@ -496,7 +502,9 @@ void main() {
 
     await _pumpBriefing(tester, stage: rift);
     expect(
-      find.text('Blueprint locked: ${module.title} • ${module.effectText}'),
+      find.text(
+        'Blueprint locked: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
       findsOneWidget,
     );
 
@@ -507,7 +515,9 @@ void main() {
       result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
     );
     expect(
-      find.text('Blueprint recovered: ${module.title} • ${module.effectText}'),
+      find.text(
+        'Blueprint recovered: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+      ),
       findsOneWidget,
     );
     // The independent campaign reward keeps its own row.
@@ -526,7 +536,9 @@ void main() {
       final module = runModuleDefinition(stage.blueprint!);
       await _pumpBriefing(tester, stage: stage);
       expect(
-        find.text('Blueprint locked: ${module.title} • ${module.effectText}'),
+        find.text(
+          'Blueprint locked: ${module.title(englishL10n)} • ${module.effectText(englishL10n)}',
+        ),
         findsOneWidget,
         reason: stage.id,
       );
@@ -2312,9 +2324,6 @@ void main() {
       // one so the hero descriptor still resolves.
       final fixture = StageDefinition(
         id: OrionCampaign.stageOne.id,
-        name: OrionCampaign.stageOne.name,
-        mapLabel: OrionCampaign.stageOne.mapLabel,
-        description: OrionCampaign.stageOne.description,
         pathCells: OrionCampaign.stageOne.pathCells,
         waves: OrionCampaign.stageOne.waves,
         mapColumn: OrionCampaign.stageOne.mapColumn,

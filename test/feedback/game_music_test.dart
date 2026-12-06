@@ -405,8 +405,6 @@ GameSnapshot _snapshot({
   missionWaveTotal: 8,
   wavesCleared: 0,
   stageId: 'test-stage',
-  stageName: 'Test Stage',
-  stageLabel: 'Test',
   unlockedTowerTypes: const [],
   squad: GameBalance.starterSquad,
   squadLevels: GameBalance.starterOwnedLevels,

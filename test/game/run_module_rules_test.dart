@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/run_module_rules.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
+
 void main() {
   test(
     'applies universal damage and fire interval modules in catalog order',
@@ -168,42 +171,42 @@ void main() {
 
   test('effectText describes every catalog entry', () {
     for (final id in RunModuleId.values) {
-      expect(runModuleDefinition(id).effectText, isNotEmpty);
+      expect(runModuleDefinition(id).effectText(englishL10n), isNotEmpty);
     }
     expect(
-      runModuleDefinition(RunModuleId.overclockRelay).effectText,
+      runModuleDefinition(RunModuleId.overclockRelay).effectText(englishL10n),
       'Attack interval drops 15%; all member damage drops 8%.',
     );
     expect(
-      runModuleDefinition(RunModuleId.longSight).effectText,
+      runModuleDefinition(RunModuleId.longSight).effectText(englishL10n),
       'All members gain 15% range.',
     );
     expect(
-      runModuleDefinition(RunModuleId.rocketFusing).effectText,
+      runModuleDefinition(RunModuleId.rocketFusing).effectText(englishL10n),
       'Fire Blast splash grows 25%; damage drops 10%.',
     );
     expect(
-      runModuleDefinition(RunModuleId.relayArc).effectText,
+      runModuleDefinition(RunModuleId.relayArc).effectText(englishL10n),
       'Chain Lightning arcs to 1 more target.',
     );
     expect(
-      runModuleDefinition(RunModuleId.salvagedDrones).effectText,
+      runModuleDefinition(RunModuleId.salvagedDrones).effectText(englishL10n),
       'Drone attacks deal 20% more damage.',
     );
     expect(
-      runModuleDefinition(RunModuleId.foundryNanites).effectText,
+      runModuleDefinition(RunModuleId.foundryNanites).effectText(englishL10n),
       'Corrosion impact and corrosion damage rise 20%.',
     );
     expect(
-      runModuleDefinition(RunModuleId.auroraFocus).effectText,
+      runModuleDefinition(RunModuleId.auroraFocus).effectText(englishL10n),
       'Direct Fire attack interval drops 12%.',
     );
     expect(
-      runModuleDefinition(RunModuleId.siegeRounds).effectText,
+      runModuleDefinition(RunModuleId.siegeRounds).effectText(englishL10n),
       'Piercing Shot projectiles pierce 1 more target.',
     );
     expect(
-      runModuleDefinition(RunModuleId.gravityEcho).effectText,
+      runModuleDefinition(RunModuleId.gravityEcho).effectText(englishL10n),
       'Gravity Field radius grows 15%.',
     );
   });

@@ -10,6 +10,9 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/main.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -569,7 +572,9 @@ Future<void> _takeFirstDraftOffer(
   if (offer == null) {
     return;
   }
-  final firstTitle = runModuleDefinition(offer.moduleIds.first).title;
+  final firstTitle = runModuleDefinition(
+    offer.moduleIds.first,
+  ).title(englishL10n);
   await _pumpUntil(
     tester,
     () => tester.any(find.text(firstTitle)),

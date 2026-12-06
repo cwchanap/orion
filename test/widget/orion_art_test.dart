@@ -5,6 +5,9 @@ import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+
 void main() {
   group('OrionArt stage key art', () {
     test('every campaign stage resolves stage art for every crop', () {
@@ -144,7 +147,11 @@ void main() {
         'reactor_rim_ui/crests/${stage.id}.png',
         reason: stage.id,
       );
-      expect(crest.semanticLabel, '${stage.name} crest', reason: stage.id);
+      expect(
+        crest.semanticLabel(englishL10n),
+        '${stage.name(englishL10n)} crest',
+        reason: stage.id,
+      );
     }
   });
 

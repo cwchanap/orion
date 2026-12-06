@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/orion_finders.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
 
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/orion_surface.dart';
@@ -45,9 +47,12 @@ void main() {
     expect(findOrionTitle('Field Module 2 of 3'), findsOneWidget);
     for (final id in offer.moduleIds) {
       final definition = runModuleDefinition(id);
-      expect(find.text(definition.title), findsOneWidget);
-      expect(find.text(definition.effectText), findsOneWidget);
-      expect(find.text(definition.affinityLabel), findsAtLeastNWidgets(1));
+      expect(find.text(definition.title(englishL10n)), findsOneWidget);
+      expect(find.text(definition.effectText(englishL10n)), findsOneWidget);
+      expect(
+        find.text(definition.affinityLabel(englishL10n)),
+        findsAtLeastNWidgets(1),
+      );
     }
     expect(
       find.byKey(const ValueKey('run-module-draft-frame')),
@@ -67,8 +72,8 @@ void main() {
         final definition = runModuleDefinition(id);
         expect(
           find.bySemanticsLabel(
-            '${definition.title}. ${definition.effectText} '
-            'Affinity: ${definition.affinityLabel}${contextById[id]}',
+            '${definition.title(englishL10n)}. ${definition.effectText(englishL10n)} '
+            'Affinity: ${definition.affinityLabel(englishL10n)}${contextById[id]}',
           ),
           findsOneWidget,
         );
@@ -127,8 +132,11 @@ void main() {
     );
 
     final definition = runModuleDefinition(RunModuleId.heavyCaliber);
-    expect(find.textContaining(definition.title), findsOneWidget);
-    expect(find.textContaining(definition.effectText), findsOneWidget);
+    expect(find.textContaining(definition.title(englishL10n)), findsOneWidget);
+    expect(
+      find.textContaining(definition.effectText(englishL10n)),
+      findsOneWidget,
+    );
     expect(find.byType(OrionSurface), findsWidgets);
     expect(find.byType(InkResponse), findsNothing);
     expect(find.byType(Tooltip), findsNothing);
@@ -143,8 +151,11 @@ void main() {
       ),
     );
 
-    expect(find.textContaining(definition.title), findsNothing);
-    expect(find.textContaining(definition.effectText), findsNothing);
+    expect(find.textContaining(definition.title(englishL10n)), findsNothing);
+    expect(
+      find.textContaining(definition.effectText(englishL10n)),
+      findsNothing,
+    );
   });
   group('current-run context', () {
     Future<void> pumpPanel(
@@ -206,7 +217,7 @@ void main() {
         final cryo = runModuleDefinition(RunModuleId.cryoReservoir);
         expect(
           find.bySemanticsLabel(
-            '${cryo.title}. ${cryo.effectText} Affinity: Frost. '
+            '${cryo.title(englishL10n)}. ${cryo.effectText(englishL10n)} Affinity: Frost. '
             'Affects your 2 deployed Frost members',
           ),
           findsOneWidget,
@@ -265,8 +276,8 @@ void main() {
         final salvage = runModuleDefinition(RunModuleId.emergencySalvage);
         expect(
           find.bySemanticsLabel(
-            '${salvage.title}. ${salvage.effectText} '
-            'Affinity: ${salvage.affinityLabel}',
+            '${salvage.title(englishL10n)}. ${salvage.effectText(englishL10n)} '
+            'Affinity: ${salvage.affinityLabel(englishL10n)}',
           ),
           findsOneWidget,
         );

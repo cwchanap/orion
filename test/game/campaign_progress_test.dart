@@ -4,6 +4,9 @@ import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
 import 'package:orion/game/models/game_models.dart';
 
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+
 void main() {
   group('StageResult', () {
     test('calculates medal thresholds from victory base health', () {
@@ -103,7 +106,7 @@ void main() {
       const result = StageResult(medal: StageMedal.silver, bestBaseHealth: 12);
 
       expect(StageMedal.silver.rank, 2);
-      expect(StageMedal.silver.label, 'Silver');
+      expect(StageMedal.silver.label(englishL10n), 'Silver');
       expect(StageMedal.silver.serializedName, 'silver');
       expect(StageMedal.fromSerializedName('silver'), StageMedal.silver);
       expect(StageMedal.fromSerializedName('platinum'), isNull);
@@ -555,9 +558,6 @@ void main() {
 
       final stage = StageDefinition(
         id: 'stage-2',
-        name: 'stage-2',
-        mapLabel: 'stage-2',
-        description: 'stage-2',
         pathCells: pathCells,
         waves: waves,
         unlockDependencies: dependencies,
@@ -741,9 +741,6 @@ StageDefinition _stage({
 }) {
   return StageDefinition(
     id: id,
-    name: id,
-    mapLabel: id,
-    description: id,
     pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
     waves: GameBalance.waves,
     unlockDependencies: dependencies,
