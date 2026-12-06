@@ -17,6 +17,8 @@ import '../campaign/stage_definition.dart';
 import '../feedback/feedback_preferences.dart';
 import '../feedback/game_feedback.dart';
 import '../feedback/game_music.dart';
+import '../l10n/app_language.dart';
+import '../l10n/l10n.dart';
 import '../models/game_models.dart';
 import '../onboarding/contextual_tips.dart';
 import '../onboarding/first_mission_guide.dart';
@@ -72,6 +74,8 @@ class OrionGamePage extends StatefulWidget {
     this.gameFeedback,
     this.gameMusicController,
     this.onGameCreated,
+    this.language = AppLanguage.en,
+    this.onLanguageChanged,
     @visibleForTesting this.startOnWorldMap = false,
   });
 
@@ -100,6 +104,12 @@ class OrionGamePage extends StatefulWidget {
   final GameMusicController? gameMusicController;
 
   final ValueChanged<OrionDefenseGame>? onGameCreated;
+
+  /// The language the app is showing, and the callback the settings sheet
+  /// uses to change it. The app owns both the choice and its persistence;
+  /// without a callback the sheet's Language row has no effect.
+  final AppLanguage language;
+  final ValueChanged<AppLanguage>? onLanguageChanged;
 
   @visibleForTesting
   final bool startOnWorldMap;
@@ -1705,6 +1715,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
       builder: (context) => FeedbackSettingsSheet(
         initialPreferences: _feedbackPreferences,
         reduceMotion: MediaQuery.disableAnimationsOf(context),
+        language: widget.language,
+        onLanguageChanged: widget.onLanguageChanged,
         onReplayTutorial: () async {
           // The sheet confirms only after this future completes, so the flags
           // must be reset AND persisted here: a store problem throws back to
@@ -2346,7 +2358,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   Flexible(
                     child: SingleChildScrollView(
                       child: OrionText.micro(
-                        resetCampaignWarning,
+                        context.l10n.resetCampaignWarning,
                         color: uiTheme.textMuted,
                         size: 10,
                       ),

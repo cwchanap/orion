@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../feedback/feedback_preferences.dart';
+import '../l10n/app_language.dart';
+import '../l10n/l10n.dart';
 import 'orion_primary_button.dart';
 import 'orion_scroll_view.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
-
-/// The one reset warning shared by the settings sheet and confirmation dialog.
-const resetCampaignWarning =
-    'Reset wipes the whole saved profile: recruited members, member levels, '
-    'squad, route results (medals and blueprints), Endless records, and Scrip. '
-    'This cannot be undone.';
 
 class FeedbackSettingsResult {
   const FeedbackSettingsResult({
@@ -23,22 +19,33 @@ class FeedbackSettingsResult {
   final bool resetCampaignRequested;
 }
 
-/// Self-contained settings sheet for the three persisted feedback toggles plus
-/// the first-mission tutorial replay action.
+/// Self-contained settings sheet for the language choice, the three persisted
+/// feedback toggles and the first-mission tutorial replay action.
 ///
 /// Owns only a local draft of the preferences and pops the final value when
 /// Done is tapped. Persistence, platform feedback calls, and the tutorial
 /// store live in the page, never here — replay is a plain async callback.
+/// The language is the exception to the draft: a tap applies at once through
+/// [onLanguageChanged] (the app persists it and rebuilds in that language
+/// while the sheet stays open), and the sheet only mirrors the selection.
 class FeedbackSettingsSheet extends StatefulWidget {
   const FeedbackSettingsSheet({
     super.key,
     required this.initialPreferences,
     required this.reduceMotion,
+    this.language = AppLanguage.en,
+    this.onLanguageChanged,
     this.onReplayTutorial,
   });
 
   final FeedbackPreferences initialPreferences;
   final bool reduceMotion;
+
+  /// The language selected when the sheet opens.
+  final AppLanguage language;
+
+  /// Invoked on every Language chip tap, before Done.
+  final ValueChanged<AppLanguage>? onLanguageChanged;
 
   /// Invoked once per Replay Tutorial tap; null (or an already-confirmed
   /// replay) keeps the action disabled. The page owns whatever the callback
@@ -51,6 +58,7 @@ class FeedbackSettingsSheet extends StatefulWidget {
 
 class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
   late FeedbackPreferences _draft = widget.initialPreferences;
+  late AppLanguage _language = widget.language;
   bool _isReplayInFlight = false;
   bool _isReplayConfirmed = false;
 
@@ -75,9 +83,15 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
     }
   }
 
+  void _selectLanguage(AppLanguage language) {
+    setState(() => _language = language);
+    widget.onLanguageChanged?.call(language);
+  }
+
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     // The row reads disabled unless the page supplied a callback and no
     // replay is in flight or already confirmed.
     final canReplay =
@@ -104,13 +118,35 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: OrionTitle(
-                          'Settings',
+                          l10n.settingsTitle,
                           color: uiTheme.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
+                      ListTile(
+                        title: Text(l10n.settingsLanguage),
+                        trailing: const Icon(Icons.translate_rounded),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Row(
+                          children: [
+                            for (final language in AppLanguage.values) ...[
+                              if (language != AppLanguage.values.first)
+                                const SizedBox(width: 6),
+                              Expanded(
+                                child: _LanguageChip(
+                                  language: language,
+                                  selected: language == _language,
+                                  onTap: () => _selectLanguage(language),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                       SwitchListTile(
-                        title: const Text('Sound Effects'),
+                        title: Text(l10n.settingsSoundEffects),
                         value: _draft.soundEffectsEnabled,
                         onChanged: (enabled) {
                           setState(() {
@@ -121,7 +157,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                         },
                       ),
                       SwitchListTile(
-                        title: const Text('Music'),
+                        title: Text(l10n.settingsMusic),
                         value: _draft.musicEnabled,
                         onChanged: (enabled) {
                           setState(() {
@@ -130,7 +166,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                         },
                       ),
                       SwitchListTile(
-                        title: const Text('Haptics'),
+                        title: Text(l10n.settingsHaptics),
                         value: _draft.hapticsEnabled,
                         onChanged: (enabled) {
                           setState(() {
@@ -139,19 +175,19 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                         },
                       ),
                       ListTile(
-                        title: const Text('Reduced Motion'),
+                        title: Text(l10n.settingsReducedMotion),
                         subtitle: Text(
                           widget.reduceMotion
-                              ? 'Follows system • On'
-                              : 'Follows system • Off',
+                              ? l10n.settingsReducedMotionFollowsOn
+                              : l10n.settingsReducedMotionFollowsOff,
                         ),
                         // Informational only: reduced motion follows the system
                         // MediaQuery setting and is not persisted. A plain ListTile
                         // with a status icon avoids the disabled-switch look.
                         trailing: Semantics(
                           label: widget.reduceMotion
-                              ? 'Reduced motion on'
-                              : 'Reduced motion off',
+                              ? l10n.settingsReducedMotionSemanticsOn
+                              : l10n.settingsReducedMotionSemanticsOff,
                           child: Icon(
                             widget.reduceMotion
                                 ? Icons.check_circle_outline
@@ -160,11 +196,9 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                         ),
                       ),
                       ListTile(
-                        title: const Text('Replay Tutorial'),
+                        title: Text(l10n.settingsReplayTutorial),
                         subtitle: _isReplayConfirmed
-                            ? const Text(
-                                'Tutorial will replay on your next Ember Road run.',
-                              )
+                            ? Text(l10n.settingsReplayTutorialConfirmed)
                             : null,
                         enabled: canReplay,
                         onTap: canReplay ? _replayTutorial : null,
@@ -173,7 +207,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
-                          resetCampaignWarning,
+                          l10n.resetCampaignWarning,
                           style: OrionTypography.microLabel(
                             size: 10,
                             color: uiTheme.textMuted,
@@ -188,7 +222,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: OrionPrimaryButton(
-                  label: 'Reset Campaign',
+                  label: l10n.settingsResetCampaign,
                   icon: Icons.restart_alt,
                   variant: OrionButtonVariant.danger,
                   height: 48,
@@ -204,7 +238,7 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: OrionPrimaryButton(
-                  label: 'Done',
+                  label: l10n.settingsDone,
                   icon: Icons.done,
                   height: 48,
                   onPressed: () => Navigator.of(
@@ -213,6 +247,66 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One language choice. The label is the language's own name, set with its
+/// own locale so Han glyphs take the matching regional shapes.
+class _LanguageChip extends StatelessWidget {
+  const _LanguageChip({
+    required this.language,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppLanguage language;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final uiTheme = OrionUiTheme.of(context);
+    final accent = selected ? uiTheme.systemCyan : uiTheme.textPrimary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected
+            ? uiTheme.systemCyan.withValues(alpha: 0.18)
+            : uiTheme.textPrimary.withValues(alpha: 0.06),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: selected
+                ? uiTheme.systemCyan
+                : uiTheme.textPrimary.withValues(alpha: 0.2),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 42,
+            child: Center(
+              // Scales down instead of overflowing at large text sizes.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  language.label,
+                  locale: language.locale,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

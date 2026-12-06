@@ -1,0 +1,22 @@
+{
+  "@@locale": "en",
+
+  "settingsTitle": "Settings",
+  "settingsLanguage": "Language",
+  "settingsSoundEffects": "Sound Effects",
+  "settingsMusic": "Music",
+  "settingsHaptics": "Haptics",
+  "settingsReducedMotion": "Reduced Motion",
+  "settingsReducedMotionFollowsOn": "Follows system • On",
+  "settingsReducedMotionFollowsOff": "Follows system • Off",
+  "settingsReducedMotionSemanticsOn": "Reduced motion on",
+  "settingsReducedMotionSemanticsOff": "Reduced motion off",
+  "settingsReplayTutorial": "Replay Tutorial",
+  "settingsReplayTutorialConfirmed": "Tutorial will replay on your next Ember Road run.",
+  "settingsResetCampaign": "Reset Campaign",
+  "settingsDone": "Done",
+  "resetCampaignWarning": "Reset wipes the whole saved profile: recruited members, member levels, squad, route results (medals and blueprints), Endless records, and Scrip. This cannot be undone.",
+  "@resetCampaignWarning": {
+    "description": "Shown in the settings sheet and again in the Reset Campaign confirmation dialog."
+  }
+}
