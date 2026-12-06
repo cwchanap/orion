@@ -1,10 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orion/game/models/game_models.dart';
-import 'package:orion/game/onboarding/contextual_tips.dart';
-
 import 'package:orion/game/l10n/enemy_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/tip_text.dart';
+import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/onboarding/contextual_tips.dart';
 
 WavePreviewGroup _group(EnemyArchetype archetype, {int count = 8}) =>
     WavePreviewGroup(enemyCount: count, archetype: archetype, traits: const {});

@@ -4,6 +4,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
@@ -20,9 +23,6 @@ import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
-import 'package:orion/game/l10n/l10n.dart';
-import 'package:orion/game/l10n/module_text.dart';
-import 'package:orion/game/l10n/stage_text.dart';
 
 void main() {
   testWidgets('a defeated hull is marked as danger, not healthy', (

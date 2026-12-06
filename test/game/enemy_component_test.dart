@@ -995,6 +995,10 @@ void main() {
           state: state,
           radius: 20,
           name: 'Relay Breaker',
+          nameLocale: const ui.Locale.fromSubtags(
+            languageCode: 'zh',
+            scriptCode: 'Hant',
+          ),
         );
         expect(recorder.endRecording(), isNotNull);
       });

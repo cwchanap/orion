@@ -16,3 +16,15 @@ extension L10nContext on BuildContext {
   AppLocalizations get l10n =>
       Localizations.of<AppLocalizations>(this, AppLocalizations) ?? englishL10n;
 }
+
+extension L10nLocale on AppLocalizations {
+  /// The locale these strings were looked up for, for text the Flame layer
+  /// paints itself. Chinese keeps its Hant script (see `AppLanguage.locale`).
+  Locale get locale {
+    final parts = localeName.split('_');
+    return Locale.fromSubtags(
+      languageCode: parts.first,
+      scriptCode: parts.length > 1 ? parts[1] : null,
+    );
+  }
+}

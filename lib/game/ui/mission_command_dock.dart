@@ -1033,7 +1033,7 @@ class _TowerBuildRailState extends State<TowerBuildRail> {
     ).clamp(maxScaleFactor: 1.3);
     final compact = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final cardHeight = compact
-        ? _largeTextTowerCardHeight(context)
+        ? _largeTextTowerCardHeight(context, widget.squad)
         : textScaler.scale(1) * _TowerBuildCard.baseHeight;
     return Padding(
       padding: EdgeInsets.zero,
@@ -1119,7 +1119,7 @@ class _TowerBuildRailState extends State<TowerBuildRail> {
   }
 }
 
-double _largeTextTowerCardHeight(BuildContext context) {
+double _largeTextTowerCardHeight(BuildContext context, List<Character> squad) {
   final uiTheme = OrionUiTheme.of(context);
   final scaler = MediaQuery.textScalerOf(context);
   final inheritedStyle = DefaultTextStyle.of(context).style;
@@ -1138,8 +1138,17 @@ double _largeTextTowerCardHeight(BuildContext context) {
   // [rank, name] and line 2 holds [cost / 'ON FIELD', LV.n]. Sizing height
   // from those two lines keeps the rail compact enough to preserve board
   // space at 3x text scale while preventing badges from overlapping labels.
+  // Line 1 is measured with the names the cards actually show: a CJK name
+  // can be taller than a Latin one in the same style.
+  final nameStyle = OrionTypography.microLabel(color: uiTheme.textMuted);
   final firstLine = math.max(
-    heightOf('LASER', OrionTypography.microLabel(color: uiTheme.textMuted)),
+    squad.fold(
+      0.0,
+      (tallest, character) => math.max(
+        tallest,
+        heightOf(character.displayName(context.l10n).toUpperCase(), nameStyle),
+      ),
+    ),
     heightOf('S', OrionTypography.readout(size: 10, color: uiTheme.textMuted)),
   );
   final secondLine = math.max(

@@ -39,6 +39,7 @@ class EnemyOverlayRenderer {
     required double radius,
     GameTowerVarietySheet? towerVarietySheet,
     String? name,
+    Locale? nameLocale,
     double? minTopScreenY,
     double? maxBottomScreenY,
   }) {
@@ -80,6 +81,9 @@ class EnemyOverlayRenderer {
             style: TextStyle(
               color: const Color(0xFFFFFFFF),
               fontSize: 12 / scale,
+              // The in-game language, not the device's: Han glyphs take the
+              // regional shapes of the locale they are set in.
+              locale: nameLocale,
             ),
           ),
           textDirection: TextDirection.ltr,
