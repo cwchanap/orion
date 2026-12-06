@@ -434,6 +434,12 @@ abstract class AppLocalizations {
   /// **'Hikari Amatsu, Dawnbringer'**
   String get characterHikariFullName;
 
+  /// The name without the epithet; every member has a PlainName key even when it equals the full name.
+  ///
+  /// In en, this message translates to:
+  /// **'Hikari Amatsu'**
+  String get characterHikariPlainName;
+
   /// No description provided for @characterHikariShortName.
   ///
   /// In en, this message translates to:
@@ -463,6 +469,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Jin Kamishiro, the Thawed One'**
   String get characterJinFullName;
+
+  /// No description provided for @characterJinPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Jin Kamishiro'**
+  String get characterJinPlainName;
 
   /// No description provided for @characterJinShortName.
   ///
@@ -494,6 +506,12 @@ abstract class AppLocalizations {
   /// **'Akane Hinomori'**
   String get characterAkaneFullName;
 
+  /// No description provided for @characterAkanePlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Akane Hinomori'**
+  String get characterAkanePlainName;
+
   /// No description provided for @characterAkaneShortName.
   ///
   /// In en, this message translates to:
@@ -523,6 +541,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ren Kurosawa'**
   String get characterRenFullName;
+
+  /// No description provided for @characterRenPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Ren Kurosawa'**
+  String get characterRenPlainName;
 
   /// No description provided for @characterRenShortName.
   ///
@@ -554,6 +578,12 @@ abstract class AppLocalizations {
   /// **'Elena Volkova'**
   String get characterElenaFullName;
 
+  /// No description provided for @characterElenaPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Elena Volkova'**
+  String get characterElenaPlainName;
+
   /// No description provided for @characterElenaShortName.
   ///
   /// In en, this message translates to:
@@ -583,6 +613,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dr. Shiori Kusanagi'**
   String get characterShioriFullName;
+
+  /// No description provided for @characterShioriPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Dr. Shiori Kusanagi'**
+  String get characterShioriPlainName;
 
   /// No description provided for @characterShioriShortName.
   ///
@@ -614,6 +650,12 @@ abstract class AppLocalizations {
   /// **'Rin Fuyutsuki'**
   String get characterRinFullName;
 
+  /// No description provided for @characterRinPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Rin Fuyutsuki'**
+  String get characterRinPlainName;
+
   /// No description provided for @characterRinShortName.
   ///
   /// In en, this message translates to:
@@ -643,6 +685,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Kaito Narumi'**
   String get characterKaitoFullName;
+
+  /// No description provided for @characterKaitoPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaito Narumi'**
+  String get characterKaitoPlainName;
 
   /// No description provided for @characterKaitoShortName.
   ///
@@ -674,6 +722,12 @@ abstract class AppLocalizations {
   /// **'Sayo Kitami'**
   String get characterSayoFullName;
 
+  /// No description provided for @characterSayoPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Sayo Kitami'**
+  String get characterSayoPlainName;
+
   /// No description provided for @characterSayoShortName.
   ///
   /// In en, this message translates to:
@@ -703,6 +757,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tetsuo Kanda'**
   String get characterTetsuoFullName;
+
+  /// No description provided for @characterTetsuoPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Tetsuo Kanda'**
+  String get characterTetsuoPlainName;
 
   /// No description provided for @characterTetsuoShortName.
   ///
@@ -734,6 +794,12 @@ abstract class AppLocalizations {
   /// **'Haruto Sakaki'**
   String get characterHarutoFullName;
 
+  /// No description provided for @characterHarutoPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Haruto Sakaki'**
+  String get characterHarutoPlainName;
+
   /// No description provided for @characterHarutoShortName.
   ///
   /// In en, this message translates to:
@@ -763,6 +829,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mio Tachibana'**
   String get characterMioFullName;
+
+  /// No description provided for @characterMioPlainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Mio Tachibana'**
+  String get characterMioPlainName;
 
   /// No description provided for @characterMioShortName.
   ///
@@ -3074,6 +3146,1174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry Save to keep this {amount} Scrip award.'**
   String rewardScripNotCreditedDetail(String amount);
+
+  /// No description provided for @commonRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Routes'**
+  String get commonRoutes;
+
+  /// No description provided for @commonCamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Camp'**
+  String get commonCamp;
+
+  /// No description provided for @commonCodex.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex'**
+  String get commonCodex;
+
+  /// No description provided for @commonSignalFlare.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal Flare'**
+  String get commonSignalFlare;
+
+  /// No description provided for @commonCampaignComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'CAMPAIGN COMPLETE'**
+  String get commonCampaignComplete;
+
+  /// Screen-reader label of the campaign medal counter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'{earned} of {total} campaign medals'**
+  String commonMedalsSemantics(int earned, int total);
+
+  /// {amount} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} Scrip'**
+  String commonScripSemantics(String amount);
+
+  /// No description provided for @titleContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get titleContinue;
+
+  /// No description provided for @titleEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'CAMP ORION // THE WATCH'**
+  String get titleEyebrow;
+
+  /// No description provided for @titleTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'KEEP THE HEARTH LIT'**
+  String get titleTagline;
+
+  /// No description provided for @titleCommandDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'ORION // COMMAND DECK'**
+  String get titleCommandDeck;
+
+  /// No description provided for @titleNoMissions.
+  ///
+  /// In en, this message translates to:
+  /// **'No missions'**
+  String get titleNoMissions;
+
+  /// No description provided for @titleAllRoutesCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'All routes cleared'**
+  String get titleAllRoutesCleared;
+
+  /// No description provided for @titleCampaignNextMission.
+  ///
+  /// In en, this message translates to:
+  /// **'CAMPAIGN / NEXT MISSION'**
+  String get titleCampaignNextMission;
+
+  /// No description provided for @menuKickerPatrolMap.
+  ///
+  /// In en, this message translates to:
+  /// **'CAMP ORION'**
+  String get menuKickerPatrolMap;
+
+  /// No description provided for @menuKickerCamp.
+  ///
+  /// In en, this message translates to:
+  /// **'CHARACTER ROSTER'**
+  String get menuKickerCamp;
+
+  /// No description provided for @menuKickerFlare.
+  ///
+  /// In en, this message translates to:
+  /// **'RECRUIT SURVIVORS'**
+  String get menuKickerFlare;
+
+  /// No description provided for @menuKickerCodex.
+  ///
+  /// In en, this message translates to:
+  /// **'FIELD MANUAL'**
+  String get menuKickerCodex;
+
+  /// Compact bottom-tab label for the Patrol Map; the spoken and tooltip text is the full name.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get menuTabMap;
+
+  /// No description provided for @menuTabFlare.
+  ///
+  /// In en, this message translates to:
+  /// **'Flare'**
+  String get menuTabFlare;
+
+  /// Spoken description of a boss sprite.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} boss'**
+  String artBoss(String name);
+
+  /// No description provided for @artPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} portrait'**
+  String artPortrait(String name);
+
+  /// No description provided for @artChibi.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} chibi'**
+  String artChibi(String name);
+
+  /// No description provided for @artFace.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} face'**
+  String artFace(String name);
+
+  /// Spoken description of an enemy sprite; {label} is the archetype name.
+  ///
+  /// In en, this message translates to:
+  /// **'Threat: {label}'**
+  String artThreat(String label);
+
+  /// No description provided for @artTrait.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} trait'**
+  String artTrait(String label);
+
+  /// No description provided for @artPatrolMapBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Patrol map backdrop'**
+  String get artPatrolMapBackdrop;
+
+  /// No description provided for @artCampBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Camp backdrop'**
+  String get artCampBackdrop;
+
+  /// No description provided for @artDebriefBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission debrief backdrop'**
+  String get artDebriefBackdrop;
+
+  /// No description provided for @artCommandCenterBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Command center backdrop'**
+  String get artCommandCenterBackdrop;
+
+  /// No description provided for @artStageCrest.
+  ///
+  /// In en, this message translates to:
+  /// **'{stage} crest'**
+  String artStageCrest(String stage);
+
+  /// No description provided for @artStageKeyArt.
+  ///
+  /// In en, this message translates to:
+  /// **'{stage} route key art'**
+  String artStageKeyArt(String stage);
+
+  /// No description provided for @artVictoryBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Victory banner art'**
+  String get artVictoryBanner;
+
+  /// No description provided for @artDefeatBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Defeat banner art'**
+  String get artDefeatBanner;
+
+  /// No description provided for @artSpecializationEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} effect'**
+  String artSpecializationEffect(String label);
+
+  /// Spoken description of a combat style's sprite; {type} is the combat style name.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} tower'**
+  String artTower(String type);
+
+  /// No description provided for @mapNoStages.
+  ///
+  /// In en, this message translates to:
+  /// **'No stages available'**
+  String get mapNoStages;
+
+  /// Screen-reader summary of the Patrol Map header while the main route is unfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Main {cleared} of {total} stages cleared'**
+  String mapSummaryInProgress(int cleared, int total);
+
+  /// No description provided for @mapSummaryComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Campaign complete. Main {cleared} of {total} stages.'**
+  String mapSummaryComplete(int cleared, int total);
+
+  /// No description provided for @mapSummaryCompleteOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Campaign complete. Main {cleared} of {total} stages, optional {optionalCleared} of {optionalTotal} stages.'**
+  String mapSummaryCompleteOptional(
+    int cleared,
+    int total,
+    int optionalCleared,
+    int optionalTotal,
+  );
+
+  /// No description provided for @mapBadgeMain.
+  ///
+  /// In en, this message translates to:
+  /// **'MAIN {cleared}/{total}'**
+  String mapBadgeMain(int cleared, int total);
+
+  /// No description provided for @mapBadgeOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'OPTIONAL {cleared}/{total}'**
+  String mapBadgeOptional(int cleared, int total);
+
+  /// No description provided for @mapChallengeBadgeEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge Badge Earned - All side stages cleared'**
+  String get mapChallengeBadgeEarned;
+
+  /// No description provided for @mapAllRoutesSecured.
+  ///
+  /// In en, this message translates to:
+  /// **'ALL ROUTES SECURED'**
+  String get mapAllRoutesSecured;
+
+  /// No description provided for @mapSwipeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'SWIPE UP FOR MISSION'**
+  String get mapSwipeUp;
+
+  /// No description provided for @mapNextFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'NEXT'**
+  String get mapNextFlag;
+
+  /// No description provided for @mapNodeMainMission.
+  ///
+  /// In en, this message translates to:
+  /// **'Main mission'**
+  String get mapNodeMainMission;
+
+  /// No description provided for @mapNodeOptionalMission.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional mission'**
+  String get mapNodeOptionalMission;
+
+  /// No description provided for @mapNodeMedal.
+  ///
+  /// In en, this message translates to:
+  /// **'Medal • {medal}'**
+  String mapNodeMedal(String medal);
+
+  /// No description provided for @mapNodeBlueprintRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint • Recovered'**
+  String get mapNodeBlueprintRecovered;
+
+  /// No description provided for @mapNodeBlueprintLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint • Locked'**
+  String get mapNodeBlueprintLocked;
+
+  /// No description provided for @commonStatusCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared'**
+  String get commonStatusCleared;
+
+  /// No description provided for @mapStatusOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mapStatusOpen;
+
+  /// No description provided for @commonStatusLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get commonStatusLocked;
+
+  /// No description provided for @mapQualifierNextMain.
+  ///
+  /// In en, this message translates to:
+  /// **'NEXT MAIN'**
+  String get mapQualifierNextMain;
+
+  /// No description provided for @mapQualifierOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'OPTIONAL'**
+  String get mapQualifierOptional;
+
+  /// No description provided for @mapQualifierReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'REPLAY'**
+  String get mapQualifierReplay;
+
+  /// {number} is a zero-padded route number such as 03; {qualifier} is NEXT MAIN, OPTIONAL or REPLAY.
+  ///
+  /// In en, this message translates to:
+  /// **'ROUTE {number} / {qualifier}'**
+  String mapRouteQualifier(String number, String qualifier);
+
+  /// No description provided for @mapDestinationSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Briefing for {stage}'**
+  String mapDestinationSemantics(String stage);
+
+  /// No description provided for @mapDestinationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{qualifier}. {waves} waves. {health} Hearth health.'**
+  String mapDestinationHint(String qualifier, int waves, int health);
+
+  /// {modifiers} is the stage's modifier titles joined with the list separator.
+  ///
+  /// In en, this message translates to:
+  /// **'{qualifier}. {waves} waves. {health} Hearth health. Modifiers: {modifiers}.'**
+  String mapDestinationHintModifiers(
+    String qualifier,
+    int waves,
+    int health,
+    String modifiers,
+  );
+
+  /// No description provided for @mapDeploy.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy'**
+  String get mapDeploy;
+
+  /// No description provided for @briefingFactWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'WAVES'**
+  String get briefingFactWaves;
+
+  /// No description provided for @briefingFactHearth.
+  ///
+  /// In en, this message translates to:
+  /// **'HEARTH'**
+  String get briefingFactHearth;
+
+  /// Label under the starting gold figure on the stage briefing.
+  ///
+  /// In en, this message translates to:
+  /// **'START'**
+  String get briefingFactStart;
+
+  /// No description provided for @briefingGoldCriterion.
+  ///
+  /// In en, this message translates to:
+  /// **'GOLD · NO LEAKS'**
+  String get briefingGoldCriterion;
+
+  /// No description provided for @briefingSilverCriterionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{health}+ HEARTH'**
+  String briefingSilverCriterionTitle(int health);
+
+  /// No description provided for @briefingSilverCriterion.
+  ///
+  /// In en, this message translates to:
+  /// **'SILVER'**
+  String get briefingSilverCriterion;
+
+  /// No description provided for @briefingBadgeOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'OPTIONAL'**
+  String get briefingBadgeOptional;
+
+  /// No description provided for @briefingBadgePrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'PRIMARY'**
+  String get briefingBadgePrimary;
+
+  /// {number} is a zero-padded route number such as 03.
+  ///
+  /// In en, this message translates to:
+  /// **'ROUTE {number}'**
+  String briefingRoute(String number);
+
+  /// No description provided for @briefingConditions.
+  ///
+  /// In en, this message translates to:
+  /// **'CONDITIONS'**
+  String get briefingConditions;
+
+  /// No description provided for @briefingSalvage.
+  ///
+  /// In en, this message translates to:
+  /// **'SALVAGE'**
+  String get briefingSalvage;
+
+  /// No description provided for @briefingBestResult.
+  ///
+  /// In en, this message translates to:
+  /// **'BEST RESULT'**
+  String get briefingBestResult;
+
+  /// No description provided for @briefingBestDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Best: {medal} • {health} hearth health'**
+  String briefingBestDetail(String medal, int health);
+
+  /// No description provided for @briefingEndless.
+  ///
+  /// In en, this message translates to:
+  /// **'ENDLESS'**
+  String get briefingEndless;
+
+  /// No description provided for @briefingNoEndlessRun.
+  ///
+  /// In en, this message translates to:
+  /// **'No endless run yet'**
+  String get briefingNoEndlessRun;
+
+  /// No description provided for @briefingEndlessBest.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Endless best: {count} wave} other{Endless best: {count} waves}}'**
+  String briefingEndlessBest(int count);
+
+  /// No description provided for @briefingBlueprint.
+  ///
+  /// In en, this message translates to:
+  /// **'BLUEPRINT'**
+  String get briefingBlueprint;
+
+  /// No description provided for @briefingBlueprintRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint recovered: {module} • {effect}'**
+  String briefingBlueprintRecovered(String module, String effect);
+
+  /// No description provided for @briefingBlueprintLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint locked: {module} • {effect}'**
+  String briefingBlueprintLocked(String module, String effect);
+
+  /// {reward} is the reward itself, such as +30 Gold.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward earned: {reward}'**
+  String briefingRewardEarned(String reward);
+
+  /// No description provided for @briefingRewardPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion reward: {reward}'**
+  String briefingRewardPending(String reward);
+
+  /// No description provided for @briefingChallengeBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge Badge'**
+  String get briefingChallengeBadge;
+
+  /// No description provided for @briefingSavingSquad.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving squad…'**
+  String get briefingSavingSquad;
+
+  /// No description provided for @briefingSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save squad changes — tap a launch action to retry.'**
+  String get briefingSaveFailed;
+
+  /// No description provided for @briefingStartMission.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Mission'**
+  String get briefingStartMission;
+
+  /// No description provided for @briefingDeployKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'DEPLOY'**
+  String get briefingDeployKicker;
+
+  /// No description provided for @briefingReplayMission.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay Mission'**
+  String get briefingReplayMission;
+
+  /// No description provided for @briefingReplayKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'REPLAY'**
+  String get briefingReplayKicker;
+
+  /// No description provided for @briefingEndlessAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless'**
+  String get briefingEndlessAction;
+
+  /// No description provided for @briefingDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get briefingDismiss;
+
+  /// No description provided for @briefingHostiles.
+  ///
+  /// In en, this message translates to:
+  /// **'HOSTILES'**
+  String get briefingHostiles;
+
+  /// No description provided for @briefingThreatProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'THREAT PROFILE'**
+  String get briefingThreatProfile;
+
+  /// No description provided for @briefingModifier.
+  ///
+  /// In en, this message translates to:
+  /// **'MODIFIER'**
+  String get briefingModifier;
+
+  /// No description provided for @briefingScripReward.
+  ///
+  /// In en, this message translates to:
+  /// **'SCRIP REWARD'**
+  String get briefingScripReward;
+
+  /// No description provided for @briefingScripFirstClear.
+  ///
+  /// In en, this message translates to:
+  /// **'FIRST CLEAR'**
+  String get briefingScripFirstClear;
+
+  /// No description provided for @briefingScripReplayClear.
+  ///
+  /// In en, this message translates to:
+  /// **'REPLAY CLEAR'**
+  String get briefingScripReplayClear;
+
+  /// No description provided for @briefingScripGoldMedal.
+  ///
+  /// In en, this message translates to:
+  /// **'GOLD MEDAL'**
+  String get briefingScripGoldMedal;
+
+  /// No description provided for @briefingScripClaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'CLAIMED'**
+  String get briefingScripClaimed;
+
+  /// No description provided for @briefingScripNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The run’s medal lifts the variable award — Silver +{silver}%, Gold +{gold}%.'**
+  String briefingScripNote(int silver, int gold);
+
+  /// No description provided for @briefingScripNoteClaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission replays only — Endless runs pay no Scrip. The run’s medal lifts the variable award — Silver +{silver}%, Gold +{gold}%.'**
+  String briefingScripNoteClaimed(int silver, int gold);
+
+  /// No description provided for @briefingScripFlareGuarantee.
+  ///
+  /// In en, this message translates to:
+  /// **'First clear pays for at least {count} Signal Flares.'**
+  String briefingScripFlareGuarantee(int count);
+
+  /// No description provided for @briefingYourSquad.
+  ///
+  /// In en, this message translates to:
+  /// **'YOUR SQUAD'**
+  String get briefingYourSquad;
+
+  /// No description provided for @briefingSquadEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'EDIT'**
+  String get briefingSquadEdit;
+
+  /// No description provided for @briefingSquadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'DONE'**
+  String get briefingSquadDone;
+
+  /// No description provided for @briefingSquadFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Squad is full — remove a member first.'**
+  String get briefingSquadFull;
+
+  /// No description provided for @briefingSquadEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one squad member to deploy.'**
+  String get briefingSquadEmpty;
+
+  /// No description provided for @briefingSquadTokenSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Squad member {position}: {name}, level {level}. Activate to remove.'**
+  String briefingSquadTokenSemantics(int position, String name, int level);
+
+  /// No description provided for @briefingSquadPickSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, level {level}'**
+  String briefingSquadPickSemantics(String name, int level);
+
+  /// No description provided for @briefingSquadPickInSquadSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, level {level}, in squad'**
+  String briefingSquadPickInSquadSemantics(String name, int level);
+
+  /// No description provided for @commonBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get commonBack;
+
+  /// No description provided for @campRecruitedChipSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} characters recruited'**
+  String campRecruitedChipSemantics(int count, int total);
+
+  /// No description provided for @campRecruitedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} OF {total} RECRUITED'**
+  String campRecruitedCount(int count, int total);
+
+  /// No description provided for @campSquadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'SQUAD {count}/{max}'**
+  String campSquadCount(int count, int max);
+
+  /// Small tag on a roster card for a member in the saved squad.
+  ///
+  /// In en, this message translates to:
+  /// **'SQUAD'**
+  String get campSquadTag;
+
+  /// No description provided for @campNotRecruited.
+  ///
+  /// In en, this message translates to:
+  /// **'NOT RECRUITED'**
+  String get campNotRecruited;
+
+  /// No description provided for @campCardSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, rank {rank}, level {level}'**
+  String campCardSemantics(String name, String rank, int level);
+
+  /// No description provided for @campCardSquadSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, rank {rank}, level {level}, squad member'**
+  String campCardSquadSemantics(String name, String rank, int level);
+
+  /// No description provided for @campCardLockedSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked character, rank {rank}, not recruited'**
+  String campCardLockedSemantics(String rank);
+
+  /// No description provided for @campSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CHARACTER SHEET'**
+  String get campSheetTitle;
+
+  /// No description provided for @campMaxLevelReached.
+  ///
+  /// In en, this message translates to:
+  /// **'MAX LEVEL REACHED'**
+  String get campMaxLevelReached;
+
+  /// {price} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'NEEDS {price} SCRIP'**
+  String commonNeedsScrip(String price);
+
+  /// No description provided for @commonSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'SAVING…'**
+  String get commonSaving;
+
+  /// No description provided for @campSignatureSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'SIGNATURE SKILL'**
+  String get campSignatureSkill;
+
+  /// No description provided for @campBattleTier3.
+  ///
+  /// In en, this message translates to:
+  /// **'BATTLE TIER 3'**
+  String get campBattleTier3;
+
+  /// No description provided for @campLevelUp.
+  ///
+  /// In en, this message translates to:
+  /// **'LEVEL UP'**
+  String get campLevelUp;
+
+  /// {cost} is a thousands-grouped Scrip price.
+  ///
+  /// In en, this message translates to:
+  /// **'LEVEL UP · {cost}'**
+  String campLevelUpCost(String cost);
+
+  /// No description provided for @flareBannerCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fire a flare over the snow. Whoever sees it walks in to join the camp.'**
+  String get flareBannerCopy;
+
+  /// No description provided for @flareDuplicateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in camp? Their spare dog tag is traded for Scrip automatically.'**
+  String get flareDuplicateNote;
+
+  /// {rates} lists each rank with its drop rate, such as S 0.1%, joined with the list separator.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop rates: {rates}'**
+  String flareRatesSemantics(String rates);
+
+  /// No description provided for @flareWhoAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'WHO ANSWERS'**
+  String get flareWhoAnswers;
+
+  /// {cost} is a thousands-grouped Scrip price.
+  ///
+  /// In en, this message translates to:
+  /// **'FIRE FLARE · {cost}'**
+  String flareFireOne(String cost);
+
+  /// Button for a multi-flare pack; {cost} is a thousands-grouped Scrip price.
+  ///
+  /// In en, this message translates to:
+  /// **'FIRE {count} · {cost}'**
+  String flareFirePack(int count, String cost);
+
+  /// No description provided for @flareBeaconSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal flare climbing into the night sky'**
+  String get flareBeaconSemantics;
+
+  /// No description provided for @flareFiredCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} FLARE FIRED} other{{count} FLARES FIRED}}'**
+  String flareFiredCount(int count);
+
+  /// No description provided for @flareNewRecruitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new recruits} one{New recruit} other{{count} new recruits}}'**
+  String flareNewRecruitsTitle(int count);
+
+  /// No description provided for @flareFireAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'FIRE AGAIN'**
+  String get flareFireAgain;
+
+  /// No description provided for @flareToRoster.
+  ///
+  /// In en, this message translates to:
+  /// **'TO ROSTER'**
+  String get flareToRoster;
+
+  /// No description provided for @flareDogTagsTraded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} SPARE DOG TAG TRADED} other{{count} SPARE DOG TAGS TRADED}}'**
+  String flareDogTagsTraded(int count);
+
+  /// {amount} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} Scrip'**
+  String flareRefundTotal(String amount);
+
+  /// No description provided for @flareBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'BALANCE'**
+  String get flareBalance;
+
+  /// No description provided for @flareDrawNewSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, rank {rank}, new recruit'**
+  String flareDrawNewSemantics(String name, String rank);
+
+  /// {refund} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, rank {rank}, duplicate, +{refund} Scrip refund'**
+  String flareDrawDuplicateSemantics(String name, String rank, String refund);
+
+  /// No description provided for @flareDrawNew.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW'**
+  String get flareDrawNew;
+
+  /// {amount} is a thousands-grouped number.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} SCRIP'**
+  String flareDrawRefund(String amount);
+
+  /// No description provided for @flareNewRecruit.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW RECRUIT'**
+  String get flareNewRecruit;
+
+  /// No description provided for @flareMarqueeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, rank {rank}, could answer the flare'**
+  String flareMarqueeSemantics(String name, String rank);
+
+  /// No description provided for @commonClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get commonClear;
+
+  /// No description provided for @codexTabCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get codexTabCharacters;
+
+  /// No description provided for @codexTabEnemies.
+  ///
+  /// In en, this message translates to:
+  /// **'Enemies'**
+  String get codexTabEnemies;
+
+  /// No description provided for @codexTabEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get codexTabEffects;
+
+  /// No description provided for @codexTabStages.
+  ///
+  /// In en, this message translates to:
+  /// **'Stages'**
+  String get codexTabStages;
+
+  /// No description provided for @codexSearchCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Search characters'**
+  String get codexSearchCharacters;
+
+  /// No description provided for @codexSearchEnemies.
+  ///
+  /// In en, this message translates to:
+  /// **'Search enemies'**
+  String get codexSearchEnemies;
+
+  /// No description provided for @codexSearchEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Search effects'**
+  String get codexSearchEffects;
+
+  /// No description provided for @codexSearchStages.
+  ///
+  /// In en, this message translates to:
+  /// **'Search stages'**
+  String get codexSearchStages;
+
+  /// {section} is the tab name, such as Characters.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches in {section}'**
+  String codexNoMatches(String section);
+
+  /// {members} lists the members, joined with the list separator.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by: {members}'**
+  String codexUsedBy(String members);
+
+  /// A member with the signature skill that uses this effect.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({signature})'**
+  String codexUsedByMember(String name, String signature);
+
+  /// No description provided for @codexRank.
+  ///
+  /// In en, this message translates to:
+  /// **'RANK {rank}'**
+  String codexRank(String rank);
+
+  /// A gold amount with its short unit.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}g'**
+  String codexGold(int amount);
+
+  /// No description provided for @codexMultiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'x{value}'**
+  String codexMultiplier(String value);
+
+  /// An effect strength that lasts a while, such as 45% for 2s.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} for {duration}'**
+  String codexForDuration(String amount, String duration);
+
+  /// No description provided for @codexStatFireRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Fire rate'**
+  String get codexStatFireRate;
+
+  /// No description provided for @codexStatUpgradeCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade cost'**
+  String get codexStatUpgradeCost;
+
+  /// No description provided for @codexStatSplashRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Splash radius'**
+  String get codexStatSplashRadius;
+
+  /// No description provided for @codexStatArmorShred.
+  ///
+  /// In en, this message translates to:
+  /// **'Armor shred'**
+  String get codexStatArmorShred;
+
+  /// No description provided for @codexStatVsShield.
+  ///
+  /// In en, this message translates to:
+  /// **'vs Shield'**
+  String get codexStatVsShield;
+
+  /// No description provided for @codexStatVsScrapPlated.
+  ///
+  /// In en, this message translates to:
+  /// **'vs Scrap-plated'**
+  String get codexStatVsScrapPlated;
+
+  /// No description provided for @codexStatVsSlowed.
+  ///
+  /// In en, this message translates to:
+  /// **'vs Slowed'**
+  String get codexStatVsSlowed;
+
+  /// No description provided for @codexStatPrismSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Prism split'**
+  String get codexStatPrismSplit;
+
+  /// No description provided for @codexStatClusterBurst.
+  ///
+  /// In en, this message translates to:
+  /// **'Cluster burst'**
+  String get codexStatClusterBurst;
+
+  /// No description provided for @codexStatHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get codexStatHealth;
+
+  /// No description provided for @codexStatSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get codexStatSpeed;
+
+  /// No description provided for @codexStatBaseDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Base damage'**
+  String get codexStatBaseDamage;
+
+  /// No description provided for @codexStatReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward'**
+  String get codexStatReward;
+
+  /// No description provided for @codexStatShield.
+  ///
+  /// In en, this message translates to:
+  /// **'Shield'**
+  String get codexStatShield;
+
+  /// No description provided for @codexStatArmor.
+  ///
+  /// In en, this message translates to:
+  /// **'Armor'**
+  String get codexStatArmor;
+
+  /// No description provided for @codexStatRegen.
+  ///
+  /// In en, this message translates to:
+  /// **'Regen'**
+  String get codexStatRegen;
+
+  /// No description provided for @codexChainValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} (range {range})'**
+  String codexChainValue(int count, String range);
+
+  /// Gravity field radius, duration and damage tick in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'r {radius}, {duration}s, tick {tick}s'**
+  String codexFieldValue(String radius, String duration, String tick);
+
+  /// No description provided for @codexDronesValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} (cap {cap}), {damage} dmg / {interval}s, {life}s life'**
+  String codexDronesValue(
+    int count,
+    int cap,
+    String damage,
+    String interval,
+    String life,
+  );
+
+  /// No description provided for @codexPrismSplitValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} dmg'**
+  String codexPrismSplitValue(String percent);
+
+  /// No description provided for @codexSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature'**
+  String get codexSignature;
+
+  /// No description provided for @codexAllSignatures.
+  ///
+  /// In en, this message translates to:
+  /// **'All signatures'**
+  String get codexAllSignatures;
+
+  /// Stage name with its short map label.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({label})'**
+  String codexStageTitle(String name, String label);
+
+  /// No description provided for @codexStageMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main • {count} waves'**
+  String codexStageMain(int count);
+
+  /// No description provided for @codexStageSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Side • {count} waves'**
+  String codexStageSide(int count);
+
+  /// No description provided for @codexStatusUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked'**
+  String get codexStatusUnlocked;
+
+  /// No description provided for @codexStatFireInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Fire interval'**
+  String get codexStatFireInterval;
+
+  /// Signature skill name followed by the member who carries it.
+  ///
+  /// In en, this message translates to:
+  /// **'{signature} — {member}'**
+  String codexSignatureOwner(String signature, String member);
 }
 
 class _AppLocalizationsDelegate

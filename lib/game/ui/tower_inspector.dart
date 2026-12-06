@@ -347,82 +347,92 @@ _StatValue _secondaryMetricValue(
 
 typedef _PreviewRow = ({String label, _StatValue from, _StatValue to});
 
+/// One tower-specific mechanic row of the upgrade preview. [secondary] names
+/// the [TowerSecondaryMetric] whose own inspector row already shows this value,
+/// so the preview does not list it twice.
+class _Mechanic {
+  const _Mechanic(this.label, this.format, {this.secondary});
+
+  final String label;
+  final _StatValue Function(TowerStats stats) format;
+  final TowerSecondaryMetric? secondary;
+}
+
 /// Tower-specific mechanics that an upgrade can change but that the four
 /// inspector metrics don't show. Shot speed is included because a slower shot
 /// can miss a target that dies or leaves first. The specialization-only damage
 /// multipliers are left out: each specialization's role sentence explains them.
-List<({String label, _StatValue Function(TowerStats stats) format})>
-_mechanicMetrics(AppLocalizations l10n) => [
-  (
-    label: l10n.inspectorStatShotSpeed,
-    format: (s) => _plain(number(s.projectileSpeed)),
+List<_Mechanic> _mechanicMetrics(AppLocalizations l10n) => [
+  _Mechanic(
+    l10n.inspectorStatShotSpeed,
+    (s) => _plain(number(s.projectileSpeed)),
   ),
-  (
-    label: l10n.inspectorStatSplash,
-    format: (s) => _plain(number(s.splashRadius)),
+  _Mechanic(
+    l10n.inspectorStatSplash,
+    (s) => _plain(number(s.splashRadius)),
+    secondary: TowerSecondaryMetric.splashRadius,
   ),
-  (
-    label: l10n.inspectorStatSlow,
-    format: (s) => _seconds(l10n, number(s.slowDuration)),
+  _Mechanic(
+    l10n.inspectorStatSlow,
+    (s) => _seconds(l10n, number(s.slowDuration)),
+    secondary: TowerSecondaryMetric.slowDuration,
   ),
-  (
-    label: l10n.inspectorStatSlowPower,
-    format: (s) => _plain(percent(1 - s.slowMultiplier)),
+  _Mechanic(
+    l10n.inspectorStatSlowPower,
+    (s) => _plain(percent(1 - s.slowMultiplier)),
   ),
-  (label: l10n.inspectorStatPierce, format: (s) => _plain('${s.pierceCount}')),
-  (
-    label: l10n.inspectorStatPierceWidth,
-    format: (s) => _plain(number(s.pierceWidth)),
+  _Mechanic(
+    l10n.inspectorStatPierce,
+    (s) => _plain('${s.pierceCount}'),
+    secondary: TowerSecondaryMetric.pierceCount,
   ),
-  (label: l10n.inspectorStatChain, format: (s) => _plain('${s.chainCount}')),
-  (
-    label: l10n.inspectorStatChainRange,
-    format: (s) => _plain(number(s.chainRange)),
+  _Mechanic(
+    l10n.inspectorStatPierceWidth,
+    (s) => _plain(number(s.pierceWidth)),
   ),
-  (
-    label: l10n.inspectorStatChainDamage,
-    format: (s) => _plain(percent(s.chainFalloff)),
+  _Mechanic(
+    l10n.inspectorStatChain,
+    (s) => _plain('${s.chainCount}'),
+    secondary: TowerSecondaryMetric.chainCount,
   ),
-  (
-    label: l10n.inspectorStatCorrosion,
-    format: (s) => _perSecond(l10n, number(s.corrosionDamagePerSecond)),
+  _Mechanic(l10n.inspectorStatChainRange, (s) => _plain(number(s.chainRange))),
+  _Mechanic(
+    l10n.inspectorStatChainDamage,
+    (s) => _plain(percent(s.chainFalloff)),
   ),
-  (
-    label: l10n.inspectorStatCorrodeTime,
-    format: (s) => _seconds(l10n, number(s.corrosionDuration)),
+  _Mechanic(
+    l10n.inspectorStatCorrosion,
+    (s) => _perSecond(l10n, number(s.corrosionDamagePerSecond)),
+    secondary: TowerSecondaryMetric.corrosionDamagePerSecond,
   ),
-  (
-    label: l10n.inspectorStatShred,
-    format: (s) => _plain(percent(s.armorShred)),
+  _Mechanic(
+    l10n.inspectorStatCorrodeTime,
+    (s) => _seconds(l10n, number(s.corrosionDuration)),
   ),
-  (
-    label: l10n.inspectorStatField,
-    format: (s) => _plain(number(s.fieldRadius)),
+  _Mechanic(l10n.inspectorStatShred, (s) => _plain(percent(s.armorShred))),
+  _Mechanic(l10n.inspectorStatField, (s) => _plain(number(s.fieldRadius))),
+  _Mechanic(
+    l10n.inspectorStatFieldTime,
+    (s) => _seconds(l10n, number(s.fieldDuration)),
   ),
-  (
-    label: l10n.inspectorStatFieldTime,
-    format: (s) => _seconds(l10n, number(s.fieldDuration)),
+  _Mechanic(
+    l10n.inspectorStatFieldPulse,
+    (s) => _seconds(l10n, cadence(s.fieldTickInterval)),
   ),
-  (
-    label: l10n.inspectorStatFieldPulse,
-    format: (s) => _seconds(l10n, cadence(s.fieldTickInterval)),
+  _Mechanic(l10n.inspectorStatDrones, (s) => _plain('${s.droneCount}')),
+  _Mechanic(l10n.inspectorStatMaxDrones, (s) => _plain('${s.maxActiveDrones}')),
+  _Mechanic(
+    l10n.inspectorStatDroneDamage,
+    (s) => _plain(number(s.droneDamage)),
+    secondary: TowerSecondaryMetric.droneDamage,
   ),
-  (label: l10n.inspectorStatDrones, format: (s) => _plain('${s.droneCount}')),
-  (
-    label: l10n.inspectorStatMaxDrones,
-    format: (s) => _plain('${s.maxActiveDrones}'),
+  _Mechanic(
+    l10n.inspectorStatDroneLife,
+    (s) => _seconds(l10n, number(s.droneLifetime)),
   ),
-  (
-    label: l10n.inspectorStatDroneDamage,
-    format: (s) => _plain(number(s.droneDamage)),
-  ),
-  (
-    label: l10n.inspectorStatDroneLife,
-    format: (s) => _seconds(l10n, number(s.droneLifetime)),
-  ),
-  (
-    label: l10n.inspectorStatDroneFire,
-    format: (s) => _seconds(l10n, cadence(s.droneAttackInterval)),
+  _Mechanic(
+    l10n.inspectorStatDroneFire,
+    (s) => _seconds(l10n, cadence(s.droneAttackInterval)),
   ),
 ];
 
@@ -462,8 +472,7 @@ List<_PreviewRow> _previewRows(
       ),
     if (includeMechanics)
       for (final mechanic in _mechanicMetrics(l10n))
-        if (metric == null ||
-            mechanic.label != _secondaryMetricLabel(l10n, metric))
+        if (mechanic.secondary == null || mechanic.secondary != metric)
           (
             label: mechanic.label,
             from: mechanic.format(current),

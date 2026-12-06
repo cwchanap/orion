@@ -18,6 +18,24 @@ extension CharacterText on Character {
     Character.mio => l10n.characterMioFullName,
   };
 
+  /// Full name without the epithet ("Hikari Amatsu"), for cards too narrow
+  /// for [fullName]. Each language owns its own wording instead of cutting the
+  /// full name at a comma.
+  String nameWithoutEpithet(AppLocalizations l10n) => switch (this) {
+    Character.hikari => l10n.characterHikariPlainName,
+    Character.jin => l10n.characterJinPlainName,
+    Character.akane => l10n.characterAkanePlainName,
+    Character.ren => l10n.characterRenPlainName,
+    Character.elena => l10n.characterElenaPlainName,
+    Character.shiori => l10n.characterShioriPlainName,
+    Character.rin => l10n.characterRinPlainName,
+    Character.kaito => l10n.characterKaitoPlainName,
+    Character.sayo => l10n.characterSayoPlainName,
+    Character.tetsuo => l10n.characterTetsuoPlainName,
+    Character.haruto => l10n.characterHarutoPlainName,
+    Character.mio => l10n.characterMioPlainName,
+  };
+
   /// Short given-name label for rosters and docks.
   String displayName(AppLocalizations l10n) => switch (this) {
     Character.hikari => l10n.characterHikariShortName,

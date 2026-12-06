@@ -8098,7 +8098,8 @@ void main() {
     await tester.tap(find.text('完了'));
     await tester.pumpAndSettle();
     expect(find.byType(FeedbackSettingsSheet), findsNothing);
-    await tester.tap(find.byTooltip('Settings'));
+    // The title's own Settings button speaks Japanese too.
+    await tester.tap(find.byTooltip('設定'));
     await tester.pumpAndSettle();
     expect(chipBorder('日本語'), 2);
 

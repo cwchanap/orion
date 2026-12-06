@@ -122,7 +122,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
   var _pickerOpen = false;
   var _launching = false;
   var _launchFailed = false;
-  String? _editFeedback;
+  bool _squadFull = false;
 
   /// Anchors the YOUR SQUAD section so opening the picker can scroll it —
   /// and its new chips — into view.
@@ -168,7 +168,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
     }
     setState(() {
       _pickerOpen = !_pickerOpen;
-      _editFeedback = null;
+      _squadFull = false;
     });
     if (_pickerOpen) {
       // The picker grows the section below the current fold; reveal it so
@@ -194,12 +194,12 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
     }
     setState(() {
       if (_draft.remove(member)) {
-        _editFeedback = null;
+        _squadFull = false;
       } else if (_draft.length >= GameBalance.squadMaxSize) {
-        _editFeedback = 'Squad is full — remove a member first.';
+        _squadFull = true;
       } else {
         _draft.add(member);
-        _editFeedback = null;
+        _squadFull = false;
       }
     });
   }
@@ -390,21 +390,21 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
       _BriefingStatTile(
         icon: Icons.waves_rounded,
         value: '${stage.waves.length}',
-        label: 'WAVES',
+        label: l10n.briefingFactWaves,
         color: uiTheme.systemCyan,
         horizontal: largeText,
       ),
       _BriefingStatTile(
         icon: Icons.shield_outlined,
         value: '${widget.startingBaseHealth}',
-        label: 'HEARTH',
+        label: l10n.briefingFactHearth,
         color: uiTheme.systemCyan,
         horizontal: largeText,
       ),
       _BriefingStatTile(
         icon: Icons.hexagon,
         value: '${widget.startingGold}',
-        label: 'START',
+        label: l10n.briefingFactStart,
         color: uiTheme.creditGold,
         valueColor: uiTheme.creditGold,
         horizontal: largeText,
@@ -415,13 +415,15 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
         icon: medalIcon(StageMedal.gold),
         color: uiTheme.creditGold,
         title: '${widget.startingBaseHealth}/${widget.startingBaseHealth}',
-        detail: 'GOLD · NO LEAKS',
+        detail: l10n.briefingGoldCriterion,
       ),
       _BriefingIntelRow(
         icon: medalIcon(StageMedal.silver),
         color: uiTheme.textMuted,
-        title: '${GameBalance.silverMedalThreshold}+ HEARTH',
-        detail: 'SILVER',
+        title: l10n.briefingSilverCriterionTitle(
+          GameBalance.silverMedalThreshold,
+        ),
+        detail: l10n.briefingSilverCriterion,
       ),
     ];
 
@@ -494,8 +496,8 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                   stage: stage,
                                   accent: accent,
                                   badgeLabel: isOptional
-                                      ? 'OPTIONAL'
-                                      : 'PRIMARY',
+                                      ? l10n.briefingBadgeOptional
+                                      : l10n.briefingBadgePrimary,
                                 ),
                               ),
                             ],
@@ -584,7 +586,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                               if (metadata.length > 1) ...[
                                 const SizedBox(height: 16),
                                 Text(
-                                  'CONDITIONS',
+                                  l10n.briefingConditions,
                                   style: OrionTypography.microLabel(
                                     size: 11,
                                     color: uiTheme.systemCyan,
@@ -606,8 +608,9 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                 _BriefingIntelRow(
                                   icon: rewardIcon(stage.reward!),
                                   color: uiTheme.creditGold,
-                                  title: 'SALVAGE',
+                                  title: l10n.briefingSalvage,
                                   detail: _briefingRewardLabel(
+                                    l10n,
                                     stage.reward!,
                                     earned: result != null,
                                   ),
@@ -618,19 +621,22 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                 _BriefingIntelRow(
                                   icon: medalIcon(result.medal),
                                   color: medalColor(uiTheme, result.medal),
-                                  title: 'BEST RESULT',
-                                  detail:
-                                      'Best: ${result.medal.label(l10n)} • '
-                                      '${result.bestBaseHealth} hearth health',
+                                  title: l10n.briefingBestResult,
+                                  detail: l10n.briefingBestDetail(
+                                    result.medal.label(l10n),
+                                    result.bestBaseHealth,
+                                  ),
                                 ),
                                 const SizedBox(height: 7),
                                 _BriefingIntelRow(
                                   icon: Icons.all_inclusive_rounded,
                                   color: uiTheme.systemViolet,
-                                  title: 'ENDLESS',
+                                  title: l10n.briefingEndless,
                                   detail: widget.endlessBest == null
-                                      ? 'No endless run yet'
-                                      : 'Endless best: ${widget.endlessBest} ${widget.endlessBest == 1 ? 'wave' : 'waves'}',
+                                      ? l10n.briefingNoEndlessRun
+                                      : l10n.briefingEndlessBest(
+                                          widget.endlessBest!,
+                                        ),
                                 ),
                                 const SizedBox(height: 7),
                               ],
@@ -643,7 +649,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                 _BriefingIntelRow(
                                   icon: Icons.memory_rounded,
                                   color: uiTheme.systemViolet,
-                                  title: 'BLUEPRINT',
+                                  title: l10n.briefingBlueprint,
                                   detail: _briefingBlueprintLabel(
                                     l10n,
                                     runModuleDefinition(blueprint),
@@ -673,7 +679,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                 ownedLevels: widget.ownedLevels,
                                 pickerOpen: _pickerOpen,
                                 enabled: !_launching,
-                                feedback: _editFeedback,
+                                squadFull: _squadFull,
                                 onTogglePicker: _togglePicker,
                                 onToggleMember: _toggleMember,
                               ),
@@ -704,9 +710,8 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
                             _launching
-                                ? 'Saving squad…'
-                                : 'Could not save squad changes — tap a '
-                                      'launch action to retry.',
+                                ? l10n.briefingSavingSquad
+                                : l10n.briefingSaveFailed,
                             key: const ValueKey('briefing-launch-status'),
                             textAlign: TextAlign.center,
                             style: OrionTypography.microLabel(
@@ -718,8 +723,8 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                         ),
                       if (result == null)
                         _BriefingLaunchAction(
-                          label: 'Start Mission',
-                          kicker: 'DEPLOY',
+                          label: l10n.briefingStartMission,
+                          kicker: l10n.briefingDeployKicker,
                           accent: accent,
                           icon: Icons.play_arrow_rounded,
                           onPressed: _launchEnabled
@@ -745,7 +750,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                 padding: EdgeInsets.zero,
                 radius: 14,
                 child: IconButton(
-                  tooltip: 'Dismiss',
+                  tooltip: l10n.briefingDismiss,
                   onPressed: _launching ? null : _dismiss,
                   icon: Icon(
                     Icons.chevron_left_rounded,
@@ -807,7 +812,7 @@ class _BriefingIdentity extends StatelessWidget {
           children: [
             if (route > 0)
               OrionText.micro(
-                'ROUTE ${route.toString().padLeft(2, '0')}',
+                context.l10n.briefingRoute(route.toString().padLeft(2, '0')),
                 color: accent,
                 size: 11,
               ),
@@ -854,7 +859,7 @@ class _BriefingThreatProfile extends StatelessWidget {
           ),
         ),
         value: '${threat.enemies}',
-        label: 'HOSTILES',
+        label: context.l10n.briefingHostiles,
         color: uiTheme.textPrimary,
         horizontal: horizontal,
       ),
@@ -888,7 +893,7 @@ class _BriefingThreatProfile extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: OrionText.micro(
-                  'THREAT PROFILE',
+                  context.l10n.briefingThreatProfile,
                   color: uiTheme.textMuted,
                 ),
               ),
@@ -906,7 +911,7 @@ class _BriefingThreatProfile extends StatelessWidget {
               );
               final widestLabel =
                   [
-                        'HOSTILES',
+                        context.l10n.briefingHostiles,
                         EnemyTrait.armored.label(context.l10n).toUpperCase(),
                         EnemyTrait.shielded.label(context.l10n).toUpperCase(),
                       ]
@@ -1062,7 +1067,7 @@ class _BriefingReplayActions extends StatelessWidget {
       builder: (context, constraints) {
         final label = TextPainter(
           text: TextSpan(
-            text: 'ENDLESS',
+            text: context.l10n.briefingEndless,
             style: _briefingLaunchLabelStyle(uiTheme.voidBlack),
           ),
           textDirection: Directionality.of(context),
@@ -1075,16 +1080,16 @@ class _BriefingReplayActions extends StatelessWidget {
         label.dispose();
 
         final replay = _BriefingLaunchAction(
-          label: 'Replay Mission',
-          kicker: 'REPLAY',
+          label: context.l10n.briefingReplayMission,
+          kicker: context.l10n.briefingReplayKicker,
           accent: accent,
           icon: Icons.replay_rounded,
           compactVertical: stackActions,
           onPressed: enabled ? () => onLaunch(RunMode.mission) : null,
         );
         final endless = _BriefingLaunchAction(
-          label: 'Endless',
-          kicker: 'ENDLESS',
+          label: context.l10n.briefingEndlessAction,
+          kicker: context.l10n.briefingEndless,
           accent: accent,
           icon: Icons.all_inclusive_rounded,
           compactVertical: stackActions,
@@ -1395,12 +1400,17 @@ class _BriefingScripRewards extends StatelessWidget {
       StageMedal.clear,
       firstClear: false,
     );
-    const labels = ['FIRST CLEAR', 'REPLAY CLEAR', 'GOLD MEDAL'];
+    final l10n = context.l10n;
+    final labels = [
+      l10n.briefingScripFirstClear,
+      l10n.briefingScripReplayClear,
+      l10n.briefingScripGoldMedal,
+    ];
     List<_BriefingScripTile> tilesFor(bool horizontal) => [
       _BriefingScripTile(
         label: labels[0],
         icon: Icons.check_circle_rounded,
-        value: claimed ? 'CLAIMED' : grouped(firstClear),
+        value: claimed ? l10n.briefingScripClaimed : grouped(firstClear),
         color: uiTheme.naniteGreen,
         valueColor: uiTheme.creditGold,
         horizontal: horizontal,
@@ -1438,7 +1448,7 @@ class _BriefingScripRewards extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'SCRIP REWARD',
+                l10n.briefingScripReward,
                 style: OrionTypography.microLabel(
                   size: 11,
                   color: uiTheme.creditGold,
@@ -1505,20 +1515,22 @@ class _BriefingScripRewards extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           claimed
-              ? 'Mission replays only — Endless runs pay no Scrip. '
-                    'The run\u2019s medal lifts the variable award — '
-                    'Silver +${GameBalance.scripMedalPercentSilver - 100}%, '
-                    'Gold +${GameBalance.scripMedalPercentGold - 100}%.'
-              : 'The run\u2019s medal lifts the variable award — '
-                    'Silver +${GameBalance.scripMedalPercentSilver - 100}%, '
-                    'Gold +${GameBalance.scripMedalPercentGold - 100}%.',
+              ? l10n.briefingScripNoteClaimed(
+                  GameBalance.scripMedalPercentSilver - 100,
+                  GameBalance.scripMedalPercentGold - 100,
+                )
+              : l10n.briefingScripNote(
+                  GameBalance.scripMedalPercentSilver - 100,
+                  GameBalance.scripMedalPercentGold - 100,
+                ),
           style: OrionTypography.microLabel(color: uiTheme.textMuted),
         ),
         if (!claimed && stage.id == OrionCampaign.stageOne.id) ...[
           const SizedBox(height: 4),
           Text(
-            'First clear pays for at least '
-            '${firstClear ~/ GameBalance.flareCost} Signal Flares.',
+            l10n.briefingScripFlareGuarantee(
+              firstClear ~/ GameBalance.flareCost,
+            ),
             style: OrionTypography.microLabel(color: uiTheme.creditGold),
           ),
         ],
@@ -1655,7 +1667,7 @@ class _BriefingModifierTile extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'MODIFIER',
+              context.l10n.briefingModifier,
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1748,23 +1760,34 @@ String _briefingBlueprintLabel(
   AppLocalizations l10n,
   RunModuleDefinition module, {
   required bool recovered,
-}) =>
-    '${recovered ? 'Blueprint recovered' : 'Blueprint locked'}: '
-    '${module.title(l10n)} • ${module.effectText(l10n)}';
+}) => recovered
+    ? l10n.briefingBlueprintRecovered(
+        module.title(l10n),
+        module.effectText(l10n),
+      )
+    : l10n.briefingBlueprintLocked(module.title(l10n), module.effectText(l10n));
 
-String _briefingRewardLabel(CampaignReward reward, {required bool earned}) {
+String _briefingRewardLabel(
+  AppLocalizations l10n,
+  CampaignReward reward, {
+  required bool earned,
+}) {
   // Persistent campaign rewards are granted once per stage when it is first
   // cleared (CampaignModifiers.fromProgress keys off isCleared); replays do
   // not stack the reward. The label reflects whether it has already been
   // granted so the Replay Mission sheet doesn't imply a fresh payout.
-  final prefix = earned ? 'Reward earned:' : 'Completion reward:';
-  return switch (reward) {
-    CampaignReward.bonusGold =>
-      '$prefix +${GameBalance.salvageRiftGoldBonus} Gold',
-    CampaignReward.bonusHealth =>
-      '$prefix +${GameBalance.voidBastionHealthBonus} HP',
-    CampaignReward.challengeBadge => '$prefix Challenge Badge',
+  final text = switch (reward) {
+    CampaignReward.bonusGold => l10n.stageRewardBonusGold(
+      GameBalance.salvageRiftGoldBonus,
+    ),
+    CampaignReward.bonusHealth => l10n.stageRewardBonusHealth(
+      GameBalance.voidBastionHealthBonus,
+    ),
+    CampaignReward.challengeBadge => l10n.briefingChallengeBadge,
   };
+  return earned
+      ? l10n.briefingRewardEarned(text)
+      : l10n.briefingRewardPending(text);
 }
 
 /// The YOUR SQUAD briefing section (artboard 14): the committed-seeded draft
@@ -1780,7 +1803,7 @@ class _BriefingSquad extends StatelessWidget {
     required this.ownedLevels,
     required this.pickerOpen,
     required this.enabled,
-    required this.feedback,
+    required this.squadFull,
     required this.onTogglePicker,
     required this.onToggleMember,
   });
@@ -1797,8 +1820,9 @@ class _BriefingSquad extends StatelessWidget {
   /// (so the draft reads identically on retry) but stop answering taps.
   final bool enabled;
 
-  /// Inline edit feedback such as the six-member cap message.
-  final String? feedback;
+  /// True after a tap tried to add a member to a full squad; shows the
+  /// six-member cap message.
+  final bool squadFull;
 
   final VoidCallback onTogglePicker;
   final ValueChanged<Character> onToggleMember;
@@ -1818,7 +1842,7 @@ class _BriefingSquad extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'YOUR SQUAD',
+                context.l10n.briefingYourSquad,
                 style: OrionTypography.microLabel(
                   size: 11,
                   color: uiTheme.systemCyan,
@@ -1845,7 +1869,9 @@ class _BriefingSquad extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      pickerOpen ? 'DONE' : 'EDIT',
+                      pickerOpen
+                          ? context.l10n.briefingSquadDone
+                          : context.l10n.briefingSquadEdit,
                       style: OrionTypography.microLabel(
                         size: 11,
                         color: enabled ? uiTheme.systemCyan : uiTheme.textMuted,
@@ -1862,7 +1888,7 @@ class _BriefingSquad extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              'Select at least one squad member to deploy.',
+              context.l10n.briefingSquadEmpty,
               style: OrionTypography.microLabel(
                 size: 10,
                 color: uiTheme.warningOrange,
@@ -1901,10 +1927,10 @@ class _BriefingSquad extends StatelessWidget {
             ],
           ),
         ],
-        if (feedback != null) ...[
+        if (squadFull) ...[
           const SizedBox(height: 6),
           Text(
-            feedback!,
+            context.l10n.briefingSquadFull,
             style: OrionTypography.microLabel(
               size: 10,
               color: uiTheme.warningOrange,
@@ -1940,9 +1966,11 @@ class _BriefingSquadToken extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     return Semantics(
       button: true,
-      label:
-          'Squad member $position: ${member.displayName(context.l10n)}, level $level. '
-          'Activate to remove.',
+      label: context.l10n.briefingSquadTokenSemantics(
+        position,
+        member.displayName(context.l10n),
+        level,
+      ),
       child: OrionSurface(
         role: OrionSurfaceRole.card,
         // The padding sits inside the InkWell so the whole card is the hit
@@ -2057,9 +2085,15 @@ class _BriefingSquadPick extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label:
-          '${member.displayName(context.l10n)}, level $level'
-          '${selected ? ', in squad' : ''}',
+      label: selected
+          ? context.l10n.briefingSquadPickInSquadSemantics(
+              member.displayName(context.l10n),
+              level,
+            )
+          : context.l10n.briefingSquadPickSemantics(
+              member.displayName(context.l10n),
+              level,
+            ),
       child: OrionSurface(
         role: OrionSurfaceRole.card,
         // The padding sits inside the InkWell so the whole card is the hit
