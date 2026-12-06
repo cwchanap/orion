@@ -380,7 +380,7 @@ void main() {
         await screens.check(
           tester,
           'acquired field modules',
-          find.byType(AcquiredRunModuleControl),
+          find.byKey(const ValueKey('acquired-modules-expanded')),
           settle: false,
         );
 
@@ -656,7 +656,7 @@ class _Screens {
       problems.add('${language.label} / $screen: $summary');
     }
     for (final text in _renderedText(tester)) {
-      for (final run in _englishRuns(language, text)) {
+      for (final run in _englishRuns(text)) {
         problems.add('${language.label} / $screen: English "$run" in "$text"');
       }
     }
@@ -706,20 +706,13 @@ const _keptLatin = {'HP', 'Lv', 'LV'};
 /// its screen-reader label in title case.
 const _appNames = ['LAST HEARTH', 'Last Hearth'];
 
-/// English words that come from Flutter itself, per language, not from us.
-/// The SDK's script-only Traditional Chinese Material bundle (the locale the
-/// app runs under, see `AppLanguage.zhHant`) ships the modal barrier's
-/// screen-reader label untranslated (`MaterialLocalizationZhHant.scrimLabel`
-/// is 'Scrim', while its zh_TW and Japanese bundles translate it).
-const _frameworkEnglish = {
-  AppLanguage.zhHant: {'Scrim'},
-};
-
 final _latinRun = RegExp(r'[A-Za-z]{2,}');
 
 /// The runs of two or more Latin letters in [text] that the game does not
-/// keep in [language].
-Iterable<String> _englishRuns(AppLanguage language, String text) {
+/// keep in Japanese and Chinese. Nothing else is excused, Flutter's own
+/// strings included: the game passes its own words wherever the framework's
+/// Traditional Chinese bundle would speak English.
+Iterable<String> _englishRuns(String text) {
   // The language chip names the language in its own words, English included.
   if (text == AppLanguage.en.label) return const [];
   var scanned = text;
@@ -729,11 +722,7 @@ Iterable<String> _englishRuns(AppLanguage language, String text) {
   return _latinRun
       .allMatches(scanned)
       .map((match) => match[0]!)
-      .where(
-        (run) =>
-            !_keptLatin.contains(run) &&
-            !(_frameworkEnglish[language]?.contains(run) ?? false),
-      );
+      .where((run) => !_keptLatin.contains(run));
 }
 
 /// Everything the player can read on the current screen: Text, RichText and

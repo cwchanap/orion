@@ -491,6 +491,9 @@
 
   "commonCancel": "Cancel",
 
+  "sheetScrimLabel": "Scrim",
+  "@sheetScrimLabel": {"description": "Screen-reader label of the dimmed area behind a modal bottom sheet (the stage briefing, which also hosts the squad editor and the stage-modifier tip, and the settings sheet). English keeps Flutter's own word; it is passed explicitly because Flutter's Traditional Chinese bundle leaves it untranslated."},
+
   "salvageDialogTitle": "Recall member?",
   "salvageDialogBody": "Recover {amount} gold.",
   "@salvageDialogBody": {"placeholders": {"amount": {"type": "int"}}},
