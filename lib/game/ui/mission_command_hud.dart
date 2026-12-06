@@ -28,13 +28,14 @@ Color _phaseAccent(GameSnapshot snapshot, OrionUiTheme uiTheme) {
   return uiTheme.textMuted;
 }
 
-String _missionPhaseLabel(GameSnapshot snapshot) => snapshot.isPaused
-    ? 'Paused'
+String _missionPhaseLabel(AppLocalizations l10n, GameSnapshot snapshot) =>
+    snapshot.isPaused
+    ? l10n.hudPhasePaused
     : switch (snapshot.phase) {
-        GamePhase.build => 'Build',
-        GamePhase.wave => 'Wave Active',
-        GamePhase.won => 'Won',
-        GamePhase.lost => 'Lost',
+        GamePhase.build => l10n.hudPhaseBuild,
+        GamePhase.wave => l10n.hudPhaseWaveActive,
+        GamePhase.won => l10n.hudPhaseWon,
+        GamePhase.lost => l10n.hudPhaseLost,
       };
 
 class MissionStatusHud extends StatelessWidget {
@@ -49,9 +50,10 @@ class MissionStatusHud extends StatelessWidget {
     final largeText = requestedScaler.scale(1) > 1.15;
     final textScaler = requestedScaler;
     final missionWaveTotal = snapshot.missionWaveTotal;
+    final l10n = context.l10n;
     final waveLabel = missionWaveTotal == null
-        ? 'Endless. Wave ${snapshot.waveNumber}'
-        : 'Wave ${snapshot.waveNumber} of $missionWaveTotal';
+        ? l10n.hudWaveEndless(snapshot.waveNumber)
+        : l10n.hudWaveOf(snapshot.waveNumber, missionWaveTotal);
 
     // Unboxed and spread, per artboard 1a: the status readouts float on the
     // live board rather than each sitting in its own pill. Every
@@ -66,8 +68,10 @@ class MissionStatusHud extends StatelessWidget {
       Semantics(
         container: true,
         excludeSemantics: true,
-        label:
-            'Hearth ${snapshot.baseHealth} of ${snapshot.startingBaseHealth}',
+        label: l10n.hudHearthSemantics(
+          snapshot.baseHealth,
+          snapshot.startingBaseHealth,
+        ),
         child: _BaseHealthAnchor(
           key: const ValueKey('mission-status-base'),
           snapshot: snapshot,
@@ -79,10 +83,11 @@ class MissionStatusHud extends StatelessWidget {
       Semantics(
         container: true,
         excludeSemantics: true,
-        label:
-            '${snapshot.stageName(context.l10n)}. '
-            '$waveLabel, '
-            '${_missionPhaseLabel(snapshot)}',
+        label: l10n.hudStatusSemantics(
+          snapshot.stageName(l10n),
+          waveLabel,
+          _missionPhaseLabel(l10n, snapshot),
+        ),
         child: _MissionStatusAnchor(
           key: const ValueKey('mission-status-stage'),
           snapshot: snapshot,
@@ -94,7 +99,7 @@ class MissionStatusHud extends StatelessWidget {
       Semantics(
         container: true,
         excludeSemantics: true,
-        label: 'Gold ${snapshot.gold}',
+        label: l10n.hudGoldSemantics(snapshot.gold),
         child: _CreditsAnchor(
           key: const ValueKey('mission-status-credits'),
           snapshot: snapshot,
@@ -282,7 +287,7 @@ class _MissionStatusAnchor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phaseLabel = _missionPhaseLabel(snapshot);
+    final phaseLabel = _missionPhaseLabel(context.l10n, snapshot);
 
     final readout = OrionReadout(
       value: '${snapshot.waveNumber}',
@@ -442,9 +447,10 @@ class MissionPacingControls extends StatelessWidget {
             snapshot.autoStartCountdownRemaining != null ||
             snapshot.isPaused);
     final countdown = snapshot.autoStartCountdownRemaining;
+    final l10n = context.l10n;
     final autoSemanticsLabel = countdown == null
-        ? 'Auto-start waves'
-        : 'Auto-start waves, ${countdown.ceil()} seconds';
+        ? l10n.hudAutoStartWaves
+        : l10n.hudAutoStartCountdown(countdown.ceil());
 
     return Material(
       type: MaterialType.transparency,
@@ -455,8 +461,8 @@ class MissionPacingControls extends StatelessWidget {
         runSpacing: 4,
         children: [
           _PacingChip(
-            semanticsLabel: snapshot.isPaused ? 'Resume' : 'Pause',
-            tooltip: snapshot.isPaused ? 'Resume' : 'Pause',
+            semanticsLabel: snapshot.isPaused ? l10n.hudResume : l10n.hudPause,
+            tooltip: snapshot.isPaused ? l10n.hudResume : l10n.hudPause,
             icon: snapshot.isPaused ? Icons.play_arrow : Icons.pause,
             accent: uiTheme.systemCyan,
             active: snapshot.isPaused,
@@ -479,9 +485,11 @@ class MissionPacingControls extends StatelessWidget {
             child: _PacingChip(
               key: ValueKey(autoSemanticsLabel),
               semanticsLabel: autoSemanticsLabel,
-              tooltip: 'Auto-start waves',
+              tooltip: l10n.hudAutoStartWaves,
               icon: Icons.timer_outlined,
-              label: countdown == null ? 'Auto' : '${countdown.ceil()}s',
+              label: countdown == null
+                  ? l10n.hudAuto
+                  : l10n.hudAutoCountdownShort(countdown.ceil()),
               accent: uiTheme.warningOrange,
               active: snapshot.autoStartEnabled,
               onPressed: canUsePacing ? onToggleAutoStart : null,
@@ -638,8 +646,8 @@ class _SpeedCycleButton extends StatelessWidget {
     return _PacingChip(
       // The bare label would announce "2x" with no hint that it changes, so
       // the semantics say what the control is and what a tap does.
-      semanticsLabel: 'Game speed $label, tap for $next',
-      tooltip: 'Game speed',
+      semanticsLabel: context.l10n.hudGameSpeedSemantics(label, next),
+      tooltip: context.l10n.hudGameSpeed,
       icon: Icons.fast_forward_rounded,
       label: label,
       accent: uiTheme.systemCyan,
@@ -662,7 +670,7 @@ class _SpeedSegments extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final enabled = onSelected != null;
     return Tooltip(
-      message: 'Game speed',
+      message: context.l10n.hudGameSpeed,
       excludeFromSemantics: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
@@ -729,7 +737,7 @@ class _SpeedSegmentState extends State<_SpeedSegment> {
       selected: widget.selected,
       inMutuallyExclusiveGroup: true,
       focused: _focused,
-      label: 'Speed $label',
+      label: context.l10n.hudSpeedSemantics(label),
       onTap: activate,
       child: ExcludeSemantics(
         child: InkResponse(

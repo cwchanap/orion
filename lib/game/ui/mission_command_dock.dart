@@ -247,8 +247,11 @@ class IdleCommandBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final countdown = snapshot.autoStartCountdownRemaining;
-    final reactorLabel = countdown != null ? 'Start Now' : 'Start Wave';
+    final reactorLabel = countdown != null
+        ? l10n.dockStartNow
+        : l10n.dockStartWave;
     final showReactor = snapshot.phase != GamePhase.wave || countdown != null;
     final preview = snapshot.nextWavePreview;
     final showIntel = nextWaveIntel != null && preview != null && showReactor;
@@ -301,7 +304,7 @@ class IdleCommandBar extends StatelessWidget {
                         reactorLabel: reactorLabel,
                         tooltip: reactorLabel,
                         width: double.infinity,
-                        label: 'START',
+                        label: l10n.dockStartShort,
                       ),
                     ),
                   ],
@@ -344,7 +347,7 @@ class IdleCommandBar extends StatelessWidget {
                       reactorLabel: reactorLabel,
                       tooltip: reactorLabel,
                       width: actionWidth,
-                      label: 'START',
+                      label: l10n.dockStartShort,
                     ),
                   ),
                 ],
@@ -439,9 +442,15 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
     final groups = widget.preview.groups;
     final traits = widget.preview.traits.toList(growable: false);
     Widget groupItem(WavePreviewGroup group) => Semantics(
-      label:
-          '${group.enemyCount} ${group.label(context.l10n)}'
-          '${bosses.contains(group) ? ', boss' : ''}',
+      label: bosses.contains(group)
+          ? context.l10n.previewGroupBossSemantics(
+              group.enemyCount,
+              group.label(context.l10n),
+            )
+          : context.l10n.previewGroupSemantics(
+              group.enemyCount,
+              group.label(context.l10n),
+            ),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -467,16 +476,16 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
     List<Widget> itemsFor(EnemyTrait? leadingTrait) => <Widget>[
       if (!largeText && !widget.inlineSummary)
         Semantics(
-          label: 'Incoming',
+          label: context.l10n.dockIncomingSemantics,
           excludeSemantics: true,
           child: Text(
-            'INCOMING',
+            context.l10n.dockIncoming,
             style: OrionTypography.microLabel(color: theme.textMuted),
           ),
         ),
       if (bosses.isNotEmpty)
         Text(
-          'BOSS',
+          context.l10n.dockBoss,
           style: OrionTypography.microLabel(color: theme.warningOrange),
         ),
       if (leadingTrait != null) traitItem(leadingTrait),
@@ -491,7 +500,7 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
       final inheritedStyle = DefaultTextStyle.of(context).style;
       final labelMeasure = TextPainter(
         text: TextSpan(
-          text: 'BOSS',
+          text: context.l10n.dockBoss,
           style: inheritedStyle.merge(
             OrionTypography.microLabel(color: theme.textMuted),
           ),
@@ -551,7 +560,9 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
                 color: theme.textPrimary,
               );
               final fixedWidth =
-                  (bosses.isEmpty ? 0.0 : widthOf('BOSS', labelStyle) + 8) +
+                  (bosses.isEmpty
+                      ? 0.0
+                      : widthOf(context.l10n.dockBoss, labelStyle) + 8) +
                   (groups.isEmpty
                       ? 0.0
                       : 22 +
@@ -575,7 +586,7 @@ class _IncomingCompositionState extends State<_IncomingComposition> {
                   padding: const EdgeInsets.only(right: 6),
                   child: Semantics(
                     container: true,
-                    label: 'Incoming enemies',
+                    label: context.l10n.dockIncomingEnemies,
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -652,7 +663,7 @@ class _IncomingSummary extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              'FOES',
+              context.l10n.dockFoes,
               style: OrionTypography.microLabel(color: theme.textMuted),
             ),
           ],
@@ -676,7 +687,7 @@ class _IncomingSummary extends StatelessWidget {
                 ),
               ),
               Text(
-                'FOES',
+                context.l10n.dockFoes,
                 style: OrionTypography.microLabel(color: theme.textMuted),
               ),
             ],
@@ -707,7 +718,7 @@ class _WaveStatusStrip extends StatelessWidget {
         : (resolved / total).clamp(0.0, 1.0).toDouble();
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final waveLabel = Text(
-      'Wave ${snapshot.waveNumber}',
+      context.l10n.dockWaveShort(snapshot.waveNumber),
       maxLines: 1,
       style: OrionTypography.microLabel(
         color: uiTheme.textMuted,
@@ -717,12 +728,12 @@ class _WaveStatusStrip extends StatelessWidget {
     final remainingLabel = Container(
       key: const ValueKey('mission-hostiles-remaining'),
       child: Text(
-        '$remaining hostiles left',
+        context.l10n.dockHostilesLeft(remaining),
         style: OrionTypography.microLabel(color: uiTheme.dangerRed, size: 11),
       ),
     );
     final bonusBadge = Semantics(
-      label: 'Clear bonus $bonus gold',
+      label: context.l10n.previewClearBonusSemantics(bonus),
       excludeSemantics: true,
       child: Container(
         key: const ValueKey('mission-clear-bonus'),
@@ -738,7 +749,7 @@ class _WaveStatusStrip extends StatelessWidget {
             Icon(Icons.hexagon, size: 13, color: uiTheme.creditGold),
             const SizedBox(width: 4),
             Text(
-              '+$bonus clear',
+              context.l10n.dockClearBonus(bonus),
               maxLines: 1,
               style: OrionTypography.microLabel(
                 color: uiTheme.creditGold,
@@ -793,7 +804,7 @@ class _WaveStatusStrip extends StatelessWidget {
             key: const ValueKey('mission-wave-progress'),
             height: 9,
             child: Semantics(
-              value: '$resolved of $total hostiles resolved',
+              value: context.l10n.dockHostilesResolved(resolved, total),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4.5),
                 child: ColoredBox(
@@ -1091,7 +1102,7 @@ class _TowerBuildRailState extends State<TowerBuildRail> {
                         ),
                       ),
                       child: Text(
-                        'DROP TO DEPLOY',
+                        context.l10n.dockDropToDeploy,
                         textScaler: textScaler,
                         style: OrionTypography.microLabel(
                           color: OrionUiTheme.of(context).systemCyan,
@@ -1148,7 +1159,10 @@ double _largeTextTowerCardHeight(BuildContext context) {
         ),
       ),
     ),
-    heightOf('ON FIELD', OrionTypography.microLabel(color: uiTheme.textMuted)),
+    heightOf(
+      context.l10n.dockOnField,
+      OrionTypography.microLabel(color: uiTheme.textMuted),
+    ),
   );
   final labelsHeight = firstLine + secondLine;
   return math.max(_TowerBuildCard.compactHeight, labelsHeight + 10);
@@ -1267,7 +1281,7 @@ class _TowerBuildCard extends StatelessWidget {
         textWidth(character.displayName(context.l10n).toUpperCase(), nameStyle);
     final compactBottomRowWidth =
         math.max(
-          textWidth('ON FIELD', nameStyle),
+          textWidth(context.l10n.dockOnField, nameStyle),
           textWidth('${stats.cost}', priceStyle),
         ) +
         8 +
@@ -1324,7 +1338,7 @@ class _TowerBuildCard extends StatelessWidget {
     );
     final price = deployed
         ? Text(
-            'ON FIELD',
+            context.l10n.dockOnField,
             maxLines: 1,
             textScaler: textScaler,
             style: OrionTypography.microLabel(
@@ -1537,7 +1551,7 @@ class _TowerBuildCard extends StatelessWidget {
           child: Text(
             affordable
                 ? '−${stats.cost} → ${gold - stats.cost}'
-                : 'need ${stats.cost - gold} more',
+                : context.l10n.dockNeedMore(stats.cost - gold),
             style: OrionTypography.readout(
               size: 13,
               color: affordable ? uiTheme.creditGold : uiTheme.dangerRed,
@@ -1564,7 +1578,7 @@ class _TowerBuildCard extends StatelessWidget {
         radius: 10,
         child: Center(
           child: Text(
-            'LIFTED',
+            context.l10n.dockLifted,
             style: OrionTypography.microLabel(color: uiTheme.textMuted),
           ),
         ),
@@ -1573,10 +1587,13 @@ class _TowerBuildCard extends StatelessWidget {
   }
 
   String _cardLabel(AppLocalizations l10n, TowerStats stats, bool affordable) {
-    final state = deployed ? 'already on field' : 'ready';
-    final affordability = affordable ? 'affordable' : 'unaffordable';
-    return '${character.displayName(l10n)}, rank ${character.rank.label}, '
-        'level $characterLevel, $state, cost ${stats.cost}, '
-        '$affordability, place on selected cell';
+    return l10n.dockCardSemantics(
+      character.displayName(l10n),
+      character.rank.label,
+      characterLevel,
+      deployed ? 'onField' : 'ready',
+      stats.cost,
+      affordable ? 'affordable' : 'unaffordable',
+    );
   }
 }

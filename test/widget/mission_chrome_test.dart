@@ -1557,6 +1557,42 @@ void main() {
     expect(find.textContaining('ORION'), findsNothing);
   });
 
+  testWidgets('the toast takes its tone from the snapshot, not its wording', (
+    tester,
+  ) async {
+    tester.view.physicalSize = _productViewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      chromeHost(
+        commandDeckSnapshot(
+          feedback: 'Not enough gold.',
+          feedbackTone: FeedbackTone.neutral,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.text('Not enough gold.')).style?.color,
+      OrionUiTheme.dark.systemCyan,
+    );
+
+    await tester.pumpWidget(
+      chromeHost(
+        commandDeckSnapshot(
+          feedback: 'Anything at all',
+          feedbackTone: FeedbackTone.danger,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.text('Anything at all')).style?.color,
+      OrionUiTheme.dark.dangerRed,
+    );
+  });
+
   testWidgets('acquired module control exists only when modules exist', (
     tester,
   ) async {

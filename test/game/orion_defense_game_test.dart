@@ -39,6 +39,7 @@ import 'game_test_fixtures.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/l10n/tower_text.dart';
+import 'package:orion/l10n/app_localizations_en.dart';
 
 /// Six-member deploy squad for game-level tests — first stand-in per used
 /// style (laser/cryo/railgun/gravityWell/droneBay) plus Haruto so named
@@ -2394,6 +2395,57 @@ void main() {
       game.placeTower(testCharacterFor(TowerType.laser));
 
       expect(game.snapshot.feedback, 'Select an open cell first.');
+    });
+
+    group('feedback tone and language', () {
+      test('each rejection is raised with its own tone', () {
+        final game = OrionDefenseGame(squad: testGameSquad);
+        game.onGameResize(Vector2(800, 1200));
+
+        game.placeTower(testCharacterFor(TowerType.laser));
+        expect(game.snapshot.feedback, 'Select an open cell first.');
+        expect(game.snapshot.feedbackTone, FeedbackTone.neutral);
+
+        _tapCell(game, const GridPosition(0, 1)); // a path cell
+        game.placeTower(testCharacterFor(TowerType.laser));
+        expect(game.snapshot.feedback, 'Cannot deploy on the enemy path.');
+        expect(game.snapshot.feedbackTone, FeedbackTone.warning);
+
+        game.startWave();
+        game.startWave();
+        expect(game.snapshot.feedback, 'Wave cannot start right now.');
+        expect(game.snapshot.feedbackTone, FeedbackTone.warning);
+
+        game.overrideFeedback(
+          'Could not save campaign progress.',
+          tone: FeedbackTone.danger,
+        );
+        expect(game.snapshot.feedbackTone, FeedbackTone.danger);
+
+        game.overrideFeedback('Plain note');
+        expect(game.snapshot.feedbackTone, FeedbackTone.neutral);
+      });
+
+      test('a message without feedback publishes no tone', () {
+        final game = OrionDefenseGame(squad: testGameSquad);
+
+        expect(game.snapshot.feedback, isNull);
+        expect(game.snapshot.feedbackTone, FeedbackTone.neutral);
+      });
+
+      test('toasts read the game l10n, which can change mid-battle', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          l10n: _ShoutingL10n(),
+        );
+
+        game.upgradeSelectedTower();
+        expect(game.snapshot.feedback, 'SELECT A MEMBER');
+
+        game.l10n = englishL10n;
+        game.upgradeSelectedTower();
+        expect(game.snapshot.feedback, 'Select a member first.');
+      });
     });
 
     test('upgradeSelectedTower without a selected tower reports feedback', () {
@@ -6645,4 +6697,10 @@ void _tapPoint(OrionDefenseGame game, Vector2 point) {
       TapDownDetails(globalPosition: Offset(point.x, point.y)),
     ),
   );
+}
+
+/// English with one toast reworded, to prove the game reads its own l10n.
+class _ShoutingL10n extends AppLocalizationsEn {
+  @override
+  String get toastSelectMember => 'SELECT A MEMBER';
 }

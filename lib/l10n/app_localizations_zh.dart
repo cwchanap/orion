@@ -883,6 +883,984 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get codexEffectGravityFieldDescription =>
       'A persistent field ticks damage on enemies inside for its duration and may also slow them.';
+
+  @override
+  String get toastSelectOpenCell => 'Select an open cell first.';
+
+  @override
+  String get toastSelectMember => 'Select a member first.';
+
+  @override
+  String get toastHoldToRecall => 'Hold to recall.';
+
+  @override
+  String get toastRecallBetweenWaves => 'Recall members between waves.';
+
+  @override
+  String toastRecalled(int amount) {
+    return 'Recalled for $amount gold.';
+  }
+
+  @override
+  String get toastTargetingBuildOnly =>
+      'Targeting can only change during build phase.';
+
+  @override
+  String get toastWaveCannotStart => 'Wave cannot start right now.';
+
+  @override
+  String get toastFinishWaveBeforeReturning =>
+      'Finish the active wave before returning.';
+
+  @override
+  String get toastDeployBetweenWaves => 'Deploy members between waves.';
+
+  @override
+  String get toastChooseFieldModule => 'Choose a Field Module first.';
+
+  @override
+  String get toastSelectBoardCell => 'Select a cell on the board.';
+
+  @override
+  String get toastCannotDeployOnPath => 'Cannot deploy on the enemy path.';
+
+  @override
+  String get toastCellOccupied => 'That cell already has a member.';
+
+  @override
+  String get toastNotEnoughGoldToDeploy => 'Not enough gold for that member.';
+
+  @override
+  String get toastNotInSquad => 'That member is not in this squad.';
+
+  @override
+  String get toastAlreadyDeployed => 'That member is already deployed.';
+
+  @override
+  String get toastCannotPlace => 'Cannot place a member there.';
+
+  @override
+  String get toastUpgradeBetweenWaves => 'Upgrade members between waves.';
+
+  @override
+  String get toastSignatureReached =>
+      'That member already carries their signature.';
+
+  @override
+  String get toastNotEnoughGoldToUpgrade =>
+      'Not enough gold to upgrade that member.';
+
+  @override
+  String get commonPatrolMap => 'Patrol Map';
+
+  @override
+  String get chromeInspectMember => 'Inspect member';
+
+  @override
+  String chromeTargetingTooltip(String mode) {
+    return 'Targeting: $mode. Change targeting';
+  }
+
+  @override
+  String get chromeMaxLevel => 'Max level';
+
+  @override
+  String get chromeUpgrade => 'Upgrade';
+
+  @override
+  String chromeUpgradeCost(int cost) {
+    return 'Upgrade $cost';
+  }
+
+  @override
+  String get hudPhasePaused => 'Paused';
+
+  @override
+  String get hudPhaseBuild => 'Build';
+
+  @override
+  String get hudPhaseWaveActive => 'Wave Active';
+
+  @override
+  String get hudPhaseWon => 'Won';
+
+  @override
+  String get hudPhaseLost => 'Lost';
+
+  @override
+  String hudWaveEndless(int wave) {
+    return 'Endless. Wave $wave';
+  }
+
+  @override
+  String hudWaveOf(int wave, int total) {
+    return 'Wave $wave of $total';
+  }
+
+  @override
+  String hudHearthSemantics(int health, int max) {
+    return 'Hearth $health of $max';
+  }
+
+  @override
+  String hudStatusSemantics(String stage, String wave, String phase) {
+    return '$stage. $wave, $phase';
+  }
+
+  @override
+  String hudGoldSemantics(int amount) {
+    return 'Gold $amount';
+  }
+
+  @override
+  String get hudAutoStartWaves => 'Auto-start waves';
+
+  @override
+  String hudAutoStartCountdown(int seconds) {
+    return 'Auto-start waves, $seconds seconds';
+  }
+
+  @override
+  String get hudResume => 'Resume';
+
+  @override
+  String get hudPause => 'Pause';
+
+  @override
+  String get hudAuto => 'Auto';
+
+  @override
+  String hudAutoCountdownShort(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get hudGameSpeed => 'Game speed';
+
+  @override
+  String hudGameSpeedSemantics(String speed, String next) {
+    return 'Game speed $speed, tap for $next';
+  }
+
+  @override
+  String hudSpeedSemantics(String speed) {
+    return 'Speed $speed';
+  }
+
+  @override
+  String get dockStartNow => 'Start Now';
+
+  @override
+  String get dockStartWave => 'Start Wave';
+
+  @override
+  String get dockStartShort => 'START';
+
+  @override
+  String previewGroupSemantics(int count, String label) {
+    return '$count $label';
+  }
+
+  @override
+  String previewGroupBossSemantics(int count, String label) {
+    return '$count $label, boss';
+  }
+
+  @override
+  String get dockIncoming => 'INCOMING';
+
+  @override
+  String get dockIncomingSemantics => 'Incoming';
+
+  @override
+  String get dockIncomingEnemies => 'Incoming enemies';
+
+  @override
+  String get dockBoss => 'BOSS';
+
+  @override
+  String get dockFoes => 'FOES';
+
+  @override
+  String dockWaveShort(int wave) {
+    return 'Wave $wave';
+  }
+
+  @override
+  String dockHostilesLeft(int count) {
+    return '$count hostiles left';
+  }
+
+  @override
+  String previewClearBonusSemantics(int bonus) {
+    return 'Clear bonus $bonus gold';
+  }
+
+  @override
+  String dockClearBonus(int bonus) {
+    return '+$bonus clear';
+  }
+
+  @override
+  String dockHostilesResolved(int resolved, int total) {
+    return '$resolved of $total hostiles resolved';
+  }
+
+  @override
+  String get dockDropToDeploy => 'DROP TO DEPLOY';
+
+  @override
+  String get dockOnField => 'ON FIELD';
+
+  @override
+  String dockNeedMore(int amount) {
+    return 'need $amount more';
+  }
+
+  @override
+  String get dockLifted => 'LIFTED';
+
+  @override
+  String dockCardSemantics(
+    String name,
+    String rank,
+    int level,
+    String state,
+    int cost,
+    String affordability,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'onField': 'already on field',
+      'other': 'ready',
+    });
+    String _temp1 = intl.Intl.selectLogic(affordability, {
+      'affordable': 'affordable',
+      'other': 'unaffordable',
+    });
+    return '$name, rank $rank, level $level, $_temp0, cost $cost, $_temp1, place on selected cell';
+  }
+
+  @override
+  String get targetingModeFirstTooltip =>
+      'Target the enemy furthest along the path';
+
+  @override
+  String get targetingModeStrongestTooltip =>
+      'Target the enemy with the highest health';
+
+  @override
+  String get targetingModeWeakestTooltip =>
+      'Target the enemy with the lowest health';
+
+  @override
+  String get targetingModeClosestTooltip =>
+      'Target the enemy closest to this member';
+
+  @override
+  String get targetingModeShieldedTooltip => 'Target Ice-shelled enemies first';
+
+  @override
+  String get targetingModeArmoredTooltip => 'Target Scrap-plated enemies first';
+
+  @override
+  String inspectorSubtitleStyle(int level, int tier, String style) {
+    return 'Lv.$level • Tier $tier ($style)';
+  }
+
+  @override
+  String inspectorSubtitleSignature(int level, int tier, String signature) {
+    return 'Lv.$level • Tier $tier • $signature';
+  }
+
+  @override
+  String get inspectorClose => 'Close inspector';
+
+  @override
+  String get inspectorMax => 'Max';
+
+  @override
+  String get inspectorTargeting => 'Targeting';
+
+  @override
+  String get inspectorSignatureHeading => 'SIGNATURE';
+
+  @override
+  String get inspectorSignatureStepHeading => 'SIGNATURE - TIER 3';
+
+  @override
+  String inspectorUpgradeStepHeading(int tier) {
+    return 'UPGRADE - TIER $tier';
+  }
+
+  @override
+  String inspectorSignaturePreview(String rows) {
+    return 'Signature preview. $rows';
+  }
+
+  @override
+  String inspectorUpgradePreview(String rows) {
+    return 'Upgrade preview. $rows';
+  }
+
+  @override
+  String inspectorSignatureSemantics(
+    String name,
+    String signature,
+    String body,
+  ) {
+    return '$name\'s signature: $signature — $body';
+  }
+
+  @override
+  String inspectorSpokenRow(String label, String from, String to) {
+    return '$label $from to $to';
+  }
+
+  @override
+  String inspectorValueSeconds(String value) {
+    return '${value}s';
+  }
+
+  @override
+  String inspectorSpokenSeconds(String value) {
+    return '$value seconds';
+  }
+
+  @override
+  String inspectorValuePerSecond(String value) {
+    return '$value/s';
+  }
+
+  @override
+  String inspectorSpokenPerSecond(String value) {
+    return '$value per second';
+  }
+
+  @override
+  String get inspectorStatDamage => 'Damage';
+
+  @override
+  String get inspectorStatFire => 'Fire';
+
+  @override
+  String get inspectorStatRange => 'Range';
+
+  @override
+  String get inspectorStatChain => 'Chain';
+
+  @override
+  String get inspectorStatPierce => 'Pierce';
+
+  @override
+  String get inspectorStatSlow => 'Slow';
+
+  @override
+  String get inspectorStatSplash => 'Splash';
+
+  @override
+  String get inspectorStatCorrosion => 'Corrosion';
+
+  @override
+  String get inspectorStatShotSpeed => 'Shot speed';
+
+  @override
+  String get inspectorStatSlowPower => 'Slow power';
+
+  @override
+  String get inspectorStatPierceWidth => 'Pierce width';
+
+  @override
+  String get inspectorStatChainRange => 'Chain range';
+
+  @override
+  String get inspectorStatChainDamage => 'Chain dmg';
+
+  @override
+  String get inspectorStatCorrodeTime => 'Corrode time';
+
+  @override
+  String get inspectorStatShred => 'Shred';
+
+  @override
+  String get inspectorStatField => 'Field';
+
+  @override
+  String get inspectorStatFieldTime => 'Field time';
+
+  @override
+  String get inspectorStatFieldPulse => 'Field pulse';
+
+  @override
+  String get inspectorStatDrones => 'Drones';
+
+  @override
+  String get inspectorStatMaxDrones => 'Max drones';
+
+  @override
+  String get inspectorStatDroneDamage => 'Drone dmg';
+
+  @override
+  String get inspectorStatDroneLife => 'Drone life';
+
+  @override
+  String get inspectorStatDroneFire => 'Drone fire';
+
+  @override
+  String get commonListSeparator => ', ';
+
+  @override
+  String scannerNextWave(int wave) {
+    return 'Next wave $wave';
+  }
+
+  @override
+  String scannerNextWaveOf(int wave, int total) {
+    return 'Next wave $wave of $total';
+  }
+
+  @override
+  String scannerNextWaveSlash(int wave, int total) {
+    return 'Next wave $wave/$total';
+  }
+
+  @override
+  String scannerCollapsedSemantics(String wave, int count) {
+    return '$wave. $count enemies.';
+  }
+
+  @override
+  String scannerCollapsedUnreadSemantics(String wave, int count) {
+    return 'New wave preview available. $wave. $count enemies.';
+  }
+
+  @override
+  String get scannerExpand => 'Expand next-wave scanner';
+
+  @override
+  String get scannerCollapse => 'Collapse next-wave scanner';
+
+  @override
+  String get scannerInbound => 'INBOUND';
+
+  @override
+  String scannerClear(int bonus) {
+    return 'CLEAR +$bonus';
+  }
+
+  @override
+  String scannerEnemyHealthSemantics(String bonus) {
+    return 'Enemies +$bonus health';
+  }
+
+  @override
+  String scannerEnemyHealth(String bonus) {
+    return 'ENEMIES +$bonus HEALTH';
+  }
+
+  @override
+  String scannerBossHeading(int wave) {
+    return 'WAVE $wave · BOSS';
+  }
+
+  @override
+  String get scannerRecommendedCounters => 'RECOMMENDED COUNTERS';
+
+  @override
+  String scannerRecommendedSemantics(String members) {
+    return 'Recommended members: $members';
+  }
+
+  @override
+  String scannerModifiersSemantics(String modifiers) {
+    return 'Modifiers: $modifiers';
+  }
+
+  @override
+  String get scannerStartWave => 'START WAVE';
+
+  @override
+  String scannerTraitSemantics(String trait) {
+    return '$trait trait';
+  }
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get salvageDialogTitle => 'Recall member?';
+
+  @override
+  String salvageDialogBody(int amount) {
+    return 'Recover $amount gold.';
+  }
+
+  @override
+  String get salvageRecall => 'Recall';
+
+  @override
+  String salvageSemantics(int amount) {
+    return 'Recall for $amount';
+  }
+
+  @override
+  String get salvageHint => 'Hold to recall, or activate to confirm';
+
+  @override
+  String salvageTooltip(int amount) {
+    return 'Hold to recall +$amount';
+  }
+
+  @override
+  String get salvageHoldToRecall => 'HOLD TO RECALL';
+
+  @override
+  String acquiredModulesSemantics(int count) {
+    return 'Field Modules acquired: $count';
+  }
+
+  @override
+  String acquiredModulesChip(int count) {
+    return 'Modules $count';
+  }
+
+  @override
+  String get acquiredModulesCollapse => 'Collapse acquired Field Modules';
+
+  @override
+  String moduleDraftTitle(int number, int total) {
+    return 'Field Module $number of $total';
+  }
+
+  @override
+  String get moduleDraftAffectsAll => 'Affects every member you deploy';
+
+  @override
+  String moduleDraftAffectsDeployed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Affects your $count deployed members',
+      one: 'Affects your $count deployed member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moduleDraftBenefitsLater(String type) {
+    return 'Benefits $type members you deploy later';
+  }
+
+  @override
+  String moduleDraftAffectsDeployedType(int count, String type) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Affects your $count deployed $type members',
+      one: 'Affects your $count deployed $type member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moduleDraftCardSemantics(
+    String title,
+    String effect,
+    String affinity,
+  ) {
+    return '$title. $effect Affinity: $affinity';
+  }
+
+  @override
+  String moduleDraftCardContextSemantics(
+    String title,
+    String effect,
+    String affinity,
+    String context,
+  ) {
+    return '$title. $effect Affinity: $affinity. $context';
+  }
+
+  @override
+  String moduleAcquiredLabel(String title, String effect) {
+    return '$title — $effect';
+  }
+
+  @override
+  String get commonGotIt => 'Got it';
+
+  @override
+  String get guideBuildCell => 'Tap an empty cell to deploy here.';
+
+  @override
+  String get guideTowerCard => 'Pick a squad member.';
+
+  @override
+  String get guideStartWave =>
+      'Start the wave when you\'re ready. Your squad fires on their own.';
+
+  @override
+  String get guideUpgrade =>
+      'Tap a deployed member, then Upgrade between waves.';
+
+  @override
+  String get guideSalvageModule => 'Field Modules last only for this mission.';
+
+  @override
+  String get guideScanner => 'Check the scanner before the next wave.';
+
+  @override
+  String get guideSkip => 'Skip tutorial';
+
+  @override
+  String get reportFirstClear => 'New first-clear result';
+
+  @override
+  String reportMedalImproved(String from, String to) {
+    return 'Medal improved: $from → $to';
+  }
+
+  @override
+  String reportHearthImproved(int from, int to) {
+    return 'Hearth health improved: $from → $to';
+  }
+
+  @override
+  String reportBestRetained(String medal, int health) {
+    return 'Saved best retained: $medal • $health hearth health';
+  }
+
+  @override
+  String reportVictoryOutcome(String medal, int health, int max) {
+    return '$medal medal • Hearth $health/$max';
+  }
+
+  @override
+  String get reportNoModules => 'No Field Modules acquired';
+
+  @override
+  String get reportSaving => 'Saving result…';
+
+  @override
+  String get reportSavedRetained => 'Result saved. Best medal unchanged.';
+
+  @override
+  String get reportSaved => 'Saved.';
+
+  @override
+  String get reportSaveFailed => 'Save failed — progress unchanged.';
+
+  @override
+  String get reportNextSaving =>
+      'Saving must finish before you replay or leave.';
+
+  @override
+  String get reportNextSaved =>
+      'Replay for a better result or continue on the Patrol Map.';
+
+  @override
+  String get reportNextFailed =>
+      'Retry saving, or return without keeping this result.';
+
+  @override
+  String get reportNextLoss => 'Adjust your build and retry when ready.';
+
+  @override
+  String reportEndlessSurvived(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Survived $count waves',
+      one: 'Survived $count wave',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reportNewBest => 'New best!';
+
+  @override
+  String get reportNoEndlessBest => 'No endless best yet';
+
+  @override
+  String reportNewBestPrevious(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'New best! Previous: $count waves',
+      one: 'New best! Previous: $count wave',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reportBest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Best: $count waves',
+      one: 'Best: $count wave',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reportNoResultToSave => 'No result to save.';
+
+  @override
+  String get reportBestAlreadySaved => 'Best result already saved.';
+
+  @override
+  String reportSaveFailedBestKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Save failed — best $count waves kept.',
+      one: 'Save failed — best $count wave kept.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reportLossOutcome(int wave, int total) {
+    return 'Reached Wave $wave/$total';
+  }
+
+  @override
+  String get reportRetry => 'Retry';
+
+  @override
+  String get reportReplayEndless => 'Replay Endless';
+
+  @override
+  String get reportReplayMission => 'Replay Mission';
+
+  @override
+  String get reportRetrySave => 'Retry Save';
+
+  @override
+  String get reportPatrolMapUnsaved => 'Patrol Map (Unsaved)';
+
+  @override
+  String get reportEndlessOverSemantics => 'Endless run over';
+
+  @override
+  String get reportMissionFailedSemantics => 'Mission failed';
+
+  @override
+  String get reportVictory => 'Victory';
+
+  @override
+  String get reportEndlessRunOver => 'Endless Run Over';
+
+  @override
+  String get reportMissionFailed => 'Mission Failed';
+
+  @override
+  String get reportRouteSecured => 'ROUTE SECURED';
+
+  @override
+  String reportMedalSemantics(String medal) {
+    return '$medal medal';
+  }
+
+  @override
+  String get reportStatHearth => 'HEARTH';
+
+  @override
+  String get reportStatWaves => 'WAVES';
+
+  @override
+  String get reportStatGold => 'GOLD';
+
+  @override
+  String get reportDetails => 'MISSION DETAILS';
+
+  @override
+  String get reportCriterionCleared => 'CLEARED';
+
+  @override
+  String reportCriterionHearth(int threshold) {
+    return '$threshold+ HEARTH';
+  }
+
+  @override
+  String get reportCriterionNoLeaks => 'NO LEAKS';
+
+  @override
+  String get reportRewards => 'REWARDS';
+
+  @override
+  String get reportSaveStatus => 'Save status';
+
+  @override
+  String get toastSavingEndlessBest =>
+      'Saving Endless best… Finish saving before returning.';
+
+  @override
+  String get campaignLoadFailed => 'Could not load campaign progress.';
+
+  @override
+  String get campaignSaveFailed => 'Could not save campaign progress.';
+
+  @override
+  String get campaignFeedbackSaveFailed => 'Could not save feedback settings.';
+
+  @override
+  String get campaignRecovered =>
+      'Campaign progress recovered — review squad before launching.';
+
+  @override
+  String get campaignResetting => 'Resetting campaign…';
+
+  @override
+  String get campaignSaving => 'Saving campaign progress…';
+
+  @override
+  String campaignStageLocked(String stage) {
+    return '$stage is locked.';
+  }
+
+  @override
+  String get campaignResetFailed => 'Could not reset campaign progress.';
+
+  @override
+  String get campaignResetDone => 'Campaign reset.';
+
+  @override
+  String get campaignLevelUpFailed => 'Could not complete level up.';
+
+  @override
+  String get campaignMaxLevel => 'Already at max level.';
+
+  @override
+  String get campaignNotEnoughScrip => 'Not enough Scrip.';
+
+  @override
+  String get campaignFlareFailed => 'Could not fire flare.';
+
+  @override
+  String get campaignUnavailableTitle => 'CAMPAIGN PROGRESS UNAVAILABLE';
+
+  @override
+  String get campaignUnavailableBody =>
+      'Purchases stay off until the profile loads.';
+
+  @override
+  String get campaignRetry => 'RETRY';
+
+  @override
+  String get campaignRetryFailed =>
+      'Retry failed — could not load campaign progress.';
+
+  @override
+  String campaignEndlessSaveFailedBestKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Endless save failed — best $count waves kept.',
+      one: 'Endless save failed — best $count wave kept.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get campaignEndlessNotSaved => 'Endless best was not saved.';
+
+  @override
+  String campaignMissionScripNotSaved(String scrip) {
+    return 'Mission result and $scrip Scrip were not saved.';
+  }
+
+  @override
+  String get campaignMissionNotSaved => 'Mission result was not saved.';
+
+  @override
+  String get resetCampaignConfirm => 'Reset';
+
+  @override
+  String rewardBestMedalKept(String medal) {
+    return 'Best medal kept: $medal';
+  }
+
+  @override
+  String rewardBestMedalKeptDetail(int health) {
+    return '$health hearth health already on record — this run did not replace it.';
+  }
+
+  @override
+  String rewardBestMedalPending(String medal) {
+    return 'Best medal pending: $medal';
+  }
+
+  @override
+  String rewardBestMedalPendingDetail(int health) {
+    return '$health hearth health — commits with this save.';
+  }
+
+  @override
+  String rewardBestMedalSaved(String medal) {
+    return 'Best medal saved: $medal';
+  }
+
+  @override
+  String rewardBestMedalSavedDetail(int health) {
+    return '$health hearth health on record.';
+  }
+
+  @override
+  String get rewardBestMedalNotSaved => 'Best medal not saved';
+
+  @override
+  String get rewardBestMedalNotSavedDetail =>
+      'Retry Save to keep this run on record.';
+
+  @override
+  String get rewardBlueprintPending => 'Blueprint recovery pending';
+
+  @override
+  String rewardBlueprintPendingDetail(String module) {
+    return '$module unlocks after this result is saved.';
+  }
+
+  @override
+  String rewardBlueprintRecovered(String module) {
+    return 'Blueprint recovered: $module';
+  }
+
+  @override
+  String get rewardBlueprintRecoveredDetail =>
+      'Available in Field Module drafts on future runs.';
+
+  @override
+  String get rewardBlueprintNotRecovered => 'Blueprint not recovered';
+
+  @override
+  String get rewardBlueprintNotRecoveredDetail =>
+      'Retry Save to keep this first-clear reward.';
+
+  @override
+  String get rewardScripPending => 'Scrip pending';
+
+  @override
+  String rewardScripPendingDetail(String amount) {
+    return '$amount Scrip after this result is saved.';
+  }
+
+  @override
+  String rewardScripCredited(String amount) {
+    return 'Scrip credited: $amount';
+  }
+
+  @override
+  String get rewardScripCreditedDetail => 'Added to your Scrip wallet.';
+
+  @override
+  String get rewardScripNotCredited => 'Scrip not credited';
+
+  @override
+  String rewardScripNotCreditedDetail(String amount) {
+    return 'Retry Save to keep this $amount Scrip award.';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).

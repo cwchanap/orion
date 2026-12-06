@@ -53,7 +53,7 @@ class AcquiredRunModuleControl extends StatelessWidget {
       container: true,
       button: true,
       enabled: !collapseRequested,
-      label: 'Field Modules acquired: ${moduleIds.length}',
+      label: context.l10n.acquiredModulesSemantics(moduleIds.length),
       onTap: collapseRequested ? null : toggle,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -69,7 +69,7 @@ class AcquiredRunModuleControl extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               child: Text(
-                'Modules ${moduleIds.length}',
+                context.l10n.acquiredModulesChip(moduleIds.length),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: OrionTypography.microLabel(color: foreground),
@@ -83,14 +83,14 @@ class AcquiredRunModuleControl extends StatelessWidget {
 
   Widget _buildExpanded(BuildContext context, VoidCallback toggle) {
     return Tooltip(
-      message: 'Collapse acquired Field Modules',
+      message: context.l10n.acquiredModulesCollapse,
       excludeFromSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: toggle,
         child: Semantics(
           button: true,
-          label: 'Collapse acquired Field Modules',
+          label: context.l10n.acquiredModulesCollapse,
           onTap: toggle,
           child: ConstrainedBox(
             key: const ValueKey('acquired-modules-expanded'),
