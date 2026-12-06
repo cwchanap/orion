@@ -37,7 +37,7 @@ class RunModuleDraftPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OrionTitle(
-            'Field Module ${offer.draftNumber} of ${offer.draftTotal}',
+            context.l10n.moduleDraftTitle(offer.draftNumber, offer.draftTotal),
             textAlign: TextAlign.center,
             color: uiTheme.textPrimary,
           ),
@@ -77,16 +77,15 @@ String? _beneficiaryContext(
   int count,
 ) {
   if (!definition.affectsTowerStats) return null;
-  final noun = count == 1 ? 'member' : 'members';
   if (definition.tower == null) {
     return count == 0
-        ? 'Affects every member you deploy'
-        : 'Affects your $count deployed $noun';
+        ? l10n.moduleDraftAffectsAll
+        : l10n.moduleDraftAffectsDeployed(count);
   }
   final type = definition.affinityLabel(l10n);
   return count == 0
-      ? 'Benefits $type members you deploy later'
-      : 'Affects your $count deployed $type $noun';
+      ? l10n.moduleDraftBenefitsLater(type)
+      : l10n.moduleDraftAffectsDeployedType(count, type);
 }
 
 class _RunModuleCard extends StatelessWidget {
@@ -108,10 +107,18 @@ class _RunModuleCard extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: true,
-      label:
-          '${definition.title(l10n)}. ${definition.effectText(l10n)} '
-          'Affinity: ${definition.affinityLabel(l10n)}'
-          '${runContext == null ? '' : '. $runContext'}',
+      label: runContext == null
+          ? l10n.moduleDraftCardSemantics(
+              definition.title(l10n),
+              definition.effectText(l10n),
+              definition.affinityLabel(l10n),
+            )
+          : l10n.moduleDraftCardContextSemantics(
+              definition.title(l10n),
+              definition.effectText(l10n),
+              definition.affinityLabel(l10n),
+              runContext,
+            ),
       onTap: onPressed,
       excludeSemantics: true,
       child: OrionSurface(
@@ -205,7 +212,10 @@ class _AcquiredModuleLabel extends StatelessWidget {
       role: OrionSurfaceRole.card,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       child: Text(
-        '${definition.title(l10n)} — ${definition.effectText(l10n)}',
+        l10n.moduleAcquiredLabel(
+          definition.title(l10n),
+          definition.effectText(l10n),
+        ),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),

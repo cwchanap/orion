@@ -36,6 +36,9 @@ import 'rules/stage_modifier_rules.dart';
 import 'rules/tower_targeting.dart';
 import 'ui/orion_atlas_sprite.dart';
 
+/// A toast message and the tone it is shown in, picked where it is raised.
+typedef _Feedback = ({String text, FeedbackTone tone});
+
 class StageCompletion {
   const StageCompletion({required this.stage, required this.result});
 
@@ -76,8 +79,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   final VoidCallback? onReturnToMap;
   final GameFeedback gameFeedback;
 
-  /// The strings drawn on the board itself (boss name plates). The page keeps
-  /// this in step with the active language.
+  /// The strings the game itself raises: boss name plates drawn on the board
+  /// and the toast messages published through the snapshot. The page keeps
+  /// this in step with the active language; a toast already published keeps
+  /// the language it was raised in.
   AppLocalizations l10n;
   final GameSession _session;
 
@@ -393,7 +398,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     final position = _selectedCell;
     if (position == null) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Select an open cell first.',
+        feedback: _draftBlock() ?? _neutral(l10n.toastSelectOpenCell),
       );
       return;
     }
@@ -405,7 +410,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   void _placeTowerAt(GridPosition position, Character character) {
     final result = _session.placeTower(position, character);
     if (!result.isAllowed) {
-      _publishSnapshot(feedback: _placementMessage(result.failure));
+      _publishSnapshot(feedback: _placementFeedback(result.failure));
       return;
     }
 
@@ -510,15 +515,13 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     final tower = _selectedTower;
     if (tower == null) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Select a member first.',
+        feedback: _draftBlock() ?? _neutral(l10n.toastSelectMember),
       );
       return;
     }
 
     if (!_session.upgradeTower(tower.id)) {
-      _publishSnapshot(
-        feedback: _draftBlockMessage() ?? _upgradeMessage(tower),
-      );
+      _publishSnapshot(feedback: _draftBlock() ?? _upgradeFeedback(tower));
       return;
     }
 
@@ -534,13 +537,14 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
   /// Tells the player that Recall needs a press and hold, after a short tap on
   /// it that recalled nothing.
-  void showRecallHint() => _publishSnapshot(feedback: 'Hold to recall.');
+  void showRecallHint() =>
+      _publishSnapshot(feedback: _neutral(l10n.toastHoldToRecall));
 
   void sellSelectedTower() {
     final tower = _selectedTower;
     if (tower == null) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Select a member first.',
+        feedback: _draftBlock() ?? _neutral(l10n.toastSelectMember),
       );
       return;
     }
@@ -548,7 +552,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     final refund = _session.sellTower(tower.id);
     if (refund == null) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Recall members between waves.',
+        feedback: _draftBlock() ?? _neutral(l10n.toastRecallBetweenWaves),
       );
       return;
     }
@@ -569,23 +573,21 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _activeDronesByTower.remove(tower.id);
     _clearSelection();
     gameFeedback.towerSold();
-    _publishSnapshot(feedback: 'Recalled for $refund gold.');
+    _publishSnapshot(feedback: _neutral(l10n.toastRecalled(refund)));
   }
 
   void setTargetingMode(TowerTargetingMode mode) {
     final tower = _selectedTower;
     if (tower == null) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Select a member first.',
+        feedback: _draftBlock() ?? _neutral(l10n.toastSelectMember),
       );
       return;
     }
 
     if (!_session.setTargetingMode(tower.id, mode)) {
       _publishSnapshot(
-        feedback:
-            _draftBlockMessage() ??
-            'Targeting can only change during build phase.',
+        feedback: _draftBlock() ?? _neutral(l10n.toastTargetingBuildOnly),
       );
       return;
     }
@@ -602,7 +604,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   void startWave() {
     if (!_session.startWave()) {
       _publishSnapshot(
-        feedback: _draftBlockMessage() ?? 'Wave cannot start right now.',
+        feedback: _draftBlock() ?? _warning(l10n.toastWaveCannotStart),
       );
       return;
     }
@@ -659,13 +661,16 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// Publishes [message] as the current snapshot feedback without mutating
   /// any other game state. Used by the UI to surface campaign-persistence
   /// failures on top of the live game snapshot.
-  void overrideFeedback(String message) {
-    _publishSnapshot(feedback: message);
+  void overrideFeedback(
+    String message, {
+    FeedbackTone tone = FeedbackTone.neutral,
+  }) {
+    _publishSnapshot(feedback: (text: message, tone: tone));
   }
 
   void returnToMap() {
     if (_session.phase == GamePhase.wave) {
-      _publishSnapshot(feedback: 'Finish the active wave before returning.');
+      _publishSnapshot(feedback: _neutral(l10n.toastFinishWaveBeforeReturning));
       return;
     }
     _clearSelection();
@@ -1426,15 +1431,13 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   }
 
   bool _postFrameSnapshotPending = false;
-  String? _deferredSnapshotFeedback;
-  bool _hasDeferredSnapshotFeedback = false;
+  _Feedback? _deferredSnapshotFeedback;
 
-  void _publishSnapshot({String? feedback}) {
+  void _publishSnapshot({_Feedback? feedback}) {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       if (feedback != null) {
         _deferredSnapshotFeedback = feedback;
-        _hasDeferredSnapshotFeedback = true;
       }
       if (!_postFrameSnapshotPending) {
         _postFrameSnapshotPending = true;
@@ -1443,11 +1446,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
             return;
           }
           _postFrameSnapshotPending = false;
-          final deferredFeedback = _hasDeferredSnapshotFeedback
-              ? _deferredSnapshotFeedback
-              : null;
+          final deferredFeedback = _deferredSnapshotFeedback;
           _deferredSnapshotFeedback = null;
-          _hasDeferredSnapshotFeedback = false;
           if (!isRemoved) {
             _publishSnapshotNow(feedback: deferredFeedback);
           }
@@ -1457,11 +1457,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     }
     _postFrameSnapshotPending = false;
     _deferredSnapshotFeedback = null;
-    _hasDeferredSnapshotFeedback = false;
     _publishSnapshotNow(feedback: feedback);
   }
 
-  void _publishSnapshotNow({String? feedback}) {
+  void _publishSnapshotNow({_Feedback? feedback}) {
     _board?.selectedRange = _selectedTower == null
         ? 0
         : _session.resolveTowerStats(_selectedTower!).range;
@@ -1472,7 +1471,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     stateNotifier.value = _session.snapshot(
       selectedCell: _selectedCell,
       selectedTower: _selectedTower,
-      feedback: feedback,
+      feedback: feedback?.text,
+      feedbackTone: feedback?.tone ?? FeedbackTone.neutral,
       isPaused: _isPaused,
       bossActive: _activeEnemyComponents.values.any(
         (enemy) => enemy.stats is BossDefinition,
@@ -1485,33 +1485,43 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     );
   }
 
-  String _placementMessage(PlacementFailure? failure) {
+  _Feedback _placementFeedback(PlacementFailure? failure) {
     return switch (failure) {
-      PlacementFailure.invalidPhase => 'Deploy members between waves.',
-      PlacementFailure.pendingModuleDraft => 'Choose a Field Module first.',
-      PlacementFailure.offBoard => 'Select a cell on the board.',
-      PlacementFailure.pathBlocked => 'Cannot deploy on the enemy path.',
-      PlacementFailure.occupied => 'That cell already has a member.',
-      PlacementFailure.insufficientGold => 'Not enough gold for that member.',
-      PlacementFailure.notInSquad => 'That member is not in this squad.',
-      PlacementFailure.alreadyDeployed => 'That member is already deployed.',
-      null => 'Cannot place a member there.',
+      PlacementFailure.invalidPhase => _neutral(l10n.toastDeployBetweenWaves),
+      PlacementFailure.pendingModuleDraft => _neutral(
+        l10n.toastChooseFieldModule,
+      ),
+      PlacementFailure.offBoard => _neutral(l10n.toastSelectBoardCell),
+      PlacementFailure.pathBlocked => _warning(l10n.toastCannotDeployOnPath),
+      PlacementFailure.occupied => _neutral(l10n.toastCellOccupied),
+      PlacementFailure.insufficientGold => _warning(
+        l10n.toastNotEnoughGoldToDeploy,
+      ),
+      PlacementFailure.notInSquad => _neutral(l10n.toastNotInSquad),
+      PlacementFailure.alreadyDeployed => _neutral(l10n.toastAlreadyDeployed),
+      null => _warning(l10n.toastCannotPlace),
     };
   }
 
-  String? _draftBlockMessage() => _session.pendingRunModuleOffer == null
+  _Feedback? _draftBlock() => _session.pendingRunModuleOffer == null
       ? null
-      : 'Choose a Field Module first.';
+      : _neutral(l10n.toastChooseFieldModule);
 
-  String _upgradeMessage(PlacedTower tower) {
+  _Feedback _upgradeFeedback(PlacedTower tower) {
     if (_session.phase != GamePhase.build) {
-      return 'Upgrade members between waves.';
+      return _neutral(l10n.toastUpgradeBetweenWaves);
     }
     if (!tower.canUpgrade) {
-      return 'That member already carries their signature.';
+      return _neutral(l10n.toastSignatureReached);
     }
-    return 'Not enough gold to upgrade that member.';
+    return _warning(l10n.toastNotEnoughGoldToUpgrade);
   }
+
+  static _Feedback _neutral(String text) =>
+      (text: text, tone: FeedbackTone.neutral);
+
+  static _Feedback _warning(String text) =>
+      (text: text, tone: FeedbackTone.warning);
 
   double get _towerRadius => (_cellSize * 0.28).clamp(8, 18).toDouble();
 }

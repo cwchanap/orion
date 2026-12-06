@@ -90,14 +90,18 @@ class TowerInspector extends StatelessWidget {
               const SizedBox(height: 2),
               OrionText.micro(
                 tower.specialization == null
-                    ? 'Lv.${tower.characterLevel} • '
-                          'Tier ${tower.level} '
-                          '(${tower.type.label(context.l10n)})'
-                    : 'Lv.${tower.characterLevel} • '
-                          'Tier ${tower.level} • '
-                          // Canonical member signature name — the legacy
-                          // specialization label stays off player surfaces.
-                          '${tower.character.signatureName(context.l10n)}',
+                    ? context.l10n.inspectorSubtitleStyle(
+                        tower.characterLevel,
+                        tower.level,
+                        tower.type.label(context.l10n),
+                      )
+                    : context.l10n.inspectorSubtitleSignature(
+                        tower.characterLevel,
+                        tower.level,
+                        // Canonical member signature name — the legacy
+                        // specialization label stays off player surfaces.
+                        tower.character.signatureName(context.l10n),
+                      ),
                 color: uiTheme.textMuted,
                 size: 10,
               ),
@@ -114,7 +118,7 @@ class TowerInspector extends StatelessWidget {
         const SizedBox(width: 4),
         IconButton(
           autofocus: true,
-          tooltip: 'Close inspector',
+          tooltip: context.l10n.inspectorClose,
           onPressed: onClose,
           icon: const Icon(Icons.close, size: 18),
         ),
@@ -239,6 +243,7 @@ class _InspectorBody extends StatelessWidget {
     final scale = TowerStatScale.forType(tower.type);
     final canMutate = snapshot.phase == GamePhase.build;
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -256,21 +261,21 @@ class _InspectorBody extends StatelessWidget {
           if (stats.damage > 0)
             _StatRow(
               key: const ValueKey('tower-stat-damage'),
-              label: 'Damage',
+              label: l10n.inspectorStatDamage,
               value: number(stats.damage),
               fill: scale.damageFill(stats),
               accent: uiTheme.dangerRed,
             ),
           _StatRow(
             key: const ValueKey('tower-stat-fire'),
-            label: 'Fire',
-            value: '${cadence(stats.fireInterval)}s',
+            label: l10n.inspectorStatFire,
+            value: _seconds(l10n, cadence(stats.fireInterval)).text,
             fill: scale.fireFill(stats),
             accent: uiTheme.creditGold,
           ),
           _StatRow(
             key: const ValueKey('tower-stat-range'),
-            label: 'Range',
+            label: l10n.inspectorStatRange,
             value: number(stats.range),
             fill: scale.rangeFill(stats),
             accent: uiTheme.systemCyan,
@@ -278,8 +283,8 @@ class _InspectorBody extends StatelessWidget {
           if (scale.secondaryMetric case final metric?)
             _StatRow(
               key: const ValueKey('tower-stat-secondary'),
-              label: _secondaryMetricLabel(metric),
-              value: _secondaryMetricValue(metric, stats),
+              label: _secondaryMetricLabel(l10n, metric),
+              value: _secondaryMetricValue(l10n, metric, stats).text,
               fill: scale.secondaryFill(stats) ?? 0,
               accent: uiTheme.systemViolet,
             ),
@@ -296,58 +301,129 @@ class _InspectorBody extends StatelessWidget {
   }
 }
 
-String _secondaryMetricLabel(TowerSecondaryMetric metric) => switch (metric) {
-  TowerSecondaryMetric.chainCount => 'Chain',
-  TowerSecondaryMetric.pierceCount => 'Pierce',
-  TowerSecondaryMetric.slowDuration => 'Slow',
-  TowerSecondaryMetric.splashRadius => 'Splash',
-  TowerSecondaryMetric.corrosionDamagePerSecond => 'Corrosion',
-  TowerSecondaryMetric.droneDamage => 'Drone dmg',
+String _secondaryMetricLabel(
+  AppLocalizations l10n,
+  TowerSecondaryMetric metric,
+) => switch (metric) {
+  TowerSecondaryMetric.chainCount => l10n.inspectorStatChain,
+  TowerSecondaryMetric.pierceCount => l10n.inspectorStatPierce,
+  TowerSecondaryMetric.slowDuration => l10n.inspectorStatSlow,
+  TowerSecondaryMetric.splashRadius => l10n.inspectorStatSplash,
+  TowerSecondaryMetric.corrosionDamagePerSecond => l10n.inspectorStatCorrosion,
+  TowerSecondaryMetric.droneDamage => l10n.inspectorStatDroneDamage,
 };
 
-String _secondaryMetricValue(TowerSecondaryMetric metric, TowerStats stats) {
+/// A formatted stat value and the wording a screen reader speaks for it;
+/// they only differ for the unit suffixes ("1.5s" is spoken "1.5 seconds").
+typedef _StatValue = ({String text, String spoken});
+
+_StatValue _plain(String text) => (text: text, spoken: text);
+
+_StatValue _seconds(AppLocalizations l10n, String value) => (
+  text: l10n.inspectorValueSeconds(value),
+  spoken: l10n.inspectorSpokenSeconds(value),
+);
+
+_StatValue _perSecond(AppLocalizations l10n, String value) => (
+  text: l10n.inspectorValuePerSecond(value),
+  spoken: l10n.inspectorSpokenPerSecond(value),
+);
+
+_StatValue _secondaryMetricValue(
+  AppLocalizations l10n,
+  TowerSecondaryMetric metric,
+  TowerStats stats,
+) {
   final value = number(metric.valueOf(stats));
   return switch (metric) {
-    TowerSecondaryMetric.slowDuration => '${value}s',
+    TowerSecondaryMetric.slowDuration => _seconds(l10n, value),
     TowerSecondaryMetric.chainCount ||
     TowerSecondaryMetric.pierceCount ||
-    TowerSecondaryMetric.splashRadius => value,
-    TowerSecondaryMetric.corrosionDamagePerSecond => '$value/s',
-    TowerSecondaryMetric.droneDamage => value,
+    TowerSecondaryMetric.splashRadius => _plain(value),
+    TowerSecondaryMetric.corrosionDamagePerSecond => _perSecond(l10n, value),
+    TowerSecondaryMetric.droneDamage => _plain(value),
   };
 }
 
-typedef _PreviewRow = ({String label, String from, String to});
+typedef _PreviewRow = ({String label, _StatValue from, _StatValue to});
 
 /// Tower-specific mechanics that an upgrade can change but that the four
 /// inspector metrics don't show. Shot speed is included because a slower shot
 /// can miss a target that dies or leaves first. The specialization-only damage
 /// multipliers are left out: each specialization's role sentence explains them.
-final List<({String label, String Function(TowerStats stats) format})>
-_mechanicMetrics = [
-  (label: 'Shot speed', format: (s) => number(s.projectileSpeed)),
-  (label: 'Splash', format: (s) => number(s.splashRadius)),
-  (label: 'Slow', format: (s) => '${number(s.slowDuration)}s'),
-  (label: 'Slow power', format: (s) => percent(1 - s.slowMultiplier)),
-  (label: 'Pierce', format: (s) => '${s.pierceCount}'),
-  (label: 'Pierce width', format: (s) => number(s.pierceWidth)),
-  (label: 'Chain', format: (s) => '${s.chainCount}'),
-  (label: 'Chain range', format: (s) => number(s.chainRange)),
-  (label: 'Chain dmg', format: (s) => percent(s.chainFalloff)),
+List<({String label, _StatValue Function(TowerStats stats) format})>
+_mechanicMetrics(AppLocalizations l10n) => [
   (
-    label: 'Corrosion',
-    format: (s) => '${number(s.corrosionDamagePerSecond)}/s',
+    label: l10n.inspectorStatShotSpeed,
+    format: (s) => _plain(number(s.projectileSpeed)),
   ),
-  (label: 'Corrode time', format: (s) => '${number(s.corrosionDuration)}s'),
-  (label: 'Shred', format: (s) => percent(s.armorShred)),
-  (label: 'Field', format: (s) => number(s.fieldRadius)),
-  (label: 'Field time', format: (s) => '${number(s.fieldDuration)}s'),
-  (label: 'Field pulse', format: (s) => '${cadence(s.fieldTickInterval)}s'),
-  (label: 'Drones', format: (s) => '${s.droneCount}'),
-  (label: 'Max drones', format: (s) => '${s.maxActiveDrones}'),
-  (label: 'Drone dmg', format: (s) => number(s.droneDamage)),
-  (label: 'Drone life', format: (s) => '${number(s.droneLifetime)}s'),
-  (label: 'Drone fire', format: (s) => '${cadence(s.droneAttackInterval)}s'),
+  (
+    label: l10n.inspectorStatSplash,
+    format: (s) => _plain(number(s.splashRadius)),
+  ),
+  (
+    label: l10n.inspectorStatSlow,
+    format: (s) => _seconds(l10n, number(s.slowDuration)),
+  ),
+  (
+    label: l10n.inspectorStatSlowPower,
+    format: (s) => _plain(percent(1 - s.slowMultiplier)),
+  ),
+  (label: l10n.inspectorStatPierce, format: (s) => _plain('${s.pierceCount}')),
+  (
+    label: l10n.inspectorStatPierceWidth,
+    format: (s) => _plain(number(s.pierceWidth)),
+  ),
+  (label: l10n.inspectorStatChain, format: (s) => _plain('${s.chainCount}')),
+  (
+    label: l10n.inspectorStatChainRange,
+    format: (s) => _plain(number(s.chainRange)),
+  ),
+  (
+    label: l10n.inspectorStatChainDamage,
+    format: (s) => _plain(percent(s.chainFalloff)),
+  ),
+  (
+    label: l10n.inspectorStatCorrosion,
+    format: (s) => _perSecond(l10n, number(s.corrosionDamagePerSecond)),
+  ),
+  (
+    label: l10n.inspectorStatCorrodeTime,
+    format: (s) => _seconds(l10n, number(s.corrosionDuration)),
+  ),
+  (
+    label: l10n.inspectorStatShred,
+    format: (s) => _plain(percent(s.armorShred)),
+  ),
+  (
+    label: l10n.inspectorStatField,
+    format: (s) => _plain(number(s.fieldRadius)),
+  ),
+  (
+    label: l10n.inspectorStatFieldTime,
+    format: (s) => _seconds(l10n, number(s.fieldDuration)),
+  ),
+  (
+    label: l10n.inspectorStatFieldPulse,
+    format: (s) => _seconds(l10n, cadence(s.fieldTickInterval)),
+  ),
+  (label: l10n.inspectorStatDrones, format: (s) => _plain('${s.droneCount}')),
+  (
+    label: l10n.inspectorStatMaxDrones,
+    format: (s) => _plain('${s.maxActiveDrones}'),
+  ),
+  (
+    label: l10n.inspectorStatDroneDamage,
+    format: (s) => _plain(number(s.droneDamage)),
+  ),
+  (
+    label: l10n.inspectorStatDroneLife,
+    format: (s) => _seconds(l10n, number(s.droneLifetime)),
+  ),
+  (
+    label: l10n.inspectorStatDroneFire,
+    format: (s) => _seconds(l10n, cadence(s.droneAttackInterval)),
+  ),
 ];
 
 /// Formats the inspector metrics that differ between two already-resolved
@@ -356,6 +432,7 @@ _mechanicMetrics = [
 /// mechanics follow the four inspector metrics; the upgrade preview needs
 /// them because, unlike a specialization card, it has no role sentence.
 List<_PreviewRow> _previewRows(
+  AppLocalizations l10n,
   TowerStats current,
   TowerStats candidate, {
   bool includeMechanics = false,
@@ -363,25 +440,30 @@ List<_PreviewRow> _previewRows(
   final metric = TowerStatScale.forType(current.type).secondaryMetric;
   final rows = <_PreviewRow>[
     (
-      label: 'Damage',
-      from: number(current.damage),
-      to: number(candidate.damage),
+      label: l10n.inspectorStatDamage,
+      from: _plain(number(current.damage)),
+      to: _plain(number(candidate.damage)),
     ),
     (
-      label: 'Fire',
-      from: '${cadence(current.fireInterval)}s',
-      to: '${cadence(candidate.fireInterval)}s',
+      label: l10n.inspectorStatFire,
+      from: _seconds(l10n, cadence(current.fireInterval)),
+      to: _seconds(l10n, cadence(candidate.fireInterval)),
     ),
-    (label: 'Range', from: number(current.range), to: number(candidate.range)),
+    (
+      label: l10n.inspectorStatRange,
+      from: _plain(number(current.range)),
+      to: _plain(number(candidate.range)),
+    ),
     if (metric != null)
       (
-        label: _secondaryMetricLabel(metric),
-        from: _secondaryMetricValue(metric, current),
-        to: _secondaryMetricValue(metric, candidate),
+        label: _secondaryMetricLabel(l10n, metric),
+        from: _secondaryMetricValue(l10n, metric, current),
+        to: _secondaryMetricValue(l10n, metric, candidate),
       ),
     if (includeMechanics)
-      for (final mechanic in _mechanicMetrics)
-        if (metric == null || mechanic.label != _secondaryMetricLabel(metric))
+      for (final mechanic in _mechanicMetrics(l10n))
+        if (metric == null ||
+            mechanic.label != _secondaryMetricLabel(l10n, metric))
           (
             label: mechanic.label,
             from: mechanic.format(current),
@@ -390,24 +472,14 @@ List<_PreviewRow> _previewRows(
   ];
   return [
     for (final row in rows)
-      if (row.from != row.to) row,
+      if (row.from.text != row.to.text) row,
   ];
 }
 
-String _spokenValue(String value) {
-  if (value.endsWith('/s')) {
-    return '${value.substring(0, value.length - 2)} per second';
-  }
-  if (value.endsWith('s')) {
-    return '${value.substring(0, value.length - 1)} seconds';
-  }
-  return value;
-}
-
-String _spokenRows(List<_PreviewRow> rows) => rows
+String _spokenRows(AppLocalizations l10n, List<_PreviewRow> rows) => rows
     .map(
       (row) =>
-          '${row.label} ${_spokenValue(row.from)} to ${_spokenValue(row.to)}',
+          l10n.inspectorSpokenRow(row.label, row.from.spoken, row.to.spoken),
     )
     .join('. ');
 
@@ -437,7 +509,7 @@ class _StatPreview extends StatelessWidget {
                     ),
                   ),
                   TextSpan(
-                    text: '${row.from} → ${row.to}',
+                    text: '${row.from.text} → ${row.to.text}',
                     style: OrionTypography.readout(
                       size: 13,
                       color: uiTheme.textPrimary,
@@ -547,13 +619,15 @@ class _ProgressionFooter extends StatelessWidget {
       action = OrionPrimaryButton(
         onPressed: null,
         icon: Icons.check,
-        label: 'Max',
+        label: context.l10n.inspectorMax,
         height: 48,
       );
     } else if (tower.canUpgrade) {
       final cost = stats?.nextUpgradeCost;
       final enabled = canMutate && cost != null && snapshot.gold >= cost;
-      final label = cost == null ? 'Upgrade' : 'Upgrade $cost';
+      final label = cost == null
+          ? context.l10n.chromeUpgrade
+          : context.l10n.chromeUpgradeCost(cost);
       action = Semantics(
         key: const ValueKey('tower-upgrade'),
         button: true,
@@ -611,7 +685,11 @@ class _ProgressionActions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          OrionText.micro('SIGNATURE', color: uiTheme.textMuted, size: 11),
+          OrionText.micro(
+            context.l10n.inspectorSignatureHeading,
+            color: uiTheme.textMuted,
+            size: 11,
+          ),
           const SizedBox(height: 6),
           _SignaturePanel(
             character: character,
@@ -630,15 +708,20 @@ class _ProgressionActions extends StatelessWidget {
     final candidate = snapshot.selectedTowerUpgradeStats;
     final rows = resolvedStats == null || candidate == null
         ? const <_PreviewRow>[]
-        : _previewRows(resolvedStats, candidate, includeMechanics: true);
+        : _previewRows(
+            context.l10n,
+            resolvedStats,
+            candidate,
+            includeMechanics: true,
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         OrionText.micro(
           isSignatureStep
-              ? 'SIGNATURE - TIER 3'
-              : 'UPGRADE - TIER ${tower.level + 1}',
+              ? context.l10n.inspectorSignatureStepHeading
+              : context.l10n.inspectorUpgradeStepHeading(tower.level + 1),
           color: uiTheme.textMuted,
           size: 11,
         ),
@@ -652,9 +735,13 @@ class _ProgressionActions extends StatelessWidget {
         if (rows.isNotEmpty) ...[
           const SizedBox(height: 4),
           Semantics(
-            label:
-                '${isSignatureStep ? 'Signature' : 'Upgrade'} preview. '
-                '${_spokenRows(rows)}',
+            label: isSignatureStep
+                ? context.l10n.inspectorSignaturePreview(
+                    _spokenRows(context.l10n, rows),
+                  )
+                : context.l10n.inspectorUpgradePreview(
+                    _spokenRows(context.l10n, rows),
+                  ),
             readOnly: true,
             container: true,
             excludeSemantics: true,
@@ -685,9 +772,11 @@ class _SignaturePanel extends StatelessWidget {
       readOnly: true,
       container: true,
       excludeSemantics: true,
-      label:
-          "${character.displayName(context.l10n)}'s signature: "
-          '${character.signatureName(context.l10n)} — $body',
+      label: context.l10n.inspectorSignatureSemantics(
+        character.displayName(context.l10n),
+        character.signatureName(context.l10n),
+        body,
+      ),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
@@ -754,7 +843,11 @@ class _TargetingActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        OrionText.micro('Targeting', color: uiTheme.textMuted, size: 11),
+        OrionText.micro(
+          context.l10n.inspectorTargeting,
+          color: uiTheme.textMuted,
+          size: 11,
+        ),
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -819,15 +912,6 @@ class _TargetingActions extends StatelessWidget {
   }
 }
 
-String _targetingTooltip(TowerTargetingMode mode) => switch (mode) {
-  TowerTargetingMode.first => 'Target the enemy furthest along the path',
-  TowerTargetingMode.strongest => 'Target the enemy with the highest health',
-  TowerTargetingMode.weakest => 'Target the enemy with the lowest health',
-  TowerTargetingMode.closest => 'Target the enemy closest to this member',
-  TowerTargetingMode.shielded => 'Target Ice-shelled enemies first',
-  TowerTargetingMode.armored => 'Target Scrap-plated enemies first',
-};
-
 class _TargetingCell extends StatelessWidget {
   const _TargetingCell({
     required this.mode,
@@ -854,7 +938,7 @@ class _TargetingCell extends StatelessWidget {
       onTap: enabled ? onTap : null,
       excludeSemantics: true,
       child: Tooltip(
-        message: _targetingTooltip(mode),
+        message: mode.tooltip(context.l10n),
         child: Material(
           color: selected
               ? uiTheme.systemCyan.withValues(alpha: 0.10)

@@ -70,4 +70,14 @@ extension TowerTargetingModeText on TowerTargetingMode {
     TowerTargetingMode.shielded => l10n.targetingModeShielded,
     TowerTargetingMode.armored => l10n.targetingModeArmored,
   };
+
+  /// What the mode does, shown as a tooltip in the tower inspector.
+  String tooltip(AppLocalizations l10n) => switch (this) {
+    TowerTargetingMode.first => l10n.targetingModeFirstTooltip,
+    TowerTargetingMode.strongest => l10n.targetingModeStrongestTooltip,
+    TowerTargetingMode.weakest => l10n.targetingModeWeakestTooltip,
+    TowerTargetingMode.closest => l10n.targetingModeClosestTooltip,
+    TowerTargetingMode.shielded => l10n.targetingModeShieldedTooltip,
+    TowerTargetingMode.armored => l10n.targetingModeArmoredTooltip,
+  };
 }
