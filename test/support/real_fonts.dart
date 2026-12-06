@@ -49,3 +49,27 @@ Future<void> loadRealFonts({bool withMaterialIcons = true}) async {
     ..addFont(Future.value(ByteData.view(iconFile.readAsBytesSync().buffer)));
   await iconLoader.load();
 }
+
+/// Family name of the CJK metrics font, for `fontFamilyFallback`.
+const cjkMetricsFamily = 'OrionTestCjk';
+
+/// Loads a generated font whose glyphs are empty but every Japanese kana,
+/// Chinese character and CJK or full-width punctuation mark advances exactly
+/// 1em, as real CJK fonts do.
+///
+/// Without it the host test harness has no CJK font at all: each character
+/// falls back to a `.notdef` box about 0.59em wide, so a Japanese or Chinese
+/// screen would measure 40% narrower than on a device and the layout checks
+/// would pass for text that overflows. Put [cjkMetricsFamily] in the
+/// `fontFamilyFallback` of the theme's text styles.
+///
+/// `test/support/fonts/cjk_metrics.ttf` was generated with fontTools'
+/// `FontBuilder` (units per em 1000, an empty glyph advancing 1000) mapped
+/// from U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF and U+FF00-FFEF.
+Future<void> loadCjkMetricsFont() async {
+  final file = File('test/support/fonts/cjk_metrics.ttf');
+  if (!file.existsSync()) fail('Missing test font: ${file.path}');
+  final loader = FontLoader(cjkMetricsFamily)
+    ..addFont(Future.value(ByteData.view(file.readAsBytesSync().buffer)));
+  await loader.load();
+}

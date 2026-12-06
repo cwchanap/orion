@@ -730,7 +730,8 @@ class _CharacterSheet extends StatelessWidget {
                                       Text(
                                         character.role(context.l10n),
                                         maxLines: 2,
-                                        style: OrionTypography.microLabel(
+                                        style: OrionTypography.prose(
+                                          context,
                                           size: 10,
                                           color: uiTheme.systemCyan,
                                         ),
@@ -902,7 +903,8 @@ class _CharacterSheet extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           character.signature.role(context.l10n),
-                          style: OrionTypography.microLabel(
+                          style: OrionTypography.prose(
+                            context,
                             size: 10,
                             color: uiTheme.textMuted,
                           ),
@@ -913,7 +915,8 @@ class _CharacterSheet extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     character.bio(context.l10n),
-                    style: OrionTypography.microLabel(
+                    style: OrionTypography.prose(
+                      context,
                       size: 11,
                       color: uiTheme.textMuted,
                     ),
@@ -944,7 +947,8 @@ class _CharacterSheet extends StatelessWidget {
                         disabledReason,
                         textAlign: TextAlign.center,
                         maxLines: 2,
-                        style: OrionTypography.microLabel(
+                        style: OrionTypography.prose(
+                          context,
                           size: 10,
                           // A pending write is progress, not a problem —
                           // only the unaffordable reason takes warning

@@ -486,7 +486,8 @@ class _CodexViewState extends State<CodexView> {
                     const SizedBox(height: 4),
                     Text(
                       ef.description(l10n),
-                      style: OrionTypography.microLabel(
+                      style: OrionTypography.prose(
+                        context,
                         size: 10,
                         color: uiTheme.textMuted,
                       ),
@@ -703,7 +704,8 @@ class _CodexViewState extends State<CodexView> {
             t.character.role(context.l10n),
             overflow: TextOverflow.ellipsis,
             maxLines: 2,
-            style: OrionTypography.microLabel(
+            style: OrionTypography.prose(
+              context,
               size: 10,
               color: uiTheme.textMuted,
             ),
@@ -769,7 +771,8 @@ class _CodexViewState extends State<CodexView> {
             const SizedBox(height: 8),
             Text(
               t.character.bio(context.l10n),
-              style: OrionTypography.microLabel(
+              style: OrionTypography.prose(
+                context,
                 size: 10,
                 color: uiTheme.textMuted,
               ),
@@ -877,7 +880,7 @@ class _CodexViewState extends State<CodexView> {
     );
     final description = Text(
       signature.specialization.role(context.l10n),
-      style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+      style: OrionTypography.prose(context, size: 10, color: uiTheme.textMuted),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -1182,7 +1185,8 @@ class _CodexViewState extends State<CodexView> {
                 Expanded(
                   child: Text(
                     e.roleDescription(context.l10n),
-                    style: OrionTypography.microLabel(
+                    style: OrionTypography.prose(
+                      context,
                       size: 10,
                       color: uiTheme.textMuted,
                     ),
@@ -1230,7 +1234,8 @@ class _CodexViewState extends State<CodexView> {
                       s.stage.name(context.l10n),
                       s.stage.mapLabel(context.l10n),
                     ),
-                    style: OrionTypography.microLabel(
+                    style: OrionTypography.prose(
+                      context,
                       size: 11,
                       color: uiTheme.textMuted,
                     ),
@@ -1250,7 +1255,8 @@ class _CodexViewState extends State<CodexView> {
             const SizedBox(height: 4),
             Text(
               s.stage.description(context.l10n),
-              style: OrionTypography.microLabel(
+              style: OrionTypography.prose(
+                context,
                 size: 10,
                 color: uiTheme.textMuted,
               ),
@@ -1300,7 +1306,7 @@ class _CodexViewState extends State<CodexView> {
     );
     final detail = Text(
       value,
-      style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+      style: OrionTypography.prose(context, size: 10, color: uiTheme.textMuted),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
@@ -1598,7 +1604,12 @@ class _EnemyTile extends StatelessWidget {
       label: entry.label(context.l10n),
       selected: selected,
       onSelect: onSelect,
-      padding: const EdgeInsets.all(8),
+      // A tile is about 70 logical pixels wide inside its padding: seven
+      // full-width characters ("精鋭ウォーカー") need the extra few pixels.
+      padding: EdgeInsets.symmetric(
+        horizontal: OrionTypography.isCjk(context) ? 4 : 8,
+        vertical: 8,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1619,7 +1630,8 @@ class _EnemyTile extends StatelessWidget {
           Text(
             entry.label(context.l10n),
             textAlign: TextAlign.center,
-            style: OrionTypography.microLabel(
+            style: OrionTypography.prose(
+              context,
               size: 10,
               color: selected ? uiTheme.systemCyan : uiTheme.textMuted,
             ),

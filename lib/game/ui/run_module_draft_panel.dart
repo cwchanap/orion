@@ -147,7 +147,8 @@ class _RunModuleCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       definition.effectText(l10n),
-                      style: OrionTypography.microLabel(
+                      style: OrionTypography.prose(
+                        context,
                         size: 10,
                         color: uiTheme.textMuted,
                       ),
@@ -163,7 +164,8 @@ class _RunModuleCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         runContext,
-                        style: OrionTypography.microLabel(
+                        style: OrionTypography.prose(
+                          context,
                           size: 10,
                           color: uiTheme.textMuted,
                         ),
@@ -218,7 +220,11 @@ class _AcquiredModuleLabel extends StatelessWidget {
         ),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+        style: OrionTypography.prose(
+          context,
+          size: 10,
+          color: uiTheme.textMuted,
+        ),
       ),
     );
   }

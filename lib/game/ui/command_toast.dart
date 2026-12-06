@@ -180,7 +180,7 @@ class _CommandToastMessageState extends State<_CommandToastMessage> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textScaler: widget.textScaler,
-                style: OrionTypography.microLabel(color: widget.toneColor),
+                style: OrionTypography.prose(context, color: widget.toneColor),
               ),
             )
           : const SizedBox.shrink(),
