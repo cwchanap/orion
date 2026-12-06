@@ -23,8 +23,13 @@ import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/feedback/feedback_preferences.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
 import 'package:orion/game/l10n/stage_modifier_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
@@ -58,12 +63,6 @@ import 'support/orion_finders.dart';
 import 'support/command_deck_fixtures.dart';
 import 'support/reactor_rim_visual_capture.dart';
 import 'support/real_fonts.dart';
-
-import 'package:orion/game/l10n/character_text.dart';
-import 'package:orion/game/l10n/enemy_text.dart';
-import 'package:orion/game/l10n/module_text.dart';
-import 'package:orion/game/l10n/stage_text.dart';
-import 'package:orion/game/l10n/tower_text.dart';
 
 /// Common page shell for widget tests. Defaults to a no-op feedback service
 /// so ordinary tests never touch the native audio/haptics layer, and to an
@@ -10432,6 +10431,7 @@ void main() {
           towerVarietySheet: useVarietySheet ? boss.towerVarietySheet : null,
           bossSheet: boss.bossSheet,
           bossName: name ?? boss.bossName,
+          bossNameLocale: boss.bossNameLocale,
           radius: boss.radius,
         );
         if (health != null) logic.health = health;

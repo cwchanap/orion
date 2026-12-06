@@ -22,6 +22,10 @@ import 'package:orion/game/components/gravity_field_component.dart';
 import 'package:orion/game/components/projectile_component.dart';
 import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
+import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/enemy_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
@@ -32,12 +36,12 @@ import 'package:orion/game/ui/mission_chrome.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
+import 'package:orion/l10n/app_localizations.dart' show lookupAppLocalizations;
 
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 import 'game_test_fixtures.dart';
-import 'package:orion/game/l10n/l10n.dart';
-import 'package:orion/game/l10n/stage_text.dart';
+
 import 'package:orion/game/l10n/tower_text.dart';
 import 'package:orion/l10n/app_localizations_en.dart';
 
@@ -4526,6 +4530,23 @@ void main() {
       expect(game.snapshot.acquiredRunModules, isEmpty);
       expect(game.snapshot.pendingRunModuleOffer, isNull);
       expect(game.snapshot.phase, GamePhase.build);
+    });
+
+    test('a boss name plate is set in the language it spawned under', () {
+      final l10n = lookupAppLocalizations(AppLanguage.zhHant.locale);
+      final game = OrionDefenseGame(
+        squad: testGameSquad,
+        stage: _bossSummonStage(),
+        l10n: l10n,
+      );
+      game.onGameResize(Vector2(800, 1200));
+      game.startWave();
+      game.update(0.01);
+      game.processLifecycleEvents();
+
+      final boss = game.children.whereType<EnemyComponent>().single;
+      expect(boss.bossName, (boss.stats as BossDefinition).name(l10n));
+      expect(boss.bossNameLocale, AppLanguage.zhHant.locale);
     });
 
     test(

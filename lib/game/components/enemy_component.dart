@@ -26,6 +26,7 @@ class EnemyComponent extends CircleComponent {
     this.towerVarietySheet,
     this.bossSheet,
     this.bossName,
+    this.bossNameLocale,
     this.minionOf,
     double radius = 11,
     super.priority,
@@ -47,6 +48,10 @@ class EnemyComponent extends CircleComponent {
 
   /// The boss's localized name for its plate; null for ordinary enemies.
   final String? bossName;
+
+  /// The locale [bossName] is set in, so its glyphs take that language's
+  /// shapes. Fixed with the name when the boss spawns.
+  final Locale? bossNameLocale;
   final int? minionOf;
 
   bool _isInspected = false;
@@ -210,6 +215,7 @@ class EnemyComponent extends CircleComponent {
       radius: radius,
       towerVarietySheet: towerVarietySheet,
       name: bossName,
+      nameLocale: bossNameLocale,
       minTopScreenY: minTopScreenY,
       maxBottomScreenY: maxBottomScreenY,
     );

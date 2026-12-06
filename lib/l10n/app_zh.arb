@@ -238,7 +238,7 @@
   "stageModifierAmplifiedGravityWellsDescription": "重力場的半徑增加 {radius}，持續時間增加 {duration}。",
 
   "tipBossWave": "前方有首領。請查看掃描器，做好防禦準備。",
-  "tipSignature": "專屬技能就緒。將此成員升到第 3 階即可啟用。",
+  "tipSignature": "專屬技能就緒。將此成員強化到第 3 階即可啟用。",
   "tipTargeting": "鎖定模式。選擇此成員優先攻擊的敵人。",
   "tipStageModifier": "關卡條件。這些條件會改變本次任務的玩法。",
 
@@ -469,7 +469,7 @@
   "reportSaveFailedBestKept": "{count, plural, other{儲存失敗，已保留最佳紀錄 {count} 波。}}",
   "reportLossOutcome": "抵達第 {wave}/{total} 波",
 
-  "reportRetry": "重試",
+  "reportRetry": "再挑戰",
   "reportReplayEndless": "重玩無盡模式",
   "reportReplayMission": "重玩任務",
   "reportRetrySave": "重試儲存",
@@ -575,7 +575,7 @@
   "artVictoryBanner": "勝利橫幅圖",
   "artDefeatBanner": "失敗橫幅圖",
   "artSpecializationEffect": "{label}特效",
-  "artTower": "{type}類型圖像",
+  "artTower": "{type}砲塔",
 
   "mapNoStages": "沒有可用的關卡",
   "mapSummaryInProgress": "主線已通關 {cleared}/{total} 個關卡",

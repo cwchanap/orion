@@ -755,7 +755,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tipBossWave => '前方有首領。請查看掃描器，做好防禦準備。';
 
   @override
-  String get tipSignature => '專屬技能就緒。將此成員升到第 3 階即可啟用。';
+  String get tipSignature => '專屬技能就緒。將此成員強化到第 3 階即可啟用。';
 
   @override
   String get tipTargeting => '鎖定模式。選擇此成員優先攻擊的敵人。';
@@ -1587,7 +1587,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get reportRetry => '重試';
+  String get reportRetry => '再挑戰';
 
   @override
   String get reportReplayEndless => '重玩無盡模式';
@@ -1944,7 +1944,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String artTower(String type) {
-    return '$type類型圖像';
+    return '$type砲塔';
   }
 
   @override

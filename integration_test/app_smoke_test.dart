@@ -6,12 +6,12 @@ import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:orion/game/feedback/feedback_preferences.dart';
+import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/module_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/main.dart';
-
-import 'package:orion/game/l10n/l10n.dart';
-import 'package:orion/game/l10n/module_text.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +36,9 @@ void main() {
           musicEnabled: false,
         ),
       );
-      await tester.pumpWidget(const OrionApp());
+      // Pinned to English: the app otherwise follows the device language, and
+      // every finder below is an English string.
+      await tester.pumpWidget(const OrionApp(initialLanguage: AppLanguage.en));
     });
 
     await _pumpUntil(tester, () => tester.any(find.byTooltip('Routes')));
