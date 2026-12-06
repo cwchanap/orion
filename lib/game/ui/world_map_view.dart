@@ -96,8 +96,8 @@ class _WorldMapViewState extends State<WorldMapView> {
   String? get _effectiveFeedback {
     if (_isBusy && widget.feedback == null) {
       return widget.isResetting
-          ? 'Resetting campaign…'
-          : 'Saving campaign progress…';
+          ? context.l10n.campaignResetting
+          : context.l10n.campaignSaving;
     }
     return widget.feedback;
   }
@@ -431,7 +431,7 @@ class _EmptySectorMap extends StatelessWidget {
           child: OrionSurface(
             role: OrionSurfaceRole.card,
             child: OrionText.micro(
-              'No stages available',
+              context.l10n.mapNoStages,
               color: uiTheme.textMuted,
               size: 11,
             ),
@@ -486,15 +486,19 @@ class _SectorHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     // No "optional 0 of 0": campaigns without optional stages report only
     // their main progress.
-    final optionalClause = optionalTotal > 0
-        ? ', optional $optionalCleared of $optionalTotal stages'
-        : '';
-    final summary = mainComplete
-        ? 'Campaign complete. Main $mainCleared of $mainTotal stages'
-              '$optionalClause.'
-        : 'Main $mainCleared of $mainTotal stages cleared';
+    final summary = !mainComplete
+        ? l10n.mapSummaryInProgress(mainCleared, mainTotal)
+        : optionalTotal > 0
+        ? l10n.mapSummaryCompleteOptional(
+            mainCleared,
+            mainTotal,
+            optionalCleared,
+            optionalTotal,
+          )
+        : l10n.mapSummaryComplete(mainCleared, mainTotal);
     // The visible OPTIONAL badge is redundant at full clear (ALL SECTORS
     // SECURED + Challenge Badge already say so), but the summary still
     // reports its count.
@@ -518,7 +522,7 @@ class _SectorHeader extends StatelessWidget {
                 shadows: [Shadow(color: uiTheme.voidBlack, blurRadius: 6)],
               ),
               OrionTitle(
-                'Patrol Map',
+                l10n.commonPatrolMap,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textScaler: MediaQuery.textScalerOf(
@@ -538,7 +542,7 @@ class _SectorHeader extends StatelessWidget {
                       icon: mainComplete
                           ? Icons.workspace_premium
                           : Icons.radar,
-                      label: 'MAIN $mainCleared/$mainTotal',
+                      label: l10n.mapBadgeMain(mainCleared, mainTotal),
                       color: mainComplete
                           ? uiTheme.creditGold
                           : uiTheme.systemCyan,
@@ -546,7 +550,10 @@ class _SectorHeader extends StatelessWidget {
                     if (showOptionalBadge)
                       _HeaderBadge(
                         icon: Icons.alt_route_rounded,
-                        label: 'OPTIONAL $optionalCleared/$optionalTotal',
+                        label: l10n.mapBadgeOptional(
+                          optionalCleared,
+                          optionalTotal,
+                        ),
                         color: uiTheme.systemViolet,
                       ),
                   ],
@@ -555,10 +562,10 @@ class _SectorHeader extends StatelessWidget {
             ),
             if (hasChallengeBadge)
               Semantics(
-                label: 'Challenge Badge Earned - All side stages cleared',
+                label: l10n.mapChallengeBadgeEarned,
                 child: ExcludeSemantics(
                   child: Tooltip(
-                    message: 'Challenge Badge Earned - All side stages cleared',
+                    message: l10n.mapChallengeBadgeEarned,
                     child: Icon(
                       Icons.stars_rounded,
                       size: 18,
@@ -585,7 +592,9 @@ class _SectorHeader extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    fullySecured ? 'ALL ROUTES SECURED' : 'CAMPAIGN COMPLETE',
+                    fullySecured
+                        ? l10n.mapAllRoutesSecured
+                        : l10n.commonCampaignComplete,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: OrionTypography.microLabel(
@@ -644,7 +653,7 @@ class _SectorHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        'SWIPE UP FOR MISSION',
+                        l10n.mapSwipeUp,
                         textScaler: MediaQuery.textScalerOf(
                           context,
                         ).clamp(maxScaleFactor: 1.3),
@@ -743,15 +752,17 @@ class _IllustratedStageNode extends StatelessWidget {
     final blueprintLabel = stage.blueprint == null
         ? null
         : blueprintRecovered
-        ? 'Blueprint • Recovered'
-        : 'Blueprint • Locked';
+        ? context.l10n.mapNodeBlueprintRecovered
+        : context.l10n.mapNodeBlueprintLocked;
     final semanticsLabel = [
       stage.name(context.l10n),
-      stage.isMainPath ? 'Main mission' : 'Optional mission',
+      stage.isMainPath
+          ? context.l10n.mapNodeMainMission
+          : context.l10n.mapNodeOptionalMission,
       if (isCleared && result != null)
-        'Medal • ${result!.medal.label(context.l10n)}'
+        context.l10n.mapNodeMedal(result!.medal.label(context.l10n))
       else
-        _statusLabel(status),
+        _statusLabel(context.l10n, status),
       ?rewardLabel,
       ?blueprintLabel,
     ].join(' • ');
@@ -1000,7 +1011,7 @@ class _NextFlag extends StatelessWidget {
           Icon(Icons.bolt_rounded, size: 11, color: uiTheme.voidBlack),
           const SizedBox(width: 2),
           Text(
-            'NEXT',
+            context.l10n.mapNextFlag,
             textScaler: MediaQuery.textScalerOf(
               context,
             ).clamp(maxScaleFactor: 1.15),
@@ -1354,11 +1365,11 @@ Color _statusColor(
   };
 }
 
-String _statusLabel(StageProgressStatus status) {
+String _statusLabel(AppLocalizations l10n, StageProgressStatus status) {
   return switch (status) {
-    StageProgressStatus.cleared => 'Cleared',
-    StageProgressStatus.unlocked => 'Open',
-    StageProgressStatus.locked => 'Locked',
+    StageProgressStatus.cleared => l10n.commonStatusCleared,
+    StageProgressStatus.unlocked => l10n.mapStatusOpen,
+    StageProgressStatus.locked => l10n.commonStatusLocked,
   };
 }
 
@@ -1383,9 +1394,12 @@ class _MissionDestination extends StatelessWidget {
     if (stage == null) return const SizedBox.shrink();
     final theme = OrionUiTheme.of(context);
     final status = progress.statusFor(stage);
+    final l10n = context.l10n;
     final qualifier = status == StageProgressStatus.unlocked
-        ? (stage.isMainPath ? 'NEXT MAIN' : 'OPTIONAL')
-        : 'REPLAY';
+        ? (stage.isMainPath
+              ? l10n.mapQualifierNextMain
+              : l10n.mapQualifierOptional)
+        : l10n.mapQualifierReplay;
     final startingHull = StageModifierRules.effectiveStartingBaseHealth(
       campaignAdjustedBaseHealth: campaignModifiers.adjustedStartingBaseHealth,
       stageModifiers: stage.modifiers,
@@ -1399,11 +1413,19 @@ class _MissionDestination extends StatelessWidget {
       radius: 20,
       child: Semantics(
         button: true,
-        label: 'Briefing for ${stage.name(context.l10n)}',
-        hint:
-            '$qualifier. ${stage.waves.length} waves. '
-            '$startingHull Hearth health.'
-            '${modifierTitles.isEmpty ? '' : ' Modifiers: ${modifierTitles.join(', ')}.'}',
+        label: l10n.mapDestinationSemantics(stage.name(l10n)),
+        hint: modifierTitles.isEmpty
+            ? l10n.mapDestinationHint(
+                qualifier,
+                stage.waves.length,
+                startingHull,
+              )
+            : l10n.mapDestinationHintModifiers(
+                qualifier,
+                stage.waves.length,
+                startingHull,
+                modifierTitles.join(l10n.commonListSeparator),
+              ),
         enabled: onStageSelected != null,
         excludeSemantics: true,
         onTap: onStageSelected == null ? null : () => onStageSelected!(stage),
@@ -1442,7 +1464,10 @@ class _MissionDestination extends StatelessWidget {
                         Text(
                           // Optional side routes have no number to show.
                           sectorNumber > 0
-                              ? 'ROUTE ${sectorNumber.toString().padLeft(2, '0')} / $qualifier'
+                              ? l10n.mapRouteQualifier(
+                                  sectorNumber.toString().padLeft(2, '0'),
+                                  qualifier,
+                                )
                               : qualifier,
                           // Two clamped lines, not one unclamped: at 3x system
                           // text the single line ellipsized the qualifier (the
@@ -1535,7 +1560,7 @@ class _MissionDestination extends StatelessWidget {
             const SizedBox(height: 12),
             ExcludeSemantics(
               child: OrionPrimaryButton(
-                label: 'Deploy',
+                label: l10n.mapDeploy,
                 icon: Icons.play_arrow_rounded,
                 height: 48,
                 labelSize: 12,

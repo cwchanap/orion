@@ -162,7 +162,7 @@ abstract final class OrionArt {
               imageWidth: imageWidth,
               imageHeight: imageHeight,
             ),
-        semanticLabel: (l10n) => '${boss.name(l10n)} boss',
+        semanticLabel: (l10n) => l10n.artBoss(boss.name(l10n)),
         fallbackIcon: Icons.warning_amber_rounded,
       ),
   });
@@ -177,7 +177,8 @@ abstract final class OrionArt {
           character: OrionArtDescriptor(
             fileName: 'characters/${character.name}/portrait.png',
             sourceRectFor: _fullRectFor,
-            semanticLabel: (l10n) => '${character.displayName(l10n)} portrait',
+            semanticLabel: (l10n) =>
+                l10n.artPortrait(character.displayName(l10n)),
             fallbackIcon: Icons.person,
             filterQuality: FilterQuality.medium,
           ),
@@ -189,7 +190,7 @@ abstract final class OrionArt {
           character: OrionArtDescriptor(
             fileName: 'characters/${character.name}/chibi.png',
             sourceRectFor: _fullRectFor,
-            semanticLabel: (l10n) => '${character.displayName(l10n)} chibi',
+            semanticLabel: (l10n) => l10n.artChibi(character.displayName(l10n)),
             fallbackIcon: Icons.person_outline,
             filterQuality: FilterQuality.medium,
           ),
@@ -204,7 +205,7 @@ abstract final class OrionArt {
           character: OrionArtDescriptor(
             fileName: 'characters/${character.name}/face.png',
             sourceRectFor: _fullRectFor,
-            semanticLabel: (l10n) => '${character.displayName(l10n)} face',
+            semanticLabel: (l10n) => l10n.artFace(character.displayName(l10n)),
             fallbackIcon: Icons.face_outlined,
             filterQuality: FilterQuality.medium,
           ),
@@ -218,7 +219,8 @@ abstract final class OrionArt {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         ),
-    semanticLabel: (l10n) => 'Threat: ${EnemyArchetype.basicDrone.label(l10n)}',
+    semanticLabel: (l10n) =>
+        l10n.artThreat(EnemyArchetype.basicDrone.label(l10n)),
     fallbackIcon: Icons.smart_toy_outlined,
   );
 
@@ -230,25 +232,26 @@ abstract final class OrionArt {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
         ),
-    semanticLabel: (l10n) => 'Threat: ${EnemyArchetype.heavyDrone.label(l10n)}',
+    semanticLabel: (l10n) =>
+        l10n.artThreat(EnemyArchetype.heavyDrone.label(l10n)),
     fallbackIcon: Icons.smart_toy,
   );
 
   static final OrionArtDescriptor _armorIndicator = _varietyDescriptor(
     GameTowerVarietySprite.armorIndicator,
-    semanticLabel: (l10n) => '${EnemyTrait.armored.label(l10n)} trait',
+    semanticLabel: (l10n) => l10n.artTrait(EnemyTrait.armored.label(l10n)),
     fallbackIcon: Icons.shield_outlined,
   );
 
   static final OrionArtDescriptor _shieldIndicator = _varietyDescriptor(
     GameTowerVarietySprite.shieldIndicator,
-    semanticLabel: (l10n) => '${EnemyTrait.shielded.label(l10n)} trait',
+    semanticLabel: (l10n) => l10n.artTrait(EnemyTrait.shielded.label(l10n)),
     fallbackIcon: Icons.shield,
   );
 
   static final OrionArtDescriptor _regenIndicator = _varietyDescriptor(
     GameTowerVarietySprite.regenIndicator,
-    semanticLabel: (l10n) => '${EnemyTrait.regen.label(l10n)} trait',
+    semanticLabel: (l10n) => l10n.artTrait(EnemyTrait.regen.label(l10n)),
     fallbackIcon: Icons.autorenew,
   );
 
@@ -273,7 +276,7 @@ abstract final class OrionArt {
         OrionSceneArt.worldMap: OrionArtDescriptor(
           fileName: 'reactor_rim_ui/backdrops/world-map.png',
           sourceRectFor: _fullRectFor,
-          semanticLabel: (_) => 'Patrol map backdrop',
+          semanticLabel: (l10n) => l10n.artPatrolMapBackdrop,
           fallbackIcon: Icons.public,
         ),
         OrionSceneArt.camp: OrionArtDescriptor(
@@ -281,19 +284,19 @@ abstract final class OrionArt {
           // backdrop until HPA-926 ships final Last Hearth art.
           fileName: 'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
           sourceRectFor: _fullRectFor,
-          semanticLabel: (_) => 'Camp backdrop',
+          semanticLabel: (l10n) => l10n.artCampBackdrop,
           fallbackIcon: Icons.groups_rounded,
         ),
         OrionSceneArt.missionReport: OrionArtDescriptor(
           fileName: 'reactor_rim_ui/backdrops/mission-report-debrief.png',
           sourceRectFor: _fullRectFor,
-          semanticLabel: (_) => 'Mission debrief backdrop',
+          semanticLabel: (l10n) => l10n.artDebriefBackdrop,
           fallbackIcon: Icons.description,
         ),
         OrionSceneArt.commandCenter: OrionArtDescriptor(
           fileName: 'reactor_rim_ui/backdrops/command-center.png',
           sourceRectFor: _fullRectFor,
-          semanticLabel: (_) => 'Command center backdrop',
+          semanticLabel: (l10n) => l10n.artCommandCenterBackdrop,
           fallbackIcon: Icons.dashboard,
         ),
       });
@@ -303,7 +306,7 @@ abstract final class OrionArt {
       stage.id: OrionArtDescriptor(
         fileName: 'reactor_rim_ui/crests/${stage.id}.png',
         sourceRectFor: _fullRectFor,
-        semanticLabel: (l10n) => '${stage.name(l10n)} crest',
+        semanticLabel: (l10n) => l10n.artStageCrest(stage.name(l10n)),
         fallbackIcon: Icons.shield_outlined,
       ),
   });
@@ -311,14 +314,14 @@ abstract final class OrionArt {
   static final OrionArtDescriptor _victoryArt = OrionArtDescriptor(
     fileName: 'reactor_rim_ui/results/victory.png',
     sourceRectFor: _fullRectFor,
-    semanticLabel: (_) => 'Victory banner art',
+    semanticLabel: (l10n) => l10n.artVictoryBanner,
     fallbackIcon: Icons.emoji_events,
   );
 
   static final OrionArtDescriptor _defeatArt = OrionArtDescriptor(
     fileName: 'reactor_rim_ui/results/defeat.png',
     sourceRectFor: _fullRectFor,
-    semanticLabel: (_) => 'Defeat banner art',
+    semanticLabel: (l10n) => l10n.artDefeatBanner,
     fallbackIcon: Icons.flag,
   );
 
@@ -331,7 +334,8 @@ abstract final class OrionArt {
           index == 0
               ? GameTowerVarietySprite.clusterBurst
               : GameTowerVarietySprite.prismSplit,
-          semanticLabel: (l10n) => '${specialization.label(l10n)} effect',
+          semanticLabel: (l10n) =>
+              l10n.artSpecializationEffect(specialization.label(l10n)),
           fallbackIcon: Icons.auto_awesome,
         ),
   };
@@ -442,7 +446,7 @@ abstract final class OrionArt {
       fileName: 'reactor_rim_ui/stages/${stage.id}.png',
       sourceRectFor: ({required imageWidth, required imageHeight}) =>
           _stageRectFor(crop, imageWidth: imageWidth, imageHeight: imageHeight),
-      semanticLabel: (l10n) => '${stage.name(l10n)} route key art',
+      semanticLabel: (l10n) => l10n.artStageKeyArt(stage.name(l10n)),
       fallbackIcon: Icons.landscape,
       filterQuality: FilterQuality.medium,
     );
@@ -466,7 +470,7 @@ abstract final class OrionArt {
     if (GameTowerVarietySheet.hasTowerSprite(type)) {
       return _varietyDescriptor(
         GameTowerVarietySheet.spriteForTower(type),
-        semanticLabel: (l10n) => '${type.label(l10n)} tower',
+        semanticLabel: (l10n) => l10n.artTower(type.label(l10n)),
         fallbackIcon: Icons.cell_tower,
       );
     }
@@ -480,7 +484,7 @@ abstract final class OrionArt {
             imageWidth: imageWidth,
             imageHeight: imageHeight,
           ),
-      semanticLabel: (l10n) => '${type.label(l10n)} tower',
+      semanticLabel: (l10n) => l10n.artTower(type.label(l10n)),
       fallbackIcon: Icons.cell_tower,
     );
   }

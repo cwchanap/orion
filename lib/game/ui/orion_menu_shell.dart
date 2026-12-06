@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../util/format.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
@@ -126,11 +127,18 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     final (kicker, title) = switch (destination) {
-      OrionMenuDestination.sectors => ('CAMP ORION', 'Patrol Map'),
-      OrionMenuDestination.camp => ('CHARACTER ROSTER', 'Camp'),
-      OrionMenuDestination.flare => ('RECRUIT SURVIVORS', 'Signal Flare'),
-      OrionMenuDestination.codex => ('FIELD MANUAL', 'Codex'),
+      OrionMenuDestination.sectors => (
+        l10n.menuKickerPatrolMap,
+        l10n.commonPatrolMap,
+      ),
+      OrionMenuDestination.camp => (l10n.menuKickerCamp, l10n.commonCamp),
+      OrionMenuDestination.flare => (
+        l10n.menuKickerFlare,
+        l10n.commonSignalFlare,
+      ),
+      OrionMenuDestination.codex => (l10n.menuKickerCodex, l10n.commonCodex),
     };
     final accent = switch (destination) {
       OrionMenuDestination.camp => uiTheme.systemViolet,
@@ -195,15 +203,19 @@ class _TopBar extends StatelessWidget {
                           icon: Icons.emoji_events,
                           iconColor: uiTheme.creditGold,
                           count: '$medalEarned/$medalTotal',
-                          semanticsLabel:
-                              '$medalEarned of $medalTotal campaign medals',
+                          semanticsLabel: l10n.commonMedalsSemantics(
+                            medalEarned,
+                            medalTotal,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         OrionResourceChip(
                           icon: Icons.payments_rounded,
                           iconColor: uiTheme.creditGold,
                           count: grouped(scrip),
-                          semanticsLabel: '${grouped(scrip)} Scrip',
+                          semanticsLabel: l10n.commonScripSemantics(
+                            grouped(scrip),
+                          ),
                         ),
                       ],
                     ),
@@ -211,7 +223,7 @@ class _TopBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _GhostIconButton(
-                  tooltip: 'Settings',
+                  tooltip: l10n.settingsTitle,
                   icon: Icons.settings_rounded,
                   onPressed: onOpenSettings,
                 ),
@@ -352,10 +364,10 @@ class _TabBar extends StatelessWidget {
             _Tab(
               destination: OrionMenuDestination.sectors,
               icon: Icons.public_rounded,
-              label: 'Map',
+              label: context.l10n.menuTabMap,
               // The compact tab reads 'Map'; spoken and tooltip copy carry
               // the full destination name, matching every return action.
-              tooltip: 'Patrol Map',
+              tooltip: context.l10n.commonPatrolMap,
               selected: destination == OrionMenuDestination.sectors,
               enabled: enabled,
               onTap: onDestinationSelected,
@@ -363,7 +375,7 @@ class _TabBar extends StatelessWidget {
             _Tab(
               destination: OrionMenuDestination.camp,
               icon: Icons.groups_rounded,
-              label: 'Camp',
+              label: context.l10n.commonCamp,
               selected: destination == OrionMenuDestination.camp,
               enabled: enabled,
               onTap: onDestinationSelected,
@@ -371,7 +383,7 @@ class _TabBar extends StatelessWidget {
             _Tab(
               destination: OrionMenuDestination.flare,
               icon: Icons.local_fire_department_rounded,
-              label: 'Flare',
+              label: context.l10n.menuTabFlare,
               selected: destination == OrionMenuDestination.flare,
               enabled: enabled,
               onTap: onDestinationSelected,
@@ -379,7 +391,7 @@ class _TabBar extends StatelessWidget {
             _Tab(
               destination: OrionMenuDestination.codex,
               icon: Icons.menu_book_rounded,
-              label: 'Codex',
+              label: context.l10n.commonCodex,
               selected: destination == OrionMenuDestination.codex,
               enabled: enabled,
               onTap: onDestinationSelected,

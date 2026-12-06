@@ -37,9 +37,31 @@ class CodexView extends StatefulWidget {
   State<CodexView> createState() => _CodexViewState();
 }
 
+/// The Codex tabs, in display order; the active one is tracked by index.
+enum _CodexSection {
+  characters,
+  enemies,
+  effects,
+  stages;
+
+  String tabLabel(AppLocalizations l10n) => switch (this) {
+    characters => l10n.codexTabCharacters,
+    enemies => l10n.codexTabEnemies,
+    effects => l10n.codexTabEffects,
+    stages => l10n.codexTabStages,
+  };
+
+  String searchLabel(AppLocalizations l10n) => switch (this) {
+    characters => l10n.codexSearchCharacters,
+    enemies => l10n.codexSearchEnemies,
+    effects => l10n.codexSearchEffects,
+    stages => l10n.codexSearchStages,
+  };
+}
+
 class _CodexViewState extends State<CodexView> {
   int _section = 0;
-  static const _sections = ['Characters', 'Enemies', 'Effects', 'Stages'];
+  static const _sections = _CodexSection.values;
   Character? _selectedCharacter;
   EnemyArchetype? _selectedEnemy;
   final _characterGridKey = GlobalKey();
@@ -241,7 +263,7 @@ class _CodexViewState extends State<CodexView> {
                                     children: [
                                       if (widget.onBack != null)
                                         IconButton(
-                                          tooltip: 'Back',
+                                          tooltip: context.l10n.commonBack,
                                           onPressed: widget.onBack,
                                           icon: const Icon(Icons.arrow_back),
                                         ),
@@ -252,14 +274,14 @@ class _CodexViewState extends State<CodexView> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            'FIELD MANUAL',
+                                            context.l10n.menuKickerCodex,
                                             style: OrionTypography.microLabel(
                                               size: 10,
                                               color: uiTheme.textMuted,
                                             ),
                                           ),
                                           OrionTitle(
-                                            'Codex',
+                                            context.l10n.commonCodex,
                                             size: 19,
                                             color: uiTheme.textPrimary,
                                           ),
@@ -303,7 +325,9 @@ class _CodexViewState extends State<CodexView> {
                                             )
                                               Expanded(
                                                 child: _CodexTab(
-                                                  label: _sections[i],
+                                                  label: _sections[i].tabLabel(
+                                                    context.l10n,
+                                                  ),
                                                   selected: _section == i,
                                                   onTap: () =>
                                                       _selectSection(i),
@@ -328,12 +352,13 @@ class _CodexViewState extends State<CodexView> {
                                   decoration: InputDecoration(
                                     isDense: collapsedChrome,
                                     prefixIcon: const Icon(Icons.search),
-                                    labelText:
-                                        'Search ${_sections[_section].toLowerCase()}',
+                                    labelText: _sections[_section].searchLabel(
+                                      context.l10n,
+                                    ),
                                     suffixIcon: _searchController.text.isEmpty
                                         ? null
                                         : IconButton(
-                                            tooltip: 'Clear',
+                                            tooltip: context.l10n.commonClear,
                                             onPressed: () {
                                               _searchController.clear();
                                               _applySearchUpdate();
@@ -469,7 +494,16 @@ class _CodexViewState extends State<CodexView> {
                     if (ef.relatedCharacters.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Used by: ${ef.relatedCharacters.map((member) => '${member.displayName(l10n)} (${member.signatureName(l10n)})').join(', ')}',
+                        l10n.codexUsedBy(
+                          ef.relatedCharacters
+                              .map(
+                                (member) => l10n.codexUsedByMember(
+                                  member.displayName(l10n),
+                                  member.signatureName(l10n),
+                                ),
+                              )
+                              .join(l10n.commonListSeparator),
+                        ),
                         style: OrionTypography.microLabel(
                           color: uiTheme.textMuted,
                         ),
@@ -511,7 +545,9 @@ class _CodexViewState extends State<CodexView> {
       // Padded centered child, per spec: the message is not a list row.
       child: Center(
         child: Text(
-          'No matches in ${_sections[_section]}',
+          context.l10n.codexNoMatches(
+            _sections[_section].tabLabel(context.l10n),
+          ),
           style: OrionTypography.microLabel(color: uiTheme.textMuted),
         ),
       ),
@@ -657,7 +693,7 @@ class _CodexViewState extends State<CodexView> {
             border: Border.all(color: rankColor.withValues(alpha: .7)),
           ),
           child: Text(
-            'RANK ${t.character.rank.label}',
+            context.l10n.codexRank(t.character.rank.label),
             style: OrionTypography.microLabel(size: 10, color: rankColor),
           ),
         ),
@@ -722,7 +758,7 @@ class _CodexViewState extends State<CodexView> {
                   ),
                 ),
                 Text(
-                  '${stats.cost}g',
+                  context.l10n.codexGold(stats.cost),
                   style: OrionTypography.readout(
                     size: 14,
                     color: uiTheme.creditGold,
@@ -742,36 +778,36 @@ class _CodexViewState extends State<CodexView> {
             // Damage / Fire interval only when meaningful (drone bay has damage 0).
             if (stats.damage > 0)
               _statBar(
-                'Damage',
+                context.l10n.inspectorStatDamage,
                 number(stats.damage),
                 scale.damageFill(stats),
                 orionBarDamage,
               ),
             _statBar(
-              'Fire rate',
-              '${cadence(stats.fireInterval)}s',
+              context.l10n.codexStatFireRate,
+              context.l10n.inspectorValueSeconds(cadence(stats.fireInterval)),
               scale.fireFill(stats),
               orionBarFire,
             ),
             _statBar(
-              'Range',
+              context.l10n.inspectorStatRange,
               number(stats.range),
               scale.rangeFill(stats),
               orionBarRange,
             ),
             if (secondaryFill != null)
               _statBar(
-                _secondaryLabel(scale.secondaryMetric!),
-                _secondaryValue(scale.secondaryMetric!, stats),
+                _secondaryLabel(context.l10n, scale.secondaryMetric!),
+                _secondaryValue(context.l10n, scale.secondaryMetric!, stats),
                 secondaryFill,
                 orionBarSecondary,
               ),
             const SizedBox(height: 8),
-            _line('Upgrade cost', '${t.upgradeCost}'),
+            _line(context.l10n.codexStatUpgradeCost, '${t.upgradeCost}'),
             for (final (k, v) in _specialtyLines(stats)) _line(k, v),
             const SizedBox(height: 12),
             Text(
-              'Signature',
+              context.l10n.codexSignature,
               style: OrionTypography.microLabel(
                 size: 10,
                 color: uiTheme.textMuted,
@@ -804,7 +840,7 @@ class _CodexViewState extends State<CodexView> {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Text(
-          'All signatures',
+          context.l10n.codexAllSignatures,
           style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
         ),
       ),
@@ -827,12 +863,15 @@ class _CodexViewState extends State<CodexView> {
       cacheWidth: 112,
     );
     final cost = Text(
-      '${t.signatureCost}g',
+      context.l10n.codexGold(t.signatureCost),
       style: OrionTypography.readout(size: 14, color: uiTheme.creditGold),
     );
     final title = Text(
       showOwner
-          ? '${t.character.signatureName(context.l10n)} — ${t.label(context.l10n)}'
+          ? context.l10n.codexSignatureOwner(
+              t.character.signatureName(context.l10n),
+              t.label(context.l10n),
+            )
           : t.character.signatureName(context.l10n),
       style: OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
     );
@@ -949,37 +988,49 @@ class _CodexViewState extends State<CodexView> {
     );
   }
 
-  static String _secondaryLabel(TowerSecondaryMetric metric) =>
-      switch (metric) {
-        TowerSecondaryMetric.chainCount => 'Chain',
-        TowerSecondaryMetric.pierceCount => 'Pierce',
-        TowerSecondaryMetric.slowDuration => 'Slow',
-        TowerSecondaryMetric.splashRadius => 'Splash',
-        TowerSecondaryMetric.corrosionDamagePerSecond => 'Corrosion',
-        TowerSecondaryMetric.droneDamage => 'Drone dmg',
-      };
+  static String _secondaryLabel(
+    AppLocalizations l10n,
+    TowerSecondaryMetric metric,
+  ) => switch (metric) {
+    TowerSecondaryMetric.chainCount => l10n.inspectorStatChain,
+    TowerSecondaryMetric.pierceCount => l10n.inspectorStatPierce,
+    TowerSecondaryMetric.slowDuration => l10n.inspectorStatSlow,
+    TowerSecondaryMetric.splashRadius => l10n.inspectorStatSplash,
+    TowerSecondaryMetric.corrosionDamagePerSecond =>
+      l10n.inspectorStatCorrosion,
+    TowerSecondaryMetric.droneDamage => l10n.inspectorStatDroneDamage,
+  };
 
-  static String _secondaryValue(TowerSecondaryMetric metric, TowerStats s) =>
-      switch (metric) {
-        TowerSecondaryMetric.chainCount => '${s.chainCount}',
-        TowerSecondaryMetric.pierceCount => '${s.pierceCount}',
-        TowerSecondaryMetric.slowDuration => '${number(s.slowDuration)}s',
-        TowerSecondaryMetric.splashRadius => number(s.splashRadius),
-        TowerSecondaryMetric.corrosionDamagePerSecond =>
-          '${number(s.corrosionDamagePerSecond)}/s',
-        TowerSecondaryMetric.droneDamage => number(s.droneDamage),
-      };
+  static String _secondaryValue(
+    AppLocalizations l10n,
+    TowerSecondaryMetric metric,
+    TowerStats s,
+  ) => switch (metric) {
+    TowerSecondaryMetric.chainCount => '${s.chainCount}',
+    TowerSecondaryMetric.pierceCount => '${s.pierceCount}',
+    TowerSecondaryMetric.slowDuration => l10n.inspectorValueSeconds(
+      number(s.slowDuration),
+    ),
+    TowerSecondaryMetric.splashRadius => number(s.splashRadius),
+    TowerSecondaryMetric.corrosionDamagePerSecond =>
+      l10n.inspectorValuePerSecond(number(s.corrosionDamagePerSecond)),
+    TowerSecondaryMetric.droneDamage => number(s.droneDamage),
+  };
 
   // Core stats for a specialization card. Range always renders; Damage and
   // Fire interval render when meaningful (drone bay has damage 0). These are
   // the values a specialization's defining benefit often lives in (e.g. Pulse
   // Laser's 0.24s fire interval), which _specialtyLines omits.
   List<(String, String)> _specializationCoreLines(TowerStats s) {
+    final l10n = context.l10n;
     final out = <(String, String)>[
-      ('Range', number(s.range)),
+      (l10n.inspectorStatRange, number(s.range)),
       if (s.damage > 0) ...[
-        ('Damage', number(s.damage)),
-        ('Fire interval', '${cadence(s.fireInterval)}s'),
+        (l10n.inspectorStatDamage, number(s.damage)),
+        (
+          l10n.codexStatFireInterval,
+          l10n.inspectorValueSeconds(cadence(s.fireInterval)),
+        ),
       ],
     ];
     return out;
@@ -987,69 +1038,112 @@ class _CodexViewState extends State<CodexView> {
 
   // Specialty rows render only when non-default (spec §8.1).
   List<(String, String)> _specialtyLines(TowerStats s) {
+    final l10n = context.l10n;
     final out = <(String, String)>[];
-    if (s.splashRadius > 0) out.add(('Splash radius', number(s.splashRadius)));
+    if (s.splashRadius > 0) {
+      out.add((l10n.codexStatSplashRadius, number(s.splashRadius)));
+    }
     if (s.slowMultiplier < 1) {
       out.add((
-        'Slow',
-        '${percent(1 - s.slowMultiplier)} for ${number(s.slowDuration)}s',
+        l10n.inspectorStatSlow,
+        l10n.codexForDuration(
+          percent(1 - s.slowMultiplier),
+          l10n.inspectorValueSeconds(number(s.slowDuration)),
+        ),
       ));
     }
-    if (s.pierceCount > 0) out.add(('Pierce', '${s.pierceCount}'));
+    if (s.pierceCount > 0) {
+      out.add((l10n.inspectorStatPierce, '${s.pierceCount}'));
+    }
     if (s.chainCount > 0) {
-      out.add(('Chain', '${s.chainCount} (range ${number(s.chainRange)})'));
+      out.add((
+        l10n.inspectorStatChain,
+        l10n.codexChainValue(s.chainCount, number(s.chainRange)),
+      ));
     }
     if (s.corrosionDamagePerSecond > 0) {
       out.add((
-        'Corrosion',
-        '${number(s.corrosionDamagePerSecond)}/s for ${number(s.corrosionDuration)}s',
+        l10n.inspectorStatCorrosion,
+        l10n.codexForDuration(
+          l10n.inspectorValuePerSecond(number(s.corrosionDamagePerSecond)),
+          l10n.inspectorValueSeconds(number(s.corrosionDuration)),
+        ),
       ));
     }
-    if (s.armorShred > 0) out.add(('Armor shred', percent(s.armorShred)));
+    if (s.armorShred > 0) {
+      out.add((l10n.codexStatArmorShred, percent(s.armorShred)));
+    }
     if (s.fieldRadius > 0) {
       out.add((
-        'Field',
-        'r ${number(s.fieldRadius)}, ${number(s.fieldDuration)}s, tick ${cadence(s.fieldTickInterval)}s',
+        l10n.inspectorStatField,
+        l10n.codexFieldValue(
+          number(s.fieldRadius),
+          number(s.fieldDuration),
+          cadence(s.fieldTickInterval),
+        ),
       ));
     }
     if (s.droneCount > 0) {
       out.add((
-        'Drones',
-        '${s.droneCount} (cap ${s.maxActiveDrones}), ${number(s.droneDamage)} dmg / ${cadence(s.droneAttackInterval)}s, ${number(s.droneLifetime)}s life',
+        l10n.inspectorStatDrones,
+        l10n.codexDronesValue(
+          s.droneCount,
+          s.maxActiveDrones,
+          number(s.droneDamage),
+          cadence(s.droneAttackInterval),
+          number(s.droneLifetime),
+        ),
       ));
     }
     if (s.shieldDamageMultiplier != 1) {
-      out.add(('vs Shield', 'x${decimal(s.shieldDamageMultiplier)}'));
+      out.add((
+        l10n.codexStatVsShield,
+        l10n.codexMultiplier(decimal(s.shieldDamageMultiplier)),
+      ));
     }
     if (s.armorDamageMultiplier != 1) {
-      out.add(('vs Scrap-plated', 'x${decimal(s.armorDamageMultiplier)}'));
+      out.add((
+        l10n.codexStatVsScrapPlated,
+        l10n.codexMultiplier(decimal(s.armorDamageMultiplier)),
+      ));
     }
     if (s.slowedDamageMultiplier != 1) {
-      out.add(('vs Slowed', 'x${number(s.slowedDamageMultiplier)}'));
+      out.add((
+        l10n.codexStatVsSlowed,
+        l10n.codexMultiplier(number(s.slowedDamageMultiplier)),
+      ));
     }
     // Spec-only amplifiers (prism split, cluster burst) — surfaced on the
     // relevant specialization cards (spec §8.1).
     if (s.prismSplitDamageMultiplier > 0) {
-      out.add(('Prism split', '${percent(s.prismSplitDamageMultiplier)} dmg'));
+      out.add((
+        l10n.codexStatPrismSplit,
+        l10n.codexPrismSplitValue(percent(s.prismSplitDamageMultiplier)),
+      ));
     }
     if (s.clusterBurstCount > 0) {
-      out.add(('Cluster burst', '${s.clusterBurstCount}'));
+      out.add((l10n.codexStatClusterBurst, '${s.clusterBurstCount}'));
     }
     return out;
   }
 
   Widget _enemyDetail(CodexEnemyEntry e) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     final lines = <(String, String)>[
-      ('Health', number(e.stats.health)),
-      ('Speed', number(e.stats.speed)),
-      ('Base damage', '${e.stats.baseDamage}'),
-      ('Reward', '${e.stats.goldReward}g'),
-      if (e.stats.shieldHealth > 0) ('Shield', number(e.stats.shieldHealth)),
+      (l10n.codexStatHealth, number(e.stats.health)),
+      (l10n.codexStatSpeed, number(e.stats.speed)),
+      (l10n.codexStatBaseDamage, '${e.stats.baseDamage}'),
+      (l10n.codexStatReward, l10n.codexGold(e.stats.goldReward)),
+      if (e.stats.shieldHealth > 0)
+        (l10n.codexStatShield, number(e.stats.shieldHealth)),
       if (e.stats.armorReduction > 0)
-        ('Armor', percent(e.stats.armorReduction)),
+        (l10n.codexStatArmor, percent(e.stats.armorReduction)),
       if (e.stats.regenPerSecond > 0)
-        ('Regen', '${number(e.stats.regenPerSecond)}/s'),
+        (
+          l10n.codexStatRegen,
+          l10n.inspectorValuePerSecond(number(e.stats.regenPerSecond)),
+        ),
     ];
     return Padding(
       key: _enemyDetailKey,
@@ -1132,7 +1226,10 @@ class _CodexViewState extends State<CodexView> {
               children: [
                 Flexible(
                   child: Text(
-                    '${s.stage.name(context.l10n)} (${s.stage.mapLabel(context.l10n)})',
+                    context.l10n.codexStageTitle(
+                      s.stage.name(context.l10n),
+                      s.stage.mapLabel(context.l10n),
+                    ),
                     style: OrionTypography.microLabel(
                       size: 11,
                       color: uiTheme.textMuted,
@@ -1140,12 +1237,14 @@ class _CodexViewState extends State<CodexView> {
                   ),
                 ),
                 const Spacer(),
-                _badge(_statusLabel(s.status)),
+                _badge(_statusLabel(context.l10n, s.status)),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              '${s.stage.isMainPath ? "Main" : "Side"} • ${s.waveCount} waves',
+              s.stage.isMainPath
+                  ? context.l10n.codexStageMain(s.waveCount)
+                  : context.l10n.codexStageSide(s.waveCount),
               style: OrionTypography.microLabel(color: uiTheme.textMuted),
             ),
             const SizedBox(height: 4),
@@ -1186,11 +1285,12 @@ class _CodexViewState extends State<CodexView> {
     );
   }
 
-  static String _statusLabel(StageProgressStatus s) => switch (s) {
-    StageProgressStatus.cleared => 'Cleared',
-    StageProgressStatus.unlocked => 'Unlocked',
-    StageProgressStatus.locked => 'Locked',
-  };
+  static String _statusLabel(AppLocalizations l10n, StageProgressStatus s) =>
+      switch (s) {
+        StageProgressStatus.cleared => l10n.commonStatusCleared,
+        StageProgressStatus.unlocked => l10n.codexStatusUnlocked,
+        StageProgressStatus.locked => l10n.commonStatusLocked,
+      };
 
   Widget _line(String key, String value) {
     final uiTheme = OrionUiTheme.of(context);

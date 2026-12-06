@@ -120,6 +120,7 @@ class _OrionAppState extends State<OrionApp> with WidgetsBindingObserver {
         );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      // The app name stays English in every language.
       title: 'Last Hearth',
       theme: orionThemeData,
       locale: language.locale,
