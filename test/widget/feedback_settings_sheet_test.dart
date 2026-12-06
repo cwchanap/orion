@@ -469,7 +469,6 @@ void main() {
   group('Language row (HPA-1093)', () {
     Future<void> pumpLanguageSheet(
       WidgetTester tester, {
-      AppLanguage language = AppLanguage.en,
       ValueChanged<AppLanguage>? onLanguageChanged,
       Locale? locale,
     }) async {
@@ -485,7 +484,6 @@ void main() {
             body: FeedbackSettingsSheet(
               initialPreferences: const FeedbackPreferences(),
               reduceMotion: false,
-              language: language,
               onLanguageChanged: onLanguageChanged,
             ),
           ),
@@ -538,7 +536,7 @@ void main() {
     testWidgets('the selected chip is outlined in cyan, the others are quiet', (
       tester,
     ) async {
-      await pumpLanguageSheet(tester, language: AppLanguage.ja);
+      await pumpLanguageSheet(tester, locale: AppLanguage.ja.locale);
       final theme = OrionUiTheme.dark;
 
       final selected = chipShape(tester, '日本語') as RoundedRectangleBorder;
@@ -582,7 +580,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await pumpLanguageSheet(tester, language: AppLanguage.zhHant);
+      await pumpLanguageSheet(tester, locale: AppLanguage.zhHant.locale);
 
       for (final language in AppLanguage.values) {
         expect(
@@ -602,11 +600,58 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('a tap calls back at once and moves the selection', (
+    testWidgets('the highlight is the locale the sheet is shown in', (
       tester,
     ) async {
+      // No locale given: the English fallback is the active language.
+      await pumpLanguageSheet(tester);
+      expect(
+        (chipShape(tester, 'English') as RoundedRectangleBorder).side.width,
+        2,
+      );
+
+      // A regional locale of a shipped language still highlights its chip.
+      await pumpLanguageSheet(tester, locale: const Locale('ja', 'JP'));
+      expect(
+        (chipShape(tester, '日本語') as RoundedRectangleBorder).side.width,
+        2,
+      );
+      expect(
+        (chipShape(tester, 'English') as RoundedRectangleBorder).side.width,
+        1,
+      );
+    });
+
+    testWidgets('a tap calls back and the highlight follows the new locale', (
+      tester,
+    ) async {
+      final locale = ValueNotifier<Locale>(AppLanguage.en.locale);
+      addTearDown(locale.dispose);
       final changes = <AppLanguage>[];
-      await pumpLanguageSheet(tester, onLanguageChanged: changes.add);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ValueListenableBuilder<Locale>(
+          valueListenable: locale,
+          builder: (context, value, _) => MaterialApp(
+            locale: value,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: FeedbackSettingsSheet(
+                initialPreferences: const FeedbackPreferences(),
+                reduceMotion: false,
+                // What the app does: switch the locale it runs under.
+                onLanguageChanged: (language) {
+                  changes.add(language);
+                  locale.value = language.locale;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
 
       await tester.tap(find.text('日本語'));
       await tester.pump();
@@ -635,15 +680,23 @@ void main() {
       );
     });
 
-    testWidgets('the selection moves even without a callback', (tester) async {
-      await pumpLanguageSheet(tester);
+    testWidgets('a tap does not move the highlight until the locale changes', (
+      tester,
+    ) async {
+      final changes = <AppLanguage>[];
+      await pumpLanguageSheet(tester, onLanguageChanged: changes.add);
 
       await tester.tap(find.text('繁體中文'));
       await tester.pump();
 
+      expect(changes, [AppLanguage.zhHant]);
+      expect(
+        (chipShape(tester, 'English') as RoundedRectangleBorder).side.width,
+        2,
+      );
       expect(
         (chipShape(tester, '繁體中文') as RoundedRectangleBorder).side.width,
-        2,
+        1,
       );
       expect(tester.takeException(), isNull);
     });
@@ -670,11 +723,7 @@ void main() {
     testWidgets('the whole sheet renders in Japanese under a ja locale', (
       tester,
     ) async {
-      await pumpLanguageSheet(
-        tester,
-        language: AppLanguage.ja,
-        locale: const Locale('ja'),
-      );
+      await pumpLanguageSheet(tester, locale: const Locale('ja'));
 
       expect(find.text('言語'), findsOneWidget);
       expect(find.text('効果音'), findsOneWidget);
@@ -695,11 +744,7 @@ void main() {
     testWidgets('the whole sheet renders in Traditional Chinese', (
       tester,
     ) async {
-      await pumpLanguageSheet(
-        tester,
-        language: AppLanguage.zhHant,
-        locale: AppLanguage.zhHant.locale,
-      );
+      await pumpLanguageSheet(tester, locale: AppLanguage.zhHant.locale);
 
       expect(find.text('語言'), findsOneWidget);
       expect(find.text('音效'), findsOneWidget);

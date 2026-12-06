@@ -113,12 +113,14 @@ Widget testGamePage({
 ///
 /// [initialLanguage], [theme] and the page parameters let a language
 /// fixture start in Japanese or Chinese with its own save, over a theme that
-/// carries a CJK fallback font (see `loadCjkMetricsFont`).
+/// carries a CJK fallback font (see `loadCjkMetricsFont`). The first-mission
+/// guide is off unless [firstMissionGuideStore] says otherwise.
 Widget languageHostPage(
   List<AppLanguage> changes, {
   AppLanguage initialLanguage = AppLanguage.en,
   ThemeData? theme,
   CampaignProgressStore? progressStore,
+  FirstMissionGuideStore? firstMissionGuideStore,
   bool startOnWorldMap = true,
   math.Random? flareRandom,
   ValueChanged<OrionDefenseGame>? onGameCreated,
@@ -134,11 +136,12 @@ Widget languageHostPage(
       home: OrionGamePage(
         startOnWorldMap: startOnWorldMap,
         progressStore: progressStore,
-        firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: true),
+        firstMissionGuideStore:
+            firstMissionGuideStore ??
+            InMemoryFirstMissionGuideStore(completed: true),
         flareRandom: flareRandom,
         onGameCreated: onGameCreated,
         gameFeedback: const NoOpGameFeedback(),
-        language: language,
         onLanguageChanged: (chosen) {
           changes.add(chosen);
           setState(() => language = chosen);
@@ -8125,6 +8128,41 @@ void main() {
     ).resetCampaignWarning;
     expect(warning, startsWith('リセットすると'));
     expect(find.text(warning), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a notice already on screen follows a language switch', (
+    tester,
+  ) async {
+    final changes = <AppLanguage>[];
+    await tester.pumpWidget(languageHostPage(changes));
+    await tester.pumpAndSettle();
+
+    // Reset Campaign leaves its confirmation on the patrol map.
+    await openResetCampaignDialog(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Campaign reset.'), findsOneWidget);
+
+    // Switching the language keeps the notice but says it in the new one.
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日本語'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完了'));
+    await tester.pumpAndSettle();
+    expect(changes, [AppLanguage.ja]);
+    expect(find.text('Campaign reset.'), findsNothing);
+    expect(find.text('キャンペーンをリセットしました。'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('設定'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('繁體中文'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.text('キャンペーンをリセットしました。'), findsNothing);
+    expect(find.text('戰役已重置。'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

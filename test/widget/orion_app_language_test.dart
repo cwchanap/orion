@@ -33,10 +33,6 @@ void main() {
     );
 
     expect(widgetsApp(tester).locale, AppLanguage.ja.locale);
-    expect(
-      tester.widget<OrionGamePage>(find.byType(OrionGamePage)).language,
-      AppLanguage.ja,
-    );
     expect(tester.takeException(), isNull);
     await disposeApp(tester);
   });
@@ -99,10 +95,6 @@ void main() {
     await tester.pump();
 
     expect(widgetsApp(tester).locale, AppLanguage.zhHant.locale);
-    expect(
-      tester.widget<OrionGamePage>(find.byType(OrionGamePage)).language,
-      AppLanguage.zhHant,
-    );
     expect(await store.load(), AppLanguage.zhHant);
     await disposeApp(tester);
   });

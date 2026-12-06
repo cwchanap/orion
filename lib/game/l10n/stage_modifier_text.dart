@@ -2,6 +2,26 @@ import '../models/game_models.dart';
 import '../util/format.dart';
 import 'l10n.dart';
 
+/// The title and description of each of a stage's [modifiers], or the single
+/// Standard Conditions row when it has none.
+List<({String title, String description})> modifierRows(
+  AppLocalizations l10n,
+  Iterable<StageModifier> modifiers,
+) => modifiers.isEmpty
+    ? [
+        (
+          title: l10n.stageModifierStandardTitle,
+          description: l10n.stageModifierStandardDescription,
+        ),
+      ]
+    : [
+        for (final modifier in modifiers)
+          (
+            title: modifier.title(l10n),
+            description: modifier.description(l10n),
+          ),
+      ];
+
 extension StageModifierText on StageModifier {
   String title(AppLocalizations l10n) => switch (this) {
     StageModifier.shieldRecharge => l10n.stageModifierShieldRechargeTitle,

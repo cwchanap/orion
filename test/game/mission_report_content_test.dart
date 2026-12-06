@@ -23,8 +23,6 @@ GameSnapshot terminalSnapshot({
     missionWaveTotal: missionWaveTotal,
     wavesCleared: wavesCleared,
     stageId: 'outpost-alpha',
-    stageName: 'Outpost Alpha',
-    stageLabel: 'Ember',
     unlockedTowerTypes: const [TowerType.laser, TowerType.cryo],
     acquiredRunModules: modules,
   );

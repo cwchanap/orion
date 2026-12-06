@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/l10n/app_localizations.dart' show lookupAppLocalizations;
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/codex/codex_data.dart';
@@ -455,6 +457,37 @@ void main() {
           .toList();
       expect(hits, hasLength(1));
       expect(hits.single.character, Character.haruto);
+    });
+
+    test('search follows the active language, not English', () {
+      final haruto = CodexData.characters.firstWhere(
+        (c) => c.character == Character.haruto,
+      );
+      final ember = CodexData.stagesFor(
+        CampaignProgress(),
+      ).firstWhere((e) => e.stage.id == OrionCampaign.stageOneId);
+      // (language, Haruto's short name, his signature, Ember Road's name)
+      final cases = [
+        (AppLanguage.ja, '陽翔', '安定連射', '残り火の道'),
+        (AppLanguage.zhHant, '陽翔', '穩定齊射', '餘燼之路'),
+      ];
+      for (final (language, name, signature, stageName) in cases) {
+        final l10n = lookupAppLocalizations(language.locale);
+        final terms = haruto.searchTerms(l10n);
+        expect(codexMatches(name, terms), isTrue, reason: language.name);
+        expect(codexMatches(signature, terms), isTrue);
+        expect(codexMatches(stageName, ember.searchTerms(l10n)), isTrue);
+        // The English names are not on the card, so they find nothing.
+        expect(codexMatches('Haruto', terms), isFalse);
+        expect(codexMatches('Steady Volley', terms), isFalse);
+        expect(codexMatches('Ember Road', ember.searchTerms(l10n)), isFalse);
+        // And the other way round: the same query misses the English card.
+        expect(codexMatches(name, haruto.searchTerms(englishL10n)), isFalse);
+        expect(
+          codexMatches(stageName, ember.searchTerms(englishL10n)),
+          isFalse,
+        );
+      }
     });
 
     test('an unused specialization name finds nothing', () {

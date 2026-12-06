@@ -490,7 +490,7 @@ String _spokenRows(AppLocalizations l10n, List<_PreviewRow> rows) => rows
       (row) =>
           l10n.inspectorSpokenRow(row.label, row.from.spoken, row.to.spoken),
     )
-    .join('. ');
+    .join(l10n.inspectorSpokenRowSeparator);
 
 class _StatPreview extends StatelessWidget {
   const _StatPreview({super.key, required this.rows});

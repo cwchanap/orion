@@ -180,11 +180,13 @@ class _MissionChromeState extends State<MissionChrome> {
       preview: widget.snapshot.nextWavePreview!,
       squad: widget.snapshot.squad,
       onStartWave: widget.onStartWave,
-      modifierTitles: widget.snapshot.stageModifiers.isEmpty
-          ? [context.l10n.stageModifierStandardTitle]
-          : widget.snapshot.stageModifiers
-                .map((modifier) => modifier.title(context.l10n))
-                .toList(growable: false),
+      modifierTitles: [
+        for (final row in modifierRows(
+          context.l10n,
+          widget.snapshot.stageModifiers,
+        ))
+          row.title,
+      ],
       collapseRequested:
           widget.snapshot.selectedCell != null ||
           widget.snapshot.selectedTower != null,

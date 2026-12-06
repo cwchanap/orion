@@ -27,6 +27,7 @@ Chinese medal names already end in 章 (銀章), so "{medal} medal" is just "{me
 | --- | --- | --- |
 | Camp Orion | オリオン野営地 | 獵戶營地 |
 | The Hearth | 炉の火 | 爐火 |
+| Orion Hearth | オリオン炉心 | 獵戶爐心 |
 | The Frostbitten | 霜憑き | 霜噬者 |
 | The Watch | 見張り隊 | 守望隊 |
 | Scrip | スクリップ | 營券 |
@@ -39,7 +40,7 @@ Chinese medal names already end in 章 (銀章), so "{medal} medal" is just "{me
 | Upgrade (in battle) | 強化 | 強化 |
 | Level up (permanent, costs Scrip) | レベルアップ | 升級 |
 | Recall | 撤収 | 召回 |
-| Rank (S-E) | ランク | 階級 |
+| Rank (S-E) | ランク | 評級 |
 | Tier | ティア | 階（第 N 階） |
 | Level | レベル / Lv | 等級 / Lv |
 | Routes | ルート | 路線 |
@@ -47,8 +48,7 @@ Chinese medal names already end in 章 (銀章), so "{medal} medal" is just "{me
 | Mission | 任務 | 任務 |
 | Stage | ステージ | 關卡 |
 | Main (stage) | メイン | 主線 |
-| Optional (stage) | 任意 | 支線 |
-| Side (Codex stage label) | サブ | 支線 |
+| Optional / Side (stage) | サブ | 支線 |
 | Wave | ウェーブ | 波次 |
 | Build (phase) | 準備 | 整備 |
 | Scanner (next-wave preview) | スキャナー | 掃描器 |
@@ -164,7 +164,7 @@ The Frostbitten label (霜憑き / 霜噬者) is the fallback name for any enemy
 | --- | --- | --- |
 | Scrap-plated | 廃材装甲 | 廢鐵裝甲 |
 | Ice-shelled | 氷殻 | 冰殼 |
-| Crawlers | クローラー | 爬行者 |
+| Crawlers (trait) | クローラー | 爬行者 |
 | Regrowing | 再生 | 再生 |
 | Brute | ブルート | 巨屍 |
 | Walkers | ウォーカー | 行屍 |
@@ -253,3 +253,7 @@ Japanese shows 高HP / 低HP on the compact picker; Chinese says 最強 / 最弱
 | Shield Damage | 対シールド | 護盾傷害 |
 | Pierce | 貫通 | 穿透 |
 | Splash | 爆風 | 濺射 |
+| Fire interval (seconds between shots; lower is faster) | 発射間隔 | 射擊間隔 |
+| Base fire interval (Codex stat bar, tier 1) | 基本発射間隔 | 基礎射擊間隔 |
+| Drone fire interval | ドローン攻撃間隔 | 無人機攻擊間隔 |
+| Field pulse interval | 脈動間隔 | 力場脈衝間隔 |

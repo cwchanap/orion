@@ -1262,14 +1262,8 @@ class _CodexViewState extends State<CodexView> {
               ),
             ),
             const SizedBox(height: 6),
-            if (s.modifiers.isEmpty)
-              _line(
-                context.l10n.stageModifierStandardTitle,
-                context.l10n.stageModifierStandardDescription,
-              )
-            else
-              for (final m in s.modifiers)
-                _line(m.title(context.l10n), m.description(context.l10n)),
+            for (final row in modifierRows(context.l10n, s.modifiers))
+              _line(row.title, row.description),
             // rewardLabel already prefixes uncleared rewards with
             // "Reward: " (and returns the bare amount when cleared), so render
             // it as a standalone label rather than a keyed row to avoid a

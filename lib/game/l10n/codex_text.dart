@@ -111,10 +111,9 @@ extension CodexStageText on CodexStageEntry {
     stage.name(l10n),
     stage.mapLabel(l10n),
     stage.description(l10n),
-    if (modifiers.isEmpty) ...[
-      l10n.stageModifierStandardTitle,
-      l10n.stageModifierStandardDescription,
-    ] else
-      for (final m in modifiers) ...[m.title(l10n), m.description(l10n)],
+    for (final row in modifierRows(l10n, modifiers)) ...[
+      row.title,
+      row.description,
+    ],
   ];
 }
