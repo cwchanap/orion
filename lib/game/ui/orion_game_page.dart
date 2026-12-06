@@ -73,6 +73,65 @@ enum _NoticeKind {
 typedef _NoticeText = String Function(AppLocalizations l10n);
 typedef _Notice = ({_NoticeKind kind, _NoticeText text});
 
+/// Opens a full-height modal bottom sheet (the stage briefing and Settings)
+/// with the same look and behaviour as [showModalBottomSheet], except that the
+/// dimmed area behind it keeps speaking the active language.
+Future<T?> _showSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool enableDrag = true,
+  Color? backgroundColor,
+}) {
+  final navigator = Navigator.of(context);
+  return navigator.push(
+    _LocalizedSheetRoute<T>(
+      builder: builder,
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
+      backgroundColor: backgroundColor,
+      modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
+      enableDrag: enableDrag,
+      sheetAnimationStyle: orionSheetAnimationStyle(context),
+    ),
+  );
+}
+
+/// A bottom sheet route that resolves its barrier's screen-reader label and
+/// tap hint each time the barrier builds, not once when the route is pushed.
+///
+/// [showModalBottomSheet] stores both strings in the route, and picking a
+/// language inside the open Settings sheet does not rebuild the route, so the
+/// barrier would keep announcing the language the sheet opened in. Reading
+/// them from the navigator's context makes the navigator a dependent of the
+/// localizations; a language switch then calls [changedExternalState], which
+/// rebuilds the barrier. Flutter's Traditional Chinese bundle leaves its own
+/// scrim label in English, so the label comes from our ARB files.
+class _LocalizedSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _LocalizedSheetRoute({
+    required super.builder,
+    required super.capturedThemes,
+    required super.backgroundColor,
+    required super.modalBarrierColor,
+    required super.enableDrag,
+    required super.sheetAnimationStyle,
+  }) : super(isScrollControlled: true, useSafeArea: true);
+
+  @override
+  String? get barrierLabel => navigator?.context.l10n.sheetScrimLabel;
+
+  @override
+  String? get barrierOnTapHint {
+    final context = navigator?.context;
+    if (context == null) {
+      return null;
+    }
+    final material = MaterialLocalizations.of(context);
+    return material.scrimOnTapHint(material.bottomSheetLabel);
+  }
+}
+
 class OrionGamePage extends StatefulWidget {
   const OrionGamePage({
     super.key,
@@ -1469,20 +1528,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
     var modifierTipVisible =
         stage.modifiers.isNotEmpty &&
         !_seenTips.contains(ContextualTip.stageModifier);
-    final mode = await showModalBottomSheet<RunMode>(
+    final mode = await _showSheet<RunMode>(
       context: context,
-      // Flutter's Traditional Chinese bundle leaves the barrier's
-      // screen-reader label in English, so the sheet names it itself.
-      barrierLabel: context.l10n.sheetScrimLabel,
-      isScrollControlled: true,
-      useSafeArea: true,
       // The bottom-sheet drag path calls Navigator.pop imperatively — it
       // cannot consult the sheet's in-flight-save veto, so a downward fling
       // could strand the commit or the retry surface. Dismissal stays on
       // the sheet's own Dismiss/back affordances.
       enableDrag: false,
       backgroundColor: Colors.transparent,
-      sheetAnimationStyle: orionSheetAnimationStyle(context),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => StageBriefingSheet(
           stage: stage,
@@ -1748,12 +1801,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (_isSavingFeedback || !_feedbackPreferencesLoaded || _isBusy) {
       return;
     }
-    final result = await showModalBottomSheet<FeedbackSettingsResult>(
+    final result = await _showSheet<FeedbackSettingsResult>(
       context: context,
-      barrierLabel: context.l10n.sheetScrimLabel,
-      useSafeArea: true,
-      isScrollControlled: true,
-      sheetAnimationStyle: orionSheetAnimationStyle(context),
       builder: (context) => FeedbackSettingsSheet(
         initialPreferences: _feedbackPreferences,
         reduceMotion: MediaQuery.disableAnimationsOf(context),
