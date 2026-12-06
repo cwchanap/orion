@@ -7,14 +7,21 @@ import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/tip_text.dart';
 import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/onboarding/contextual_tips.dart';
+import 'package:orion/game/onboarding/first_mission_guide.dart';
+import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/ui/acquired_run_module_control.dart';
+import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
 
@@ -24,6 +31,9 @@ import '../widget_test.dart' as fixtures;
 /// real page, and a layout exception (an overflowing Row or Column, an
 /// unbounded constraint) on any of them fails the test and names the screen.
 /// Text that merely ellipsizes does not throw; the screenshots cover that.
+/// Each screen's rendered text (and its tooltips and screen-reader labels) is
+/// also scanned for English left behind: any run of two or more Latin letters
+/// other than the few the game keeps (see [_englishRuns]) fails the test.
 ///
 /// The host test harness has no CJK font, so the theme falls back to a
 /// generated font that gives every CJK character its real 1em advance (see
@@ -85,6 +95,7 @@ void main() {
         WidgetTester tester, {
         bool startOnWorldMap = true,
         CampaignProgressStore? store,
+        FirstMissionGuideStore? guideStore,
         math.Random? flareRandom,
         ValueChanged<OrionDefenseGame>? onGameCreated,
       }) async {
@@ -98,6 +109,7 @@ void main() {
               ),
             ),
             progressStore: store ?? screens.richStore(),
+            firstMissionGuideStore: guideStore,
             startOnWorldMap: startOnWorldMap,
             flareRandom: flareRandom,
             onGameCreated: onGameCreated,
@@ -319,6 +331,188 @@ void main() {
         screens.expectNoProblems();
       });
 
+      testWidgets('field module draft and acquired modules', (tester) async {
+        await prepare(tester);
+        OrionDefenseGame? game;
+        await pumpHost(
+          tester,
+          store: screens.richStore(emberCleared: false),
+          onGameCreated: (value) => game = value,
+        );
+        await screens.startEmber(tester);
+        await tester.pump();
+        await tester.pump();
+
+        // Every module, three to an offer: first with nothing deployed for it
+        // to affect, then with two members it would.
+        const modules = RunModuleId.values;
+        for (final deployed in [0, 2]) {
+          for (var start = 0; start < modules.length; start += 3) {
+            final ids = modules.sublist(
+              start,
+              math.min(start + 3, modules.length),
+            );
+            game!.stateNotifier.value = commandDeckSnapshot(
+              pendingRunModuleOffer: RunModuleOffer(
+                offerId: start + 1,
+                draftNumber: 1 + start ~/ 3 % 3,
+                draftTotal: 3,
+                moduleIds: ids,
+              ),
+              pendingRunModuleBeneficiaries: {
+                for (final id in ids) id: deployed,
+              },
+            );
+            await screens.check(
+              tester,
+              'field module draft, ${ids.first.name} (deployed $deployed)',
+              find.byKey(const ValueKey('run-module-draft-frame')),
+              settle: false,
+            );
+          }
+        }
+
+        game!.stateNotifier.value = commandDeckSnapshot(
+          acquiredRunModules: modules,
+        );
+        await tester.pump();
+        await tester.tap(find.byType(AcquiredRunModuleControl));
+        await screens.check(
+          tester,
+          'acquired field modules',
+          find.byType(AcquiredRunModuleControl),
+          settle: false,
+        );
+
+        screens.expectNoProblems();
+      });
+
+      testWidgets('first-mission guide callouts', (tester) async {
+        await prepare(tester);
+        OrionDefenseGame? game;
+        await pumpHost(
+          tester,
+          store: screens.richStore(emberCleared: false),
+          // A fresh install: the tutorial has not been completed.
+          guideStore: InMemoryFirstMissionGuideStore(),
+          onGameCreated: (value) => game = value,
+        );
+        await screens.startEmber(tester);
+        await tester.pump();
+        await tester.pump();
+        await screens.checkGuide(tester, FirstMissionGuideStep.buildCell);
+
+        final cells = _openCells(game!);
+        await fixtures.tapBoardCell(tester, game!, cells.first);
+        await screens.checkGuide(tester, FirstMissionGuideStep.towerCard);
+
+        game!.placeTower(Character.haruto);
+        await tester.pump();
+        await tester.pump();
+        await screens.checkGuide(tester, FirstMissionGuideStep.startWave);
+
+        // The later steps need played waves; project the snapshots they read.
+        final tower = PlacedTower(
+          id: 1,
+          character: Character.haruto,
+          position: cells.first,
+        );
+        game!.stateNotifier.value = commandDeckSnapshot(
+          waveNumber: 2,
+          placedTowers: [tower],
+        );
+        await screens.checkGuide(tester, FirstMissionGuideStep.upgrade);
+
+        game!.stateNotifier.value = commandDeckSnapshot(
+          waveNumber: 3,
+          placedTowers: [tower],
+          pendingRunModuleOffer: RunModuleOffer(
+            offerId: 1,
+            draftNumber: 1,
+            draftTotal: 3,
+            moduleIds: const [
+              RunModuleId.heavyCaliber,
+              RunModuleId.longSight,
+              RunModuleId.emergencySalvage,
+            ],
+          ),
+        );
+        await screens.checkGuide(tester, FirstMissionGuideStep.salvageModule);
+
+        game!.stateNotifier.value = commandDeckSnapshot(
+          waveNumber: 3,
+          placedTowers: [tower],
+          acquiredRunModules: const [RunModuleId.heavyCaliber],
+          nextWavePreview: commandDeckPreview(waveNumber: 3),
+        );
+        await screens.checkGuide(tester, FirstMissionGuideStep.scanner);
+
+        screens.expectNoProblems();
+      });
+
+      testWidgets('contextual tips', (tester) async {
+        await prepare(tester);
+
+        // Frozen Rail Yard carries a modifier, so its briefing shows the tip.
+        await pumpHost(tester);
+        final railYard = ValueKey('sector-stage-${OrionCampaign.stages[1].id}');
+        await tester.ensureVisible(find.byKey(railYard));
+        await tester.tap(find.byKey(railYard));
+        await screens.checkTip(tester, ContextualTip.stageModifier);
+        await tester.tap(find.byTooltip(screens.l10n.briefingDismiss));
+        await tester.pumpAndSettle();
+
+        // A fresh host for the battle: Ember Road is unplayed there.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+        OrionDefenseGame? game;
+        await pumpHost(
+          tester,
+          store: screens.richStore(emberCleared: false),
+          onGameCreated: (value) => game = value,
+        );
+        await screens.startEmber(tester);
+        await tester.pump();
+        await tester.pump();
+
+        game!.stateNotifier.value = commandDeckSnapshot(
+          nextWavePreview: commandDeckPreview(
+            waveNumber: 8,
+            groups: [
+              WavePreviewGroup(
+                enemyCount: 1,
+                traits: const {},
+                boss: GameBalance.relayBreaker,
+              ),
+            ],
+          ),
+        );
+        await screens.checkTip(tester, ContextualTip.bossWave);
+
+        final cell = _openCells(game!).first;
+        game!.stateNotifier.value = commandDeckSnapshot(
+          gold: 500,
+          placedTowers: [
+            PlacedTower(
+              id: 1,
+              character: Character.haruto,
+              position: cell,
+              level: 2,
+            ),
+          ],
+        );
+        await screens.checkTip(tester, ContextualTip.signature);
+
+        // The targeting tip points at the radial of a really deployed member.
+        await fixtures.tapBoardCell(tester, game!, cell);
+        game!.placeTower(Character.haruto);
+        await tester.pump();
+        await fixtures.tapBoardCell(tester, game!, cell);
+        await screens.checkTip(tester, ContextualTip.targeting);
+
+        screens.expectNoProblems();
+      });
+
       testWidgets('victory report', (tester) async {
         await prepare(tester);
         OrionDefenseGame? game;
@@ -437,7 +631,8 @@ class _Screens {
     return store;
   }
 
-  /// Settles the screen and records the layout exception it threw, if any.
+  /// Settles the screen, then records the layout exception it threw, if any,
+  /// and any English its rendered text left behind.
   ///
   /// [shows] is something only that screen has, so a flow that stopped short
   /// of it fails instead of passing on the wrong screen.
@@ -460,7 +655,103 @@ class _Screens {
       final summary = error.toString().split('\n').take(2).join(' ');
       problems.add('${language.label} / $screen: $summary');
     }
+    for (final text in _renderedText(tester)) {
+      for (final run in _englishRuns(language, text)) {
+        problems.add('${language.label} / $screen: English "$run" in "$text"');
+      }
+    }
+  }
+
+  /// A first-mission guide callout: [step]'s own copy sits in the bubble.
+  Future<void> checkGuide(WidgetTester tester, FirstMissionGuideStep step) =>
+      _checkBubble(
+        tester,
+        'first-mission guide, ${step.name}',
+        step.copy(l10n),
+      );
+
+  /// A contextual tip bubble: [tip]'s own copy sits in the bubble.
+  Future<void> checkTip(WidgetTester tester, ContextualTip tip) =>
+      _checkBubble(tester, 'contextual tip, ${tip.name}', tip.copy(l10n));
+
+  /// A callout measures its anchor after a frame and then moves into place,
+  /// so give it that frame and its motion window before looking.
+  Future<void> _checkBubble(
+    WidgetTester tester,
+    String screen,
+    String copy,
+  ) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    await check(
+      tester,
+      screen,
+      find.descendant(
+        of: find.byKey(firstMissionGuideBubbleKey),
+        matching: find.text(copy),
+      ),
+      settle: false,
+    );
   }
 
   void expectNoProblems() => expect(problems, isEmpty);
 }
+
+/// Latin letters the game keeps in Japanese and Chinese: the HP and level
+/// abbreviations (the same set `l10n_test.dart` allows in the ARB files).
+/// Rank letters and unit symbols are single letters and never form a run.
+const _keptLatin = {'HP', 'Lv', 'LV'};
+
+/// The app name, which no language translates: the wordmark sets it in caps,
+/// its screen-reader label in title case.
+const _appNames = ['LAST HEARTH', 'Last Hearth'];
+
+/// English words that come from Flutter itself, per language, not from us.
+/// The SDK's script-only Traditional Chinese Material bundle (the locale the
+/// app runs under, see `AppLanguage.zhHant`) ships the modal barrier's
+/// screen-reader label untranslated (`MaterialLocalizationZhHant.scrimLabel`
+/// is 'Scrim', while its zh_TW and Japanese bundles translate it).
+const _frameworkEnglish = {
+  AppLanguage.zhHant: {'Scrim'},
+};
+
+final _latinRun = RegExp(r'[A-Za-z]{2,}');
+
+/// The runs of two or more Latin letters in [text] that the game does not
+/// keep in [language].
+Iterable<String> _englishRuns(AppLanguage language, String text) {
+  // The language chip names the language in its own words, English included.
+  if (text == AppLanguage.en.label) return const [];
+  var scanned = text;
+  for (final name in _appNames) {
+    scanned = scanned.replaceAll(name, '');
+  }
+  return _latinRun
+      .allMatches(scanned)
+      .map((match) => match[0]!)
+      .where(
+        (run) =>
+            !_keptLatin.contains(run) &&
+            !(_frameworkEnglish[language]?.contains(run) ?? false),
+      );
+}
+
+/// Everything the player can read on the current screen: Text, RichText and
+/// EditableText content, plus what a screen reader announces (a tooltip is
+/// announced as its Semantics tooltip).
+Iterable<String> _renderedText(WidgetTester tester) => [
+  for (final widget in tester.widgetList<RichText>(find.byType(RichText)))
+    widget.text.toPlainText(),
+  for (final widget in tester.widgetList<EditableText>(
+    find.byType(EditableText),
+  ))
+    widget.controller.text,
+  for (final widget in tester.widgetList<Semantics>(find.byType(Semantics)))
+    for (final spoken in [
+      widget.properties.label,
+      widget.properties.tooltip,
+      widget.properties.hint,
+      widget.properties.value,
+    ])
+      spoken ?? '',
+];

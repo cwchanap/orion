@@ -67,9 +67,11 @@ enum _NoticeKind {
   other,
 }
 
-/// A menu breadcrumb: the [text] the player reads in the language it was
-/// raised in, and the [kind] the page matches on.
-typedef _Notice = ({_NoticeKind kind, String text});
+/// A menu breadcrumb: the [kind] the page matches on and the [text] the
+/// player reads. The text is resolved against the active language each time
+/// it is built, so a breadcrumb already on screen follows a language switch.
+typedef _NoticeText = String Function(AppLocalizations l10n);
+typedef _Notice = ({_NoticeKind kind, _NoticeText text});
 
 class OrionGamePage extends StatefulWidget {
   const OrionGamePage({
@@ -83,7 +85,6 @@ class OrionGamePage extends StatefulWidget {
     this.gameFeedback,
     this.gameMusicController,
     this.onGameCreated,
-    this.language = AppLanguage.en,
     this.onLanguageChanged,
     @visibleForTesting this.startOnWorldMap = false,
   });
@@ -114,10 +115,9 @@ class OrionGamePage extends StatefulWidget {
 
   final ValueChanged<OrionDefenseGame>? onGameCreated;
 
-  /// The language the app is showing, and the callback the settings sheet
-  /// uses to change it. The app owns both the choice and its persistence;
-  /// without a callback the sheet's Language row has no effect.
-  final AppLanguage language;
+  /// The callback the settings sheet uses to change the language. The app
+  /// owns both the choice and its persistence; without a callback the
+  /// sheet's Language row has no effect.
   final ValueChanged<AppLanguage>? onLanguageChanged;
 
   @visibleForTesting
@@ -450,7 +450,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         _seenTips = seenTips;
         _mapFeedback = _notice(
           _NoticeKind.loadFailed,
-          _l10n.campaignLoadFailed,
+          (l10n) => l10n.campaignLoadFailed,
         );
         _isLoading = false;
       });
@@ -671,6 +671,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
   }
 
   Widget _buildTitleView() {
+    final l10n = context.l10n;
     final recommended = _progress.recommendedStage(OrionCampaign.stages);
     final continueAvailable =
         recommended != null &&
@@ -682,7 +683,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       medalEarned: _progress.totalMedalRank,
       medalTotal: _campaignMedalTotal,
       busy: _isBusy,
-      feedback: _mapFeedback?.text,
+      feedback: _mapFeedback?.text(l10n),
       onContinue: continueAvailable
           ? () => _showStageBriefing(recommended)
           : null,
@@ -697,6 +698,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
   }
 
   Widget _buildMenuShell() {
+    final l10n = context.l10n;
     final destination = switch (_activeView) {
       _ShellView.camp => OrionMenuDestination.camp,
       _ShellView.codex => OrionMenuDestination.codex,
@@ -751,7 +753,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 _progress,
                 OrionCampaign.stages,
               ),
-              feedback: _mapFeedback?.text,
+              feedback: _mapFeedback?.text(l10n),
               isSavingProgress: _isSavingProgress,
               isResetting: _isResetting,
               onStageSelected: _showStageBriefing,
@@ -770,7 +772,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       onOpenSettings: _feedbackPreferencesLoaded ? _openFeedbackSettings : null,
       feedback: _activeView == _ShellView.worldMap
           ? null
-          : _shellFeedback?.text,
+          : _shellFeedback?.text(l10n),
       child: body,
     );
   }
@@ -1564,7 +1566,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (!briefingMatches) {
       if (mounted) {
         setState(() {
-          _mapFeedback = _notice(_NoticeKind.other, _l10n.campaignRecovered);
+          _mapFeedback = _notice(
+            _NoticeKind.other,
+            (l10n) => l10n.campaignRecovered,
+          );
         });
       }
       if (sheetContext.mounted) {
@@ -1635,16 +1640,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
   _Notice _levelUpRejection(Character character) {
     final level = _committed.ownedLevels[character];
     final cost = level == null ? null : GameBalance.levelUpCost(level);
-    return _notice(
-      _NoticeKind.purchaseRejected,
-      level == null
-          ? _l10n.campaignLevelUpFailed
-          : cost == null
-          ? _l10n.campaignMaxLevel
-          : _committed.scrip < cost
-          ? _l10n.campaignNotEnoughScrip
-          : _l10n.campaignLevelUpFailed,
-    );
+    final _NoticeText text = level == null
+        ? (l10n) => l10n.campaignLevelUpFailed
+        : cost == null
+        ? (l10n) => l10n.campaignMaxLevel
+        : _committed.scrip < cost
+        ? (l10n) => l10n.campaignNotEnoughScrip
+        : (l10n) => l10n.campaignLevelUpFailed;
+    return _notice(_NoticeKind.purchaseRejected, text);
   }
 
   _Notice _flareRejection(int count) {
@@ -1653,7 +1656,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
         _committed.scrip < count * GameBalance.flareCost;
     return _notice(
       _NoticeKind.purchaseRejected,
-      cannotAfford ? _l10n.campaignNotEnoughScrip : _l10n.campaignFlareFailed,
+      cannotAfford
+          ? (l10n) => l10n.campaignNotEnoughScrip
+          : (l10n) => l10n.campaignFlareFailed,
     );
   }
 
@@ -1661,7 +1666,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       notice?.kind == _NoticeKind.saveFailed ||
       notice?.kind == _NoticeKind.purchaseRejected;
 
-  static _Notice _notice(_NoticeKind kind, String text) =>
+  static _Notice _notice(_NoticeKind kind, _NoticeText text) =>
       (kind: kind, text: text);
 
   /// The Flare screen's purchase (HPA-923 task 5): one atomic queued write
@@ -1745,7 +1750,6 @@ class _OrionGamePageState extends State<OrionGamePage> {
       builder: (context) => FeedbackSettingsSheet(
         initialPreferences: _feedbackPreferences,
         reduceMotion: MediaQuery.disableAnimationsOf(context),
-        language: widget.language,
         onLanguageChanged: widget.onLanguageChanged,
         onReplayTutorial: () async {
           // The sheet confirms only after this future completes, so the flags
@@ -1862,7 +1866,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
       setState(() {
         _mapFeedback = _notice(
           _NoticeKind.other,
-          _isResetting ? _l10n.campaignResetting : _l10n.campaignSaving,
+          _isResetting
+              ? (l10n) => l10n.campaignResetting
+              : (l10n) => l10n.campaignSaving,
         );
       });
       return;
@@ -1927,7 +1933,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     setState(() {
       _mapFeedback = _notice(
         _NoticeKind.other,
-        _l10n.campaignStageLocked(stage.name(_l10n)),
+        (l10n) => l10n.campaignStageLocked(stage.name(l10n)),
       );
     });
   }
@@ -2301,16 +2307,16 @@ class _OrionGamePageState extends State<OrionGamePage> {
         _mapFeedback = _notice(
           _NoticeKind.other,
           committedEarlier
-              ? _l10n.campaignEndlessSaveFailedBestKept(savedBest)
-              : _l10n.campaignEndlessNotSaved,
+              ? (l10n) => l10n.campaignEndlessSaveFailedBestKept(savedBest)
+              : (l10n) => l10n.campaignEndlessNotSaved,
         );
       } else {
         final scripAward = _missionScripAward;
         _mapFeedback = _notice(
           _NoticeKind.other,
           scripAward != null && scripAward > 0
-              ? _l10n.campaignMissionScripNotSaved(grouped(scripAward))
-              : _l10n.campaignMissionNotSaved,
+              ? (l10n) => l10n.campaignMissionScripNotSaved(grouped(scripAward))
+              : (l10n) => l10n.campaignMissionNotSaved,
         );
       }
     }
@@ -2452,7 +2458,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
 
       setState(() {
         _setActiveDestinationFeedback(
-          _notice(_NoticeKind.other, _l10n.campaignResetFailed),
+          _notice(_NoticeKind.other, (l10n) => l10n.campaignResetFailed),
         );
       });
       return;
@@ -2492,7 +2498,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         _mapFeedback = null;
         _shellFeedback = null;
         _setActiveDestinationFeedback(
-          _notice(_NoticeKind.other, _l10n.campaignResetDone),
+          _notice(_NoticeKind.other, (l10n) => l10n.campaignResetDone),
         );
         _pendingSaves = 0;
         _isSavingProgress = false;
@@ -2507,7 +2513,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       // generation and persist normally.
       setState(() {
         _setActiveDestinationFeedback(
-          _notice(_NoticeKind.other, _l10n.campaignResetFailed),
+          _notice(_NoticeKind.other, (l10n) => l10n.campaignResetFailed),
         );
       });
     } finally {
@@ -2552,10 +2558,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
   }
 
   _Notice _persistenceFailure() =>
-      _notice(_NoticeKind.saveFailed, _l10n.campaignSaveFailed);
+      _notice(_NoticeKind.saveFailed, (l10n) => l10n.campaignSaveFailed);
 
-  _Notice _feedbackSaveFailure() =>
-      _notice(_NoticeKind.feedbackSaveFailed, _l10n.campaignFeedbackSaveFailed);
+  _Notice _feedbackSaveFailure() => _notice(
+    _NoticeKind.feedbackSaveFailed,
+    (l10n) => l10n.campaignFeedbackSaveFailed,
+  );
 
   void _setPersistenceFailureFeedback() =>
       _setActiveDestinationFeedback(_persistenceFailure());
@@ -2567,7 +2575,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       _mapFeedback = message; // always; preserves HPA-94 breadcrumb behavior
     });
     if (_activeView == _ShellView.stage && game != null) {
-      game.overrideFeedback(message.text, tone: FeedbackTone.danger);
+      game.overrideFeedback(message.text(_l10n), tone: FeedbackTone.danger);
     }
   }
 }

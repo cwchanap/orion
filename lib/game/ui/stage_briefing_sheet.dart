@@ -366,20 +366,7 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
     final isOptional = !stage.isMainPath;
     final accent = isOptional ? uiTheme.systemViolet : uiTheme.systemCyan;
     final l10n = context.l10n;
-    final metadata = stage.modifiers.isEmpty
-        ? [
-            (
-              title: l10n.stageModifierStandardTitle,
-              description: l10n.stageModifierStandardDescription,
-            ),
-          ]
-        : [
-            for (final modifier in stage.modifiers)
-              (
-                title: modifier.title(l10n),
-                description: modifier.description(l10n),
-              ),
-          ];
+    final metadata = modifierRows(l10n, stage.modifiers);
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     const headerHeight = 64.0;
     final heroHeight = (MediaQuery.sizeOf(context).height * 0.4).clamp(

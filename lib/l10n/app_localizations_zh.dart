@@ -148,7 +148,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get specializationReplicatorNanites => '複製奈米機';
 
   @override
-  String get specializationReplicatorNanitesRole => '均衡的腐蝕流，持續傷害較高，碎甲較弱。';
+  String get specializationReplicatorNanitesRole => '均衡的腐蝕流，提供持續傷害，碎甲較弱。';
 
   @override
   String get specializationSingularityWell => '奇點重力井';
@@ -241,7 +241,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get characterRenRole => '重力場核心';
 
   @override
-  String get characterRenBio => '沉默寡言的戰術家，連力場本身都能被他扭曲，把來犯者拖進無法逃脫的奇點。';
+  String get characterRenBio => '沉默寡言的戰術家，連戰場本身都能被他扭曲，把來犯者拖進無法逃脫的奇點。';
 
   @override
   String get characterRenSignature => '碾壓力場';
@@ -1113,7 +1113,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'affordable': '金幣足夠',
       'other': '金幣不足',
     });
-    return '$name，階級 $rank，等級 $level，$_temp0，費用 $cost，$_temp1，放置到所選格子';
+    return '$name，評級 $rank，等級 $level，$_temp0，費用 $cost，$_temp1，放置到所選格子';
   }
 
   @override
@@ -1189,6 +1189,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get inspectorSpokenRowSeparator => '。';
+
+  @override
   String inspectorValueSeconds(String value) {
     return '$value秒';
   }
@@ -1212,7 +1215,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inspectorStatDamage => '傷害';
 
   @override
-  String get inspectorStatFire => '射速';
+  String get inspectorStatFire => '射擊間隔';
 
   @override
   String get inspectorStatRange => '射程';
@@ -1260,7 +1263,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inspectorStatFieldTime => '力場時間';
 
   @override
-  String get inspectorStatFieldPulse => '力場脈衝';
+  String get inspectorStatFieldPulse => '力場脈衝間隔';
 
   @override
   String get inspectorStatDrones => '無人機';
@@ -1275,7 +1278,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inspectorStatDroneLife => '無人機壽命';
 
   @override
-  String get inspectorStatDroneFire => '無人機射速';
+  String get inspectorStatDroneFire => '無人機攻擊間隔';
 
   @override
   String get commonListSeparator => '、';
@@ -1375,7 +1378,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get salvageHint => '長按以召回，或啟用以確認';
+  String get salvageHint => '長按以召回，或點兩下以確認';
 
   @override
   String salvageTooltip(int amount) {
@@ -1617,7 +1620,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reportMissionFailed => '任務失敗';
 
   @override
-  String get reportRouteSecured => '路線已確保';
+  String get reportRouteSecured => '路線已守住';
 
   @override
   String reportMedalSemantics(String medal) {
@@ -1641,7 +1644,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String reportCriterionHearth(int threshold) {
-    return '$threshold+ 爐火';
+    return '爐火 $threshold+';
   }
 
   @override
@@ -1850,7 +1853,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get titleTagline => '讓爐火長明';
 
   @override
-  String get titleCommandDeck => '獵戶 // 指揮台';
+  String get titleCommandDeck => '獵戶營地 // 指揮中心';
 
   @override
   String get titleNoMissions => '沒有任務';
@@ -1984,7 +1987,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mapChallengeBadgeEarned => '已獲得挑戰徽章 - 所有支線關卡皆已通關';
 
   @override
-  String get mapAllRoutesSecured => '所有路線已確保';
+  String get mapAllRoutesSecured => '所有路線已守住';
 
   @override
   String get mapSwipeUp => '上滑查看任務';
@@ -2069,7 +2072,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String briefingSilverCriterionTitle(int health) {
-    return '$health+ 爐火';
+    return '爐火 $health+';
   }
 
   @override
@@ -2222,7 +2225,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String briefingSquadTokenSemantics(int position, String name, int level) {
-    return '小隊成員 $position：$name，等級 $level。啟用即可移除。';
+    return '小隊成員 $position：$name，等級 $level。點兩下即可移除。';
   }
 
   @override
@@ -2261,17 +2264,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String campCardSemantics(String name, String rank, int level) {
-    return '$name，階級 $rank，等級 $level';
+    return '$name，評級 $rank，等級 $level';
   }
 
   @override
   String campCardSquadSemantics(String name, String rank, int level) {
-    return '$name，階級 $rank，等級 $level，小隊成員';
+    return '$name，評級 $rank，等級 $level，小隊成員';
   }
 
   @override
   String campCardLockedSemantics(String rank) {
-    return '未解鎖的角色，階級 $rank，尚未招募';
+    return '未解鎖的角色，評級 $rank，尚未招募';
   }
 
   @override
@@ -2376,12 +2379,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String flareDrawNewSemantics(String name, String rank) {
-    return '$name，階級 $rank，新成員';
+    return '$name，評級 $rank，新成員';
   }
 
   @override
   String flareDrawDuplicateSemantics(String name, String rank, String refund) {
-    return '$name，階級 $rank，重複，退還 $refund 營券';
+    return '$name，評級 $rank，重複，退還 $refund 營券';
   }
 
   @override
@@ -2397,7 +2400,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String flareMarqueeSemantics(String name, String rank) {
-    return '$name，階級 $rank，可能回應信號彈';
+    return '$name，評級 $rank，可能回應信號彈';
   }
 
   @override
@@ -2444,7 +2447,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String codexRank(String rank) {
-    return '階級 $rank';
+    return '評級 $rank';
   }
 
   @override
@@ -2463,7 +2466,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get codexStatFireRate => '射速';
+  String get codexStatFireRate => '基礎射擊間隔';
 
   @override
   String get codexStatUpgradeCost => '強化費用';

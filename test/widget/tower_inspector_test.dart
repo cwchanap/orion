@@ -20,6 +20,7 @@ import 'package:orion/game/util/format.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
+import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/tower_text.dart';
@@ -567,10 +568,14 @@ void main() {
       TowerStats? upgradeStats,
       int gold = 9999,
       VoidCallback? onUpgrade,
+      Locale? locale,
     }) {
       return tester.pumpWidget(
         MaterialApp(
           theme: orionThemeData,
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: TowerInspector(
             snapshot: commandDeckSnapshot(
               gold: gold,
@@ -715,6 +720,38 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tower-upgrade')));
       expect(upgrades, 1);
     });
+
+    testWidgets(
+      'the spoken preview joins its rows with the language separator',
+      (tester) async {
+        const tower = PlacedTower(
+          id: 7,
+          character: Character.haruto,
+          position: GridPosition(2, 3),
+        );
+        await pumpInspector(
+          tester,
+          tower: tower,
+          stats: GameBalance.towerStats(TowerType.laser, level: 1),
+          upgradeStats: GameBalance.towerStats(TowerType.laser, level: 2),
+          locale: AppLanguage.ja.locale,
+        );
+
+        final semantics = tester.ensureSemantics();
+        try {
+          // Japanese ends each row with its own full stop, not an English one.
+          expect(
+            find.bySemanticsLabel(
+              RegExp(r'^強化のプレビュー。.+、12から18。.+、0\.42秒から0\.34秒。.+、145から160。'),
+            ),
+            findsOneWidget,
+          );
+          expect(find.bySemanticsLabel(RegExp(r'\. ')), findsNothing);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
 
     testWidgets('upgrade preview includes tower-specific mechanics', (
       tester,

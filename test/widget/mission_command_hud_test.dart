@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/campaign/orion_campaign.dart';
+import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/mission_command_hud.dart';
 import 'package:orion/game/ui/next_wave_scanner.dart';
@@ -16,6 +19,7 @@ import 'package:orion/game/ui/run_module_draft_panel.dart';
 import '../support/command_deck_fixtures.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/module_text.dart';
+import 'package:orion/l10n/app_localizations.dart' show lookupAppLocalizations;
 
 void main() {
   testWidgets('status HUD exposes exact snapshot values through semantics', (
@@ -531,57 +535,71 @@ void main() {
     );
   });
 
-  testWidgets(
-    'status anchors stay on screen for long stage names at 390x844 scale 1.3',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+  // The stage name feeds the status band's tooltip and screen-reader label, so
+  // the longest shipped name in each language is the stress case for it.
+  for (final language in AppLanguage.values) {
+    testWidgets(
+      'status anchors stay on screen for long stage names at 390x844 scale 1.3 '
+      '(${language.name})',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(1.3)),
-            child: child!,
-          ),
-          home: Stack(
-            children: [
-              Positioned(
-                left: 12,
-                right: 12,
-                top: 12,
-                child: IgnorePointer(
-                  child: MissionStatusHud(
-                    snapshot: commandDeckSnapshot(
-                      stageName: 'Helios Terminus Orbital Relay Station',
-                      stageLabel: 'Terminus Relay',
-                      waveNumber: 8,
-                      missionWaveTotal: 8,
+        final l10n = lookupAppLocalizations(language.locale);
+        final longest = OrionCampaign.stages.reduce(
+          (a, b) => b.name(l10n).length > a.name(l10n).length ? b : a,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: language.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: Stack(
+              children: [
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  top: 12,
+                  child: IgnorePointer(
+                    child: MissionStatusHud(
+                      snapshot: commandDeckSnapshot(
+                        stageId: longest.id,
+                        waveNumber: 8,
+                        missionWaveTotal: 8,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
+        );
 
-      for (final key in [
-        'mission-status-base',
-        'mission-status-stage',
-        'mission-status-credits',
-      ]) {
-        final rect = tester.getRect(find.byKey(ValueKey(key)));
-        expect(rect.left, greaterThanOrEqualTo(0), reason: key);
-        expect(rect.top, greaterThanOrEqualTo(0), reason: key);
-        expect(rect.right, lessThanOrEqualTo(390), reason: key);
-        expect(rect.bottom, lessThanOrEqualTo(844), reason: key);
-      }
-      expect(tester.takeException(), isNull);
-    },
-  );
+        // The snapshot really carries the long name.
+        expect(find.byTooltip(longest.name(l10n)), findsOneWidget);
+        for (final key in [
+          'mission-status-base',
+          'mission-status-stage',
+          'mission-status-credits',
+        ]) {
+          final rect = tester.getRect(find.byKey(ValueKey(key)));
+          expect(rect.left, greaterThanOrEqualTo(0), reason: key);
+          expect(rect.top, greaterThanOrEqualTo(0), reason: key);
+          expect(rect.right, lessThanOrEqualTo(390), reason: key);
+          expect(rect.bottom, lessThanOrEqualTo(844), reason: key);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('countdown is exposed in auto-start semantics', (tester) async {
     final handle = tester.ensureSemantics();
