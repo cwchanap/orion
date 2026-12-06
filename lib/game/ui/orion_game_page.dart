@@ -801,7 +801,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
               context.l10n.campaignUnavailableBody,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: OrionTypography.microLabel(
+              style: OrionTypography.prose(
+                context,
                 size: 11,
                 color: uiTheme.textMuted,
               ),
@@ -823,7 +824,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   context.l10n.campaignRetryFailed,
                   key: const ValueKey('campaign-load-retry-error'),
                   textAlign: TextAlign.center,
-                  style: OrionTypography.microLabel(
+                  style: OrionTypography.prose(
+                    context,
                     size: 11,
                     color: uiTheme.warningOrange,
                   ),
@@ -2394,7 +2396,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   // text fits and nothing scrolls.
                   Flexible(
                     child: SingleChildScrollView(
-                      child: OrionText.micro(
+                      child: OrionText.prose(
                         context.l10n.resetCampaignWarning,
                         color: uiTheme.textMuted,
                         size: 10,

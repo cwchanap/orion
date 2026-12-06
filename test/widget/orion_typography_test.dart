@@ -59,6 +59,86 @@ void main() {
     expect(s.letterSpacing! / s.fontSize!, inInclusiveRange(0.08, 0.12));
   });
 
+  group('prose', () {
+    Future<TextStyle> proseIn(WidgetTester tester, Locale? locale) async {
+      late TextStyle style;
+      await tester.pumpWidget(
+        Localizations(
+          locale: locale ?? const Locale('en'),
+          delegates: const [
+            DefaultWidgetsLocalizations.delegate,
+            DefaultMaterialLocalizations.delegate,
+          ],
+          child: Builder(
+            builder: (context) {
+              style = OrionTypography.prose(context, size: 11);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return style;
+    }
+
+    testWidgets('is the label style in English', (tester) async {
+      expect(
+        await proseIn(tester, const Locale('en')),
+        OrionTypography.microLabel(size: 11),
+      );
+    });
+
+    testWidgets('drops the tracking for Japanese and Chinese only', (
+      tester,
+    ) async {
+      final label = OrionTypography.microLabel(size: 11);
+      for (final locale in const [
+        Locale('ja'),
+        Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      ]) {
+        final style = await proseIn(tester, locale);
+        expect(style.letterSpacing, 0, reason: '$locale');
+        expect(style, label.copyWith(letterSpacing: 0), reason: '$locale');
+      }
+    });
+
+    testWidgets('isCjk is true for Japanese and Chinese only', (tester) async {
+      late bool en, ja, zh;
+      Widget at(Locale locale, void Function(bool) out) => Localizations(
+        locale: locale,
+        delegates: const [
+          DefaultWidgetsLocalizations.delegate,
+          DefaultMaterialLocalizations.delegate,
+        ],
+        child: Builder(
+          builder: (context) {
+            out(OrionTypography.isCjk(context));
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      await tester.pumpWidget(at(const Locale('en'), (v) => en = v));
+      await tester.pumpWidget(at(const Locale('ja'), (v) => ja = v));
+      await tester.pumpWidget(at(const Locale('zh', 'TW'), (v) => zh = v));
+      expect([en, ja, zh], [false, true, true]);
+    });
+
+    testWidgets('OrionText.prose reads the language like the style', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        Localizations(
+          locale: const Locale('ja'),
+          delegates: const [
+            DefaultWidgetsLocalizations.delegate,
+            DefaultMaterialLocalizations.delegate,
+          ],
+          child: const OrionText.prose('本文', size: 11),
+        ),
+      );
+      expect(tester.widget<Text>(find.text('本文')).style?.letterSpacing, 0);
+    });
+  });
+
   test('microLabel asserts explicit sizes stay at or above the floor', () {
     expect(() => OrionTypography.microLabel(size: 9), throwsA(anything));
     expect(() => OrionTypography.microLabel(size: 8), throwsA(anything));
