@@ -208,7 +208,8 @@ class _FeedbackSettingsSheetState extends State<FeedbackSettingsSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
                           l10n.resetCampaignWarning,
-                          style: OrionTypography.microLabel(
+                          style: OrionTypography.prose(
+                            context,
                             size: 10,
                             color: uiTheme.textMuted,
                           ),

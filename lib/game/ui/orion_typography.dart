@@ -90,6 +90,29 @@ abstract final class OrionTypography {
       shadows: const [shadow],
     );
   }
+
+  /// Running text: descriptions, bios, tips and warnings that wrap onto
+  /// several lines.
+  ///
+  /// It is [microLabel] in English. Japanese and Chinese set the label
+  /// tracking well on short headings but read as scattered characters across
+  /// a paragraph, so prose drops the tracking there.
+  static TextStyle prose(
+    BuildContext context, {
+    Color? color,
+    double size = 10,
+  }) {
+    final style = microLabel(color: color, size: size);
+    return isCjk(context) ? style.copyWith(letterSpacing: 0) : style;
+  }
+
+  /// Whether the active locale is Japanese or Chinese, whose glyphs are a full
+  /// em wide and need no tracking.
+  static bool isCjk(BuildContext context) =>
+      switch (Localizations.maybeLocaleOf(context)?.languageCode) {
+        'ja' || 'zh' => true,
+        _ => false,
+      };
 }
 
 /// The screen title, set in caps.
@@ -448,16 +471,24 @@ class _RenderIntrinsicTitleBuilder extends RenderBox
 
 /// A micro-label. Exists so call sites read as intent, not as styling.
 class OrionText extends StatelessWidget {
-  const OrionText.micro(this.data, {super.key, this.color, this.size = 10});
+  const OrionText.micro(this.data, {super.key, this.color, this.size = 10})
+    : prose = false;
+
+  /// Running text; see [OrionTypography.prose].
+  const OrionText.prose(this.data, {super.key, this.color, this.size = 10})
+    : prose = true;
 
   final String data;
   final Color? color;
   final double size;
+  final bool prose;
 
   @override
   Widget build(BuildContext context) => Text(
     data,
-    style: OrionTypography.microLabel(color: color, size: size),
+    style: prose
+        ? OrionTypography.prose(context, color: color, size: size)
+        : OrionTypography.microLabel(color: color, size: size),
   );
 }
 

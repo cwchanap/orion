@@ -523,7 +523,11 @@ class _FeedbackLine extends StatelessWidget {
         message,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: OrionTypography.microLabel(size: 11, color: uiTheme.textMuted),
+        style: OrionTypography.prose(
+          context,
+          size: 11,
+          color: uiTheme.textMuted,
+        ),
       ),
     );
   }

@@ -563,7 +563,8 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                   key: const ValueKey(
                                     'briefing-modifier-effect',
                                   ),
-                                  style: OrionTypography.microLabel(
+                                  style: OrionTypography.prose(
+                                    context,
                                     color: uiTheme.textMuted,
                                   ),
                                 ),
@@ -714,7 +715,8 @@ class _StageBriefingSheetState extends State<StageBriefingSheet>
                                 : l10n.briefingSaveFailed,
                             key: const ValueKey('briefing-launch-status'),
                             textAlign: TextAlign.center,
-                            style: OrionTypography.microLabel(
+                            style: OrionTypography.prose(
+                              context,
                               color: _launching
                                   ? uiTheme.textMuted
                                   : uiTheme.warningOrange,
@@ -1523,7 +1525,7 @@ class _BriefingScripRewards extends StatelessWidget {
                   GameBalance.scripMedalPercentSilver - 100,
                   GameBalance.scripMedalPercentGold - 100,
                 ),
-          style: OrionTypography.microLabel(color: uiTheme.textMuted),
+          style: OrionTypography.prose(context, color: uiTheme.textMuted),
         ),
         if (!claimed && stage.id == OrionCampaign.stageOne.id) ...[
           const SizedBox(height: 4),
@@ -1725,7 +1727,11 @@ class _BriefingIntelRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           detail,
-          style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+          style: OrionTypography.prose(
+            context,
+            size: 10,
+            color: uiTheme.textMuted,
+          ),
         ),
       ],
     );
@@ -1889,7 +1895,8 @@ class _BriefingSquad extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
               context.l10n.briefingSquadEmpty,
-              style: OrionTypography.microLabel(
+              style: OrionTypography.prose(
+                context,
                 size: 10,
                 color: uiTheme.warningOrange,
               ),
@@ -1931,7 +1938,8 @@ class _BriefingSquad extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             context.l10n.briefingSquadFull,
-            style: OrionTypography.microLabel(
+            style: OrionTypography.prose(
+              context,
               size: 10,
               color: uiTheme.warningOrange,
             ),

@@ -147,7 +147,11 @@ class _AcquiredModuleRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           definition.effectText(context.l10n),
-          style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+          style: OrionTypography.prose(
+            context,
+            size: 10,
+            color: uiTheme.textMuted,
+          ),
         ),
         const SizedBox(height: 2),
         Text(

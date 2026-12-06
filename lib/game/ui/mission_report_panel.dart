@@ -408,7 +408,8 @@ class _ReportBody extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               content.comparisonText!,
-              style: OrionTypography.microLabel(
+              style: OrionTypography.prose(
+                context,
                 size: 10,
                 color: uiTheme.textMuted,
               ),
@@ -430,7 +431,8 @@ class _ReportBody extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 content.outcomeText,
-                style: OrionTypography.microLabel(
+                style: OrionTypography.prose(
+                  context,
                   size: 10,
                   color: uiTheme.textMuted,
                 ),
@@ -442,14 +444,16 @@ class _ReportBody extends StatelessWidget {
             else if (content.emptyModulesText != null)
               Text(
                 content.emptyModulesText!,
-                style: OrionTypography.microLabel(
+                style: OrionTypography.prose(
+                  context,
                   size: 10,
                   color: uiTheme.textMuted,
                 ),
               ),
             Text(
               content.nextOpportunityText,
-              style: OrionTypography.microLabel(
+              style: OrionTypography.prose(
+                context,
                 size: 10,
                 color: uiTheme.textMuted,
               ),
@@ -716,7 +720,8 @@ class _RewardsPanel extends StatelessWidget {
                       ),
                       Text(
                         rewards[index].detail,
-                        style: OrionTypography.microLabel(
+                        style: OrionTypography.prose(
+                          context,
                           size: 10,
                           color: uiTheme.textMuted,
                         ),
@@ -812,7 +817,7 @@ class _SaveStateRow extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: OrionTypography.microLabel(size: 10, color: stateColor),
+            style: OrionTypography.prose(context, size: 10, color: stateColor),
           ),
         ),
       ],

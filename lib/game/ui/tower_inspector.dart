@@ -818,7 +818,8 @@ class _SignaturePanel extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     body,
-                    style: OrionTypography.microLabel(
+                    style: OrionTypography.prose(
+                      context,
                       size: 10,
                       color: uiTheme.textMuted,
                     ),

@@ -111,18 +111,33 @@ Widget testGamePage({
 
 /// The page inside a host that does what `OrionApp` does: it owns the
 /// language and rebuilds the `MaterialApp` when the settings sheet changes it.
-Widget languageHostPage(List<AppLanguage> changes) {
-  var language = AppLanguage.en;
+///
+/// [initialLanguage], [theme] and the page parameters let a language
+/// fixture start in Japanese or Chinese with its own save, over a theme that
+/// carries a CJK fallback font (see `loadCjkMetricsFont`).
+Widget languageHostPage(
+  List<AppLanguage> changes, {
+  AppLanguage initialLanguage = AppLanguage.en,
+  ThemeData? theme,
+  CampaignProgressStore? progressStore,
+  bool startOnWorldMap = true,
+  math.Random? flareRandom,
+  ValueChanged<OrionDefenseGame>? onGameCreated,
+}) {
+  var language = initialLanguage;
   return StatefulBuilder(
     builder: (context, setState) => MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: orionThemeData,
+      theme: theme ?? orionThemeData,
       locale: language.locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: OrionGamePage(
-        startOnWorldMap: true,
+        startOnWorldMap: startOnWorldMap,
+        progressStore: progressStore,
         firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: true),
+        flareRandom: flareRandom,
+        onGameCreated: onGameCreated,
         gameFeedback: const NoOpGameFeedback(),
         language: language,
         onLanguageChanged: (chosen) {
@@ -12365,6 +12380,7 @@ Future<void> publishVictory(
   WidgetTester tester,
   OrionDefenseGame game, {
   required StageResult result,
+  String detailsLabel = 'MISSION DETAILS',
 }) async {
   final snapshot = game.stateNotifier.value;
   game.stateNotifier.value = GameSnapshot(
@@ -12392,8 +12408,8 @@ Future<void> publishVictory(
   );
   game.onStageWon?.call(StageCompletion(stage: game.stage, result: result));
   await tester.pump();
-  await tester.ensureVisible(find.text('MISSION DETAILS'));
-  await tester.tap(find.text('MISSION DETAILS'));
+  await tester.ensureVisible(find.text(detailsLabel));
+  await tester.tap(find.text(detailsLabel));
   await tester.pump();
 }
 

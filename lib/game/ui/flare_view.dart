@@ -187,7 +187,8 @@ class _FlareViewState extends State<FlareView> {
                 Text(
                   context.l10n.flareBannerCopy,
                   textAlign: TextAlign.center,
-                  style: OrionTypography.microLabel(
+                  style: OrionTypography.prose(
+                    context,
                     size: 12,
                     color: uiTheme.textMuted,
                   ),
@@ -209,7 +210,8 @@ class _FlareViewState extends State<FlareView> {
                     Expanded(
                       child: Text(
                         context.l10n.flareDuplicateNote,
-                        style: OrionTypography.microLabel(
+                        style: OrionTypography.prose(
+                          context,
                           size: 11,
                           color: uiTheme.textMuted,
                         ),
@@ -371,7 +373,8 @@ class _FlareViewState extends State<FlareView> {
         message,
         textAlign: TextAlign.center,
         maxLines: 2,
-        style: OrionTypography.microLabel(
+        style: OrionTypography.prose(
+          context,
           size: 10,
           color: uiTheme.warningOrange,
         ),
@@ -585,7 +588,8 @@ class _FlareViewState extends State<FlareView> {
                 maxLines: 2,
                 softWrap: true,
                 overflow: TextOverflow.ellipsis,
-                style: OrionTypography.microLabel(
+                style: OrionTypography.prose(
+                  context,
                   size: 10,
                   color: uiTheme.textMuted,
                 ),
