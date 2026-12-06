@@ -1362,6 +1362,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonCancel => '取消';
 
   @override
+  String get sheetScrimLabel => '紗罩';
+
+  @override
   String get salvageDialogTitle => '召回成員？';
 
   @override
@@ -2466,7 +2469,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get codexStatFireRate => '基礎射擊間隔';
+  String get codexStatFireRate => '射擊間隔';
 
   @override
   String get codexStatUpgradeCost => '強化費用';

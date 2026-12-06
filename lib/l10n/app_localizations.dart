@@ -2473,6 +2473,12 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
+  /// Screen-reader label of the dimmed area behind a modal bottom sheet (the stage briefing, which also hosts the squad editor and the stage-modifier tip, and the settings sheet). English keeps Flutter's own word; it is passed explicitly because Flutter's Traditional Chinese bundle leaves it untranslated.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrim'**
+  String get sheetScrimLabel;
+
   /// No description provided for @salvageDialogTitle.
   ///
   /// In en, this message translates to:

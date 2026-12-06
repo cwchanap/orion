@@ -1427,6 +1427,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCancel => 'Cancel';
 
   @override
+  String get sheetScrimLabel => 'Scrim';
+
+  @override
   String get salvageDialogTitle => 'Recall member?';
 
   @override

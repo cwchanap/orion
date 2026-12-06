@@ -154,9 +154,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
   CampaignProgressStore? _store;
   _Notice? _mapFeedback;
   _Notice? _shellFeedback;
-  // The strings for the breadcrumbs and reward facts this state raises; kept
-  // in step with the active language in didChangeDependencies, so it is
-  // also safe to read from save callbacks that outlive the widget.
+  // The active language's strings for what this state words outside a build:
+  // the mission reward facts, the in-stage toasts (the persistence failure
+  // and the Endless-best saving override) and the game's own `l10n`. Kept in
+  // step with the language in didChangeDependencies, so it is also safe to
+  // read from save callbacks that outlive the widget. Breadcrumb notices
+  // resolve their text at build time instead.
   AppLocalizations _l10n = englishL10n;
   FeedbackPreferences _feedbackPreferences = const FeedbackPreferences();
   FeedbackPreferencesStore? _feedbackPreferencesStore;
@@ -1468,6 +1471,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
         !_seenTips.contains(ContextualTip.stageModifier);
     final mode = await showModalBottomSheet<RunMode>(
       context: context,
+      // Flutter's Traditional Chinese bundle leaves the barrier's
+      // screen-reader label in English, so the sheet names it itself.
+      barrierLabel: context.l10n.sheetScrimLabel,
       isScrollControlled: true,
       useSafeArea: true,
       // The bottom-sheet drag path calls Navigator.pop imperatively — it
@@ -1744,6 +1750,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
     final result = await showModalBottomSheet<FeedbackSettingsResult>(
       context: context,
+      barrierLabel: context.l10n.sheetScrimLabel,
       useSafeArea: true,
       isScrollControlled: true,
       sheetAnimationStyle: orionSheetAnimationStyle(context),

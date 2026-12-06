@@ -1368,6 +1368,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commonCancel => 'キャンセル';
 
   @override
+  String get sheetScrimLabel => 'スクリム';
+
+  @override
   String get salvageDialogTitle => '仲間を撤収しますか？';
 
   @override
@@ -2473,7 +2476,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get codexStatFireRate => '基本発射間隔';
+  String get codexStatFireRate => '発射間隔';
 
   @override
   String get codexStatUpgradeCost => '強化コスト';
