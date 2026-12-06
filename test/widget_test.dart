@@ -8166,26 +8166,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the open sheet switches to Traditional Chinese and back', (
+  testWidgets('the open sheet switches through Japanese and Chinese and back', (
     tester,
   ) async {
+    // A phone-sized screen: on the 800x600 default the sheet fills the window
+    // and the barrier drops out of the semantics tree.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    // What a screen reader gets for the dimmed area behind the open sheet.
+    // showModalBottomSheet fixes the barrier's label and tap hint when the
+    // route is pushed, so both must be re-resolved when the language changes
+    // under the open sheet. Desktop hosts leave the barrier out of the
+    // semantics tree, so this runs as on a phone.
+    void expectScrim(String label) {
+      expect(find.byType(FeedbackSettingsSheet), findsOneWidget);
+      final barrier = tester.widget<ModalBarrier>(
+        find.byType(ModalBarrier).last,
+      );
+      final material = MaterialLocalizations.of(
+        tester.element(find.byType(FeedbackSettingsSheet)),
+      );
+      final hint = material.scrimOnTapHint(material.bottomSheetLabel);
+      expect(barrier.dismissible, isTrue);
+      expect(barrier.semanticsLabel, label);
+      expect(barrier.semanticsOnTapHint, hint);
+      // The semantics tree agrees, and no node still speaks another language.
+      expect(find.semantics.byLabel(label), findsOneWidget);
+      for (final other in ['Scrim', 'スクリム', '紗罩']) {
+        if (other != label) {
+          expect(find.semantics.byLabel(other), findsNothing);
+        }
+      }
+    }
+
     final changes = <AppLanguage>[];
     await tester.pumpWidget(languageHostPage(changes));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    expectScrim('Scrim');
+
+    await tester.tap(find.text('日本語'));
+    await tester.pumpAndSettle();
+    expect(find.text('効果音'), findsOneWidget);
+    expectScrim('スクリム');
 
     await tester.tap(find.text('繁體中文'));
     await tester.pumpAndSettle();
     expect(find.text('音效'), findsOneWidget);
     expect(find.text('重置戰役'), findsOneWidget);
+    expectScrim('紗罩');
 
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('Sound Effects'), findsOneWidget);
-    expect(changes, [AppLanguage.zhHant, AppLanguage.en]);
+    expectScrim('Scrim');
+    expect(changes, [AppLanguage.ja, AppLanguage.zhHant, AppLanguage.en]);
     expect(tester.takeException(), isNull);
-  });
+    semantics.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('failed feedback save keeps values and shows breadcrumb', (
     tester,
