@@ -187,6 +187,14 @@ Future<void> openFlare(WidgetTester tester) async {
 
 Finder fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
 
+/// A ten-pull scripted as ten E-rank Haruto/Mio duplicates (rank roll 0,
+/// pick 0/1) followed by the first-ten replacement's D-rank roll (0 of the
+/// 2,000 eligible D weight) and uniform pick (0 → Sayo).
+const _guaranteedTenRolls = [
+  0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, // duplicates
+  0, 0, // guaranteed replacement
+];
+
 /// Forces a genuine in-place rebuild of the mounted `_OrionGamePageState` —
 /// and with it every committed subtree the page renders (mission report,
 /// camp sheet, flare result) — without running any transaction: re-pumps
@@ -6553,10 +6561,18 @@ void main() {
       await tester.pumpAndSettle();
       await openFlare(tester);
 
+      // Eligible first ten: the promise pill rides the pack.
+      expect(
+        find.byKey(const ValueKey('flare-first-ten-badge')),
+        findsOneWidget,
+      );
+
       await tester.tap(fireButton(10));
       await tester.pumpAndSettle();
 
       expect(store.saveCalls, 1);
+      // The naturally successful first ten consumes the guarantee too.
+      expect(store.firstTenFlareUsed, isTrue);
       expect(store.scrip, 305);
       for (final recruit in [
         Character.sayo,
@@ -7301,6 +7317,287 @@ void main() {
       expect(find.bySemanticsLabel('1,140 Scrip'), findsOneWidget);
       expect(store.scrip, 1140);
       expect(store.ownedLevels[Character.sayo], 1);
+    });
+
+    testWidgets('the first-ten guarantee badge shows only while eligible', (
+      tester,
+    ) async {
+      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+
+      // Visible with no pack affordable: the promise is profile state, not
+      // an enabled action.
+      final starter = _TestCampaignProgressStore(scrip: 30);
+      await tester.pumpWidget(testGamePage(progressStore: starter));
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      expect(badge, findsOneWidget);
+      expect(find.text('1 NEW GUARANTEED'), findsOneWidget);
+      expect(
+        tester.widget<OrionPrimaryButton>(fireButton(10)).onPressed,
+        isNull,
+      );
+      expect(find.text('NEEDS 1,000 SCRIP'), findsOneWidget);
+
+      // A full roster has nobody left to promise.
+      final fullRoster = _TestCampaignProgressStore(
+        ownedLevels: {for (final character in Character.values) character: 1},
+        scrip: 1240,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(testGamePage(progressStore: fullRoster));
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      expect(badge, findsNothing);
+    });
+
+    testWidgets('a single pull leaves the first-ten guarantee intact', (
+      tester,
+    ) async {
+      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          flareRandom: _ScriptedRandom([6740, 0]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      expect(badge, findsOneWidget);
+
+      await tester.tap(fireButton(1));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      await tester.pump();
+      // Still advertised while the single-pull write drains.
+      expect(badge, findsOneWidget);
+
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+      expect(store.firstTenFlareUsed, isFalse);
+      expect(find.text('1 FLARE FIRED'), findsOneWidget);
+      // The result screen is not a purchase surface.
+      expect(badge, findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('flare-again')));
+      await tester.pumpAndSettle();
+      expect(badge, findsOneWidget);
+    });
+
+    testWidgets('the first committed ten forces a new recruit when every '
+        'draw would duplicate', (tester) async {
+      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final store = _TestCampaignProgressStore(scrip: 1240);
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          flareRandom: _ScriptedRandom(_guaranteedTenRolls),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      expect(badge, findsOneWidget);
+
+      await tester.tap(fireButton(10));
+      await tester.pumpAndSettle();
+
+      expect(store.saveCalls, 1);
+      expect(store.firstTenFlareUsed, isTrue);
+      expect(store.ownedLevels[Character.sayo], 1);
+      // 1,240 − 1,000 + nine 10-Scrip refunds; the replaced draw pays none.
+      expect(store.scrip, 330);
+      expect(find.text('10 FLARES FIRED'), findsOneWidget);
+      expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
+      expect(find.text('9 SPARE DOG TAGS TRADED'), findsOneWidget);
+      expect(badge, findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('flare-again')));
+      await tester.pumpAndSettle();
+      expect(find.text('WHO ANSWERS'), findsOneWidget);
+      expect(badge, findsNothing);
+    });
+
+    testWidgets('once used, a later ten-pull stays all duplicates', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(
+        scrip: 1240,
+        firstTenFlareUsed: true,
+      );
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // Exactly ten draws: a guarantee would consume two more values and
+          // throw on the exhausted script.
+          flareRandom: _ScriptedRandom(_guaranteedTenRolls.sublist(0, 20)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      expect(find.byKey(const ValueKey('flare-first-ten-badge')), findsNothing);
+
+      await tester.tap(fireButton(10));
+      await tester.pumpAndSettle();
+
+      expect(store.firstTenFlareUsed, isTrue);
+      expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
+      // Ten duplicate refunds this time: 1,240 − 1,000 + 100.
+      expect(store.scrip, 340);
+      expect(findOrionTitle('No new recruits'), findsOneWidget);
+      expect(find.text('10 SPARE DOG TAGS TRADED'), findsOneWidget);
+    });
+
+    testWidgets('a full roster takes ten duplicates and still consumes the '
+        'guarantee', (tester) async {
+      final store = _TestCampaignProgressStore(
+        ownedLevels: {for (final character in Character.values) character: 1},
+        scrip: 1240,
+      );
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // No replacement is possible or attempted: only the ten draws are
+          // scripted, so a stray guaranteed pick would exhaust the script.
+          flareRandom: _ScriptedRandom(_guaranteedTenRolls.sublist(0, 20)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      await tester.tap(fireButton(10));
+      await tester.pumpAndSettle();
+
+      // Explicit full-roster exception: ordinary duplicates are valid, and
+      // the first committed ten is spent either way.
+      expect(store.firstTenFlareUsed, isTrue);
+      expect(store.scrip, 340);
+      expect(findOrionTitle('No new recruits'), findsOneWidget);
+      expect(store.ownedLevels.values.every((level) => level == 1), isTrue);
+    });
+
+    testWidgets('a failed ten-save consumes nothing; the retry commits once '
+        'and hides the badge', (tester) async {
+      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final store = _TestCampaignProgressStore(
+        scrip: 1240,
+        delaySaves: true,
+        failOnSaveIndices: {0},
+      );
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          flareRandom: _ScriptedRandom([
+            ..._guaranteedTenRolls,
+            ..._guaranteedTenRolls,
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      await tester.tap(fireButton(10));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+
+      // The rejected write leaves wallet, roster, flag and badge untouched,
+      // and reveals nothing.
+      expect(find.text('Could not save campaign progress.'), findsOneWidget);
+      expect(find.text('10 FLARES FIRED'), findsNothing);
+      expect(store.scrip, 1240);
+      expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
+      expect(store.firstTenFlareUsed, isFalse);
+      expect(badge, findsOneWidget);
+
+      store.failOnSaveIndices.clear();
+      await tester.tap(fireButton(10));
+      await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+      store.saveCompletions[1].complete();
+      await tester.pumpAndSettle();
+
+      expect(store.saveCalls, 2);
+      expect(store.scrip, 330);
+      expect(store.firstTenFlareUsed, isTrue);
+      expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
+      expect(badge, findsNothing);
+    });
+
+    testWidgets('ten-pull presses stay single-flight under rapid taps', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          flareRandom: _ScriptedRandom(_guaranteedTenRolls),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      final fire = fireButton(10);
+      await tester.tap(fire);
+      await tester.tap(fire);
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      expect(store.saveCalls, 1);
+      expect(store.saveCompletions, hasLength(1));
+
+      await tester.tap(fire);
+      await tester.pump();
+      expect(store.saveCalls, 1);
+
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+      expect(store.saveCalls, 1);
+      expect(store.scrip, 330);
+      expect(store.firstTenFlareUsed, isTrue);
+      expect(find.text('Could not save campaign progress.'), findsNothing);
+      expect(find.byKey(const ValueKey('flare-first-ten-badge')), findsNothing);
+    });
+
+    testWidgets('a committed ten survives reload; a failed reset keeps it '
+        'and a successful reset clears it', (tester) async {
+      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final store = _TestCampaignProgressStore(
+        scrip: 1240,
+        resetResults: [StateError('reset failed')],
+      );
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          flareRandom: _ScriptedRandom(_guaranteedTenRolls),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      await tester.tap(fireButton(10));
+      await tester.pumpAndSettle();
+      expect(store.firstTenFlareUsed, isTrue);
+
+      // Relaunch against the same store: the flag comes back committed.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(testGamePage(progressStore: store));
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+      expect(badge, findsNothing);
+
+      // A rejected wipe keeps the used guarantee and its hidden badge.
+      await openResetCampaignDialog(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not reset campaign progress.'), findsOneWidget);
+      expect(store.firstTenFlareUsed, isTrue);
+      expect(badge, findsNothing);
+
+      // A successful retry wipes the profile back to starters: the promise
+      // returns with the fresh roster.
+      await openResetCampaignDialog(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+      await tester.pumpAndSettle();
+      expect(find.text('Campaign reset.'), findsOneWidget);
+      expect(store.firstTenFlareUsed, isFalse);
+      expect(badge, findsOneWidget);
     });
   });
 
@@ -12720,6 +13017,7 @@ class _TestCampaignProgressStore implements CampaignProgressStore {
     Map<Character, int>? ownedLevels,
     List<Character>? squad,
     this.scrip = 0,
+    this.firstTenFlareUsed = false,
   }) : progress = progress ?? CampaignProgress(),
        ownedLevels = ownedLevels ?? CampaignSave.starterOwnedLevels,
        squad = squad ?? CampaignSave.starterSquad;
@@ -12736,6 +13034,7 @@ class _TestCampaignProgressStore implements CampaignProgressStore {
   Map<Character, int> ownedLevels;
   List<Character> squad;
   int scrip;
+  bool firstTenFlareUsed;
   int loadCalls = 0;
   int saveCalls = 0;
   int resetCalls = 0;
@@ -12753,6 +13052,7 @@ class _TestCampaignProgressStore implements CampaignProgressStore {
       ownedLevels: ownedLevels,
       squad: squad,
       scrip: scrip,
+      firstTenFlareUsed: firstTenFlareUsed,
     );
   }
 
@@ -12773,6 +13073,7 @@ class _TestCampaignProgressStore implements CampaignProgressStore {
     ownedLevels = save.ownedLevels;
     squad = save.squad;
     scrip = save.scrip;
+    firstTenFlareUsed = save.firstTenFlareUsed;
   }
 
   @override
@@ -12796,6 +13097,7 @@ class _TestCampaignProgressStore implements CampaignProgressStore {
     ownedLevels = CampaignSave.starterOwnedLevels;
     squad = CampaignSave.starterSquad;
     scrip = 0;
+    firstTenFlareUsed = false;
   }
 }
 
