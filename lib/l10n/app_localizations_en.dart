@@ -1906,6 +1906,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String rewardLeftoverGold(String amount) {
+    return 'Leftover gold: +$amount Scrip';
+  }
+
+  @override
+  String rewardLeftoverGoldDetail(int percent, String gold, String cap) {
+    return '$percent% of $gold unspent gold, up to $cap.';
+  }
+
+  @override
   String get commonRoutes => 'Routes';
 
   @override

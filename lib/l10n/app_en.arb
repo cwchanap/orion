@@ -653,6 +653,10 @@
   "rewardScripNotCredited": "Scrip not credited",
   "rewardScripNotCreditedDetail": "Retry Save to keep this {amount} Scrip award.",
   "@rewardScripNotCreditedDetail": {"placeholders": {"amount": {"type": "String"}}},
+  "rewardLeftoverGold": "Leftover gold: +{amount} Scrip",
+  "@rewardLeftoverGold": {"placeholders": {"amount": {"type": "String"}}, "description": "{amount} is a thousands-grouped number, including 0."},
+  "rewardLeftoverGoldDetail": "{percent}% of {gold} unspent gold, up to {cap}.",
+  "@rewardLeftoverGoldDetail": {"placeholders": {"percent": {"type": "int"}, "gold": {"type": "String"}, "cap": {"type": "String"}}, "description": "{gold} and {cap} are thousands-grouped numbers; {percent} is the leftover-gold Scrip rate."},
 
   "commonRoutes": "Routes",
   "commonCamp": "Camp",

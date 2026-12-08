@@ -3162,6 +3162,18 @@ abstract class AppLocalizations {
   /// **'Retry Save to keep this {amount} Scrip award.'**
   String rewardScripNotCreditedDetail(String amount);
 
+  /// {amount} is a thousands-grouped number, including 0.
+  ///
+  /// In en, this message translates to:
+  /// **'Leftover gold: +{amount} Scrip'**
+  String rewardLeftoverGold(String amount);
+
+  /// {gold} and {cap} are thousands-grouped numbers; {percent} is the leftover-gold Scrip rate.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of {gold} unspent gold, up to {cap}.'**
+  String rewardLeftoverGoldDetail(int percent, String gold, String cap);
+
   /// No description provided for @commonRoutes.
   ///
   /// In en, this message translates to:
