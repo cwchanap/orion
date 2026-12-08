@@ -16,12 +16,14 @@ void main() {
     Map<Character, int>? ownedLevels,
     List<Character>? squad,
     int scrip = 0,
+    bool firstTenFlareUsed = false,
   }) {
     return CampaignSave(
       progress: progress ?? CampaignProgress(),
       ownedLevels: ownedLevels ?? CampaignSave.starterOwnedLevels,
       squad: squad ?? CampaignSave.starterSquad,
       scrip: scrip,
+      firstTenFlareUsed: firstTenFlareUsed,
     );
   }
 
@@ -36,6 +38,7 @@ void main() {
 
   void expectFreshProfile(CampaignSave decoded) {
     expect(decoded.scrip, 0);
+    expect(decoded.firstTenFlareUsed, isFalse);
     expect(decoded.progress.bestResultsByStageId, isEmpty);
     expect(decoded.progress.endlessBestByStageId, isEmpty);
     expect(decoded.ownedLevels, CampaignSave.starterOwnedLevels);
@@ -338,6 +341,128 @@ void main() {
       },
     );
 
+    test('round-trips firstTenFlareUsed in the v4 document', () {
+      for (final used in [false, true]) {
+        final source = save(
+          progress: CampaignProgress(
+            bestResultsByStageId: const {
+              'outpost-alpha': StageResult(
+                medal: StageMedal.gold,
+                bestBaseHealth: 20,
+              ),
+            },
+            endlessBestByStageId: const {'outpost-alpha': 9},
+          ),
+          ownedLevels: const {
+            Character.haruto: 4,
+            Character.mio: 2,
+            Character.sayo: 1,
+          },
+          squad: const [Character.sayo, Character.haruto],
+          scrip: 320,
+          firstTenFlareUsed: used,
+        );
+
+        final encoded = CampaignProgressCodec.encode(source);
+        final raw = jsonDecode(encoded) as Map<String, Object?>;
+        expect(raw['version'], 4);
+        expect(raw['firstTenFlareUsed'], used);
+
+        final decoded = CampaignProgressCodec.decode(
+          encoded,
+          knownStages: OrionCampaign.stages,
+        );
+        expect(decoded.firstTenFlareUsed, used);
+        expect(decoded.scrip, 320);
+        expect(decoded.ownedLevels, source.ownedLevels);
+        expect(decoded.squad, source.squad);
+        expect(
+          decoded.progress.resultFor('outpost-alpha'),
+          source.progress.resultFor('outpost-alpha'),
+        );
+        expect(
+          decoded.progress.endlessBestByStageId,
+          source.progress.endlessBestByStageId,
+        );
+      }
+    });
+
+    test('a v4 record without firstTenFlareUsed decodes it as unused', () {
+      // Profiles written before the guarantee carry no flag: they receive
+      // one eligible ten-pull without their save being reconstructed.
+      const raw =
+          '{"version":4,"scrip":275,'
+          '"stageResults":{"outpost-alpha":'
+          '{"medal":"gold","bestBaseHealth":20}},'
+          '"endlessBest":{"outpost-alpha":9},'
+          '"ownedCharacters":{"haruto":4,"mio":2,"sayo":3},'
+          '"squad":["sayo","haruto"]}';
+
+      final decoded = CampaignProgressCodec.decode(
+        raw,
+        knownStages: OrionCampaign.stages,
+      );
+
+      expect(decoded.firstTenFlareUsed, isFalse);
+      expect(decoded.scrip, 275);
+      expect(
+        decoded.progress.resultFor('outpost-alpha'),
+        const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+      );
+      expect(decoded.progress.endlessBestByStageId, {'outpost-alpha': 9});
+      expect(decoded.ownedLevels, {
+        Character.haruto: 4,
+        Character.mio: 2,
+        Character.sayo: 3,
+      });
+      expect(decoded.squad, [Character.sayo, Character.haruto]);
+    });
+
+    test('malformed firstTenFlareUsed decodes unused without losing the '
+        'profile', () {
+      const malformedValues = [
+        '"firstTenFlareUsed":"true",',
+        '"firstTenFlareUsed":1,',
+        '"firstTenFlareUsed":0,',
+        '"firstTenFlareUsed":null,',
+        '"firstTenFlareUsed":{},',
+        '"firstTenFlareUsed":[true],',
+        '"firstTenFlareUsed":1.0,',
+      ];
+
+      for (final flagField in malformedValues) {
+        final raw =
+            '{"version":4,$flagField'
+            '"scrip":275,'
+            '"stageResults":{"outpost-alpha":'
+            '{"medal":"silver","bestBaseHealth":14}},'
+            '"endlessBest":{"outpost-alpha":6},'
+            '"ownedCharacters":{"haruto":3,"mio":2},'
+            '"squad":["haruto"]}';
+
+        final decoded = CampaignProgressCodec.decode(
+          raw,
+          knownStages: OrionCampaign.stages,
+        );
+
+        expect(decoded.firstTenFlareUsed, isFalse, reason: flagField);
+        expect(decoded.scrip, 275, reason: flagField);
+        expect(
+          decoded.progress.resultFor('outpost-alpha'),
+          const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
+          reason: flagField,
+        );
+        expect(decoded.progress.endlessBestByStageId, {
+          'outpost-alpha': 6,
+        }, reason: flagField);
+        expect(decoded.ownedLevels, {
+          Character.haruto: 3,
+          Character.mio: 2,
+        }, reason: flagField);
+        expect(decoded.squad, [Character.haruto], reason: flagField);
+      }
+    });
+
     test('skips unknown character ids and invalid levels per entry', () {
       const raw =
           '{"version":4,"stageResults":{},'
@@ -481,10 +606,12 @@ void main() {
           ownedLevels: const {Character.haruto: 5, Character.mio: 1},
           squad: const [Character.mio],
           scrip: 410,
+          firstTenFlareUsed: true,
         ),
       );
       final loaded = await store.load();
       expect(loaded.scrip, 410);
+      expect(loaded.firstTenFlareUsed, isTrue);
       expect(
         loaded.progress.resultFor('outpost-alpha'),
         const StageResult(medal: StageMedal.clear, bestBaseHealth: 4),
@@ -554,6 +681,51 @@ void main() {
       expect(changed.squad, [Character.mio]);
       expect(changed.ownedLevels, CampaignSave.starterOwnedLevels);
       expect(changed.progress.bestResultsByStageId, isEmpty);
+    });
+
+    group('firstTenFlareUsed', () {
+      test('defaults to unused and derives eligibility from the roster', () {
+        final fresh = save();
+
+        expect(fresh.firstTenFlareUsed, isFalse);
+        expect(fresh.firstTenFlareEligible, isTrue);
+        expect(
+          fresh.copyWith(firstTenFlareUsed: true).firstTenFlareEligible,
+          isFalse,
+        );
+      });
+
+      test('a full roster is never eligible', () {
+        final full = save(
+          ownedLevels: {for (final character in Character.values) character: 1},
+          squad: const [],
+        );
+
+        expect(full.firstTenFlareUsed, isFalse);
+        expect(full.firstTenFlareEligible, isFalse);
+      });
+
+      test('copyWith and every other transform preserve the flag', () {
+        const result = StageResult(medal: StageMedal.clear, bestBaseHealth: 1);
+        final used = save(scrip: 500, firstTenFlareUsed: true);
+
+        // copyWith rides the flag along whenever it is not replaced — this is
+        // the path the Endless save and every other whole-profile write uses.
+        expect(
+          used.copyWith(progress: used.progress).firstTenFlareUsed,
+          isTrue,
+        );
+        expect(
+          used.copyWith(squad: const [Character.mio]).firstTenFlareUsed,
+          isTrue,
+        );
+        expect(used.withSquad(const [Character.mio]).firstTenFlareUsed, isTrue);
+        expect(used.withLevelUp(Character.haruto).firstTenFlareUsed, isTrue);
+        expect(
+          used.withMissionWin('outpost-alpha', result, 100).firstTenFlareUsed,
+          isTrue,
+        );
+      });
     });
 
     group('withLevelUp', () {
@@ -764,6 +936,84 @@ void main() {
         expect(source.scrip, GameBalance.flareCost - 5);
         expect(source.ownedLevels, CampaignSave.starterOwnedLevels);
       });
+
+      FlareBatch duplicateTenBatch() => FlareBatch([
+        for (var index = 0; index < 10; index += 1)
+          duplicateDraw(index.isEven ? Character.haruto : Character.mio),
+      ]);
+
+      test('the first committed ten consumes the guarantee', () {
+        final batch = FlareBatch([
+          newDraw(Character.sayo),
+          for (var index = 1; index < 10; index += 1)
+            duplicateDraw(index.isEven ? Character.haruto : Character.mio),
+        ]);
+
+        final changed = save(scrip: 1000).withFlareBatch(batch);
+
+        expect(changed.firstTenFlareUsed, isTrue);
+        expect(changed.scrip, 1000 - batch.cost + batch.totalScripRefund);
+        expect(changed.ownedLevels[Character.sayo], 1);
+        expect(changed.squad, CampaignSave.starterSquad);
+      });
+
+      test('a full roster still consumes the first ten', () {
+        // No new recruit is possible, so the ordinary ten duplicates are a
+        // valid first ten — the explicit full-roster exception.
+        final changed = save(
+          ownedLevels: {for (final character in Character.values) character: 1},
+          squad: const [],
+          scrip: 1000,
+        ).withFlareBatch(duplicateTenBatch());
+
+        expect(changed.firstTenFlareUsed, isTrue);
+        expect(changed.scrip, 1000 - 1000 + 100);
+      });
+
+      test('a single pull never consumes the guarantee', () {
+        final changed = save(
+          scrip: 200,
+        ).withFlareBatch(FlareBatch([duplicateDraw(Character.haruto)]));
+
+        expect(changed.firstTenFlareUsed, isFalse);
+        expect(changed.firstTenFlareEligible, isTrue);
+      });
+
+      test('rejects an eligible all-duplicate first ten and leaves the save '
+          'untouched', () {
+        final source = save(scrip: 1000);
+
+        expect(
+          () => source.withFlareBatch(duplicateTenBatch()),
+          throwsStateError,
+        );
+        expect(source.firstTenFlareUsed, isFalse);
+        expect(source.scrip, 1000);
+        expect(source.ownedLevels, CampaignSave.starterOwnedLevels);
+      });
+
+      test('a later all-duplicate ten is valid once the guarantee is used', () {
+        final changed = save(
+          scrip: 1000,
+          firstTenFlareUsed: true,
+        ).withFlareBatch(duplicateTenBatch());
+
+        expect(changed.firstTenFlareUsed, isTrue);
+        expect(changed.scrip, 1000 - 1000 + 100);
+      });
+
+      test('an unaffordable eligible ten leaves the guarantee unused', () {
+        final source = save(scrip: 999);
+        final batch = FlareBatch([
+          newDraw(Character.sayo),
+          for (var index = 1; index < 10; index += 1)
+            duplicateDraw(Character.haruto),
+        ]);
+
+        expect(() => source.withFlareBatch(batch), throwsStateError);
+        expect(source.firstTenFlareUsed, isFalse);
+        expect(source.scrip, 999);
+      });
     });
 
     group('withMissionWin', () {
@@ -846,6 +1096,7 @@ void main() {
           ),
           ownedLevels: const {Character.haruto: 2, Character.mio: 1},
           squad: const [Character.haruto, Character.mio],
+          firstTenFlareUsed: true,
         ),
       );
 
@@ -857,6 +1108,7 @@ void main() {
       );
       expect(loaded.ownedLevels, {Character.haruto: 2, Character.mio: 1});
       expect(loaded.squad, [Character.haruto, Character.mio]);
+      expect(loaded.firstTenFlareUsed, isTrue);
     });
 
     test('reset clears progress', () async {
@@ -911,6 +1163,7 @@ void main() {
           progress: CampaignProgress(
             endlessBestByStageId: const {'outpost-alpha': 4},
           ),
+          firstTenFlareUsed: true,
         );
       }
 
@@ -929,6 +1182,7 @@ void main() {
 
       void expectCommittedProfile(CampaignSave loaded) {
         expect(loaded.scrip, 750);
+        expect(loaded.firstTenFlareUsed, isTrue);
         expect(loaded.progress.endlessBestFor('outpost-alpha'), 4);
         expect(loaded.ownedLevels, {Character.haruto: 1, Character.mio: 6});
         expect(loaded.squad, [Character.mio]);

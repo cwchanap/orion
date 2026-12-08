@@ -20,6 +20,7 @@ class CampaignSave {
     required Map<Character, int> ownedLevels,
     required List<Character> squad,
     required this.scrip,
+    this.firstTenFlareUsed = false,
   }) : ownedLevels = Map.unmodifiable(ownedLevels),
        squad = List.unmodifiable(squad) {
     // The wallet can never be negative — rejecting at construction means
@@ -44,6 +45,18 @@ class CampaignSave {
   /// refunds add to it; level ups and flare packs spend from it.
   final int scrip;
 
+  /// Whether this profile's one-time first-ten-flare guarantee has been
+  /// committed (HPA-1284). A committed ten — natural recruit, forced
+  /// replacement or the full-roster duplicate exception — sets it; a single
+  /// pull, a rejected purchase or a failed save leaves it untouched.
+  final bool firstTenFlareUsed;
+
+  /// True while the first-committed-ten guarantee is still available AND an
+  /// unowned member exists to promise. Full rosters hide the guarantee: no
+  /// new recruit is possible.
+  bool get firstTenFlareEligible =>
+      !firstTenFlareUsed && ownedLevels.length < Character.values.length;
+
   /// A copy of this save with the given fields replaced. Copying — never a
   /// partial reconstruction — is the only way writes may rebuild the
   /// aggregate, so no operation can accidentally zero the wallet or drop
@@ -53,12 +66,14 @@ class CampaignSave {
     Map<Character, int>? ownedLevels,
     List<Character>? squad,
     int? scrip,
+    bool? firstTenFlareUsed,
   }) {
     return CampaignSave(
       progress: progress ?? this.progress,
       ownedLevels: ownedLevels ?? this.ownedLevels,
       squad: squad ?? this.squad,
       scrip: scrip ?? this.scrip,
+      firstTenFlareUsed: firstTenFlareUsed ?? this.firstTenFlareUsed,
     );
   }
 
@@ -114,6 +129,11 @@ class CampaignSave {
   /// outcome (wrong NEW/DUPLICATE flag, a refund that does not match
   /// [GameBalance.flareDuplicateScripRefund] for the draw's rank) throws
   /// [StateError] even when the wallet could afford the pack.
+  ///
+  /// The first committed ten-pull consumes the profile's one-time guarantee
+  /// — and an eligible all-duplicate first ten is rejected instead, because
+  /// the pure roll should have replaced its last draw. Once the guarantee
+  /// is used, later tens (and every single pull) are ordinary.
   CampaignSave withFlareBatch(FlareBatch batch) {
     if (!FlareRules.allowedPackCounts.contains(batch.draws.length)) {
       throw StateError(
@@ -154,9 +174,22 @@ class CampaignSave {
       }
     }
 
+    final consumesFirstTen =
+        !firstTenFlareUsed &&
+        batch.draws.length == FlareRules.guaranteedPackCount;
+    if (consumesFirstTen &&
+        !batch.draws.any((draw) => draw.isNew) &&
+        firstTenFlareEligible) {
+      throw StateError(
+        'The first ten-flare pack must include at least one new recruit '
+        'while unowned characters remain.',
+      );
+    }
+
     return copyWith(
       scrip: scrip - batch.cost + batch.totalScripRefund,
       ownedLevels: updatedOwnedLevels,
+      firstTenFlareUsed: consumesFirstTen || firstTenFlareUsed,
     );
   }
 
@@ -232,6 +265,7 @@ class CampaignProgressCodec {
     return jsonEncode({
       'version': _version,
       'scrip': save.scrip,
+      'firstTenFlareUsed': save.firstTenFlareUsed,
       'stageResults': stageResults,
       'endlessBest': endlessBest,
       'ownedCharacters': ownedCharacters,
@@ -267,6 +301,9 @@ class CampaignProgressCodec {
         ownedLevels: ownedLevels,
         squad: _decodeSquad(decoded['squad'], ownedLevels),
         scrip: _decodeScrip(decoded['scrip']),
+        // Additive field: absent or malformed simply means the guarantee is
+        // still available, matching the tolerant `scrip` pattern.
+        firstTenFlareUsed: decoded['firstTenFlareUsed'] == true,
       );
     } on FormatException {
       return CampaignSave.empty;
