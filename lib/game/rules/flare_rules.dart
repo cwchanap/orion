@@ -67,20 +67,31 @@ class FlareBatch {
 /// save — [FlareBatch] outcomes are replayed and re-validated by
 /// `CampaignSave.withFlareBatch` before any state changes.
 abstract final class FlareRules {
-  /// The only pack sizes [roll] accepts — a single pull or a ten-pull.
-  static const List<int> allowedPackCounts = [1, 10];
+  /// The pack size the first-committed-ten guarantee applies to — and the
+  /// only multi-draw pack [roll] accepts.
+  static const int guaranteedPackCount = 10;
 
-  static const int _rankWeightTotal = 10000;
+  /// The only pack sizes [roll] accepts — a single pull or a ten-pull.
+  static const List<int> allowedPackCounts = [1, guaranteedPackCount];
 
   /// Draws [count] flares against [owned] (the committed roster) using the
   /// injected [random] seam. Draws are classified in pull order: the first
   /// copy of a character is new; later copies in the same batch are
   /// duplicates paying the rank's refund. [owned] is not mutated.
+  ///
+  /// With [guaranteeNew] on a [guaranteedPackCount] pack, an all-duplicate
+  /// batch is followed by one replacement draw: only the LAST draw is
+  /// rerolled, restricted to ranks that still have an unowned member at
+  /// their original relative weights, then a uniform pick among that
+  /// rank's unowned members. A naturally successful batch and a fully
+  /// owned roster use no extra random calls, and single pulls never
+  /// trigger the guarantee.
   static FlareBatch roll(
     Iterable<Character> owned,
     int count,
-    math.Random random,
-  ) {
+    math.Random random, {
+    bool guaranteeNew = false,
+  }) {
     if (!allowedPackCounts.contains(count)) {
       throw ArgumentError.value(
         count,
@@ -89,14 +100,23 @@ abstract final class FlareRules {
       );
     }
     final ownedCharacters = Set<Character>.of(owned);
-    return FlareBatch([
+    final draws = [
       for (var index = 0; index < count; index += 1)
         _drawOnce(ownedCharacters, random),
-    ]);
+    ];
+    if (guaranteeNew &&
+        count == guaranteedPackCount &&
+        !draws.any((draw) => draw.isNew) &&
+        ownedCharacters.length < Character.values.length) {
+      // The original batch was all duplicates, so every earlier
+      // classification and refund stays valid — only the last draw changes.
+      draws[draws.length - 1] = _drawNewOnce(ownedCharacters, random);
+    }
+    return FlareBatch(draws);
   }
 
   static FlareDraw _drawOnce(Set<Character> owned, math.Random random) {
-    final rank = _rollRank(random);
+    final rank = _rollRank(random, GameBalance.flareRankWeights);
     final candidates = [
       for (final character in Character.values)
         if (character.rank == rank) character,
@@ -112,17 +132,43 @@ abstract final class FlareRules {
     );
   }
 
-  static CharacterRank _rollRank(math.Random random) {
-    var roll = random.nextInt(_rankWeightTotal);
+  /// The guaranteed replacement draw: ranks absent from the eligible map are
+  /// skipped entirely, and the rank keeps its original weight rather than
+  /// being scaled by how many of its members remain unowned.
+  static FlareDraw _drawNewOnce(Set<Character> owned, math.Random random) {
+    final eligibleWeights = <CharacterRank, int>{
+      for (final rank in CharacterRank.values)
+        if (Character.values.any(
+          (character) => character.rank == rank && !owned.contains(character),
+        ))
+          rank: GameBalance.flareRankWeights[rank]!,
+    };
+    final rank = _rollRank(random, eligibleWeights);
+    final candidates = [
+      for (final character in Character.values)
+        if (character.rank == rank && !owned.contains(character)) character,
+    ];
+    final character = candidates[random.nextInt(candidates.length)];
+    owned.add(character);
+    return FlareDraw(character: character, isNew: true, scripRefund: 0);
+  }
+
+  static CharacterRank _rollRank(
+    math.Random random,
+    Map<CharacterRank, int> weights,
+  ) {
+    final total = weights.values.fold<int>(0, (sum, weight) => sum + weight);
+    var roll = random.nextInt(total);
     for (final rank in CharacterRank.values) {
-      final weight = GameBalance.flareRankWeights[rank]!;
+      final weight = weights[rank];
+      if (weight == null) {
+        continue;
+      }
       if (roll < weight) {
         return rank;
       }
       roll -= weight;
     }
-    throw StateError(
-      'Flare rank weights must total $_rankWeightTotal basis points.',
-    );
+    throw StateError('Flare rank weights must cover the whole roll.');
   }
 }
