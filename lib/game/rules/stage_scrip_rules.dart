@@ -35,9 +35,6 @@ abstract final class StageScripRules {
   /// victory.
   static int leftoverGoldBonus(StageDefinition stage, int finalGold) {
     final bonus = finalGold * GameBalance.leftoverGoldScripPercent ~/ 100;
-    if (bonus <= 0) {
-      return 0;
-    }
     return bonus < stage.replayScrip ? bonus : stage.replayScrip;
   }
 }

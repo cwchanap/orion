@@ -2038,7 +2038,22 @@ void main() {
       final stage = StageDefinition(
         id: 'one-wave-stage',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
-        waves: const [WaveDefinition(groups: [], clearBonus: 0)],
+        waves: const [
+          WaveDefinition(
+            groups: [
+              WaveGroup(
+                enemyCount: 1,
+                enemyStats: EnemyStats(
+                  health: 100,
+                  speed: 10,
+                  baseDamage: 1,
+                  goldReward: 25,
+                ),
+              ),
+            ],
+            clearBonus: 0,
+          ),
+        ],
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
@@ -2052,8 +2067,13 @@ void main() {
         onStageWon: completions.add,
       );
 
-      game.startWave();
       game.onGameResize(Vector2(800, 1200));
+      game.startWave();
+      game.update(0.01);
+      game.processLifecycleEvents();
+      final goldBeforeKill = game.snapshot.gold;
+      game.children.whereType<EnemyComponent>().single.applyDamage(9999);
+      game.processLifecycleEvents();
       game.update(0);
       game.update(0);
 
@@ -2065,9 +2085,16 @@ void main() {
         const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
       );
       expect(
+        game.snapshot.gold,
+        goldBeforeKill + 25,
+        reason: 'the final wave kill reward lands before victory',
+      );
+      expect(
         completions.single.finalGold,
         game.snapshot.gold,
-        reason: 'the completion captures the published won snapshot gold',
+        reason:
+            'the completion captures the published won snapshot gold, '
+            'including the final-wave kill reward',
       );
     });
 
