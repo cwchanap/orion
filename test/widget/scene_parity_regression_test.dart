@@ -974,21 +974,29 @@ void main() {
             medal: StageMedal.silver,
             bestBaseHealth: 14,
           ),
+          gold: 150,
         );
         await tester.pumpAndSettle();
 
-        // Saved copy, kept medal and credited Scrip are three separate,
-        // honest statements — the retained best never denies the payout.
+        // Saved copy, kept medal and credited Scrip are separate, honest
+        // statements — the retained best never denies the payout. 150 unspent
+        // gold pays the 10% bonus beside the 125 medal-scaled replay base, so
+        // the wallet credits 140 in one write.
         expect(
           find.text('Result saved. Best medal unchanged.'),
           findsOneWidget,
         );
         expect(find.text('Best medal kept: Gold'), findsOneWidget);
-        expect(find.text('Scrip credited: 125'), findsOneWidget);
+        expect(find.text('Leftover gold: +15 Scrip'), findsOneWidget);
+        expect(
+          find.text('10% of 150 unspent gold, up to 100.'),
+          findsOneWidget,
+        );
+        expect(find.text('Scrip credited: 140'), findsOneWidget);
         expect(find.text('Blueprint recovered: Watch Training'), findsNothing);
 
         final reloaded = await store.load();
-        expect(reloaded.scrip, 625);
+        expect(reloaded.scrip, 640);
         expect(
           reloaded.progress.resultFor('outpost-alpha'),
           const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),

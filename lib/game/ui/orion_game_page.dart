@@ -287,10 +287,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
   bool _campaignRetryFailed = false;
   StageResult? _missionPriorResult;
   StageResult? _missionVictoryResult;
-  // The exact Scrip payout captured once in _handleStageWon from the
-  // launch-time prior result — the queued win transaction and every Retry
-  // Save reuse this value; it is never recomputed (HPA-923 task 3).
-  int? _missionScripAward;
+  // The exact Scrip reward captured once in _handleStageWon from the
+  // completion and the launch-time prior result — the queued win transaction
+  // and every Retry Save reuse these values; they are never recomputed
+  // (HPA-923 task 3, HPA-1284). `finalGold` and `cap` are captured display
+  // inputs for the leftover-gold detail, never live state.
+  ({int total, int leftoverBonus, int finalGold, int cap})? _missionScripReward;
   String? _missionStageId;
   MissionSaveState? _missionSaveState;
   int _endlessSaveSequence = 0;
@@ -1949,7 +1951,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _endlessSaveSequence = 0;
     _missionPriorResult = _committed.progress.resultFor(stage.id);
     _missionVictoryResult = null;
-    _missionScripAward = null;
+    _missionScripReward = null;
     _missionStageId = stage.id;
     _missionSaveState = mode == RunMode.endless ? MissionSaveState.saved : null;
     _endlessPriorBest = mode == RunMode.endless
@@ -2125,11 +2127,23 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _missionVictoryResult = completion.result;
     // Compute the payout exactly once per attempt: firstClear reads the
     // committed result captured at stage launch, never the (possibly
-    // already-advanced) aggregate inside the queued save closure.
-    _missionScripAward = StageScripRules.award(
+    // already-advanced) aggregate inside the queued save closure. The
+    // leftover-gold bonus is added here, once, from the completion's final
+    // gold; only `total` ever reaches the wallet.
+    final baseAward = StageScripRules.award(
       completion.stage,
       completion.result.medal,
       firstClear: _missionPriorResult == null,
+    );
+    final leftoverBonus = StageScripRules.leftoverGoldBonus(
+      completion.stage,
+      completion.finalGold,
+    );
+    _missionScripReward = (
+      total: baseAward + leftoverBonus,
+      leftoverBonus: leftoverBonus,
+      finalGold: completion.finalGold,
+      cap: completion.stage.replayScrip,
     );
 
     // A retained best is still a wallet event (HPA-923): every successful
@@ -2145,8 +2159,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
 
     final stageId = _missionStageId;
     final result = _missionVictoryResult;
-    final scripAward = _missionScripAward;
-    if (stageId == null || result == null || scripAward == null) {
+    final reward = _missionScripReward;
+    if (stageId == null || result == null || reward == null) {
       _setMissionSaveState(MissionSaveState.failed);
       return;
     }
@@ -2154,18 +2168,18 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _setMissionSaveState(MissionSaveState.saving);
 
     await _persistSave(
-      // The captured award: withMissionWin credits it even when the
+      // The captured total: withMissionWin credits it even when the
       // stored best stays unchanged, and a Retry Save replays this exact
       // amount — never a recomputation.
       buildSave: (committed) =>
-          committed.withMissionWin(stageId, result, scripAward),
+          committed.withMissionWin(stageId, result, reward.total),
       onCommitted: (_) {
         _setMissionSaveState(MissionSaveState.saved);
         // Only a positive award is a gain: refunds, debits, zero awards
         // and the endless/defeat paths stay silent. The captured award
         // replays verbatim on retries, so the cue fires exactly once
         // per committed payout.
-        if (scripAward > 0) {
+        if (reward.total > 0) {
           _emitFeedbackBestEffort(_gameFeedback.scripGained);
         }
       },
@@ -2231,19 +2245,23 @@ class _OrionGamePageState extends State<OrionGamePage> {
   // mission's own stage (HPA-415); Alpha's strings are the Relay
   // Calibration instance of the same pattern.
   //
-  // The Scrip fact follows the same launch-time capture: _missionScripAward
-  // is the exact payout _handleStageWon computed once, so pending, credited
+  // The Scrip facts follow the same launch-time capture: _missionScripReward
+  // is the exact breakdown _handleStageWon computed once, so pending, credited
   // and failed copy all quote the same amount the save transaction carries.
+  // The leftover-gold row (HPA-1284) keeps neutral copy in every state — the
+  // following total row alone says pending/credited/not credited — and the
+  // report total reads the captured total, never the sum of rendered rows.
   // The best-medal fact records what the save will keep on file — the run's
   // own result when it improves the prior best, otherwise the retained
   // prior — so a replay that earns Scrip without advancing the medal still
   // lists the record and the payout as separate entries (HPA-923 task 6).
   // All facts share the plain MissionRewardFact type — best medal first,
-  // then blueprint, then Scrip.
+  // then blueprint, then leftover gold, then Scrip.
   List<MissionRewardFact> _missionRewardFacts() {
     return [
       ?_missionBestResultFact(),
       ?_missionBlueprintFact(),
+      ?_missionLeftoverGoldFact(),
       ?_missionScripFact(),
     ];
   }
@@ -2316,12 +2334,32 @@ class _OrionGamePageState extends State<OrionGamePage> {
     };
   }
 
-  MissionRewardFact? _missionScripFact() {
-    final award = _missionScripAward;
-    if (award == null) {
+  /// One neutral leftover-gold row (HPA-1284) directly above the Scrip total:
+  /// the same two keys in saving, saved and failed states, `+0` included. The
+  /// neutral detail never claims payment before the queued save commits.
+  MissionRewardFact? _missionLeftoverGoldFact() {
+    final reward = _missionScripReward;
+    if (reward == null || _missionSaveState == null) {
       return null;
     }
     final l10n = _l10n;
+    return MissionRewardFact(
+      title: l10n.rewardLeftoverGold(grouped(reward.leftoverBonus)),
+      detail: l10n.rewardLeftoverGoldDetail(
+        GameBalance.leftoverGoldScripPercent,
+        grouped(reward.finalGold),
+        grouped(reward.cap),
+      ),
+    );
+  }
+
+  MissionRewardFact? _missionScripFact() {
+    final reward = _missionScripReward;
+    if (reward == null) {
+      return null;
+    }
+    final l10n = _l10n;
+    final award = reward.total;
 
     return switch (_missionSaveState) {
       MissionSaveState.saving => MissionRewardFact(
@@ -2373,7 +2411,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
               : (l10n) => l10n.campaignEndlessNotSaved,
         );
       } else {
-        final scripAward = _missionScripAward;
+        final scripAward = _missionScripReward?.total;
         _mapFeedback = _notice(
           _NoticeKind.other,
           scripAward != null && scripAward > 0
@@ -2403,7 +2441,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _endlessSaveSequence = 0;
     _missionPriorResult = _committed.progress.resultFor(_missionStageId!);
     _missionVictoryResult = null;
-    _missionScripAward = null;
+    _missionScripReward = null;
     _missionSaveState = isEndless ? MissionSaveState.saved : null;
     if (isEndless) {
       _endlessPriorBest = _committed.progress.endlessBestFor(_missionStageId!);
@@ -2552,7 +2590,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         // wipe invalidates those recruits, so the result must not linger
         // against the reset wallet.
         _flareResult = null;
-        _missionScripAward = null;
+        _missionScripReward = null;
         _listenToGame(null);
         if (_activeView == _ShellView.stage) {
           _activeView = _ShellView.worldMap;

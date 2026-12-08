@@ -540,7 +540,19 @@ void main() {
             medal: StageMedal.silver,
             bestBaseHealth: 15,
           ),
+          // A nonzero leftover bonus so the localized row's layout is
+          // exercised: 150 unspent gold pays 10% = 15 Scrip under the cap.
+          gold: 150,
           detailsLabel: screens.l10n.reportDetails,
+        );
+        // The localized leftover row renders whole, directly above the total.
+        expect(
+          find.text(screens.l10n.rewardLeftoverGold('15')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(screens.l10n.rewardLeftoverGoldDetail(10, '150', '100')),
+          findsOneWidget,
         );
         await screens.check(
           tester,
