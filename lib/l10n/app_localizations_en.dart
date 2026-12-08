@@ -2423,6 +2423,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get flareGuaranteeBadge => '1 NEW GUARANTEED';
+
+  @override
   String get flareBeaconSemantics => 'Signal flare climbing into the night sky';
 
   @override

@@ -3976,6 +3976,12 @@ abstract class AppLocalizations {
   /// **'FIRE {count} · {cost}'**
   String flareFirePack(int count, String cost);
 
+  /// Gold pill on the Fire 10 button: the profile's first committed ten-pull includes at least one new recruit while any remain unowned.
+  ///
+  /// In en, this message translates to:
+  /// **'1 NEW GUARANTEED'**
+  String get flareGuaranteeBadge;
+
   /// No description provided for @flareBeaconSemantics.
   ///
   /// In en, this message translates to:

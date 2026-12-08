@@ -33,6 +33,7 @@ class FlareView extends StatefulWidget {
   const FlareView({
     super.key,
     required this.scrip,
+    this.firstTenFlareEligible = false,
     this.result,
     this.isSavingProgress = false,
     this.onFire,
@@ -44,6 +45,12 @@ class FlareView extends StatefulWidget {
   /// The committed Scrip wallet — pack affordability and the standalone
   /// balance chip read it verbatim.
   final int scrip;
+
+  /// Whether the profile's first committed ten-pull still guarantees a new
+  /// recruit (HPA-1284). The promise pill shows only while this is true and
+  /// the fire screen is up; a full roster or a used guarantee hides it.
+  /// Display only — `withFlareBatch` is the transaction authority.
+  final bool firstTenFlareEligible;
 
   /// The committed batch to reveal; null renders the fire screen. The page
   /// only sets this after the flare write has persisted.
@@ -320,7 +327,8 @@ class _FlareViewState extends State<FlareView> {
   /// The pinned purchase strip: per-pack readable gate reasons ride above
   /// their buttons (a single shared SAVING… while any write is in flight),
   /// then the two packs — single at the full 100, the ten at 1,000 with no
-  /// discount.
+  /// discount. The eligible first-ten promise pill rides the ten pack's
+  /// top-right edge.
   Widget _buildFireStrip(OrionUiTheme uiTheme) {
     final busy = widget.isSavingProgress;
     return Padding(
@@ -338,29 +346,96 @@ class _FlareViewState extends State<FlareView> {
                   grouped(count * GameBalance.flareCost),
                 ),
               ),
-            OrionPrimaryButton(
-              key: ValueKey('flare-fire-$count'),
-              label: count == 1
-                  ? context.l10n.flareFireOne(grouped(GameBalance.flareCost))
-                  : context.l10n.flareFirePack(
-                      count,
-                      grouped(count * GameBalance.flareCost),
-                    ),
-              icon: Icons.local_fire_department_rounded,
-              onPressed:
-                  widget.onFire != null &&
-                      !busy &&
-                      widget.scrip >= count * GameBalance.flareCost
-                  ? () => _fire(count)
-                  : null,
-              loading: busy && _firedCount == count,
-              variant: count == 1
-                  ? OrionButtonVariant.primary
-                  : OrionButtonVariant.secondary,
-              height: 52,
-            ),
+            if (count == FlareRules.guaranteedPackCount &&
+                widget.firstTenFlareEligible)
+              _buildFirstTenPack(uiTheme, busy, count)
+            else
+              _buildPackButton(busy, count),
             const SizedBox(height: 8),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPackButton(bool busy, int count) {
+    return OrionPrimaryButton(
+      key: ValueKey('flare-fire-$count'),
+      label: count == 1
+          ? context.l10n.flareFireOne(grouped(GameBalance.flareCost))
+          : context.l10n.flareFirePack(
+              count,
+              grouped(count * GameBalance.flareCost),
+            ),
+      icon: Icons.local_fire_department_rounded,
+      onPressed:
+          widget.onFire != null &&
+              !busy &&
+              widget.scrip >= count * GameBalance.flareCost
+          ? () => _fire(count)
+          : null,
+      loading: busy && _firedCount == count,
+      variant: count == 1
+          ? OrionButtonVariant.primary
+          : OrionButtonVariant.secondary,
+      height: 52,
+    );
+  }
+
+  /// The Fire 10 pack with the first-ten guarantee pill overlapping its
+  /// top-right edge. The pill's strip above the button is reserved (below
+  /// any gate reason), so it never crowds the Fire Flare pack; its overhang
+  /// is small enough to stay clear of the button label and spinner, and
+  /// [IgnorePointer] leaves the whole button tappable under it.
+  Widget _buildFirstTenPack(OrionUiTheme uiTheme, bool busy, int count) {
+    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    // The pill text's height:1.0 line box is exactly 10 × textScale, so
+    // this reserved strip is measured, not guessed.
+    final pillHeight = 10 * textScale + 8;
+    const overlap = 5.0;
+    return Padding(
+      padding: EdgeInsets.only(top: pillHeight - overlap),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _buildPackButton(busy, count),
+          Positioned(
+            top: overlap - pillHeight,
+            right: 16,
+            // Shrink (never grow) on very large text or narrow strips so the
+            // pill stays inside the viewport instead of ellipsizing CJK.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: IgnorePointer(
+                child: Semantics(
+                  key: const ValueKey('flare-first-ten-badge'),
+                  container: true,
+                  label: context.l10n.flareGuaranteeBadge,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: uiTheme.creditGold,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        context.l10n.flareGuaranteeBadge,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: OrionTypography.microLabel(
+                          size: 10,
+                          color: uiTheme.voidBlack,
+                        ).copyWith(height: 1),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

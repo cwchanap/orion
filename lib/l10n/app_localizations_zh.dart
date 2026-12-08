@@ -2333,6 +2333,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get flareGuaranteeBadge => '保證 1 名新成員';
+
+  @override
   String get flareBeaconSemantics => '信號彈升向夜空';
 
   @override

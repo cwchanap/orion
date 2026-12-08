@@ -32,6 +32,7 @@ Chinese medal names already end in 章 (銀章), so "{medal} medal" is just "{me
 | The Watch | 見張り隊 | 守望隊 |
 | Scrip | スクリップ | 營券 |
 | Signal Flare | 信号弾 | 信號彈 |
+| Guaranteed (new recruit) | 確定 | 保證 |
 | Gold (in battle) | ゴールド | 金幣 |
 | Squad | 編成 | 小隊 |
 | Member (a deployed or squad character) | 仲間 | 成員 |

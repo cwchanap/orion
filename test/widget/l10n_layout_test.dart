@@ -159,7 +159,13 @@ void main() {
 
       testWidgets('camp, character sheet, flare and settings', (tester) async {
         await prepare(tester);
-        await pumpHost(tester, flareRandom: math.Random(7));
+        // Leave one member unowned so the first-ten guarantee pill is up,
+        // exercising its CJK metrics and overflow in this flow.
+        await pumpHost(
+          tester,
+          store: screens.richStore(omitCharacter: Character.sayo),
+          flareRandom: math.Random(7),
+        );
         final l10n = screens.l10n;
 
         await tester.tap(find.byTooltip(l10n.commonCamp));
@@ -182,6 +188,8 @@ void main() {
           'signal flare',
           find.byKey(const ValueKey('flare-fire-10')),
         );
+        // The localized guarantee pill is part of this screen's layout.
+        expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
         await screens.check(
@@ -598,9 +606,15 @@ class _Screens {
     }
   }
 
-  /// A save with every member recruited, a full squad, a medal for Ember Road
-  /// (unless [emberCleared] is false) and enough Scrip for a ten-pull, so the roster, flare and Codex are all populated.
-  CampaignProgressStore richStore({bool emberCleared = true}) {
+  /// A save with a full squad, a medal for Ember Road (unless
+  /// [emberCleared] is false) and enough Scrip for a ten-pull, so the roster,
+  /// flare and Codex are all populated. Every member is owned unless
+  /// [omitCharacter] leaves one out — the flare flow then has a first-ten
+  /// guarantee to show.
+  CampaignProgressStore richStore({
+    bool emberCleared = true,
+    Character? omitCharacter,
+  }) {
     final store = InMemoryCampaignProgressStore(
       knownStages: OrionCampaign.stages,
     );
@@ -617,7 +631,7 @@ class _Screens {
         ),
         ownedLevels: {
           for (final (index, character) in Character.values.indexed)
-            character: 1 + index * 3,
+            if (character != omitCharacter) character: 1 + index * 3,
         },
         squad: const [
           Character.haruto,
