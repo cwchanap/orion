@@ -401,34 +401,41 @@ class _FlareViewState extends State<FlareView> {
           _buildPackButton(busy, count),
           Positioned(
             top: overlap - pillHeight,
+            // Left+right give the pill a finite slot: a lone right offset
+            // leaves FittedBox unbounded, so a 3x label would run off the
+            // left edge instead of scaling down.
+            left: 16,
             right: 16,
-            // Shrink (never grow) on very large text or narrow strips so the
-            // pill stays inside the viewport instead of ellipsizing CJK.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: IgnorePointer(
-                child: Semantics(
-                  key: const ValueKey('flare-first-ten-badge'),
-                  container: true,
-                  label: context.l10n.flareGuaranteeBadge,
-                  child: ExcludeSemantics(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: uiTheme.creditGold,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        context.l10n.flareGuaranteeBadge,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: OrionTypography.microLabel(
-                          size: 10,
-                          color: uiTheme.voidBlack,
-                        ).copyWith(height: 1),
+            child: Align(
+              alignment: Alignment.centerRight,
+              // Shrink (never grow) on very large text or narrow strips so
+              // the pill stays inside the viewport instead of ellipsizing.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: IgnorePointer(
+                  child: Semantics(
+                    key: const ValueKey('flare-first-ten-badge'),
+                    container: true,
+                    label: context.l10n.flareGuaranteeBadge,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: uiTheme.creditGold,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          context.l10n.flareGuaranteeBadge,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: OrionTypography.microLabel(
+                            size: 10,
+                            color: uiTheme.voidBlack,
+                          ).copyWith(height: 1),
+                        ),
                       ),
                     ),
                   ),

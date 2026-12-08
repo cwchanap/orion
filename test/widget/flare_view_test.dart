@@ -215,6 +215,35 @@ void main() {
     expect(badge, findsNothing);
   });
 
+  testWidgets('compact 320x568 at 3x text keeps the whole guarantee pill on '
+      'screen', (tester) async {
+    const viewport = Size(320, 568);
+    await _pumpFlare(
+      tester,
+      scrip: 1240,
+      onFire: (_) {},
+      firstTenFlareEligible: true,
+      viewport: viewport,
+      textScaler: const TextScaler.linear(3),
+    );
+
+    expect(tester.takeException(), isNull);
+    final badgeRect = tester.getRect(
+      find.byKey(const ValueKey('flare-first-ten-badge')),
+    );
+    expect(badgeRect.left, greaterThanOrEqualTo(0));
+    expect(badgeRect.right, lessThanOrEqualTo(viewport.width));
+    expect(badgeRect.top, greaterThanOrEqualTo(0));
+    expect(
+      badgeRect.bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('FIRE 10 · 1,000')).top),
+    );
+    expect(
+      tester.getRect(_fireButton(10)).bottom,
+      lessThanOrEqualTo(viewport.height),
+    );
+  });
+
   testWidgets('compact 320x568 at 2x text keeps the guarantee pill on screen '
       'and clear of the pack label', (tester) async {
     const viewport = Size(320, 568);
