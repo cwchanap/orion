@@ -5,15 +5,24 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/flare_rules.dart';
 
 void main() {
+  /// Ten trivial E-rank duplicate draws: Haruto, Mio, Haruto, Mio, … against
+  /// the starter roster.
+  List<int> duplicateTenScript() => [
+    for (var index = 0; index < 10; index += 1) ...[0, index.isEven ? 0 : 1],
+  ];
+
   group('FlareRules.roll', () {
     test('accepts only pack counts of 1 or 10', () {
+      expect(FlareRules.guaranteedPackCount, 10);
       expect(FlareRules.allowedPackCounts, [1, 10]);
       for (final count in [-1, 0, 2, 9, 11, 100]) {
+        final random = _ScriptedRandom(const []);
         expect(
-          () => FlareRules.roll(const {}, count, math.Random(0)),
+          () => FlareRules.roll(const {}, count, random, guaranteeNew: true),
           throwsArgumentError,
           reason: 'count $count must be rejected',
         );
+        expect(random.requestedBounds, isEmpty, reason: 'count $count');
       }
     });
 
@@ -213,6 +222,166 @@ void main() {
 
       expect(owned, {Character.haruto});
       expect(() => batch.draws.add(batch.draws.first), throwsUnsupportedError);
+    });
+
+    test('the first ten replaces the last all-duplicate draw with a new '
+        'recruit', () {
+      const owned = {Character.haruto, Character.mio};
+      final random = _ScriptedRandom([...duplicateTenScript(), 0, 0]);
+
+      final batch = FlareRules.roll(owned, 10, random, guaranteeNew: true);
+
+      expect(batch.draws, hasLength(10));
+      for (var index = 0; index < 9; index += 1) {
+        final draw = batch.draws[index];
+        expect(draw.isNew, isFalse, reason: 'draw $index');
+        expect(
+          draw.character,
+          index.isEven ? Character.haruto : Character.mio,
+          reason: 'draw $index',
+        );
+        expect(draw.scripRefund, 10, reason: 'draw $index');
+      }
+      expect(batch.draws.last.character, Character.sayo);
+      expect(batch.draws.last.isNew, isTrue);
+      expect(batch.draws.last.scripRefund, 0);
+      expect(batch.totalScripRefund, 90);
+      expect(batch.cost, 10 * GameBalance.flareCost);
+      // The replacement never mutates the caller's roster.
+      expect(owned, {Character.haruto, Character.mio});
+      // Ten ordinary rank+member pairs on the 10,000-point basis, then the
+      // eligible-only replacement: D 2000 + C 1000 + B 200 + A 50 + S 10 =
+      // 3,260, one ticket per eligible D member.
+      expect(random.requestedBounds, [
+        for (var index = 0; index < 10; index += 1) ...[10000, 2],
+        3260,
+        2,
+      ]);
+    });
+
+    test('the replacement rolls only ranks that still have an unowned '
+        'member, in canonical order and at their full weights', () {
+      const boundaries = <(int, CharacterRank)>[
+        (0, CharacterRank.d),
+        (1999, CharacterRank.d),
+        (2000, CharacterRank.c),
+        (2999, CharacterRank.c),
+        (3000, CharacterRank.b),
+        (3199, CharacterRank.b),
+        (3200, CharacterRank.a),
+        (3249, CharacterRank.a),
+        (3250, CharacterRank.s),
+        (3259, CharacterRank.s),
+      ];
+
+      for (final (rankRoll, expectedRank) in boundaries) {
+        final batch = FlareRules.roll(
+          const {Character.haruto, Character.mio},
+          10,
+          _ScriptedRandom([...duplicateTenScript(), rankRoll, 0]),
+          guaranteeNew: true,
+        );
+
+        final replacement = batch.draws.last;
+        expect(replacement.rank, expectedRank, reason: 'rank roll $rankRoll');
+        expect(replacement.isNew, isTrue, reason: 'rank roll $rankRoll');
+        expect(replacement.scripRefund, 0, reason: 'rank roll $rankRoll');
+      }
+    });
+
+    test('a rank with only one unowned member keeps its full weight and picks '
+        'that member', () {
+      final owned = {
+        for (final character in Character.values)
+          if (character != Character.tetsuo) character,
+      };
+      final random = _ScriptedRandom([
+        for (var index = 0; index < 10; index += 1) ...[0, 0],
+        1999,
+        0,
+      ]);
+
+      final batch = FlareRules.roll(owned, 10, random, guaranteeNew: true);
+
+      // Only rank D is still eligible: Sayo is owned, Tetsuo is not, and the
+      // rank keeps its full 2,000-point weight rather than being scaled by
+      // the number of unowned members.
+      expect(batch.draws.last.character, Character.tetsuo);
+      expect(batch.draws.last.isNew, isTrue);
+      expect(random.requestedBounds.sublist(20), [2000, 1]);
+    });
+
+    test('a naturally successful ten is left exactly as rolled', () {
+      List<int> script() => [
+        8740,
+        0, // rin — new on the second draw
+        for (var index = 0; index < 9; index += 1) ...[0, index.isEven ? 0 : 1],
+      ];
+      final guaranteed = _ScriptedRandom(script());
+      final ordinary = _ScriptedRandom(script());
+
+      final withGuarantee = FlareRules.roll(
+        const {Character.haruto, Character.mio},
+        10,
+        guaranteed,
+        guaranteeNew: true,
+      );
+      final without = FlareRules.roll(
+        const {Character.haruto, Character.mio},
+        10,
+        ordinary,
+      );
+
+      expect(withGuarantee.draws, without.draws);
+      expect(withGuarantee.draws[0].character, Character.rin);
+      expect(withGuarantee.draws[0].isNew, isTrue);
+      expect(guaranteed.requestedBounds, ordinary.requestedBounds);
+      expect(guaranteed.requestedBounds, hasLength(20));
+    });
+
+    test('a full roster draws ten ordinary duplicates with no extra random '
+        'calls', () {
+      final random = _ScriptedRandom(duplicateTenScript());
+
+      final batch = FlareRules.roll(
+        Character.values,
+        10,
+        random,
+        guaranteeNew: true,
+      );
+
+      expect(batch.draws, hasLength(10));
+      expect(batch.draws.every((draw) => !draw.isNew), isTrue);
+      expect(random.requestedBounds, hasLength(20));
+    });
+
+    test('a single pull never triggers the guarantee', () {
+      final random = _ScriptedRandom([0, 0]);
+
+      final batch = FlareRules.roll(
+        const {Character.haruto},
+        1,
+        random,
+        guaranteeNew: true,
+      );
+
+      expect(batch.draws.single.character, Character.haruto);
+      expect(batch.draws.single.isNew, isFalse);
+      expect(random.requestedBounds, [10000, 2]);
+    });
+
+    test('an ordinary all-duplicate ten keeps its original last draw', () {
+      final batch = FlareRules.roll(
+        const {Character.haruto, Character.mio},
+        10,
+        _ScriptedRandom(duplicateTenScript()),
+      );
+
+      // The guarantee is opt-in: without it a later ten may duplicate every
+      // draw even while unowned members remain.
+      expect(batch.draws.last.character, Character.mio);
+      expect(batch.draws.last.isNew, isFalse);
+      expect(batch.totalScripRefund, 100);
     });
   });
 }
