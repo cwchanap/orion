@@ -794,6 +794,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
             ),
             _ShellView.flare => FlareView(
               scrip: _committed.scrip,
+              // Display only: the committed aggregate decides eligibility;
+              // the queued purchase re-reads the same committed flag.
+              firstTenFlareEligible: _committed.firstTenFlareEligible,
               result: _flareResult,
               // Save OR reset in flight — the packs must stay off the queue for
               // both (a purchase queued behind a wipe would debit a wallet the
@@ -1757,6 +1760,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
           committed.ownedLevels.keys,
           count,
           _flareRandom,
+          // The committed aggregate is the transaction authority: the UI
+          // flag above only chooses whether to advertise the promise.
+          guaranteeNew: committed.firstTenFlareEligible,
         );
         final payload = committed.withFlareBatch(batch!);
         // The payload validated → accepted attempt cue. Emitted after

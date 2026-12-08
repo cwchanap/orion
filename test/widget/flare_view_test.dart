@@ -6,6 +6,7 @@ import 'package:orion/game/ui/flare_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/util/format.dart';
 
 import '../support/orion_finders.dart';
@@ -41,6 +42,7 @@ FlareBatch _tenDrawBatch() => FlareBatch([
 Future<void> _pumpFlare(
   WidgetTester tester, {
   int scrip = 0,
+  bool firstTenFlareEligible = false,
   FlareBatch? result,
   bool isSavingProgress = false,
   ValueChanged<int>? onFire,
@@ -63,6 +65,7 @@ Future<void> _pumpFlare(
       ),
       home: FlareView(
         scrip: scrip,
+        firstTenFlareEligible: firstTenFlareEligible,
         result: result,
         isSavingProgress: isSavingProgress,
         onFire: onFire,
@@ -115,6 +118,129 @@ void main() {
     await tester.tap(_fireButton(1));
     await tester.tap(_fireButton(10));
     expect(fired, [1, 10]);
+  });
+
+  testWidgets('the first-ten guarantee pill rides Fire 10 without covering '
+      'its label or touch target', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final fired = <int>[];
+    try {
+      await _pumpFlare(
+        tester,
+        scrip: 1240,
+        onFire: fired.add,
+        firstTenFlareEligible: true,
+      );
+
+      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      expect(badge, findsOneWidget);
+      expect(find.text('1 NEW GUARANTEED'), findsOneWidget);
+      expect(find.bySemanticsLabel('1 NEW GUARANTEED'), findsOneWidget);
+
+      final badgeRect = tester.getRect(badge);
+      final buttonRect = tester.getRect(_fireButton(10));
+      final labelRect = tester.getRect(find.text('FIRE 10 · 1,000'));
+
+      // Gold, and hanging over the top-right edge: above the button's top
+      // while still crossing it, inset from the right edge.
+      final pill = tester.widget<Container>(
+        find.descendant(of: badge, matching: find.byType(Container)).first,
+      );
+      expect(
+        (pill.decoration! as BoxDecoration).color,
+        OrionUiTheme.of(tester.element(badge)).creditGold,
+      );
+      expect(badgeRect.top, lessThan(buttonRect.top));
+      expect(badgeRect.bottom, greaterThan(buttonRect.top));
+      expect(badgeRect.right, lessThanOrEqualTo(buttonRect.right - 16 + 0.5));
+
+      // The overlap never reaches the visible pack label.
+      expect(badgeRect.bottom, lessThanOrEqualTo(labelRect.top));
+
+      // The pill is chrome: the button under it still takes the tap.
+      await tester.tapAt(Offset(buttonRect.right - 20, buttonRect.top + 2));
+      expect(fired, [10]);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('the guarantee pill stays up while unaffordable or saving, '
+      'and leaves the gate reasons readable', (tester) async {
+    await _pumpFlare(
+      tester,
+      scrip: 500,
+      onFire: (_) {},
+      firstTenFlareEligible: true,
+    );
+    final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+    final gate = find.text('NEEDS 1,000 SCRIP');
+    expect(badge, findsOneWidget);
+    expect(gate, findsOneWidget);
+    // Reserved below the gate reason, never over it.
+    expect(
+      tester.getRect(badge).top,
+      greaterThanOrEqualTo(tester.getRect(gate).bottom),
+    );
+    expect(
+      tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
+      isNull,
+    );
+
+    await _pumpFlare(
+      tester,
+      scrip: 5000,
+      isSavingProgress: true,
+      onFire: (_) {},
+      firstTenFlareEligible: true,
+    );
+    expect(badge, findsOneWidget);
+    expect(find.text('SAVING…'), findsOneWidget);
+  });
+
+  testWidgets('the pill hides without eligibility and on the result screen', (
+    tester,
+  ) async {
+    final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+    expect(badge, findsNothing);
+
+    await _pumpFlare(
+      tester,
+      scrip: 1240,
+      result: _tenDrawBatch(),
+      firstTenFlareEligible: true,
+    );
+    expect(badge, findsNothing);
+  });
+
+  testWidgets('compact 320x568 at 2x text keeps the guarantee pill on screen '
+      'and clear of the pack label', (tester) async {
+    const viewport = Size(320, 568);
+    await _pumpFlare(
+      tester,
+      scrip: 1240,
+      onFire: (_) {},
+      firstTenFlareEligible: true,
+      viewport: viewport,
+      textScaler: const TextScaler.linear(2),
+    );
+
+    expect(tester.takeException(), isNull);
+    final badgeRect = tester.getRect(
+      find.byKey(const ValueKey('flare-first-ten-badge')),
+    );
+    expect(badgeRect.left, greaterThanOrEqualTo(0));
+    expect(badgeRect.right, lessThanOrEqualTo(viewport.width));
+    expect(
+      badgeRect.bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('FIRE 10 · 1,000')).top),
+    );
+    expect(
+      tester.getRect(_fireButton(10)).bottom,
+      lessThanOrEqualTo(viewport.height),
+    );
   });
 
   testWidgets('insufficient funds disable the matching pack with a readable '

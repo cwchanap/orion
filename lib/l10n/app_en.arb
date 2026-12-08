@@ -846,6 +846,8 @@
   "@flareFireOne": {"placeholders": {"cost": {"type": "String"}}, "description": "{cost} is a thousands-grouped Scrip price."},
   "flareFirePack": "FIRE {count} · {cost}",
   "@flareFirePack": {"placeholders": {"count": {"type": "int"}, "cost": {"type": "String"}}, "description": "Button for a multi-flare pack; {cost} is a thousands-grouped Scrip price."},
+  "flareGuaranteeBadge": "1 NEW GUARANTEED",
+  "@flareGuaranteeBadge": {"description": "Gold pill on the Fire 10 button: the profile's first committed ten-pull includes at least one new recruit while any remain unowned."},
   "flareBeaconSemantics": "Signal flare climbing into the night sky",
   "flareFiredCount": "{count, plural, one{{count} FLARE FIRED} other{{count} FLARES FIRED}}",
   "@flareFiredCount": {"placeholders": {"count": {"type": "int"}}},

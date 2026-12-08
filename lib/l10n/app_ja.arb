@@ -682,6 +682,7 @@
   "flareWhoAnswers": "駆けつける者",
   "flareFireOne": "信号弾を撃つ · {cost}",
   "flareFirePack": "{count}連発 · {cost}",
+  "flareGuaranteeBadge": "新規1名確定",
   "flareBeaconSemantics": "夜空へ昇っていく信号弾",
   "flareFiredCount": "{count, plural, other{信号弾{count}発を発射}}",
   "flareNewRecruitsTitle": "{count, plural, =0{新たな仲間なし} =1{新たな仲間} other{新たな仲間{count}人}}",

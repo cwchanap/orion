@@ -2339,6 +2339,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get flareGuaranteeBadge => '新規1名確定';
+
+  @override
   String get flareBeaconSemantics => '夜空へ昇っていく信号弾';
 
   @override
