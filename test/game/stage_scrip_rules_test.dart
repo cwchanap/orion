@@ -137,6 +137,59 @@ void main() {
       expect(award, 1000);
     });
   });
+
+  group('StageScripRules.leftoverGoldBonus', () {
+    test('pays ten percent of unspent gold, capped at the replay base', () {
+      final stage = OrionCampaign.stageOne;
+      const cases = <({int gold, int bonus})>[
+        (gold: 0, bonus: 0),
+        (gold: 9, bonus: 0),
+        (gold: 10, bonus: 1),
+        (gold: 99, bonus: 9),
+        (gold: 999, bonus: 99),
+        (gold: 1000, bonus: 100),
+        (gold: 1953, bonus: 100),
+      ];
+
+      for (final scripCase in cases) {
+        expect(
+          StageScripRules.leftoverGoldBonus(stage, scripCase.gold),
+          scripCase.bonus,
+          reason: '${scripCase.gold} gold at ${stage.replayScrip} replay base',
+        );
+      }
+    });
+
+    test('caps at the unscaled replay base of each stage', () {
+      expect(
+        StageScripRules.leftoverGoldBonus(
+          OrionCampaign.stageById('aurora-gate'),
+          1953,
+        ),
+        195,
+      );
+      expect(
+        StageScripRules.leftoverGoldBonus(
+          OrionCampaign.stageById('singularity-core'),
+          100000,
+        ),
+        260,
+      );
+    });
+
+    test('zero-base stages pay no leftover bonus', () {
+      final stage = StageDefinition(
+        id: 'zero-scrip',
+        pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
+        waves: const [],
+        mapColumn: 0,
+        mapRow: 0,
+      );
+
+      expect(StageScripRules.leftoverGoldBonus(stage, 0), 0);
+      expect(StageScripRules.leftoverGoldBonus(stage, 1953), 0);
+    });
+  });
 }
 
 StageDefinition _scripStage({
