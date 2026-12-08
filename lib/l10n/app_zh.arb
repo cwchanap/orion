@@ -539,6 +539,8 @@
   "rewardScripCreditedDetail": "已加入你的營券餘額。",
   "rewardScripNotCredited": "營券未入帳",
   "rewardScripNotCreditedDetail": "重試儲存，即可保留這份 {amount} 營券獎勵。",
+  "rewardLeftoverGold": "剩餘金幣：+{amount} 營券",
+  "rewardLeftoverGoldDetail": "未使用金幣 {gold} 的 {percent}%（上限 {cap}）。",
 
   "commonRoutes": "路線",
   "commonCamp": "營地",

@@ -2472,6 +2472,7 @@ void main() {
     await publishVictory(
       tester,
       game!,
+      gold: 0,
       result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
     );
     await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -2527,6 +2528,7 @@ void main() {
     await publishVictory(
       tester,
       game!,
+      gold: 0,
       result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
     );
     await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -2572,6 +2574,10 @@ void main() {
     await tester.pump();
 
     expect(find.text('MISSION FAILED'), findsOneWidget);
+    // No victory, no reward rows: neither the leftover nor the Scrip total
+    // may appear on a lost campaign mission.
+    expect(find.textContaining('Leftover gold'), findsNothing);
+    expect(find.textContaining('Scrip credited'), findsNothing);
     expect(store.saveCalls, savesAfterLaunch);
     expect(feedback.scripGainedCalls, 0);
   });
@@ -2599,6 +2605,7 @@ void main() {
     await publishVictory(
       tester,
       game!,
+      gold: 0,
       result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
     );
     await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -2956,6 +2963,7 @@ void main() {
     await publishVictory(
       tester,
       game!,
+      gold: 0,
       result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
     );
     await tester.pumpAndSettle();
@@ -4259,7 +4267,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
-      await publishVictory(tester, game!, result: result);
+      await publishVictory(tester, game!, gold: 0, result: result);
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
 
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
@@ -4346,6 +4354,7 @@ void main() {
       await publishVictory(
         tester,
         game!,
+        gold: 0,
         result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       );
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -4397,6 +4406,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -4452,6 +4462,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -4505,6 +4516,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(
             medal: StageMedal.silver,
             bestBaseHealth: 14,
@@ -4563,6 +4575,7 @@ void main() {
       await publishVictory(
         tester,
         game!,
+        gold: 0,
         result: const StageResult(medal: StageMedal.silver, bestBaseHealth: 14),
       );
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -4641,6 +4654,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -4683,6 +4697,7 @@ void main() {
       await publishVictory(
         tester,
         game!,
+        gold: 0,
         result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
       );
       await tester.pumpAndSettle();
@@ -4694,6 +4709,7 @@ void main() {
       await publishVictory(
         tester,
         game!,
+        gold: 0,
         result: const StageResult(medal: StageMedal.clear, bestBaseHealth: 3),
       );
       await tester.pumpAndSettle();
@@ -4734,6 +4750,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -4784,7 +4801,7 @@ void main() {
       await startStageFromBriefing(tester);
 
       const result = StageResult(medal: StageMedal.gold, bestBaseHealth: 20);
-      await publishVictory(tester, game!, result: result);
+      await publishVictory(tester, game!, gold: 0, result: result);
       // A second completion for the same attempt is dropped by the page's
       // first-StageCompletion guard before it can queue another award.
       game!.onStageWon?.call(
@@ -4819,6 +4836,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await tester.pumpAndSettle();
@@ -4831,6 +4849,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await tester.pumpAndSettle();
@@ -4864,6 +4883,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await tester.pumpAndSettle();
@@ -4880,6 +4900,7 @@ void main() {
         await publishVictory(
           tester,
           game!,
+          gold: 0,
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await tester.pumpAndSettle();
@@ -4919,10 +4940,330 @@ void main() {
 
       expect(find.text('ENDLESS RUN OVER'), findsOneWidget);
       expect(find.textContaining('Scrip'), findsNothing);
+      expect(find.textContaining('Leftover gold'), findsNothing);
       expect(store.scrip, 500);
       final reloaded = await store.load();
       expect(reloaded.scrip, 500);
     });
+  });
+
+  group('mission leftover gold (HPA-1284)', () {
+    // The leftover row sits immediately above the Scrip total in the Rewards
+    // card — the panel builds facts top-down, so comparing their layout
+    // offsets pins that order without counting rendered strings.
+    void expectLeftoverAboveTotal(
+      WidgetTester tester,
+      String leftover,
+      String total,
+    ) {
+      expect(
+        tester.getTopLeft(find.text(leftover)).dy,
+        lessThan(tester.getTopLeft(find.text(total)).dy),
+        reason: 'the leftover row must render immediately above the total',
+      );
+    }
+
+    testWidgets(
+      'a first clear at 1,953 gold reports the capped leftover row above the '
+      'composed total, credits once and survives a rebuild',
+      (tester) async {
+        final store = _TestCampaignProgressStore();
+        final feedback = _CueCountingFeedback();
+        OrionDefenseGame? game;
+        Widget host() => testGamePage(
+          progressStore: store,
+          onGameCreated: (created) => game = created,
+          gameFeedback: feedback,
+        );
+
+        await tester.pumpWidget(host());
+        await tester.pumpAndSettle();
+        await startStageFromBriefing(tester);
+
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+          gold: 1953,
+        );
+        await tester.pumpAndSettle();
+
+        // Alpha first Clear at Gold: 900 + 150 base + min(100, 195) = 1,150.
+        // The report hides no numbers: its gold stat shows the same captured
+        // run gold the leftover detail derives from.
+        expect(find.text('Best medal saved: Gold'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(MissionReportPanel),
+            matching: find.text('1953'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(
+          find.text('10% of 1,953 unspent gold, up to 100.'),
+          findsOneWidget,
+        );
+        expect(find.text('Scrip credited: 1,150'), findsOneWidget);
+        expectLeftoverAboveTotal(
+          tester,
+          'Leftover gold: +100 Scrip',
+          'Scrip credited: 1,150',
+        );
+        // Immediately before the total: after the blueprint fact and before
+        // the Scrip total, with nothing between it and the total.
+        expect(
+          tester
+              .getTopLeft(find.text('Blueprint recovered: Watch Training'))
+              .dy,
+          lessThan(
+            tester.getTopLeft(find.text('Leftover gold: +100 Scrip')).dy,
+          ),
+        );
+        expect(store.scrip, 1150);
+        expect(feedback.scripGainedCalls, 1);
+
+        // A rebuild of the mounted page re-emits neither a cue nor a write.
+        final cuesBeforeRebuild = feedback.cueSnapshot();
+        await rebuildMountedPage(tester, host);
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(find.text('Scrip credited: 1,150'), findsOneWidget);
+        expect(feedback.cueSnapshot(), cuesBeforeRebuild);
+        expect(store.saveCalls, 1);
+        expect(store.scrip, 1150);
+
+        final reloaded = await store.load();
+        expect(reloaded.scrip, 1150);
+      },
+    );
+
+    testWidgets(
+      'replays compose the medal-scaled base with the capped leftover bonus '
+      'for 1,953, 99 and 0 gold',
+      (tester) async {
+        final store = _TestCampaignProgressStore(
+          progress: _progressWithResults({'outpost-alpha'}),
+          scrip: 500,
+        );
+        OrionDefenseGame? game;
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            onGameCreated: (created) => game = created,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+
+        // Gold replay at 1,953 gold: 150 + min(100, 195) = 250. The Clear
+        // best improves, while the leftover row caps at the unscaled 100.
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+          gold: 1953,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Best medal saved: Gold'), findsOneWidget);
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(find.text('Scrip credited: 250'), findsOneWidget);
+        expect(store.scrip, 750);
+
+        // Silver replay at 99 gold: 125 + floor(9.9) = 134; the Gold best is
+        // retained and the new attempt recomputes from this run's gold.
+        await tester.tap(find.byTooltip('Replay Mission'));
+        await tester.pumpAndSettle();
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(
+            medal: StageMedal.silver,
+            bestBaseHealth: 14,
+          ),
+          gold: 99,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Best medal kept: Gold'), findsOneWidget);
+        expect(find.text('Leftover gold: +9 Scrip'), findsOneWidget);
+        expect(find.text('10% of 99 unspent gold, up to 100.'), findsOneWidget);
+        expect(find.text('Scrip credited: 134'), findsOneWidget);
+        // The report gold stat quotes the same 99 gold the detail derives
+        // the 9 Scrip from.
+        expect(
+          find.descendant(
+            of: find.byType(MissionReportPanel),
+            matching: find.text('99'),
+          ),
+          findsOneWidget,
+        );
+        expect(store.scrip, 884);
+
+        // Clear replay at 0 gold: the 100 base plus an explicit +0 row —
+        // every victory shows it, and nothing stale survives the replay.
+        await tester.tap(find.byTooltip('Replay Mission'));
+        await tester.pumpAndSettle();
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(medal: StageMedal.clear, bestBaseHealth: 3),
+          gold: 0,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Best medal kept: Gold'), findsOneWidget);
+        expect(find.text('Leftover gold: +0 Scrip'), findsOneWidget);
+        expect(find.text('10% of 0 unspent gold, up to 100.'), findsOneWidget);
+        expect(find.text('Scrip credited: 100'), findsOneWidget);
+        // A zero-gold victory still reports the run's actual gold stat.
+        expect(
+          find.descendant(
+            of: find.byType(MissionReportPanel),
+            matching: find.text('0'),
+          ),
+          findsOneWidget,
+        );
+        expect(store.scrip, 984);
+
+        final reloaded = await store.load();
+        expect(reloaded.scrip, 984);
+        expect(
+          reloaded.progress.resultFor('outpost-alpha'),
+          const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+        );
+      },
+    );
+
+    testWidgets(
+      'a composed award survives failed saves and repeated retries, then '
+      'credits the captured total once',
+      (tester) async {
+        final store = _TestCampaignProgressStore(
+          progress: _progressWithResults({'outpost-alpha'}),
+          scrip: 500,
+          delaySaves: true,
+          failOnSaveIndices: {0, 1},
+        );
+        final feedback = _CueCountingFeedback();
+        OrionDefenseGame? game;
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            onGameCreated: (created) => game = created,
+            gameFeedback: feedback,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+          gold: 1953,
+        );
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+
+        // Pending: the neutral leftover row already states the captured
+        // breakdown; only the total row says the credit is pending.
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(
+          find.text('10% of 1,953 unspent gold, up to 100.'),
+          findsOneWidget,
+        );
+        expect(find.text('Scrip pending'), findsOneWidget);
+        expect(
+          find.text('250 Scrip after this result is saved.'),
+          findsOneWidget,
+        );
+        expect(store.scrip, 500);
+        expect(feedback.scripGainedCalls, 0);
+
+        store.saveCompletions[0].complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Scrip not credited'), findsOneWidget);
+        expect(
+          find.text('Retry Save to keep this 250 Scrip award.'),
+          findsOneWidget,
+        );
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(store.scrip, 500);
+
+        // A repeated retry still fails: the identical captured breakdown is
+        // retried, never recomputed from current gold or the retained best.
+        await tester.tap(find.byTooltip('Retry Save'));
+        await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+        store.saveCompletions[1].complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Scrip not credited'), findsOneWidget);
+        expect(
+          find.text('Retry Save to keep this 250 Scrip award.'),
+          findsOneWidget,
+        );
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(store.scrip, 500);
+        expect(feedback.scripGainedCalls, 0);
+
+        // The later retry commits exactly the captured 250 once.
+        store.failOnSaveIndices.clear();
+        await tester.tap(find.byTooltip('Retry Save'));
+        await _pumpUntil(tester, () => store.saveCompletions.length > 2);
+        store.saveCompletions[2].complete();
+        await tester.pumpAndSettle();
+        expect(store.saveCalls, 3);
+        expect(find.text('Scrip credited: 250'), findsOneWidget);
+        expect(find.text('Scrip credited: 350'), findsNothing);
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(store.scrip, 750);
+        expect(feedback.scripGainedCalls, 1);
+        final reloaded = await store.load();
+        expect(reloaded.scrip, 750);
+      },
+    );
+
+    testWidgets(
+      'a failed composed save exits with the composed total in the unsaved '
+      'breadcrumb',
+      (tester) async {
+        final store = _TestCampaignProgressStore(
+          progress: _progressWithResults({'outpost-alpha'}),
+          scrip: 500,
+          failOnSaveIndices: {0},
+        );
+        OrionDefenseGame? game;
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            onGameCreated: (created) => game = created,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+
+        // Silver replay at 1,953 gold: 125 + 100 = 225.
+        await publishVictory(
+          tester,
+          game!,
+          result: const StageResult(
+            medal: StageMedal.silver,
+            bestBaseHealth: 14,
+          ),
+          gold: 1953,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(find.text('Scrip not credited'), findsOneWidget);
+        expect(store.scrip, 500);
+
+        await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Mission result and 225 Scrip were not saved.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Leftover gold'), findsNothing);
+        expect(store.scrip, 500);
+      },
+    );
   });
 
   testWidgets('failed reset retains a result committed before the reset runs', (
@@ -4954,7 +5295,7 @@ void main() {
     await tester.pumpAndSettle();
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
-    await publishVictory(tester, game!, result: result);
+    await publishVictory(tester, game!, gold: 0, result: result);
     await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
 
     // While the write is in flight the report's exit is disabled — Reset
@@ -5237,6 +5578,7 @@ void main() {
       await publishVictory(
         tester,
         game!,
+        gold: 0,
         result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
       );
       await tester.pumpAndSettle();
@@ -12073,7 +12415,7 @@ void main() {
         // Write B: the victory result composes on write A's committed
         // payload — squad and wallet ride through; nothing is rebuilt to
         // zero (HPA-923 task 2).
-        await publishVictory(tester, game!, result: victory);
+        await publishVictory(tester, game!, gold: 0, result: victory);
         await _pumpUntil(tester, () => store.saveCompletions.length > 1);
         store.saveCompletions[1].complete();
         await tester.pumpAndSettle();
@@ -12235,7 +12577,7 @@ void main() {
       // Launch with the committed squad — no squad write — then win:
       // write index 0 is the victory save, and it fails.
       await startStageFromBriefing(tester);
-      await publishVictory(tester, game!, result: victory);
+      await publishVictory(tester, game!, gold: 0, result: victory);
       await tester.pumpAndSettle();
       expect(store.saveCalls, 1);
       expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
@@ -12306,7 +12648,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await startStageFromBriefing(tester);
-        await publishVictory(tester, game!, result: victory);
+        await publishVictory(tester, game!, gold: 0, result: victory);
         await tester.pumpAndSettle();
 
         // Write 1 committed: win, squad and wallet are all on disk — the
@@ -12530,6 +12872,7 @@ void main() {
           await publishVictory(
             tester,
             game!,
+            gold: 0,
             result: const StageResult(
               medal: StageMedal.gold,
               bestBaseHealth: 20,

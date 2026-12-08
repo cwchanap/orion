@@ -539,6 +539,8 @@
   "rewardScripCreditedDetail": "スクリップの残高に加算しました。",
   "rewardScripNotCredited": "スクリップは未加算",
   "rewardScripNotCreditedDetail": "保存を再試行すると、{amount}スクリップの報酬を受け取れます。",
+  "rewardLeftoverGold": "残りゴールド：+{amount}スクリップ",
+  "rewardLeftoverGoldDetail": "未使用ゴールド {gold} の{percent}%（上限 {cap}）。",
 
   "commonRoutes": "ルート",
   "commonCamp": "キャンプ",

@@ -1828,6 +1828,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String rewardLeftoverGold(String amount) {
+    return '残りゴールド：+$amountスクリップ';
+  }
+
+  @override
+  String rewardLeftoverGoldDetail(int percent, String gold, String cap) {
+    return '未使用ゴールド $gold の$percent%（上限 $cap）。';
+  }
+
+  @override
   String get commonRoutes => 'ルート';
 
   @override

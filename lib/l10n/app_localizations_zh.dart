@@ -1822,6 +1822,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String rewardLeftoverGold(String amount) {
+    return '剩餘金幣：+$amount 營券';
+  }
+
+  @override
+  String rewardLeftoverGoldDetail(int percent, String gold, String cap) {
+    return '未使用金幣 $gold 的 $percent%（上限 $cap）。';
+  }
+
+  @override
   String get commonRoutes => '路線';
 
   @override

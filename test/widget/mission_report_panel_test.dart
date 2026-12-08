@@ -1700,12 +1700,12 @@ void main() {
       });
 
       testWidgets(
-        'a three-fact rewards card stays readable and scroll-reachable at '
+        'a four-fact rewards card stays readable and scroll-reachable at '
         '320x568 and 2x text',
         (tester) async {
-          // HPA-923 task 6 fix round 1: medal, blueprint and Scrip facts in
-          // one card must remain legible at the compact floor — prior scaled
-          // fixtures carried no rewards, so nothing established this.
+          // HPA-923 task 6 fix round 1, extended by HPA-1284's leftover row:
+          // medal, blueprint, leftover gold and Scrip facts in one card must
+          // remain legible at the compact floor.
           await tester.runAsync(loadRealFonts);
           final collect = _collectLayoutErrors();
           var replayed = false;
@@ -1726,7 +1726,11 @@ void main() {
                   detail: 'Available in Salvage Module drafts on future runs.',
                 ),
                 MissionRewardFact(
-                  title: 'Scrip credited: 125',
+                  title: 'Leftover gold: +100 Scrip',
+                  detail: '10% of 1,953 unspent gold, up to 100.',
+                ),
+                MissionRewardFact(
+                  title: 'Scrip credited: 1,250',
                   detail: 'Added to your Scrip wallet.',
                 ),
               ],
@@ -1746,7 +1750,9 @@ void main() {
             '20 base health already on record — this run did not replace it.',
             'Blueprint recovered: Relay Calibration',
             'Available in Salvage Module drafts on future runs.',
-            'Scrip credited: 125',
+            'Leftover gold: +100 Scrip',
+            '10% of 1,953 unspent gold, up to 100.',
+            'Scrip credited: 1,250',
             'Added to your Scrip wallet.',
           ]) {
             final finder = find.text(text);
