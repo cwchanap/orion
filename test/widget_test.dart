@@ -76,7 +76,6 @@ Widget testGamePage({
   ModuleOfferPicker? moduleOfferPicker,
   math.Random? flareRandom,
   ValueChanged<OrionDefenseGame>? onGameCreated,
-  ValueChanged<ValueChanged<CampaignSave>>? debugCommittedSetter,
   GameFeedback gameFeedback = const NoOpGameFeedback(),
   bool startOnWorldMap = true,
 }) {
@@ -105,7 +104,6 @@ Widget testGamePage({
       flareRandom: flareRandom,
       onGameCreated: onGameCreated,
       gameFeedback: gameFeedback,
-      debugCommittedSetter: debugCommittedSetter,
     ),
   );
 }
@@ -4951,9 +4949,10 @@ void main() {
 
   group('mission leftover gold (HPA-1284)', () {
     // The fact rows that are direct children of the rewards card's Column,
-    // with only the spacing boxes ignored. Any intervening row — whatever
-    // widget it renders, even one with no Text — changes this list, so
-    // adjacency is asserted on the sibling widgets themselves.
+    // with only the empty spacing boxes ignored. Any intervening row —
+    // whatever widget it renders, even a SizedBox that wraps content — stays
+    // in this list, so adjacency is asserted on the sibling widgets
+    // themselves rather than on their text.
     List<Widget> rewardRowSiblings(WidgetTester tester, String factTitle) {
       final row = find
           .ancestor(of: find.text(factTitle), matching: find.byType(Row))
@@ -4961,7 +4960,9 @@ void main() {
       final column = tester.widget<Column>(
         find.ancestor(of: row, matching: find.byType(Column)).first,
       );
-      return column.children.where((child) => child is! SizedBox).toList();
+      return column.children
+          .where((child) => !(child is SizedBox && child.child == null))
+          .toList();
     }
 
     // The leftover row sits immediately above the Scrip total in the Rewards
@@ -5174,26 +5175,29 @@ void main() {
       'a composed first-clear award survives failed saves and repeated '
       'retries after live gold and the saved best change',
       (tester) async {
+        const result = StageResult(medal: StageMedal.gold, bestBaseHealth: 20);
+        // The committed profile the page loads answers "no saved best" at
+        // launch, then flips to this win after the failed save — a
+        // page-visible concurrent commit that needs no production seam.
+        final lateBest = _LateCommittedProgress(result);
         final store = _TestCampaignProgressStore(
+          progress: lateBest,
           scrip: 500,
           delaySaves: true,
           failOnSaveIndices: {0, 1},
         );
         final feedback = _CueCountingFeedback();
-        ValueChanged<CampaignSave>? setCommitted;
         OrionDefenseGame? game;
         await tester.pumpWidget(
           testGamePage(
             progressStore: store,
             onGameCreated: (created) => game = created,
             gameFeedback: feedback,
-            debugCommittedSetter: (setter) => setCommitted = setter,
           ),
         );
         await tester.pumpAndSettle();
         await startStageFromBriefing(tester);
 
-        const result = StageResult(medal: StageMedal.gold, bestBaseHealth: 20);
         await publishVictory(tester, game!, result: result, gold: 1953);
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
 
@@ -5223,26 +5227,11 @@ void main() {
         expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
         expect(store.scrip, 500);
 
-        // The page-visible prior state moves after the failed write: the
-        // committed profile now holds this win as a saved Gold best (as a
-        // concurrent commit would leave it) and the game reports 0 gold. A
-        // retry that recomputed from either would pay the 150 replay base
-        // with no leftover; the captured breakdown must keep paying 1,150.
-        expect(setCommitted, isNotNull);
-        setCommitted!(
-          CampaignSave(
-            progress: CampaignProgress(
-              bestResultsByStageId: {'outpost-alpha': result},
-            ),
-            ownedLevels: store.ownedLevels,
-            squad: store.squad,
-            scrip: store.scrip,
-            firstTenFlareUsed: store.firstTenFlareUsed,
-          ),
-        );
-        store.progress = CampaignProgress(
-          bestResultsByStageId: {'outpost-alpha': result},
-        );
+        // The page-visible committed best now reports this win — exactly as
+        // a concurrent commit would — and the game reports 0 gold. A retry
+        // that recomputed from either would pay the 150 replay base with no
+        // leftover; the captured breakdown must keep paying 1,150.
+        lateBest.committed = true;
         await publishVictory(tester, game!, result: result, gold: 0);
         await tester.pump();
         expect(
@@ -13438,6 +13427,20 @@ class _CueCountingFeedback implements GameFeedback {
   void missionVictory() {}
   @override
   void baseDefeated() {}
+}
+
+/// Committed progress whose saved-best lookup starts answering after a
+/// concurrent commit flips [committed] — the page captured the pre-commit
+/// answer at launch and must keep paying that captured award through a retry.
+class _LateCommittedProgress extends CampaignProgress {
+  _LateCommittedProgress(this.lateResult);
+
+  final StageResult lateResult;
+  bool committed = false;
+
+  @override
+  StageResult? resultFor(String stageId) =>
+      committed ? lateResult : super.resultFor(stageId);
 }
 
 class _TestCampaignProgressStore implements CampaignProgressStore {
