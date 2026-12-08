@@ -2055,6 +2055,7 @@ void main() {
       game.startWave();
       game.onGameResize(Vector2(800, 1200));
       game.update(0);
+      game.update(0);
 
       expect(game.snapshot.phase, GamePhase.won);
       expect(completions, hasLength(1));
@@ -2062,6 +2063,11 @@ void main() {
       expect(
         completions.single.result,
         const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+      );
+      expect(
+        completions.single.finalGold,
+        game.snapshot.gold,
+        reason: 'the completion captures the published won snapshot gold',
       );
     });
 
@@ -4865,10 +4871,12 @@ void main() {
 
     test('defeat mid-tick stops ticking remaining enemies', () {
       final feedback = _RecordingGameFeedback();
+      var stageWonCalls = 0;
       final game = OrionDefenseGame(
         squad: testGameSquad,
         stage: _twoEnemyDefeatStage(),
         gameFeedback: feedback,
+        onStageWon: (_) => stageWonCalls += 1,
       );
       game.onGameResize(Vector2(800, 1200));
       game.startWave();
@@ -4887,6 +4895,7 @@ void main() {
       game.update(60);
       game.processLifecycleEvents();
       expect(game.snapshot.phase, GamePhase.lost);
+      expect(stageWonCalls, 0, reason: 'a defeat never completes a stage');
       expect(
         feedback.calls,
         [_RecordedFeedbackCall.waveStarted, _RecordedFeedbackCall.baseDefeated],

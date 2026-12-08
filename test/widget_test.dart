@@ -4788,7 +4788,11 @@ void main() {
       // A second completion for the same attempt is dropped by the page's
       // first-StageCompletion guard before it can queue another award.
       game!.onStageWon?.call(
-        StageCompletion(stage: game!.stage, result: result),
+        StageCompletion(
+          stage: game!.stage,
+          result: result,
+          finalGold: game!.snapshot.gold,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -12767,12 +12771,14 @@ Future<void> publishVictory(
   WidgetTester tester,
   OrionDefenseGame game, {
   required StageResult result,
+  int? gold,
   String detailsLabel = 'MISSION DETAILS',
 }) async {
   final snapshot = game.stateNotifier.value;
+  final finalGold = gold ?? snapshot.gold;
   game.stateNotifier.value = GameSnapshot(
     phase: GamePhase.won,
-    gold: snapshot.gold,
+    gold: finalGold,
     baseHealth: result.bestBaseHealth,
     startingBaseHealth: snapshot.startingBaseHealth,
     waveNumber: snapshot.missionWaveTotal ?? snapshot.waveNumber,
@@ -12793,7 +12799,9 @@ Future<void> publishVictory(
     autoStartCountdownRemaining: null,
     acquiredRunModules: snapshot.acquiredRunModules,
   );
-  game.onStageWon?.call(StageCompletion(stage: game.stage, result: result));
+  game.onStageWon?.call(
+    StageCompletion(stage: game.stage, result: result, finalGold: finalGold),
+  );
   await tester.pump();
   await tester.ensureVisible(find.text(detailsLabel));
   await tester.tap(find.text(detailsLabel));
