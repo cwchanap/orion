@@ -17,6 +17,7 @@ import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/ui/acquired_run_module_control.dart';
 import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -561,6 +562,82 @@ void main() {
           settle: false,
         );
 
+        screens.expectNoProblems();
+      });
+
+      testWidgets('compact victory report scrolls to the leftover row and '
+          'keeps both actions reachable', (tester) async {
+        await prepare(tester);
+        // The report ships down to the 320x568 compact floor: at that width
+        // the rewards card scrolls, and the pinned action row must keep both
+        // localized exits inside the viewport.
+        tester.view.physicalSize = const Size(320, 568);
+        addTearDown(tester.view.reset);
+        OrionDefenseGame? game;
+        await pumpHost(
+          tester,
+          store: screens.richStore(emberCleared: false),
+          onGameCreated: (value) => game = value,
+        );
+        await screens.startEmber(tester);
+        await tester.pump();
+        await tester.pump();
+
+        await fixtures.publishVictory(
+          tester,
+          game!,
+          result: const StageResult(
+            medal: StageMedal.silver,
+            bestBaseHealth: 15,
+          ),
+          gold: 150,
+          detailsLabel: screens.l10n.reportDetails,
+        );
+
+        final leftoverTitle = find.text(screens.l10n.rewardLeftoverGold('15'));
+        expect(leftoverTitle, findsOneWidget);
+        await tester.ensureVisible(leftoverTitle);
+        // The mounted game keeps a live ticker, so only fixed pumps here.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final leftoverRect = tester.getRect(leftoverTitle);
+        expect(leftoverRect.left, greaterThanOrEqualTo(0));
+        expect(leftoverRect.right, lessThanOrEqualTo(320));
+        expect(leftoverRect.bottom, lessThanOrEqualTo(568));
+        expect(
+          find.text(screens.l10n.rewardLeftoverGoldDetail(10, '150', '100')),
+          findsOneWidget,
+        );
+
+        // Both localized exits are enabled and physically inside the compact
+        // viewport while the card is scrolled to the leftover row.
+        for (final label in [
+          screens.l10n.reportReplayMission,
+          screens.l10n.commonPatrolMap,
+        ]) {
+          final button = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(OrionPrimaryButton),
+          );
+          expect(button, findsOneWidget, reason: label);
+          expect(
+            tester.widget<OrionPrimaryButton>(button).onPressed,
+            isNotNull,
+            reason: label,
+          );
+          final rect = tester.getRect(button);
+          expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+          expect(rect.right, lessThanOrEqualTo(320), reason: label);
+          expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+          expect(rect.bottom, lessThanOrEqualTo(568), reason: label);
+        }
+
+        await screens.check(
+          tester,
+          'compact victory report',
+          find.byKey(const ValueKey('mission-report-result-art')),
+          settle: false,
+        );
         screens.expectNoProblems();
       });
     });

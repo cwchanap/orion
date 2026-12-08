@@ -17,6 +17,7 @@ import 'package:orion/game/ui/mission_report_panel.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
+import 'package:orion/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
@@ -1776,6 +1777,105 @@ void main() {
         },
       );
 
+      // The compact floor is the tightest layout the report ships at, so the
+      // leftover row and both exits must survive it in every language — not
+      // just English. Japanese and Traditional Chinese use the same real
+      // metrics font the localized layout suite uses.
+      for (final locale in const [Locale('ja'), Locale('zh', 'Hant')]) {
+        testWidgets(
+          'a localized four-fact rewards card scrolls to the leftover row and '
+          'keeps both actions reachable at 320x568 and 2x text '
+          '(${locale.toLanguageTag()})',
+          (tester) async {
+            await tester.runAsync(() async {
+              await loadRealFonts();
+              await loadCjkMetricsFont();
+            });
+            final l10n = lookupAppLocalizations(locale);
+            final collect = _collectLayoutErrors();
+            var replayed = false;
+            var returned = false;
+            final content = projectVictoryReport(
+              l10n: l10n,
+              snapshot: _syntheticSnapshot(),
+              result: const StageResult(
+                medal: StageMedal.gold,
+                bestBaseHealth: 20,
+              ),
+              priorSavedResult: null,
+              saveState: MissionSaveState.saved,
+              rewards: [
+                MissionRewardFact(
+                  title: l10n.rewardBestMedalSaved(StageMedal.gold.label(l10n)),
+                  detail: l10n.rewardBestMedalSavedDetail(20),
+                ),
+                MissionRewardFact(
+                  title: l10n.rewardLeftoverGold('100'),
+                  detail: l10n.rewardLeftoverGoldDetail(10, '1,953', '100'),
+                ),
+                MissionRewardFact(
+                  title: l10n.rewardScripCredited('1,250'),
+                  detail: l10n.rewardScripCreditedDetail,
+                ),
+              ],
+            );
+            await _pumpScaledReport(
+              tester,
+              content,
+              const Size(320, 568),
+              textScale: 2,
+              locale: locale,
+              theme: orionThemeData.copyWith(
+                textTheme: orionThemeData.textTheme.apply(
+                  fontFamilyFallback: const [cjkMetricsFamily],
+                ),
+              ),
+              onReplay: () => replayed = true,
+              onReturnToMap: () => returned = true,
+            );
+            collect.restore();
+            _expectNoOverflow(collect.errors);
+
+            // Every localized row, the leftover row included, scrolls into
+            // view whole and stays inside the compact viewport.
+            for (final text in [
+              l10n.rewardBestMedalSaved(StageMedal.gold.label(l10n)),
+              l10n.rewardBestMedalSavedDetail(20),
+              l10n.rewardLeftoverGold('100'),
+              l10n.rewardLeftoverGoldDetail(10, '1,953', '100'),
+              l10n.rewardScripCredited('1,250'),
+              l10n.rewardScripCreditedDetail,
+            ]) {
+              final finder = find.text(text);
+              await tester.ensureVisible(finder);
+              await tester.pumpAndSettle();
+              final rect = tester.getRect(finder);
+              expect(rect.left, greaterThanOrEqualTo(0), reason: text);
+              expect(rect.right, lessThanOrEqualTo(320), reason: text);
+              expect(rect.bottom, lessThanOrEqualTo(568), reason: text);
+            }
+            await _expectAction(
+              tester,
+              const Size(320, 568),
+              l10n.reportReplayMission,
+              true,
+              // CJK glyph fallback runs can report per-run boxes; the row
+              // bounds and reachability below are the compact guarantees.
+              wholeWords: false,
+            );
+            await _expectAction(
+              tester,
+              const Size(320, 568),
+              l10n.commonPatrolMap,
+              true,
+              wholeWords: false,
+            );
+            expect(replayed, isTrue);
+            expect(returned, isTrue);
+          },
+        );
+      }
+
       testWidgets('blueprint and Scrip render as separate facts in the '
           'rewards card', (tester) async {
         // HPA-923 task 3: one Rewards card, one row per fact — blueprint
@@ -1988,6 +2088,8 @@ Future<void> _pumpScaledReport(
   double textScale = 3,
   String? capture,
   GlobalKey? boundary,
+  Locale? locale,
+  ThemeData? theme,
   VoidCallback? onReplay,
   VoidCallback? onReturnToMap,
   VoidCallback? onRetrySave,
@@ -1999,7 +2101,10 @@ Future<void> _pumpScaledReport(
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: orionThemeData,
+      theme: theme ?? orionThemeData,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
           context,
@@ -2133,8 +2238,9 @@ Future<void> _expectAction(
   WidgetTester tester,
   Size viewSize,
   String label,
-  bool enabled,
-) async {
+  bool enabled, {
+  bool wholeWords = true,
+}) async {
   final button = find.ancestor(
     of: find.text(label),
     matching: find.byType(OrionPrimaryButton),
@@ -2160,7 +2266,9 @@ Future<void> _expectAction(
     enabled,
     reason: '$label enabled gate',
   );
-  _expectWholeWords(tester, label);
+  if (wholeWords) {
+    _expectWholeWords(tester, label);
+  }
   if (enabled) {
     await tester.tap(find.byTooltip(label));
     await tester.pump();
