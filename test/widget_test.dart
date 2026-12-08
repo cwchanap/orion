@@ -5989,7 +5989,7 @@ void main() {
       'raised level reaches battle',
       (tester) async {
         final store = _TestCampaignProgressStore(
-          ownedLevels: const {Character.haruto: 4, Character.mio: 1},
+          ownedLevels: const {Character.haruto: 1, Character.mio: 1},
           squad: const [Character.haruto, Character.mio],
           scrip: 500,
         );
@@ -6003,32 +6003,43 @@ void main() {
         await tester.pumpAndSettle();
         await openSheet(tester, Character.haruto);
 
-        // levelUpCost(4) = 180 rides on the action label.
-        expect(find.text('LEVEL UP · 180'), findsOneWidget);
+        final sheet = find.byKey(const ValueKey('character-sheet'));
+        Finder inSheet(String text) =>
+            find.descendant(of: sheet, matching: find.text(text));
+
+        // HPA-1284: rank-E Haruto's tier-1 laser starts at 12 and the
+        // additive 5% first step previews 12.6.
+        expect(inSheet('12'), findsOneWidget);
+        expect(inSheet('→ 12.6'), findsOneWidget);
+        // levelUpCost(1) = 60 rides on the action label.
+        expect(find.text('LEVEL UP · 60'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('level-up-button')));
         await tester.pumpAndSettle();
 
         // One write: the level raised and the wallet debited in the same
         // committed payload.
         expect(store.saveCalls, 1);
-        expect(store.ownedLevels[Character.haruto], 5);
-        expect(store.scrip, 320);
+        expect(store.ownedLevels[Character.haruto], 2);
+        expect(store.scrip, 440);
 
         // The sheet stays mounted and republishes committed state — level,
-        // balance and the new 5→6 price all read the saved profile.
-        expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-        expect(find.text('LV 5 / 40'), findsOneWidget);
+        // balance, the committed 12.6 damage and the new 2→3 price all read
+        // the saved profile.
+        expect(sheet, findsOneWidget);
+        expect(find.text('LV 2 / 40'), findsOneWidget);
         // The sheet chip and the shell's top-bar chip both read the
         // committed wallet; scope this to the sheet's own affordance.
         expect(
           find.descendant(
-            of: find.byKey(const ValueKey('character-sheet')),
-            matching: find.bySemanticsLabel('320 Scrip'),
+            of: sheet,
+            matching: find.bySemanticsLabel('440 Scrip'),
           ),
           findsOneWidget,
         );
+        expect(inSheet('12.6'), findsOneWidget);
+        expect(inSheet('→ 13.2'), findsOneWidget);
         expect(
-          find.text('LEVEL UP · ${GameBalance.levelUpCost(5)}'),
+          find.text('LEVEL UP · ${GameBalance.levelUpCost(2)}'),
           findsOneWidget,
         );
 
@@ -6038,7 +6049,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('camp-card-haruto')),
-            matching: find.text('Lv 5'),
+            matching: find.text('Lv 2'),
           ),
           findsOneWidget,
         );
@@ -6048,11 +6059,11 @@ void main() {
         await tester.tap(find.byTooltip('Patrol Map'));
         await tester.pumpAndSettle();
         await startStageFromBriefing(tester);
-        expect(game!.snapshot.squadLevels[Character.haruto], 5);
+        expect(game!.snapshot.squadLevels[Character.haruto], 2);
 
         final reloaded = await store.load();
-        expect(reloaded.ownedLevels[Character.haruto], 5);
-        expect(reloaded.scrip, 320);
+        expect(reloaded.ownedLevels[Character.haruto], 2);
+        expect(reloaded.scrip, 440);
       },
     );
 
