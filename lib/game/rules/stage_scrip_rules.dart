@@ -27,4 +27,17 @@ abstract final class StageScripRules {
         stage.replayScrip * medalPercent ~/ 100;
     return total < 0 ? 0 : total;
   }
+
+  /// Extra Scrip for gold left unspent at a mission victory on [stage]:
+  /// `min(stage.replayScrip, floor(finalGold × leftoverGoldScripPercent / 100))`.
+  /// The cap is the unscaled replay base — medal and first-clear state do not
+  /// change it — and [finalGold] is the nonnegative session gold captured at
+  /// victory.
+  static int leftoverGoldBonus(StageDefinition stage, int finalGold) {
+    final bonus = finalGold * GameBalance.leftoverGoldScripPercent ~/ 100;
+    if (bonus <= 0) {
+      return 0;
+    }
+    return bonus < stage.replayScrip ? bonus : stage.replayScrip;
+  }
 }

@@ -40,10 +40,18 @@ import 'ui/orion_atlas_sprite.dart';
 typedef _Feedback = ({String text, FeedbackTone tone});
 
 class StageCompletion {
-  const StageCompletion({required this.stage, required this.result});
+  const StageCompletion({
+    required this.stage,
+    required this.result,
+    required this.finalGold,
+  });
 
   final StageDefinition stage;
   final StageResult result;
+
+  /// Session gold after the final wave's clear bonus, captured at victory so
+  /// the page pays the leftover-gold bonus without reading live state later.
+  final int finalGold;
 }
 
 class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
@@ -1342,6 +1350,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
           _session.baseHealth,
           startingBaseHealth: _session.startingBaseHealth,
         ),
+        finalGold: _session.gold,
       );
     }
     _layoutBoardIfReady();

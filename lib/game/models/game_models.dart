@@ -986,6 +986,10 @@ class GameBalance {
   static const int scripMedalPercentSilver = 125;
   static const int scripMedalPercentGold = 150;
 
+  // Percent of gold still unspent at a mission victory paid out as extra
+  // Scrip, floored and capped at the stage's unscaled replay base.
+  static const int leftoverGoldScripPercent = 10;
+
   // Signal-flare rank odds in 10,000-basis-point weights (must sum to
   // exactly 10,000). Each draw rolls a rank first, then picks uniformly
   // among the characters of that rank.
