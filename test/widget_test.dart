@@ -4948,6 +4948,29 @@ void main() {
   });
 
   group('mission leftover gold (HPA-1284)', () {
+    // The visible text stream inside the Rewards card, in tree (top-down)
+    // order, so sibling adjacency between facts can be asserted directly.
+    List<String> rewardTexts(WidgetTester tester) {
+      final card = tester
+          .widgetList<OrionSurface>(
+            find.ancestor(
+              of: find.text('REWARDS'),
+              matching: find.byType(OrionSurface),
+            ),
+          )
+          .singleWhere((surface) => surface.role == OrionSurfaceRole.card);
+      return tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byWidget(card),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data)
+          .whereType<String>()
+          .toList();
+    }
+
     // The leftover row sits immediately above the Scrip total in the Rewards
     // card — the panel builds facts top-down, so comparing their layout
     // offsets pins that order without counting rendered strings.
@@ -5011,7 +5034,7 @@ void main() {
           'Scrip credited: 1,150',
         );
         // Immediately before the total: after the blueprint fact and before
-        // the Scrip total, with nothing between it and the total.
+        // the Scrip total, as adjacent siblings with no fact between them.
         expect(
           tester
               .getTopLeft(find.text('Blueprint recovered: Watch Training'))
@@ -5020,6 +5043,15 @@ void main() {
             tester.getTopLeft(find.text('Leftover gold: +100 Scrip')).dy,
           ),
         );
+        final texts = rewardTexts(tester);
+        final leftoverDetail = texts.indexOf(
+          '10% of 1,953 unspent gold, up to 100.',
+        );
+        expect(leftoverDetail, isNonNegative);
+        expect(texts.sublist(leftoverDetail + 1, leftoverDetail + 3), const [
+          'Scrip credited: 1,150',
+          'Added to your Scrip wallet.',
+        ], reason: 'the total row must directly follow the leftover row');
         expect(store.scrip, 1150);
         expect(feedback.scripGainedCalls, 1);
 
@@ -5133,11 +5165,10 @@ void main() {
     );
 
     testWidgets(
-      'a composed award survives failed saves and repeated retries, then '
-      'credits the captured total once',
+      'a composed first-clear award survives failed saves and repeated '
+      'retries after live gold and the saved best change',
       (tester) async {
         final store = _TestCampaignProgressStore(
-          progress: _progressWithResults({'outpost-alpha'}),
           scrip: 500,
           delaySaves: true,
           failOnSaveIndices: {0, 1},
@@ -5152,18 +5183,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
+        await startStageFromBriefing(tester);
 
-        await publishVictory(
-          tester,
-          game!,
-          result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
-          gold: 1953,
-        );
+        const result = StageResult(medal: StageMedal.gold, bestBaseHealth: 20);
+        await publishVictory(tester, game!, result: result, gold: 1953);
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
 
-        // Pending: the neutral leftover row already states the captured
-        // breakdown; only the total row says the credit is pending.
+        // Pending first clear: 900 + 150 base + min(100, 195) = 1,150. The
+        // neutral leftover row already states the captured breakdown; only
+        // the total row says the credit is pending.
         expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
         expect(
           find.text('10% of 1,953 unspent gold, up to 100.'),
@@ -5171,7 +5199,7 @@ void main() {
         );
         expect(find.text('Scrip pending'), findsOneWidget);
         expect(
-          find.text('250 Scrip after this result is saved.'),
+          find.text('1,150 Scrip after this result is saved.'),
           findsOneWidget,
         );
         expect(store.scrip, 500);
@@ -5181,41 +5209,65 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Scrip not credited'), findsOneWidget);
         expect(
-          find.text('Retry Save to keep this 250 Scrip award.'),
+          find.text('Retry Save to keep this 1,150 Scrip award.'),
           findsOneWidget,
         );
         expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
         expect(store.scrip, 500);
 
+        // The live inputs move after the failed write: the game now reports
+        // 0 gold and the store holds the win as a saved Gold best. A retry
+        // that recomputed would pay the 150 replay base with no leftover;
+        // the captured breakdown must keep paying 1,150.
+        store.progress = CampaignProgress(
+          bestResultsByStageId: {'outpost-alpha': result},
+        );
+        await publishVictory(tester, game!, result: result, gold: 0);
+        await tester.pump();
+        expect(
+          find.text('10% of 1,953 unspent gold, up to 100.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Retry Save to keep this 1,150 Scrip award.'),
+          findsOneWidget,
+        );
+        expect(store.scrip, 500);
+
         // A repeated retry still fails: the identical captured breakdown is
-        // retried, never recomputed from current gold or the retained best.
+        // retried, never recomputed from live gold or the saved best.
         await tester.tap(find.byTooltip('Retry Save'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 1);
         store.saveCompletions[1].complete();
         await tester.pumpAndSettle();
         expect(find.text('Scrip not credited'), findsOneWidget);
         expect(
-          find.text('Retry Save to keep this 250 Scrip award.'),
+          find.text('Retry Save to keep this 1,150 Scrip award.'),
           findsOneWidget,
         );
-        expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
+        expect(
+          find.text('10% of 1,953 unspent gold, up to 100.'),
+          findsOneWidget,
+        );
         expect(store.scrip, 500);
         expect(feedback.scripGainedCalls, 0);
 
-        // The later retry commits exactly the captured 250 once.
+        // The later retry commits exactly the captured 1,150 once.
         store.failOnSaveIndices.clear();
         await tester.tap(find.byTooltip('Retry Save'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 2);
         store.saveCompletions[2].complete();
         await tester.pumpAndSettle();
         expect(store.saveCalls, 3);
-        expect(find.text('Scrip credited: 250'), findsOneWidget);
-        expect(find.text('Scrip credited: 350'), findsNothing);
+        expect(find.text('Scrip credited: 1,150'), findsOneWidget);
+        expect(find.text('Scrip credited: 150'), findsNothing);
+        expect(find.text('Scrip credited: 1,250'), findsNothing);
         expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
-        expect(store.scrip, 750);
+        expect(store.scrip, 1650);
         expect(feedback.scripGainedCalls, 1);
         final reloaded = await store.load();
-        expect(reloaded.scrip, 750);
+        expect(reloaded.scrip, 1650);
+        expect(reloaded.progress.resultFor('outpost-alpha'), result);
       },
     );
 
