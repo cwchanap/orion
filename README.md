@@ -21,14 +21,14 @@ Win by clearing the final wave; lose if Hearth health reaches zero.
 
 **Twelve characters**, each bound to one fixed signature specialization, ranked **E → S** by strength. New members are recruited with **signal flares**:
 
-- A draw costs **100 Scrip** (a ten-pull costs 1,000 — no discount). Odds are fixed: **E 67.4% · D 20% · C 10% · B 2% · A 0.5% · S 0.1%**; each draw rolls a rank first, then picks uniformly within it.
+- A draw costs **100 Scrip** (a ten-pull costs 1,000 — no discount). Odds are fixed: **E 67.4% · D 20% · C 10% · B 2% · A 0.5% · S 0.1%**; each draw rolls a rank first, then picks uniformly within it. One exception: your first committed ten-pull while unowned members remain is guaranteed at least one new recruit (an all-duplicate batch rerolls its last draw). Single pulls and later ten-pulls follow the odds unchanged.
 - Already in camp? Their spare dog tag is traded for Scrip, refunded by rank (E 10 → S 2,000).
 - Owned members earn persistent **levels 1–40** (bought with Scrip, `60 + 40 × (level − 1)` per step) that raise their damage output on top of their rank.
 
 ## Two currencies
 
-- **Gold** — the in-battle currency: earned from kills and wave clears, spent to deploy and upgrade squad members. Never leaves the mission.
-- **Scrip** — the camp ration credit: earned from each cleared patrol by the medal that clear earns (Clear 100% / Silver 125% / Gold 150% of the stage's replay base, plus a first-clear bonus), spent on signal flares and levels. Persisted with your save.
+- **Gold** — the in-battle currency: earned from kills and wave clears, spent to deploy and upgrade squad members. It does not carry between missions, but gold left unspent at victory earns Scrip.
+- **Scrip** — the camp ration credit: earned from each cleared patrol by the medal that clear earns (Clear 100% / Silver 125% / Gold 150% of the stage's replay base, plus a first-clear bonus) and from gold left unspent at victory (10% of it, capped at the stage's replay base), spent on signal flares and levels. Persisted with your save.
 
 ## Campaign & endless
 
