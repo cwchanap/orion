@@ -76,6 +76,7 @@ Widget testGamePage({
   ModuleOfferPicker? moduleOfferPicker,
   math.Random? flareRandom,
   ValueChanged<OrionDefenseGame>? onGameCreated,
+  ValueChanged<ValueChanged<CampaignSave>>? debugCommittedSetter,
   GameFeedback gameFeedback = const NoOpGameFeedback(),
   bool startOnWorldMap = true,
 }) {
@@ -104,6 +105,7 @@ Widget testGamePage({
       flareRandom: flareRandom,
       onGameCreated: onGameCreated,
       gameFeedback: gameFeedback,
+      debugCommittedSetter: debugCommittedSetter,
     ),
   );
 }
@@ -4948,27 +4950,18 @@ void main() {
   });
 
   group('mission leftover gold (HPA-1284)', () {
-    // The visible text stream inside the Rewards card, in tree (top-down)
-    // order, so sibling adjacency between facts can be asserted directly.
-    List<String> rewardTexts(WidgetTester tester) {
-      final card = tester
-          .widgetList<OrionSurface>(
-            find.ancestor(
-              of: find.text('REWARDS'),
-              matching: find.byType(OrionSurface),
-            ),
-          )
-          .singleWhere((surface) => surface.role == OrionSurfaceRole.card);
-      return tester
-          .widgetList<Text>(
-            find.descendant(
-              of: find.byWidget(card),
-              matching: find.byType(Text),
-            ),
-          )
-          .map((text) => text.data)
-          .whereType<String>()
-          .toList();
+    // The fact rows that are direct children of the rewards card's Column,
+    // with only the spacing boxes ignored. Any intervening row — whatever
+    // widget it renders, even one with no Text — changes this list, so
+    // adjacency is asserted on the sibling widgets themselves.
+    List<Widget> rewardRowSiblings(WidgetTester tester, String factTitle) {
+      final row = find
+          .ancestor(of: find.text(factTitle), matching: find.byType(Row))
+          .first;
+      final column = tester.widget<Column>(
+        find.ancestor(of: row, matching: find.byType(Column)).first,
+      );
+      return column.children.where((child) => child is! SizedBox).toList();
     }
 
     // The leftover row sits immediately above the Scrip total in the Rewards
@@ -5043,15 +5036,28 @@ void main() {
             tester.getTopLeft(find.text('Leftover gold: +100 Scrip')).dy,
           ),
         );
-        final texts = rewardTexts(tester);
-        final leftoverDetail = texts.indexOf(
-          '10% of 1,953 unspent gold, up to 100.',
+        final siblings = rewardRowSiblings(tester, 'Leftover gold: +100 Scrip');
+        // Header plus one row per fact — best, blueprint, leftover, total —
+        // with only spacing boxes between them. A fifth fact or any extra
+        // widget between the rows would break the length or the order.
+        expect(siblings, hasLength(5));
+        expect(siblings[3], isA<Row>());
+        expect(siblings[4], isA<Row>());
+        expect(
+          find.descendant(
+            of: find.byWidget(siblings[3]),
+            matching: find.text('Leftover gold: +100 Scrip'),
+          ),
+          findsOneWidget,
         );
-        expect(leftoverDetail, isNonNegative);
-        expect(texts.sublist(leftoverDetail + 1, leftoverDetail + 3), const [
-          'Scrip credited: 1,150',
-          'Added to your Scrip wallet.',
-        ], reason: 'the total row must directly follow the leftover row');
+        expect(
+          find.descendant(
+            of: find.byWidget(siblings[4]),
+            matching: find.text('Scrip credited: 1,150'),
+          ),
+          findsOneWidget,
+          reason: 'the total row must be the leftover row\'s next sibling',
+        );
         expect(store.scrip, 1150);
         expect(feedback.scripGainedCalls, 1);
 
@@ -5174,12 +5180,14 @@ void main() {
           failOnSaveIndices: {0, 1},
         );
         final feedback = _CueCountingFeedback();
+        ValueChanged<CampaignSave>? setCommitted;
         OrionDefenseGame? game;
         await tester.pumpWidget(
           testGamePage(
             progressStore: store,
             onGameCreated: (created) => game = created,
             gameFeedback: feedback,
+            debugCommittedSetter: (setter) => setCommitted = setter,
           ),
         );
         await tester.pumpAndSettle();
@@ -5215,10 +5223,23 @@ void main() {
         expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
         expect(store.scrip, 500);
 
-        // The live inputs move after the failed write: the game now reports
-        // 0 gold and the store holds the win as a saved Gold best. A retry
-        // that recomputed would pay the 150 replay base with no leftover;
-        // the captured breakdown must keep paying 1,150.
+        // The page-visible prior state moves after the failed write: the
+        // committed profile now holds this win as a saved Gold best (as a
+        // concurrent commit would leave it) and the game reports 0 gold. A
+        // retry that recomputed from either would pay the 150 replay base
+        // with no leftover; the captured breakdown must keep paying 1,150.
+        expect(setCommitted, isNotNull);
+        setCommitted!(
+          CampaignSave(
+            progress: CampaignProgress(
+              bestResultsByStageId: {'outpost-alpha': result},
+            ),
+            ownedLevels: store.ownedLevels,
+            squad: store.squad,
+            scrip: store.scrip,
+            firstTenFlareUsed: store.firstTenFlareUsed,
+          ),
+        );
         store.progress = CampaignProgress(
           bestResultsByStageId: {'outpost-alpha': result},
         );

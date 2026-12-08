@@ -146,6 +146,7 @@ class OrionGamePage extends StatefulWidget {
     this.onGameCreated,
     this.onLanguageChanged,
     @visibleForTesting this.startOnWorldMap = false,
+    @visibleForTesting this.debugCommittedSetter,
   });
 
   final CampaignProgressStore? progressStore;
@@ -181,6 +182,13 @@ class OrionGamePage extends StatefulWidget {
 
   @visibleForTesting
   final bool startOnWorldMap;
+
+  /// Test-only: receives a setter that swaps the in-memory committed profile
+  /// without writing the store, letting integration tests model a concurrent
+  /// commit landing between a failed mission save and its Retry Save. Null in
+  /// production.
+  @visibleForTesting
+  final ValueChanged<ValueChanged<CampaignSave>>? debugCommittedSetter;
 
   @override
   State<OrionGamePage> createState() => _OrionGamePageState();
@@ -333,6 +341,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
           )
         : null;
     _gameFeedback = widget.gameFeedback ?? _ownedGameFeedback!;
+    // Test-only: hand integration tests a way to advance the committed
+    // profile exactly as a concurrent successful write would.
+    widget.debugCommittedSetter?.call((save) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _committed = save);
+    });
     _loadProgress();
   }
 
