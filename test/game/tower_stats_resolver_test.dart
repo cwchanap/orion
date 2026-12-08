@@ -288,6 +288,19 @@ void main() {
       },
     );
 
+    test('level 2 adds one 5% base step to the direct damage channel', () {
+      final base = baseStats(Character.haruto);
+      final resolved = TowerStatsResolver.resolve(
+        characterTower(Character.haruto, level: 2),
+      );
+
+      // Haruto is rank E: 12 → 12.6 at the first 5% level step.
+      expect(base.damage, 12);
+      expect(resolved.damage, closeTo(12.6, 1e-9));
+      expect(resolved.range, base.range);
+      expect(resolved.fireInterval, base.fireInterval);
+    });
+
     test('Shiori corrosion scales with rank and level', () {
       final base = baseStats(Character.shiori);
       final resolved = TowerStatsResolver.resolve(
@@ -296,9 +309,9 @@ void main() {
 
       expect(
         resolved.corrosionDamagePerSecond,
-        closeTo(base.corrosionDamagePerSecond * 1.6 * 1.975, 1e-9),
+        closeTo(base.corrosionDamagePerSecond * 1.6 * 2.95, 1e-9),
       );
-      expect(resolved.damage, closeTo(base.damage * 1.6 * 1.975, 1e-9));
+      expect(resolved.damage, closeTo(base.damage * 1.6 * 2.95, 1e-9));
       expect(resolved.armorShred, base.armorShred);
       expect(resolved.corrosionDuration, base.corrosionDuration);
     });
@@ -311,7 +324,7 @@ void main() {
 
       expect(
         resolved.droneDamage,
-        closeTo(base.droneDamage * 1.2 * 1.975, 1e-9),
+        closeTo(base.droneDamage * 1.2 * 2.95, 1e-9),
       );
       expect(resolved.droneCount, base.droneCount);
       expect(resolved.maxActiveDrones, base.maxActiveDrones);
@@ -374,7 +387,7 @@ void main() {
         characterTower(Character.rin, tier: 3, level: 40),
       );
       expect(rin.slowedDamageMultiplier, rinBase.slowedDamageMultiplier);
-      expect(rin.damage, closeTo(rinBase.damage * 1.4 * 1.975, 1e-9));
+      expect(rin.damage, closeTo(rinBase.damage * 1.4 * 2.95, 1e-9));
 
       final sayoBase = baseStats(Character.sayo, tier: 3);
       final sayo = TowerStatsResolver.resolve(

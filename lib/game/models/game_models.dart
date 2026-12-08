@@ -947,8 +947,9 @@ class GameBalance {
     CharacterRank.s: 2.0,
   };
 
-  // Damage-channel growth per persistent character level above 1.
-  static const double characterLevelGrowthPerLevel = 0.025;
+  // Additive damage-channel growth per persistent character level above 1
+  // (5% of the rank-adjusted base per level, not compounding).
+  static const double characterLevelGrowthPerLevel = 0.05;
   static const int characterMaxLevel = 40;
 
   // Maximum squad size (HPA-922): the saved roster validates against this

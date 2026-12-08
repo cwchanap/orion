@@ -1536,26 +1536,33 @@ void main() {
       });
     });
 
-    test('level growth is 2.5 percent per level above 1, capped at 40', () {
-      expect(GameBalance.characterLevelGrowthPerLevel, 0.025);
+    test('level growth is 5 percent per level above 1, capped at 40', () {
+      expect(GameBalance.characterLevelGrowthPerLevel, 0.05);
       expect(GameBalance.characterMaxLevel, 40);
     });
 
-    test('characterScalingFactor combines rank and level multiplicatively', () {
+    test('characterScalingFactor combines rank and level additively', () {
       expect(GameBalance.characterScalingFactor(CharacterRank.e, 1), 1.0);
-      expect(GameBalance.characterScalingFactor(CharacterRank.s, 1), 2.0);
+      expect(GameBalance.characterScalingFactor(CharacterRank.e, 2), 1.05);
       expect(
         GameBalance.characterScalingFactor(CharacterRank.e, 40),
-        closeTo(1.975, 1e-9),
+        closeTo(2.95, 1e-9),
       );
+      expect(GameBalance.characterScalingFactor(CharacterRank.s, 1), 2.0);
       expect(
         GameBalance.characterScalingFactor(CharacterRank.s, 40),
-        closeTo(3.95, 1e-9),
+        closeTo(5.9, 1e-9),
       );
       expect(
         GameBalance.characterScalingFactor(CharacterRank.b, 20),
-        closeTo(1.6 * (1 + 19 * 0.025), 1e-9),
+        closeTo(1.6 * 1.95, 1e-9),
       );
+    });
+
+    test('level growth adds a flat base step instead of compounding', () {
+      final at3 = GameBalance.characterScalingFactor(CharacterRank.s, 3);
+      expect(at3, closeTo(2.0 * 1.10, 1e-9));
+      expect(at3, isNot(closeTo(2.0 * 1.05 * 1.05, 1e-9)));
     });
 
     test('characterScalingFactor clamps level to 1-40', () {

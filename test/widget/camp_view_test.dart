@@ -490,6 +490,46 @@ void main() {
   });
 
   testWidgets(
+    'doubled level growth previews Haruto 12 → 12.6 and commits 12.6 at L2',
+    (tester) async {
+      // HPA-1284: additive 5% base growth. The sheet's preview and the
+      // committed value ride the same battle path, so both read literally.
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.haruto: 1},
+        squad: const [Character.haruto],
+        scrip: 500,
+        onLevelUp: (_, _) {},
+      );
+      await _showCard(tester, Character.haruto);
+      await tester.tap(_card(Character.haruto));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byKey(const ValueKey('character-sheet'));
+      Finder inSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text));
+      expect(inSheet('12'), findsOneWidget);
+      expect(inSheet('→ 12.6'), findsOneWidget);
+      expect(inSheet('LEVEL UP · 60'), findsOneWidget);
+
+      // The 60 Scrip purchase commits level 2: the open sheet rebuilds from
+      // the new owned level, the preview becomes the value, and the next
+      // step adds another flat 5% of the base.
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.haruto: 2},
+        squad: const [Character.haruto],
+        scrip: 440,
+        onLevelUp: (_, _) {},
+      );
+
+      expect(inSheet('12.6'), findsOneWidget);
+      expect(inSheet('→ 13.2'), findsOneWidget);
+      expect(inSheet('LEVEL UP · 100'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'damage-type secondary channels preview a next value; fixed channels do not',
     (tester) async {
       // corrosion/drone ride the damage channel through the character
