@@ -6,7 +6,14 @@ import 'package:flame/components.dart';
 import 'combat_colors.dart';
 
 /// Kind of transient combat feedback cue.
-enum CombatFeedbackKind { splash, chain, pierce, enemyDestroyed, coreImpact }
+enum CombatFeedbackKind {
+  splash,
+  chain,
+  pierce,
+  enemyDestroyed,
+  coreImpact,
+  levelUp,
+}
 
 /// Callback contract for handing a resolved feedback cue to its owner.
 typedef CombatFeedbackCallback =
@@ -88,6 +95,21 @@ class CombatFeedbackComponent extends Component {
          lifetime: _coreImpactLifetime,
        );
 
+  /// Short gold ring at a member's feet for a purchased profile level.
+  /// Reuses the splash stroke setup and splash render branch with no accent
+  /// positions — shapes only, never the mockup's LEVEL UP text.
+  CombatFeedbackComponent.levelUp({
+    required Vector2 origin,
+    required double radius,
+  }) : this._(
+         kind: CombatFeedbackKind.levelUp,
+         origin: origin,
+         radius: radius,
+         positions: const [],
+         color: CombatColors.levelUpGold,
+         lifetime: _splashLifetime,
+       );
+
   // Only the private constructor clones its inputs; the public constructors
   // hand vectors straight through so the component always owns its own
   // copies. Splash and chain callers already clone on their side; pierce and
@@ -115,12 +137,14 @@ class CombatFeedbackComponent extends Component {
          priority:
              kind == CombatFeedbackKind.splash ||
                  kind == CombatFeedbackKind.chain ||
-                 kind == CombatFeedbackKind.pierce
+                 kind == CombatFeedbackKind.pierce ||
+                 kind == CombatFeedbackKind.levelUp
              ? _liveCuePriority
              : _resolutionCuePriority,
        ) {
     switch (kind) {
       case CombatFeedbackKind.splash:
+      case CombatFeedbackKind.levelUp:
         _strokePaint
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2;
@@ -287,6 +311,7 @@ class CombatFeedbackComponent extends Component {
     final alpha = (1 - progress).clamp(0.0, 1.0);
     switch (kind) {
       case CombatFeedbackKind.splash:
+      case CombatFeedbackKind.levelUp:
         _renderSplash(canvas, alpha);
       case CombatFeedbackKind.chain:
         _renderChain(canvas, alpha);
