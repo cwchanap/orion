@@ -8,6 +8,7 @@ import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/util/format.dart';
+import 'package:orion/l10n/app_localizations.dart';
 
 import '../support/orion_finders.dart';
 import '../support/backdrop_cover_probe.dart';
@@ -51,6 +52,8 @@ Future<void> _pumpFlare(
   bool embeddedInMenuShell = false,
   Size viewport = _productViewport,
   TextScaler textScaler = TextScaler.noScaling,
+  Locale? locale,
+  ThemeData? theme,
 }) async {
   await loadRealFonts();
   tester.view.physicalSize = viewport;
@@ -58,7 +61,10 @@ Future<void> _pumpFlare(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: orionThemeData,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: theme ?? orionThemeData,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),
         child: child!,
@@ -277,6 +283,76 @@ void main() {
       tester.getRect(_fireButton(10)).bottom,
       lessThanOrEqualTo(viewport.height),
     );
+  });
+
+  testWidgets('non-wrapping Japanese guarantee pill stays clear of the Fire 10 '
+      'label at 3x text', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    const locale = Locale('ja');
+    final l10n = lookupAppLocalizations(locale);
+    final cjkTheme = orionThemeData.copyWith(
+      textTheme: orionThemeData.textTheme.apply(
+        fontFamilyFallback: const [cjkMetricsFamily],
+      ),
+    );
+    final buttonLabel = l10n.flareFirePack(10, grouped(1000));
+
+    for (final viewport in const [Size(320, 568), _productViewport]) {
+      await _pumpFlare(
+        tester,
+        scrip: 1240,
+        onFire: (_) {},
+        firstTenFlareEligible: true,
+        viewport: viewport,
+        textScaler: const TextScaler.linear(3),
+        locale: locale,
+        theme: cjkTheme,
+      );
+
+      expect(tester.takeException(), isNull, reason: '$viewport');
+      final badgeRect = tester.getRect(
+        find.byKey(const ValueKey('flare-first-ten-badge')),
+      );
+      final labelRect = tester.getRect(find.text(buttonLabel));
+      expect(badgeRect.left, greaterThanOrEqualTo(0), reason: '$viewport');
+      expect(
+        badgeRect.right,
+        lessThanOrEqualTo(viewport.width),
+        reason: '$viewport',
+      );
+      expect(badgeRect.top, greaterThanOrEqualTo(0), reason: '$viewport');
+      expect(
+        badgeRect.bottom,
+        lessThanOrEqualTo(labelRect.top),
+        reason:
+            'single-line Japanese pill must not overlap the scaled Fire 10 '
+            'label on $viewport',
+      );
+      expect(
+        tester.getRect(_fireButton(10)).bottom,
+        lessThanOrEqualTo(viewport.height),
+        reason: '$viewport',
+      );
+    }
+  });
+
+  testWidgets('English guarantee pill stays clear of the Fire 10 label at '
+      '2.5x text on 390x844', (tester) async {
+    await _pumpFlare(
+      tester,
+      scrip: 1240,
+      onFire: (_) {},
+      firstTenFlareEligible: true,
+      viewport: _productViewport,
+      textScaler: const TextScaler.linear(2.5),
+    );
+
+    expect(tester.takeException(), isNull);
+    final badgeRect = tester.getRect(
+      find.byKey(const ValueKey('flare-first-ten-badge')),
+    );
+    final labelRect = tester.getRect(find.text('FIRE 10 · 1,000'));
+    expect(badgeRect.bottom, lessThanOrEqualTo(labelRect.top));
   });
 
   testWidgets('insufficient funds disable the matching pack with a readable '

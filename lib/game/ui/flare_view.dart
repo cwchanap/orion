@@ -358,15 +358,19 @@ class _FlareViewState extends State<FlareView> {
     );
   }
 
+  static const _packButtonHeight = 52.0;
+
+  String _packButtonLabel(int count) => count == 1
+      ? context.l10n.flareFireOne(grouped(GameBalance.flareCost))
+      : context.l10n.flareFirePack(
+          count,
+          grouped(count * GameBalance.flareCost),
+        );
+
   Widget _buildPackButton(bool busy, int count) {
     return OrionPrimaryButton(
       key: ValueKey('flare-fire-$count'),
-      label: count == 1
-          ? context.l10n.flareFireOne(grouped(GameBalance.flareCost))
-          : context.l10n.flareFirePack(
-              count,
-              grouped(count * GameBalance.flareCost),
-            ),
+      label: _packButtonLabel(count),
       icon: Icons.local_fire_department_rounded,
       onPressed:
           widget.onFire != null &&
@@ -378,7 +382,7 @@ class _FlareViewState extends State<FlareView> {
       variant: count == 1
           ? OrionButtonVariant.primary
           : OrionButtonVariant.secondary,
-      height: 52,
+      height: _packButtonHeight,
     );
   }
 
@@ -389,17 +393,29 @@ class _FlareViewState extends State<FlareView> {
   /// [IgnorePointer] leaves the whole button tappable under it.
   Widget _buildFirstTenPack(OrionUiTheme uiTheme, bool busy, int count) {
     const overlap = 5.0;
+    const clearanceMargin = 2.0;
     const horizontalInset = 16.0;
     const pillHorizontalPadding = 9.0;
+    // TextButton.icon horizontal padding (12 * 2) + icon (24) + gap (8).
+    const buttonNonLabelWidth = 56.0;
     final label = context.l10n.flareGuaranteeBadge;
     final style = OrionTypography.microLabel(
       size: 10,
       color: uiTheme.voidBlack,
-    ).copyWith(height: 1);
+    ).copyWith(height: 1, shadows: const []);
+    final buttonLabel = _packButtonLabel(count);
+    final buttonLabelStyle = OrionTypography.microLabel(
+      size: 13,
+      color: uiTheme.voidBlack,
+    ).copyWith(shadows: const []);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Measure the wrapped label at the same width the padded pill gives
-        // it, then reserve exactly that height above the button. Large text
+        final defaultStyle = DefaultTextStyle.of(context).style;
+        final textDirection = Directionality.of(context);
+        final textScaler = MediaQuery.textScalerOf(context);
+        // Measure the wrapped label with the same merged DefaultTextStyle
+        // Text uses (carrying CJK fallbacks and accessibility bold text),
+        // then reserve exactly that height above the button. Large text
         // reflows onto more lines instead of scaling down or ellipsizing.
         final textWidth = math.max(
           0.0,
@@ -408,17 +424,37 @@ class _FlareViewState extends State<FlareView> {
               pillHorizontalPadding * 2,
         );
         final painter = TextPainter(
-          text: TextSpan(text: label, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
+          text: TextSpan(text: label, style: defaultStyle.merge(style)),
+          textDirection: textDirection,
+          textScaler: textScaler,
         )..layout(maxWidth: textWidth);
         final pillHeight = painter.height + 8;
         final wraps = painter.computeLineMetrics().length > 1;
         painter.dispose();
-        // Keep the mockup's edge overlap only while the pill is one line.
-        // Once it wraps, the large-text button label fills the button face,
-        // so the pill reflows wholly above the button instead of covering it.
-        final edgeOverlap = wraps ? 0.0 : overlap;
+
+        // Measure the button label too so the 5px edge overlap only stays
+        // active while the button face has vertical clearance above its text
+        // — even when a short localized badge stays single-line at 2.5x–3x.
+        final buttonLabelWidth = math.max(
+          0.0,
+          constraints.maxWidth - buttonNonLabelWidth,
+        );
+        final buttonLabelPainter = TextPainter(
+          text: TextSpan(
+            text: buttonLabel,
+            style: defaultStyle.merge(buttonLabelStyle),
+          ),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout(maxWidth: buttonLabelWidth);
+        final buttonTopClearance =
+            (_packButtonHeight - buttonLabelPainter.height) / 2;
+        buttonLabelPainter.dispose();
+
+        final edgeOverlap =
+            wraps || buttonTopClearance < overlap + clearanceMargin
+            ? 0.0
+            : overlap;
         return Padding(
           padding: EdgeInsets.only(top: pillHeight - edgeOverlap),
           child: Stack(

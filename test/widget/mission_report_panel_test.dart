@@ -1795,6 +1795,9 @@ void main() {
             final collect = _collectLayoutErrors();
             var replayed = false;
             var returned = false;
+            final blueprintTitle = l10n.rewardBlueprintRecovered(
+              runModuleDefinition(RunModuleId.relayCalibration).title(l10n),
+            );
             final content = projectVictoryReport(
               l10n: l10n,
               snapshot: _syntheticSnapshot(),
@@ -1808,6 +1811,10 @@ void main() {
                 MissionRewardFact(
                   title: l10n.rewardBestMedalSaved(StageMedal.gold.label(l10n)),
                   detail: l10n.rewardBestMedalSavedDetail(20),
+                ),
+                MissionRewardFact(
+                  title: blueprintTitle,
+                  detail: l10n.rewardBlueprintRecoveredDetail,
                 ),
                 MissionRewardFact(
                   title: l10n.rewardLeftoverGold('100'),
@@ -1841,6 +1848,8 @@ void main() {
             for (final text in [
               l10n.rewardBestMedalSaved(StageMedal.gold.label(l10n)),
               l10n.rewardBestMedalSavedDetail(20),
+              blueprintTitle,
+              l10n.rewardBlueprintRecoveredDetail,
               l10n.rewardLeftoverGold('100'),
               l10n.rewardLeftoverGoldDetail(10, '1,953', '100'),
               l10n.rewardScripCredited('1,250'),
