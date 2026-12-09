@@ -5012,7 +5012,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(MissionReportPanel),
-            matching: find.text('1953'),
+            matching: find.text('1,953'),
           ),
           findsOneWidget,
         );

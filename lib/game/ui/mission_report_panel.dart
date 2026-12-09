@@ -6,6 +6,7 @@ import '../campaign/campaign_progress.dart';
 import '../l10n/l10n.dart';
 import '../l10n/stage_text.dart';
 import '../models/game_models.dart';
+import '../util/format.dart';
 import 'mission_command_hud.dart';
 import 'mission_report_content.dart';
 import 'orion_atlas_sprite.dart';
@@ -349,7 +350,7 @@ class _ReportBody extends StatelessWidget {
                   ),
                   (
                     label: l10n.reportStatGold,
-                    value: '${snapshot.gold}',
+                    value: grouped(snapshot.gold),
                     color: uiTheme.creditGold,
                     icon: Icons.hexagon,
                     art: null,
