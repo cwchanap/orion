@@ -5176,10 +5176,14 @@ void main() {
       'retries after live gold and the saved best change',
       (tester) async {
         const result = StageResult(medal: StageMedal.gold, bestBaseHealth: 20);
+        const committedBest = StageResult(
+          medal: StageMedal.gold,
+          bestBaseHealth: 30,
+        );
         // The committed profile the page loads answers "no saved best" at
-        // launch, then flips to this win after the failed save — a
+        // launch, then flips to a better win after the failed save — a
         // page-visible concurrent commit that needs no production seam.
-        final lateBest = _LateCommittedProgress(result);
+        final lateBest = _LateCommittedProgress('outpost-alpha', committedBest);
         final store = _TestCampaignProgressStore(
           progress: lateBest,
           scrip: 500,
@@ -5227,8 +5231,8 @@ void main() {
         expect(find.text('Leftover gold: +100 Scrip'), findsOneWidget);
         expect(store.scrip, 500);
 
-        // The page-visible committed best now reports this win — exactly as
-        // a concurrent commit would — and the game reports 0 gold. A retry
+        // The page-visible committed best now reports a better win — exactly
+        // as a concurrent commit would — and the game reports 0 gold. A retry
         // that recomputed from either would pay the 150 replay base with no
         // leftover; the captured breakdown must keep paying 1,150.
         lateBest.committed = true;
@@ -5277,7 +5281,9 @@ void main() {
         expect(feedback.scripGainedCalls, 1);
         final reloaded = await store.load();
         expect(reloaded.scrip, 1650);
-        expect(reloaded.progress.resultFor('outpost-alpha'), result);
+        // The retried write credits the captured award without downgrading
+        // the concurrently committed better best.
+        expect(reloaded.progress.resultFor('outpost-alpha'), committedBest);
       },
     );
 
@@ -7944,11 +7950,14 @@ void main() {
     testWidgets('ten-pull presses stay single-flight under rapid taps', (
       tester,
     ) async {
-      final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+      final store = _TestCampaignProgressStore(scrip: 2240, delaySaves: true);
       await tester.pumpWidget(
         testGamePage(
           progressStore: store,
-          flareRandom: _ScriptedRandom(_guaranteedTenRolls),
+          flareRandom: _ScriptedRandom([
+            ..._guaranteedTenRolls,
+            ..._guaranteedTenRolls.sublist(0, 20),
+          ]),
         ),
       );
       await tester.pumpAndSettle();
@@ -7968,7 +7977,7 @@ void main() {
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
       expect(store.saveCalls, 1);
-      expect(store.scrip, 330);
+      expect(store.scrip, 1330);
       expect(store.firstTenFlareUsed, isTrue);
       expect(find.text('Could not save campaign progress.'), findsNothing);
       expect(find.byKey(const ValueKey('flare-first-ten-badge')), findsNothing);
@@ -13429,18 +13438,44 @@ class _CueCountingFeedback implements GameFeedback {
   void baseDefeated() {}
 }
 
-/// Committed progress whose saved-best lookup starts answering after a
-/// concurrent commit flips [committed] — the page captured the pre-commit
-/// answer at launch and must keep paying that captured award through a retry.
+/// Committed progress whose saved-best record appears after a concurrent
+/// commit flips [committed] — the page captured the pre-commit answer at
+/// launch and must keep paying that captured award through a retry.
 class _LateCommittedProgress extends CampaignProgress {
-  _LateCommittedProgress(this.lateResult);
+  _LateCommittedProgress(this.stageId, this.lateResult);
 
+  final String stageId;
   final StageResult lateResult;
   bool committed = false;
 
+  CampaignProgress get _visibleProgress => CampaignProgress(
+    bestResultsByStageId: {
+      ...super.bestResultsByStageId,
+      if (committed) stageId: lateResult,
+    },
+    endlessBestByStageId: super.endlessBestByStageId,
+  );
+
   @override
-  StageResult? resultFor(String stageId) =>
-      committed ? lateResult : super.resultFor(stageId);
+  Map<String, StageResult> get bestResultsByStageId =>
+      _visibleProgress.bestResultsByStageId;
+
+  @override
+  int get totalMedalRank => _visibleProgress.totalMedalRank;
+
+  @override
+  StageResult? resultFor(String stageId) => _visibleProgress.resultFor(stageId);
+
+  @override
+  bool isCleared(String stageId) => _visibleProgress.isCleared(stageId);
+
+  @override
+  CampaignProgress recordResult(String stageId, StageResult result) =>
+      _visibleProgress.recordResult(stageId, result);
+
+  @override
+  CampaignProgress recordEndlessBest(String stageId, int wavesCleared) =>
+      _visibleProgress.recordEndlessBest(stageId, wavesCleared);
 }
 
 class _TestCampaignProgressStore implements CampaignProgressStore {
