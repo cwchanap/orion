@@ -23,11 +23,13 @@ class TowerInspector extends StatelessWidget {
     required this.onTargetingChanged,
     required this.onSell,
     required this.sellRefund,
+    this.onLevelUp,
     this.onClose,
   });
 
   final GameSnapshot snapshot;
   final VoidCallback onUpgrade;
+  final VoidCallback? onLevelUp;
   final ValueChanged<TowerTargetingMode> onTargetingChanged;
   final VoidCallback onSell;
   final int sellRefund;
@@ -52,8 +54,12 @@ class TowerInspector extends StatelessWidget {
     // Past 2x text the fixed header/footer chrome alone outgrows the
     // screen-capped band and would squeeze the scrolling body to a sliver
     // (or overflow). There the chrome joins the body scroll so every
-    // action stays reachable; normal scales keep it pinned.
-    final chromeScrolls = MediaQuery.textScalerOf(context).scale(1) > 2;
+    // action stays reachable; normal scales keep it pinned. Compact sheets
+    // (content under 320dp, e.g. 320x568) scroll chrome at any scale so the
+    // stacked progression buttons and the modal toast never squeeze the
+    // usable body below 96dp.
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final chromeScrolls = textScale > 2 || size.width - 32 < 320;
     final header = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -134,6 +140,7 @@ class TowerInspector extends StatelessWidget {
       tower: tower,
       canMutate: canMutate,
       onUpgrade: onUpgrade,
+      onLevelUp: onLevelUp,
     );
     return FocusScope(
       autofocus: true,
@@ -612,20 +619,23 @@ class _ProgressionFooter extends StatelessWidget {
     required this.tower,
     required this.canMutate,
     required this.onUpgrade,
+    this.onLevelUp,
   });
 
   final GameSnapshot snapshot;
   final PlacedTower tower;
   final bool canMutate;
   final VoidCallback onUpgrade;
+  final VoidCallback? onLevelUp;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     final stats = snapshot.selectedTowerStats;
-    final Widget? action;
+    final Widget? tierAction;
     if (tower.isMaxLevel) {
-      action = OrionPrimaryButton(
+      tierAction = OrionPrimaryButton(
         onPressed: null,
         icon: Icons.check,
         label: context.l10n.inspectorMax,
@@ -637,7 +647,7 @@ class _ProgressionFooter extends StatelessWidget {
       final label = cost == null
           ? context.l10n.chromeUpgrade
           : context.l10n.chromeUpgradeCost(cost);
-      action = Semantics(
+      tierAction = Semantics(
         key: const ValueKey('tower-upgrade'),
         button: true,
         enabled: enabled,
@@ -652,9 +662,24 @@ class _ProgressionFooter extends StatelessWidget {
         ),
       );
     } else {
-      action = null;
+      tierAction = null;
     }
-    if (action == null) return const SizedBox.shrink();
+    final Widget? levelAction = _levelAction(context, uiTheme);
+    if (tierAction == null && levelAction == null) {
+      return const SizedBox.shrink();
+    }
+    // Next-level profile preview and permanence copy ride immediately above
+    // the two buttons; unchanged damage rows are omitted by construction.
+    // They render only while the level control carries its own data or
+    // action — legacy fixtures without either keep the old compact fold.
+    final current = snapshot.selectedTowerStats;
+    final next = snapshot.selectedTowerLevelStats;
+    final showLevelInfo =
+        tower.canLevelUp &&
+        (onLevelUp != null || snapshot.selectedTowerLevelUpCost != null);
+    final rows = !showLevelInfo || current == null || next == null
+        ? const <_PreviewRow>[]
+        : _previewRows(l10n, current, next, includeMechanics: true);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 10),
@@ -664,7 +689,113 @@ class _ProgressionFooter extends StatelessWidget {
           top: BorderSide(color: uiTheme.frameSteel.withValues(alpha: .6)),
         ),
       ),
-      child: action,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth < 320 ||
+              MediaQuery.textScalerOf(context).scale(1) > 1.5;
+          final buttons = <Widget>[?tierAction, ?levelAction];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showLevelInfo) ...[
+                OrionText.micro(
+                  l10n.inspectorLevelPermanent,
+                  color: uiTheme.textMuted,
+                  size: 11,
+                ),
+                const SizedBox(height: 6),
+                OrionText.micro(
+                  l10n.inspectorLevelStepHeading(tower.characterLevel + 1),
+                  color: uiTheme.textMuted,
+                  size: 11,
+                ),
+                if (rows.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Semantics(
+                    label: l10n.inspectorLevelPreview(_spokenRows(l10n, rows)),
+                    readOnly: true,
+                    container: true,
+                    excludeSemantics: true,
+                    child: _StatPreview(
+                      key: const ValueKey('tower-level-preview'),
+                      rows: rows,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+              ],
+              if (stacked)
+                ...buttons
+                    .expand(
+                      (button) => [
+                        const SizedBox(height: 8),
+                        SizedBox(width: double.infinity, child: button),
+                      ],
+                    )
+                    .skip(1)
+              else
+                Row(
+                  children: [
+                    ...buttons
+                        .expand(
+                          (button) => [
+                            const SizedBox(width: 8),
+                            Expanded(child: button),
+                          ],
+                        )
+                        .skip(1),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// The permanent-level control beside tier Upgrade. Tier MAX and profile
+  /// MAX are independent: the profile cap shows the localized MAX in this
+  /// clearly identified control, while below the cap a missing price or
+  /// callback disables the ordinary label and never implies MAX.
+  Widget? _levelAction(BuildContext context, OrionUiTheme uiTheme) {
+    final l10n = context.l10n;
+    final member = tower.character.displayName(l10n);
+    if (tower.isMaxCharacterLevel) {
+      return Semantics(
+        key: const ValueKey('tower-level-up'),
+        button: true,
+        enabled: false,
+        label: l10n.levelMaxSemantics(member),
+        excludeSemantics: true,
+        child: OrionPrimaryButton(
+          onPressed: null,
+          icon: Icons.check,
+          label: l10n.inspectorMax,
+          height: 48,
+        ),
+      );
+    }
+    final cost = snapshot.selectedTowerLevelUpCost;
+    final enabled =
+        canMutate && cost != null && snapshot.gold >= cost && onLevelUp != null;
+    final label = cost == null
+        ? l10n.inspectorLevelUp
+        : l10n.chromeLevelUpCost(cost);
+    return Semantics(
+      key: const ValueKey('tower-level-up'),
+      button: true,
+      enabled: enabled,
+      label: label,
+      onTap: enabled ? onLevelUp : null,
+      excludeSemantics: true,
+      child: OrionPrimaryButton(
+        onPressed: enabled ? onLevelUp : null,
+        icon: Icons.arrow_upward,
+        label: label,
+        height: 48,
+      ),
     );
   }
 }

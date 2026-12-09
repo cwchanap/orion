@@ -566,8 +566,11 @@ void main() {
       required PlacedTower tower,
       required TowerStats stats,
       TowerStats? upgradeStats,
+      int? levelCost,
+      TowerStats? levelStats,
       int gold = 9999,
       VoidCallback? onUpgrade,
+      VoidCallback? onLevelUp,
       Locale? locale,
     }) {
       return tester.pumpWidget(
@@ -582,8 +585,11 @@ void main() {
               selectedTower: tower,
               selectedTowerStats: stats,
               selectedTowerUpgradeStats: upgradeStats,
+              selectedTowerLevelUpCost: levelCost,
+              selectedTowerLevelStats: levelStats,
             ),
             onUpgrade: onUpgrade ?? () {},
+            onLevelUp: onLevelUp,
             onTargetingChanged: (_) {},
             onSell: () {},
             sellRefund: 41,
@@ -1002,6 +1008,178 @@ void main() {
         },
       );
     }
+  });
+
+  group('permanent level footer (HPA-1174)', () {
+    TowerStats leveledStats(TowerStats stats) =>
+        stats.scaleDamageChannels(1.05);
+
+    Future<void> pumpLevelFooter(
+      WidgetTester tester, {
+      PlacedTower tower = const PlacedTower(
+        id: 7,
+        character: Character.haruto,
+        position: GridPosition(2, 3),
+      ),
+      int gold = 9999,
+      VoidCallback? onLevelUp,
+      Size screen = const Size(390, 844),
+      TextScaler textScaler = TextScaler.noScaling,
+    }) async {
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final stats = tower.level == 3
+          ? GameBalance.towerStats(
+              tower.type,
+              level: 3,
+              specialization: tower.character.signature,
+            )
+          : GameBalance.towerStats(tower.type, level: tower.level);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: orionThemeData,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
+          home: TowerInspector(
+            snapshot: commandDeckSnapshot(
+              gold: gold,
+              selectedTower: tower,
+              selectedTowerStats: stats,
+              selectedTowerUpgradeStats: !tower.canUpgrade
+                  ? null
+                  : tower.level == 2
+                  ? GameBalance.towerStats(
+                      tower.type,
+                      level: 3,
+                      specialization: tower.character.signature,
+                    )
+                  : GameBalance.towerStats(tower.type, level: tower.level + 1),
+              selectedTowerLevelUpCost: tower.canLevelUp
+                  ? GameBalance.battleLevelUpCost(tower.characterLevel)
+                  : null,
+              selectedTowerLevelStats: tower.canLevelUp
+                  ? leveledStats(stats)
+                  : null,
+            ),
+            onUpgrade: () {},
+            onLevelUp: onLevelUp,
+            onTargetingChanged: (_) {},
+            onSell: () {},
+            sellRefund: 41,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('side-by-side buttons with preview at 390x844', (tester) async {
+      var levels = 0;
+      await pumpLevelFooter(tester, onLevelUp: () => levels++);
+      expect(find.byKey(const ValueKey('tower-upgrade')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tower-level-up')), findsOneWidget);
+
+      // The two buttons share one row: same vertical band, side by side.
+      final upgradeRect = tester.getRect(
+        find.byKey(const ValueKey('tower-upgrade')),
+      );
+      final levelRect = tester.getRect(
+        find.byKey(const ValueKey('tower-level-up')),
+      );
+      expect(
+        upgradeRect.center.dy,
+        moreOrLessEquals(levelRect.center.dy, epsilon: 4),
+      );
+      expect(upgradeRect.right, lessThanOrEqualTo(levelRect.left));
+
+      // Permanence copy and damage preview render immediately above.
+      expect(find.textContaining('Permanent'), findsOneWidget);
+      expect(find.textContaining('LEVEL UP - LV 2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tower-level-preview')), findsOneWidget);
+
+      // Both buttons keep 48dp targets and fire with real taps.
+      expect(upgradeRect.height, greaterThanOrEqualTo(48));
+      expect(levelRect.height, greaterThanOrEqualTo(48));
+      await tester.tap(find.byKey(const ValueKey('tower-level-up')));
+      expect(levels, 1);
+    });
+
+    testWidgets('stacks full-width buttons when constrained', (tester) async {
+      var levels = 0;
+      await pumpLevelFooter(
+        tester,
+        onLevelUp: () => levels++,
+        screen: const Size(320, 568),
+      );
+      final upgradeRect = tester.getRect(
+        find.byKey(const ValueKey('tower-upgrade')),
+      );
+      final levelRect = tester.getRect(
+        find.byKey(const ValueKey('tower-level-up')),
+      );
+      // Stacked: same left edge, one below the other, still 48dp targets.
+      expect(levelRect.left, moreOrLessEquals(upgradeRect.left, epsilon: 1));
+      expect(levelRect.top, greaterThanOrEqualTo(upgradeRect.bottom));
+      expect(levelRect.height, greaterThanOrEqualTo(48));
+      await tester.ensureVisible(find.byKey(const ValueKey('tower-level-up')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('tower-level-up')));
+      expect(levels, 1);
+    });
+
+    testWidgets('tier 3 and profile 40 caps stay independent', (tester) async {
+      // Tier-3 tower below the profile cap: tier MAX, level live.
+      await pumpLevelFooter(
+        tester,
+        tower: const PlacedTower(
+          id: 7,
+          character: Character.haruto,
+          position: GridPosition(2, 3),
+          level: 3,
+        ),
+        onLevelUp: () {},
+      );
+      expect(find.text('Max'), findsWidgets);
+      expect(find.text('LV+ 100'), findsOneWidget);
+
+      // Profile-40 tower at tier 1: level MAX, tier live.
+      await pumpLevelFooter(
+        tester,
+        tower: const PlacedTower(
+          id: 7,
+          character: Character.haruto,
+          position: GridPosition(2, 3),
+          characterLevel: 40,
+        ),
+        onLevelUp: () {},
+      );
+      expect(find.text('Max'), findsWidgets);
+      expect(find.text('Upgrade 70'), findsOneWidget);
+      final levelSemantics = tester.widget<Semantics>(
+        find.byKey(const ValueKey('tower-level-up')),
+      );
+      expect(
+        levelSemantics.properties.label,
+        contains('Haruto'),
+        reason: 'the profile cap names its member',
+      );
+    });
+
+    testWidgets('below-cap states without price or action disable plainly', (
+      tester,
+    ) async {
+      await pumpLevelFooter(tester);
+      // Priced but no callback: ordinary label, disabled, never MAX.
+      expect(find.text('LV+ 100'), findsOneWidget);
+      expect(find.text('Max'), findsNothing);
+      final semantics = tester.widget<Semantics>(
+        find.byKey(const ValueKey('tower-level-up')),
+      );
+      expect(semantics.properties.enabled, isFalse);
+    });
   });
 
   group('command deck header, targeting grid and stat bars (HPA-699)', () {
@@ -1719,9 +1897,13 @@ void main() {
             find.byKey(const ValueKey('tower-inspector-scroll')),
           );
 
-          // At <=2x text the header/footer chrome is pinned (fully on screen,
-          // outside the body viewport); past 2x it rides the scroll viewport.
-          final chromeScrolls = textScaler.scale(1) > 2;
+          // At <=2x text on roomy sheets the header/footer chrome is pinned
+          // (fully on screen, outside the body viewport); past 2x — or on
+          // compact sheets under 320dp of content width, e.g. 320x568 — it
+          // rides the scroll viewport so the stacked progression buttons
+          // never squeeze the usable body below 96dp.
+          final chromeScrolls =
+              textScaler.scale(1) > 2 || screen.width - 32 < 320;
           void expectChromeVisible(Rect rect, String description) {
             if (chromeScrolls) {
               expectInside(rect, viewport, description);

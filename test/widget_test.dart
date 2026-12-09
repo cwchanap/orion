@@ -12975,6 +12975,419 @@ void main() {
       });
     });
   });
+
+  group('battle-gold member levels (HPA-1174)', () {
+    /// Launches Ember Road with a salvage-cleared profile (180 starting
+    /// gold), deploys both starters and clears waves 1-3 through the real
+    /// game loop for purchase gold. The wave-2 draft takes the scripted
+    /// Salvage Module, so post-wave gold is deterministic.
+    Future<OrionDefenseGame> launchGoldRichBattle(
+      WidgetTester tester, {
+      required _TestCampaignProgressStore store,
+      GameFeedback? feedback,
+      bool deployMio = true,
+      bool playWaves = true,
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(loadRealFonts);
+      await _warmGameImages(tester, squad: CampaignSave.starterSquad);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+      });
+      OrionDefenseGame? game;
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          gameFeedback: feedback ?? const NoOpGameFeedback(),
+          moduleOfferPicker: _ScriptedModuleOfferPicker(const [
+            [
+              RunModuleId.emergencySalvage,
+              RunModuleId.heavyCaliber,
+              RunModuleId.overclockRelay,
+            ],
+          ]),
+          onGameCreated: (value) => game = value,
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The seeded squad matches the briefing draft, so launch queues no
+      // squad write — the stage mounts after the pop animation.
+      await startStageFromBriefing(tester);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      final mounted = game!;
+      mounted.handleBoardTap(mounted.boardCellCenter(const GridPosition(0, 0)));
+      mounted.placeTower(Character.haruto);
+      if (deployMio) {
+        mounted.handleBoardTap(
+          mounted.boardCellCenter(const GridPosition(0, 2)),
+        );
+        mounted.placeTower(Character.mio);
+      }
+      await tester.pump();
+      await tester.pump();
+      if (playWaves) {
+        for (var wave = 1; wave <= 3; wave++) {
+          mounted.startWave();
+          expect(mounted.snapshot.phase, GamePhase.wave);
+          await advanceUntil(
+            tester,
+            mounted,
+            (snapshot) => snapshot.phase == GamePhase.build,
+          );
+          final offer = mounted.snapshot.pendingRunModuleOffer;
+          if (offer != null) {
+            mounted.selectRunModule(offer.offerId, offer.moduleIds.first);
+            await tester.pump();
+          }
+        }
+      }
+      expect(mounted.snapshot.phase, GamePhase.build);
+      return mounted;
+    }
+
+    _TestCampaignProgressStore battleStore({
+      Set<int> failOnSaveIndices = const {},
+    }) => _TestCampaignProgressStore(
+      progress: CampaignProgress(
+        bestResultsByStageId: const {
+          'salvage-rift': StageResult(
+            medal: StageMedal.clear,
+            bestBaseHealth: 20,
+          ),
+        },
+      ),
+      ownedLevels: const {Character.haruto: 1, Character.mio: 1},
+      squad: const [Character.haruto, Character.mio],
+      failOnSaveIndices: failOnSaveIndices,
+      delaySaves: true,
+    );
+
+    /// Selects Haruto's deployed tower through the real board tap path and
+    /// pumps the chrome rebuild.
+    Future<PlacedTower> selectHaruto(
+      WidgetTester tester,
+      OrionDefenseGame game,
+    ) async {
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(0, 0)));
+      await tester.pump();
+      await tester.pump();
+      final selected = game.snapshot.selectedTower!;
+      expect(selected.character, Character.haruto);
+      return selected;
+    }
+
+    String savedToast(String member, int level) =>
+        '$member LV $level \u00b7 saved to your roster';
+
+    testWidgets(
+      'radial and inspector purchases persist with HUD, dock and saved toast',
+      (tester) async {
+        final store = battleStore();
+        final feedback = _CueCountingFeedback(throwOn: 'characterLeveledUp');
+        final game = await launchGoldRichBattle(
+          tester,
+          store: store,
+          feedback: feedback,
+        );
+        final goldAfterWaves = game.snapshot.gold;
+        final selected = await selectHaruto(tester, game);
+        final damageBefore = game.snapshot.selectedTowerStats!.damage;
+
+        // Radial LV+ debits gold and levels the member at once.
+        await tester.tap(find.byTooltip('LV+ 100'));
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+        await tester.pump();
+        await tester.pump();
+        expect(game.snapshot.gold, goldAfterWaves - 100);
+        expect(game.snapshot.squadLevels[Character.haruto], 2);
+        expect(game.snapshot.selectedTower!.characterLevel, 2);
+        expect(
+          game.snapshot.selectedTowerStats!.damage,
+          greaterThan(damageBefore),
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('mission-status-credits')),
+            matching: find.text('${goldAfterWaves - 100}'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(MissionCommandDock),
+            matching: find.text('LV.2'),
+          ),
+          findsWidgets,
+        );
+        // The write is queued but uncommitted: durable level unchanged and
+        // no saved toast before the commit.
+        expect(store.saveCalls, 1);
+        expect(store.ownedLevels[Character.haruto], 1);
+        expect(find.text(savedToast('Haruto', 2)), findsNothing);
+
+        // The throwing cue must not prevent persistence.
+        store.saveCompletions[0].complete();
+        await tester.pump();
+        await tester.pump();
+        expect(store.ownedLevels[Character.haruto], 2);
+        expect(store.scrip, 0);
+        expect(feedback.characterLeveledUpCalls, 1);
+        expect(find.text(savedToast('Haruto', 2)), findsOneWidget);
+
+        // Inspector LV+ buys the next level through the open sheet; the
+        // saved toast renders above the sheet, in view, without covering
+        // controls — and only once.
+        await tester.tap(find.byTooltip('Inspect member'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(TowerInspector), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('tower-level-up')),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('tower-level-up')));
+        await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+        await tester.pump();
+        await tester.pump();
+        expect(game.snapshot.squadLevels[Character.haruto], 3);
+        expect(store.saveCalls, 2);
+        store.saveCompletions[1].complete();
+        await tester.pump();
+        await tester.pump();
+        expect(store.ownedLevels[Character.haruto], 3);
+        expect(store.ownedLevels[Character.mio], 1);
+        expect(feedback.characterLeveledUpCalls, 2);
+        expect(find.text(savedToast('Haruto', 3)), findsOneWidget);
+        expect(find.text(savedToast('Haruto', 2)), findsNothing);
+        expect(
+          find.byKey(const ValueKey('command-toast')),
+          findsOneWidget,
+          reason: 'exactly one visible toast while the inspector is open',
+        );
+        final messageRect = tester.getRect(
+          find.byKey(const ValueKey('command-toast')),
+        );
+        final sheetRect = tester.getRect(
+          find.byKey(const ValueKey('tower-inspector')),
+        );
+        expect(messageRect.bottom, lessThanOrEqualTo(sheetRect.top));
+        expect(messageRect.top, greaterThanOrEqualTo(0));
+        expect(messageRect.bottom, lessThanOrEqualTo(844));
+        final levelButtonRect = tester.getRect(
+          find.byKey(const ValueKey('tower-level-up')),
+        );
+        expect(messageRect.overlaps(levelButtonRect), isFalse);
+        expect(find.text('Lv.3 \u2022 Tier 1 (Direct Fire)'), findsOneWidget);
+        expect(selected.id, game.snapshot.selectedTower!.id);
+      },
+    );
+
+    testWidgets('a failed save keeps the battle level and warns in the sheet', (
+      tester,
+    ) async {
+      final store = battleStore(failOnSaveIndices: {0});
+      final feedback = _CueCountingFeedback();
+      final game = await launchGoldRichBattle(
+        tester,
+        store: store,
+        feedback: feedback,
+        deployMio: false,
+        playWaves: false,
+      );
+      await selectHaruto(tester, game);
+      await tester.tap(find.byTooltip('Inspect member'));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tower-level-up')));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      await tester.pump();
+      await tester.pump();
+      // Battle mutation applies at once; the durable write fails.
+      expect(game.snapshot.squadLevels[Character.haruto], 2);
+      store.saveCompletions[0].complete();
+      await tester.pump();
+      await tester.pump();
+      expect(store.ownedLevels[Character.haruto], 1);
+      expect(store.saveCalls, 1);
+      // The cue plays once the purchase is queued — it celebrates the
+      // immediate battle mutation, not the commit — while the failure
+      // surfaces as the danger toast below.
+      expect(feedback.characterLeveledUpCalls, 1);
+      // Danger toast stays visible with the inspector still open; no
+      // false saved message.
+      expect(find.byType(TowerInspector), findsOneWidget);
+      expect(find.text('Could not save campaign progress.'), findsOneWidget);
+      expect(find.text(savedToast('Haruto', 2)), findsNothing);
+    });
+
+    testWidgets(
+      'a failed purchase heals on the next success with frozen payloads',
+      (tester) async {
+        final store = battleStore(failOnSaveIndices: {0});
+        final feedback = _CueCountingFeedback();
+        final game = await launchGoldRichBattle(
+          tester,
+          store: store,
+          feedback: feedback,
+        );
+        // A: Haruto LV1->2 fails to persist but counts for this battle.
+        await selectHaruto(tester, game);
+        await tester.tap(find.byTooltip('LV+ 100'));
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+        await tester.pump();
+        await tester.pump();
+        // B: Mio LV1->2 succeeds; the whole-squad floor heals Haruto too.
+        game.handleBoardTap(game.boardCellCenter(const GridPosition(0, 2)));
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byTooltip('LV+ 100'));
+        await tester.pump();
+        await tester.pump();
+        // B queues behind the still-pending A: settle A (it fails) first,
+        // then B's write appears.
+        store.saveCompletions[0].complete();
+        await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+        await tester.pump();
+        await tester.pump();
+        expect(store.ownedLevels[Character.haruto], 1);
+        store.saveCompletions[1].complete();
+        await tester.pump();
+        await tester.pump();
+        expect(store.saveCalls, 2);
+        expect(store.ownedLevels, {Character.haruto: 2, Character.mio: 2});
+        // Same-member higher floor through the same transform.
+        await selectHaruto(tester, game);
+        await tester.tap(find.byTooltip('LV+ 200'));
+        await _pumpUntil(tester, () => store.saveCompletions.length > 2);
+        await tester.pump();
+        await tester.pump();
+        // Selection moves before the commit; the message keeps the
+        // purchase-time identity.
+        game.handleBoardTap(game.boardCellCenter(const GridPosition(0, 2)));
+        await tester.pump();
+        await tester.pump();
+        store.saveCompletions[2].complete();
+        await tester.pump();
+        await tester.pump();
+        expect(store.ownedLevels, {Character.haruto: 3, Character.mio: 2});
+        expect(feedback.characterLeveledUpCalls, 3);
+        expect(find.text(savedToast('Haruto', 3)), findsOneWidget);
+        // Back on the map the healed breadcrumb is gone; unrelated
+        // notices still surface.
+        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('PATROL MAP'), findsOneWidget);
+        expect(find.text('Could not save campaign progress.'), findsNothing);
+        await tester.ensureVisible(find.text('Rail Yard'));
+        await tester.pump();
+        await tester.tap(find.text('Rail Yard'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Frozen Rail Yard is locked.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'leaving with a pending write gates launch and drains silently',
+      (tester) async {
+        final store = _TestCampaignProgressStore(
+          progress: CampaignProgress(
+            bestResultsByStageId: const {
+              'salvage-rift': StageResult(
+                medal: StageMedal.clear,
+                bestBaseHealth: 20,
+              ),
+            },
+          ),
+          ownedLevels: const {Character.haruto: 1, Character.mio: 1},
+          squad: const [Character.haruto, Character.mio],
+          delaySaves: true,
+        );
+        OrionDefenseGame? game;
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.runAsync(loadRealFonts);
+        await _warmGameImages(tester, squad: CampaignSave.starterSquad);
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 100));
+        });
+        await tester.pumpWidget(
+          testGamePage(
+            progressStore: store,
+            onGameCreated: (value) => game = value,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await startStageFromBriefing(tester);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        final mounted = game!;
+        mounted.handleBoardTap(
+          mounted.boardCellCenter(const GridPosition(0, 0)),
+        );
+        mounted.placeTower(Character.haruto);
+        await tester.pump();
+        await tester.pump();
+        mounted.handleBoardTap(
+          mounted.boardCellCenter(const GridPosition(0, 0)),
+        );
+        await tester.pump();
+        await tester.pump();
+        // 180 - 50 deploy leaves exactly the LV1->2 price.
+        await tester.tap(find.byTooltip('LV+ 100'));
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+        await tester.pump();
+        await tester.pump();
+        expect(mounted.snapshot.squadLevels[Character.haruto], 2);
+        expect(store.saveCalls, 1);
+        // Leave with the write pending.
+        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('PATROL MAP'), findsOneWidget);
+        // Launch stays busy-gated while the write pends: the map shows
+        // its own saving indicator and the Ember node does not respond.
+        expect(find.text('Saving campaign progress\u2026'), findsOneWidget);
+        await tester.ensureVisible(find.text('Ember'));
+        await tester.pump();
+        await tester.tap(find.text('Ember'));
+        await tester.pumpAndSettle();
+        expect(find.text('PATROL MAP'), findsOneWidget);
+        expect(find.byTooltip('Start Mission'), findsNothing);
+        expect(find.text('Saving campaign progress\u2026'), findsOneWidget);
+        // The commit drains silently on the map: durable level lands, the
+        // busy indicator clears, and no battle toast appears.
+        store.saveCompletions[0].complete();
+        await tester.pump();
+        await tester.pump();
+        expect(store.ownedLevels[Character.haruto], 2);
+        expect(find.text('Saving campaign progress\u2026'), findsNothing);
+        expect(find.text(savedToast('Haruto', 2)), findsNothing);
+        expect(find.text('Could not save campaign progress.'), findsNothing);
+        // A real relaunch through the briefing uses the committed level.
+        // The squad is unchanged, so no launch write queues — fixed pumps.
+        await tester.tap(find.text('Ember'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Start Mission'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+        }
+        expect(store.saveCalls, 1);
+        expect(game!.snapshot.squadLevels[Character.haruto], 2);
+      },
+    );
+  });
 }
 
 /// Warms fonts and the game's sprite sheets into their process-global caches
