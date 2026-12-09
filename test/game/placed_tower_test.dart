@@ -77,4 +77,48 @@ void main() {
       expect(specialized.specialization, TowerSpecialization.pulseLaser);
     });
   });
+
+  group('PlacedTower profile level', () {
+    test('copyWith changes only the profile level', () {
+      const tower = PlacedTower(
+        id: 1,
+        character: Character.haruto,
+        position: GridPosition(0, 0),
+        characterLevel: 5,
+        level: 2,
+        targetingMode: TowerTargetingMode.strongest,
+      );
+      final leveled = tower.copyWith(characterLevel: 6);
+      expect(leveled.characterLevel, 6);
+      expect(leveled.id, 1);
+      expect(leveled.character, Character.haruto);
+      expect(leveled.position, const GridPosition(0, 0));
+      expect(leveled.level, 2);
+      expect(leveled.targetingMode, TowerTargetingMode.strongest);
+    });
+
+    test('canLevelUp is independent of the battle-tier cap', () {
+      const profileMax = PlacedTower(
+        id: 1,
+        character: Character.haruto,
+        position: GridPosition(0, 0),
+        characterLevel: 40,
+        level: 1,
+      );
+      expect(profileMax.canLevelUp, isFalse);
+      expect(profileMax.isMaxCharacterLevel, isTrue);
+      expect(profileMax.canUpgrade, isTrue);
+
+      const tierMax = PlacedTower(
+        id: 2,
+        character: Character.haruto,
+        position: GridPosition(0, 0),
+        characterLevel: 5,
+        level: 3,
+      );
+      expect(tierMax.canLevelUp, isTrue);
+      expect(tierMax.isMaxCharacterLevel, isFalse);
+      expect(tierMax.canUpgrade, isFalse);
+    });
+  });
 }

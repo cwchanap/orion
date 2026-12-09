@@ -62,7 +62,7 @@ class GameSession {
        ),
        _gold = startingGold,
        _baseHealth = startingBaseHealth,
-       _squad = Map<Character, int>.unmodifiable(squad),
+       _squad = Map<Character, int>.of(squad),
        _offerPicker = offerPicker {
     if (stage.waves.isEmpty) {
       throw ArgumentError.value(
@@ -235,6 +235,17 @@ class GameSession {
           selectedTower != null && selectedTower.canUpgrade
           ? resolveTowerStats(selectedTower.upgraded())
           : null,
+      selectedTowerLevelUpCost:
+          selectedTower != null && selectedTower.canLevelUp
+          ? GameBalance.battleLevelUpCost(selectedTower.characterLevel)
+          : null,
+      selectedTowerLevelStats: selectedTower != null && selectedTower.canLevelUp
+          ? resolveTowerStats(
+              selectedTower.copyWith(
+                characterLevel: selectedTower.characterLevel + 1,
+              ),
+            )
+          : null,
       pendingRunModuleBeneficiaries: {
         for (final id in _pendingRunModuleOffer?.moduleIds ?? const [])
           id: RunModuleRules.beneficiaryCount(
@@ -363,6 +374,34 @@ class GameSession {
 
     _towersByPosition[entry.key] = entry.value.copyWith(targetingMode: mode);
     return true;
+  }
+
+  /// Spends battle gold to raise a deployed member's persistent profile
+  /// level by exactly one. Validates the displayed [expectedLevel] against
+  /// the live tower so a stale button cannot buy another member or silently
+  /// charge a higher price. Returns the updated tower, or null when denied
+  /// (leaving gold, squad, towers and snapshot unchanged).
+  PlacedTower? buyMemberLevel(int towerId, int expectedLevel) {
+    if (!_canMutateBuild) {
+      return null;
+    }
+    final entry = _findTowerEntry(towerId);
+    if (entry == null) {
+      return null;
+    }
+    final tower = entry.value;
+    if (tower.characterLevel != expectedLevel || !tower.canLevelUp) {
+      return null;
+    }
+    final cost = GameBalance.battleLevelUpCost(tower.characterLevel);
+    if (cost == null || _gold < cost) {
+      return null;
+    }
+    _gold -= cost;
+    final leveled = tower.copyWith(characterLevel: tower.characterLevel + 1);
+    _towersByPosition[entry.key] = leveled;
+    _squad[tower.character] = leveled.characterLevel;
+    return leveled;
   }
 
   bool startWave() {

@@ -784,6 +784,72 @@ void main() {
       });
     });
 
+    group('withLevelsAtLeast', () {
+      test('takes the maximum per member and leaves the rest untouched', () {
+        final source = save(
+          ownedLevels: const {Character.haruto: 2, Character.mio: 5},
+          squad: const [Character.haruto, Character.mio],
+          scrip: 123,
+          firstTenFlareUsed: true,
+        );
+        final changed = source.withLevelsAtLeast(const {
+          Character.haruto: 4,
+          Character.mio: 3,
+        });
+
+        expect(changed.ownedLevels, {Character.haruto: 4, Character.mio: 5});
+        expect(changed.squad, [Character.haruto, Character.mio]);
+        expect(changed.scrip, 123);
+        expect(changed.firstTenFlareUsed, isTrue);
+      });
+
+      test('equal and lower floors are idempotent', () {
+        final source = save(
+          ownedLevels: const {Character.haruto: 3, Character.mio: 1},
+        );
+        final changed = source.withLevelsAtLeast(const {
+          Character.haruto: 3,
+          Character.mio: 1,
+        });
+        expect(changed.ownedLevels, {Character.haruto: 3, Character.mio: 1});
+      });
+
+      test('rejects unowned or out-of-band floors without mutating', () {
+        final source = save(
+          ownedLevels: const {Character.haruto: 2, Character.mio: 2},
+          scrip: 50,
+        );
+        expect(
+          () => source.withLevelsAtLeast(const {Character.sayo: 2}),
+          throwsStateError,
+        );
+        expect(
+          () => source.withLevelsAtLeast(const {Character.haruto: 0}),
+          throwsStateError,
+        );
+        expect(
+          () => source.withLevelsAtLeast(const {
+            Character.haruto: GameBalance.characterMaxLevel + 1,
+          }),
+          throwsStateError,
+        );
+        expect(source.ownedLevels, {Character.haruto: 2, Character.mio: 2});
+        expect(source.scrip, 50);
+      });
+
+      test('round-trips the merged floors through the v4 codec', () {
+        final merged = save(
+          ownedLevels: const {Character.haruto: 2, Character.mio: 1},
+        ).withLevelsAtLeast(const {Character.haruto: 5});
+        final reloaded = CampaignProgressCodec.decode(
+          CampaignProgressCodec.encode(merged),
+          knownStages: OrionCampaign.stages,
+        );
+        expect(reloaded.ownedLevels[Character.haruto], 5);
+        expect(reloaded.ownedLevels[Character.mio], 1);
+      });
+    });
+
     group('withFlareBatch', () {
       test('charges the pack and recruits a new character at level 1', () {
         final changed = save(

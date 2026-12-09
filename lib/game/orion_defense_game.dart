@@ -533,14 +533,22 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       return;
     }
 
-    final upgradedTower = _session.towerAt(tower.position);
-    final component = _towerComponents[tower.id];
-    if (upgradedTower != null && component != null) {
-      component.updateTower(upgradedTower);
-      _selectedTower = upgradedTower;
-    }
+    _replaceSelectedTower(tower.position);
     gameFeedback.towerConfirmed();
     _publishSnapshot();
+  }
+
+  /// Reads the updated session tower back into the selection and its
+  /// component. The selection refreshes even when the component has not
+  /// mounted; the component update applies only when present. No
+  /// recreation, so cooldowns and targeting survive.
+  void _replaceSelectedTower(GridPosition position) {
+    final updated = _session.towerAt(position);
+    if (updated == null) {
+      return;
+    }
+    _selectedTower = updated;
+    _towerComponents[updated.id]?.updateTower(updated);
   }
 
   /// Tells the player that Recall needs a press and hold, after a short tap on
@@ -600,13 +608,40 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       return;
     }
 
-    final updated = _session.towerAt(tower.position);
-    final component = _towerComponents[tower.id];
-    if (updated != null && component != null) {
-      component.updateTower(updated);
-      _selectedTower = updated;
-    }
+    _replaceSelectedTower(tower.position);
     _publishSnapshot();
+  }
+
+  /// Spends battle gold to raise the selected member's persistent level by
+  /// one. [expectedTowerId] guards a stale selection and [expectedLevel]
+  /// guards a stale displayed price — either mismatch (or any denied
+  /// session gate) returns null with no mutation. On success the snapshot
+  /// publishes synchronously before returning, a gold ring tracks the
+  /// member, and the returned record carries the purchase identity for the
+  /// page's save queue. No sound is emitted here; the page plays the
+  /// existing level-up cue once the save is queued.
+  ({Character character, int level})? buySelectedMemberLevel(
+    int expectedTowerId,
+    int expectedLevel,
+  ) {
+    final selected = _selectedTower;
+    if (selected == null || selected.id != expectedTowerId) {
+      return null;
+    }
+    final bought = _session.buyMemberLevel(expectedTowerId, expectedLevel);
+    if (bought == null) {
+      return null;
+    }
+    _replaceSelectedTower(bought.position);
+    final component = _towerComponents[bought.id];
+    _addCombatFeedback(
+      CombatFeedbackComponent.levelUp(
+        origin: component?.position.clone() ?? _cellCenter(bought.position),
+        radius: component?.radius ?? _towerRadius,
+      ),
+    );
+    _publishSnapshot();
+    return (character: bought.character, level: bought.characterLevel);
   }
 
   void startWave() {
@@ -1253,6 +1288,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
         gameFeedback.pierceImpact();
       case CombatFeedbackKind.enemyDestroyed:
       case CombatFeedbackKind.coreImpact:
+      case CombatFeedbackKind.levelUp:
         break;
     }
     // Expired cues self-remove; pruning keeps the set to pending/live cues
