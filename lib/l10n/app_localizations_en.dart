@@ -1010,6 +1010,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chromeLevelUp => 'LV+';
+
+  @override
+  String chromeLevelUpCost(int cost) {
+    return 'LV+ $cost';
+  }
+
+  @override
+  String levelMaxSemantics(String member) {
+    return '$member at max level';
+  }
+
+  @override
+  String get inspectorLevelUp => 'Level up';
+
+  @override
+  String get inspectorLevelPermanent =>
+      'Permanent: this level stays on your roster and applies before the next wave.';
+
+  @override
+  String inspectorLevelStepHeading(int level) {
+    return 'LEVEL UP - LV $level';
+  }
+
+  @override
+  String inspectorLevelPreview(String rows) {
+    return 'Level preview. $rows';
+  }
+
+  @override
+  String toastMemberLeveledUp(String member, int level) {
+    return '$member LV $level · saved to your roster';
+  }
+
+  @override
   String get hudPhasePaused => 'Paused';
 
   @override

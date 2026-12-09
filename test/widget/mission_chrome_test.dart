@@ -36,6 +36,7 @@ Widget chromeHost(
   Offset? towerAnchor,
   VoidCallback? onInspectTower,
   VoidCallback? onUpgrade,
+  VoidCallback? onLevelUp,
   VoidCallback? onSell,
   ValueChanged<TowerTargetingMode>? onTargetingChanged,
 }) {
@@ -74,6 +75,7 @@ Widget chromeHost(
               onToggleAutoStart: () {},
               onPlaceTower: (_) {},
               onUpgrade: onUpgrade ?? () {},
+              onLevelUp: onLevelUp,
               onTargetingChanged: onTargetingChanged ?? (_) {},
               onSell: onSell ?? () {},
               towerAnchor: towerAnchor,
@@ -2958,6 +2960,127 @@ void main() {
       await hold.up();
       expect(sells, 0);
       expect(targeting, isEmpty);
+    });
+  });
+
+  group('radial LV+ (HPA-1174)', () {
+    GameSnapshot levelSnapshot({
+      GamePhase phase = GamePhase.build,
+      int gold = 500,
+      PlacedTower tower = const PlacedTower(
+        id: 8,
+        character: Character.haruto,
+        position: GridPosition(4, 5),
+      ),
+    }) => commandDeckSnapshot(
+      phase: phase,
+      gold: gold,
+      selectedTower: tower,
+      selectedTowerStats: GameBalance.towerStats(TowerType.laser, level: 1),
+      selectedTowerLevelUpCost: GameBalance.battleLevelUpCost(
+        tower.characterLevel,
+      ),
+    );
+
+    GameSnapshot noPriceSnapshot() => commandDeckSnapshot(
+      selectedTower: const PlacedTower(
+        id: 8,
+        character: Character.haruto,
+        position: GridPosition(4, 5),
+      ),
+      selectedTowerStats: GameBalance.towerStats(TowerType.laser, level: 1),
+    );
+
+    Future<void> pumpRadial(
+      WidgetTester tester,
+      GameSnapshot snapshot, {
+      VoidCallback? onLevelUp,
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        chromeHost(
+          snapshot,
+          towerAnchor: const Offset(195, 500),
+          onInspectTower: () {},
+          onLevelUp: onLevelUp,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('shows the price and fires once when enabled', (tester) async {
+      var levels = 0;
+      await pumpRadial(tester, levelSnapshot(), onLevelUp: () => levels++);
+      await tester.tap(find.byTooltip('LV+ 100'));
+      expect(levels, 1);
+      expect(find.byKey(const ValueKey('radial-level-up')), findsOneWidget);
+    });
+
+    testWidgets('tier 3 and profile 40 caps stay independent', (tester) async {
+      // Tier-3 tower below the profile cap: upgrade maxes, LV+ stays live.
+      await pumpRadial(
+        tester,
+        levelSnapshot(
+          tower: const PlacedTower(
+            id: 8,
+            character: Character.haruto,
+            position: GridPosition(4, 5),
+            level: 3,
+          ),
+        ),
+        onLevelUp: () {},
+      );
+      expect(find.byTooltip('Max level'), findsOneWidget);
+      expect(find.byTooltip('LV+ 100'), findsOneWidget);
+
+      // Profile-40 tower at tier 1: LV+ maxes, upgrade stays live.
+      await pumpRadial(
+        tester,
+        levelSnapshot(
+          tower: const PlacedTower(
+            id: 8,
+            character: Character.haruto,
+            position: GridPosition(4, 5),
+            characterLevel: 40,
+          ),
+        ),
+        onLevelUp: () {},
+      );
+      expect(find.text('Max'), findsWidgets);
+      expect(find.byTooltip('Upgrade 70'), findsOneWidget);
+    });
+
+    testWidgets('below-cap states without price or callback disable plainly', (
+      tester,
+    ) async {
+      // Missing price below the cap: ordinary label, never MAX.
+      await pumpRadial(tester, noPriceSnapshot(), onLevelUp: () {});
+      expect(find.byTooltip('LV+'), findsOneWidget);
+      expect(find.text('Max'), findsNothing);
+
+      // Missing callback below the cap: priced ordinary label, no fire.
+      await pumpRadial(tester, levelSnapshot());
+      final button = tester.widget<IconButton>(
+        find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == 'LV+ 100',
+        ),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('disables in wave without implying MAX', (tester) async {
+      await pumpRadial(tester, levelSnapshot(phase: GamePhase.wave));
+      expect(find.byTooltip('LV+ 100'), findsOneWidget);
+      final button = tester.widget<IconButton>(
+        find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == 'LV+ 100',
+        ),
+      );
+      expect(button.onPressed, isNull);
+      expect(find.text('Max'), findsNothing);
     });
   });
 }

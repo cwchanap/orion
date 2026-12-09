@@ -1838,6 +1838,54 @@ abstract class AppLocalizations {
   /// **'Upgrade {cost}'**
   String chromeUpgradeCost(int cost);
 
+  /// No description provided for @chromeLevelUp.
+  ///
+  /// In en, this message translates to:
+  /// **'LV+'**
+  String get chromeLevelUp;
+
+  /// No description provided for @chromeLevelUpCost.
+  ///
+  /// In en, this message translates to:
+  /// **'LV+ {cost}'**
+  String chromeLevelUpCost(int cost);
+
+  /// No description provided for @levelMaxSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} at max level'**
+  String levelMaxSemantics(String member);
+
+  /// No description provided for @inspectorLevelUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Level up'**
+  String get inspectorLevelUp;
+
+  /// No description provided for @inspectorLevelPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent: this level stays on your roster and applies before the next wave.'**
+  String get inspectorLevelPermanent;
+
+  /// No description provided for @inspectorLevelStepHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'LEVEL UP - LV {level}'**
+  String inspectorLevelStepHeading(int level);
+
+  /// {rows} is the spoken list of stat changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Level preview. {rows}'**
+  String inspectorLevelPreview(String rows);
+
+  /// No description provided for @toastMemberLeveledUp.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} LV {level} · saved to your roster'**
+  String toastMemberLeveledUp(String member, int level);
+
   /// No description provided for @hudPhasePaused.
   ///
   /// In en, this message translates to:
