@@ -2051,6 +2051,254 @@ void main() {
     });
   });
 
+  group('GameSession buyMemberLevel', () {
+    test('buys one level for exact gold and updates tower and squad', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      session.placeTower(
+        const GridPosition(0, 2),
+        testCharacterFor(TowerType.cryo),
+      );
+      final tower = session.towers.firstWhere(
+        (t) => t.character == testCharacterFor(TowerType.laser),
+      );
+      final before = session.snapshot(selectedTower: tower);
+
+      final bought = session.buyMemberLevel(tower.id, 1);
+
+      expect(bought, isNotNull);
+      expect(bought!.characterLevel, 2);
+      expect(session.gold, 500 - 50 - 70 - 100);
+      expect(session.squadLevel(bought.character), 2);
+      // Other members are untouched.
+      expect(session.squadLevel(testCharacterFor(TowerType.cryo)), 1);
+      // Snapshot is immutable: the earlier projection still shows level 1.
+      expect(before.squadLevels[bought.character], 1);
+      final after = session.snapshot(selectedTower: bought);
+      expect(after.squadLevels[bought.character], 2);
+      expect(after.squad, testDeploySquad.keys.toList());
+      // Next-level preview matches the real stats after purchase.
+      expect(before.selectedTowerLevelUpCost, 100);
+      expect(
+        _statsSignature(before.selectedTowerLevelStats!),
+        _statsSignature(session.resolveTowerStats(bought)),
+      );
+    });
+
+    test('works at tiers 1, 2 and 3 without changing the tier', () {
+      for (var tier = 1; tier <= 3; tier++) {
+        final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+        session.placeTower(
+          const GridPosition(0, 0),
+          testCharacterFor(TowerType.laser),
+        );
+        final id = session.towers.single.id;
+        for (var step = 1; step < tier; step++) {
+          expect(session.upgradeTower(id), isTrue);
+        }
+        final bought = session.buyMemberLevel(id, 1);
+        expect(bought, isNotNull);
+        expect(bought!.characterLevel, 2);
+        expect(bought.level, tier);
+        expect(session.towers.single.level, tier);
+      }
+    });
+
+    test(
+      'denies purchase with insufficient gold and leaves state unchanged',
+      () {
+        final session = GameSession.initial(squad: testDeploySquad, gold: 149);
+        session.placeTower(
+          const GridPosition(0, 0),
+          testCharacterFor(TowerType.laser),
+        );
+        final tower = session.towers.single;
+        // 150 - 50 deploy = 100... use 149 - 50 = 99 < 100 price.
+        expect(session.buyMemberLevel(tower.id, 1), isNull);
+        expect(session.gold, 99);
+        expect(session.towers.single.characterLevel, 1);
+        expect(session.squadLevel(tower.character), 1);
+      },
+    );
+
+    test('denies unknown tower, undeployed member and stale level', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final tower = session.towers.single;
+      final goldBefore = session.gold;
+
+      expect(session.buyMemberLevel(9999, 1), isNull);
+      expect(session.buyMemberLevel(tower.id, 2), isNull);
+      expect(session.buyMemberLevel(tower.id, 0), isNull);
+      expect(session.gold, goldBefore);
+      expect(session.towers.single.characterLevel, 1);
+      expect(session.squadLevel(tower.character), 1);
+    });
+
+    test('denies purchase at the profile cap', () {
+      final capped = {for (final member in testDeploySquad.keys) member: 1}
+        ..[testCharacterFor(TowerType.laser)] = 40;
+      final session = GameSession.initial(squad: capped, gold: 10000);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final tower = session.towers.single;
+      expect(session.buyMemberLevel(tower.id, 40), isNull);
+      expect(session.gold, 10000 - 50);
+      final snapshot = session.snapshot(selectedTower: tower);
+      expect(snapshot.selectedTowerLevelUpCost, isNull);
+      expect(snapshot.selectedTowerLevelStats, isNull);
+    });
+
+    test('denies purchase outside the build phase', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final tower = session.towers.single;
+      expect(session.startWave(), isTrue);
+      expect(session.buyMemberLevel(tower.id, 1), isNull);
+      expect(session.gold, 500 - 50);
+      expect(session.towers.single.characterLevel, 1);
+    });
+
+    test('denies purchase after win or loss', () {
+      final won = GameSession.initial(squad: testDeploySquad, gold: 500);
+      won.placeTower(const GridPosition(0, 0), Character.haruto);
+      final wonTower = won.towers.single;
+      for (var i = 0; i < won.stage.waves.length; i++) {
+        expect(won.startWave(), isTrue);
+        won.finishActiveWave();
+        selectPendingModuleIfNeeded(won);
+      }
+      expect(won.phase, GamePhase.won);
+      expect(won.buyMemberLevel(wonTower.id, 1), isNull);
+
+      final lost = GameSession.initial(
+        squad: testDeploySquad,
+        gold: 500,
+        baseHealth: 1,
+      );
+      lost.placeTower(const GridPosition(0, 0), Character.haruto);
+      final lostTower = lost.towers.single;
+      expect(lost.startWave(), isTrue);
+      lost.damageBase(1);
+      expect(lost.phase, GamePhase.lost);
+      expect(lost.buyMemberLevel(lostTower.id, 1), isNull);
+    });
+
+    test('denies purchase with a pending module draft', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      completeWave(session);
+      completeWave(session);
+      expect(session.pendingRunModuleOffer, isNotNull);
+      final tower = session.towers.single;
+      expect(session.buyMemberLevel(tower.id, 1), isNull);
+      expect(session.towers.single.characterLevel, 1);
+    });
+
+    test('works in endless mode', () {
+      final session = GameSession.initial(
+        squad: testDeploySquad,
+        gold: 500,
+        mode: RunMode.endless,
+      );
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final tower = session.towers.single;
+      final bought = session.buyMemberLevel(tower.id, 1);
+      expect(bought, isNotNull);
+      expect(bought!.characterLevel, 2);
+    });
+
+    test('applies two sequential purchases at new displayed prices', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final id = session.towers.single.id;
+      expect(session.buyMemberLevel(id, 1)?.characterLevel, 2);
+      // Stale retry at the old displayed price is denied.
+      expect(session.buyMemberLevel(id, 1), isNull);
+      expect(session.buyMemberLevel(id, 2)?.characterLevel, 3);
+      expect(session.towers.single.characterLevel, 3);
+      expect(session.squadLevel(testCharacterFor(TowerType.laser)), 3);
+      expect(session.gold, 500 - 50 - 100 - 200);
+    });
+
+    test('recall refund excludes level gold and redeploy keeps the level', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final id = session.towers.single.id;
+      expect(session.upgradeTower(id), isTrue); // -70
+      expect(session.buyMemberLevel(id, 1)?.characterLevel, 2); // -100
+      final refund = session.sellTower(id);
+      expect(refund, (50 + 70) * 70 ~/ 100);
+      expect(session.towers, isEmpty);
+      // Redeploying the same member keeps the purchased session level.
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      expect(session.towers.single.characterLevel, 2);
+      expect(session.towers.single.level, 1);
+    });
+
+    test('restart keeps bought levels but resets gold, towers and tiers', () {
+      final session = GameSession.initial(squad: testDeploySquad, gold: 500);
+      session.placeTower(
+        const GridPosition(0, 0),
+        testCharacterFor(TowerType.laser),
+      );
+      final id = session.towers.single.id;
+      expect(session.buyMemberLevel(id, 1), isNotNull);
+      session.restart();
+      expect(session.towers, isEmpty);
+      expect(session.gold, 500);
+      expect(session.squadLevel(testCharacterFor(TowerType.laser)), 2);
+      session.placeTower(
+        const GridPosition(0, 2),
+        testCharacterFor(TowerType.laser),
+      );
+      expect(session.towers.single.characterLevel, 2);
+      expect(session.towers.single.level, 1);
+    });
+
+    test('starting gold cannot fund LV 2 to 3 after deployment', () {
+      final plain = GameSession.initial(squad: testDeploySquad);
+      plain.placeTower(const GridPosition(0, 0), Character.haruto);
+      // 150 - 50 deploy - 100 level = 0; next level costs 200.
+      expect(plain.buyMemberLevel(plain.towers.single.id, 1), isNotNull);
+      expect(plain.buyMemberLevel(plain.towers.single.id, 2), isNull);
+
+      final salvaged = GameSession.initial(
+        squad: testDeploySquad,
+        campaignModifiers: const CampaignModifiers(bonusGold: 30),
+      );
+      salvaged.placeTower(const GridPosition(0, 0), Character.haruto);
+      expect(salvaged.buyMemberLevel(salvaged.towers.single.id, 1), isNotNull);
+      expect(salvaged.buyMemberLevel(salvaged.towers.single.id, 2), isNull);
+    });
+  });
+
   group('GameSession snapshot placed towers', () {
     test('starts empty before any tower is placed', () {
       final session = GameSession.initial(squad: testDeploySquad);

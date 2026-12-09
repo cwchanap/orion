@@ -121,6 +121,36 @@ class CampaignSave {
     );
   }
 
+  /// Raises each [floors] member to at least the given persistent level —
+  /// the battle-gold purchase path (HPA-1174). Merges
+  /// `max(committed, floor)` per entry, so equal/lower floors are
+  /// idempotent and a later purchase heals an earlier missed write. No
+  /// expected-level check (a failed write leaves battle ahead of committed)
+  /// and no Scrip movement. Throws [StateError] without mutating when any
+  /// floor is unowned or outside 1–[GameBalance.characterMaxLevel].
+  CampaignSave withLevelsAtLeast(Map<Character, int> floors) {
+    for (final entry in floors.entries) {
+      final committed = ownedLevels[entry.key];
+      if (committed == null) {
+        throw StateError('Cannot floor unowned ${entry.key.name}.');
+      }
+      if (entry.value < 1 || entry.value > GameBalance.characterMaxLevel) {
+        throw StateError(
+          'Floor ${entry.value} for ${entry.key.name} is outside 1–'
+          '${GameBalance.characterMaxLevel}.',
+        );
+      }
+    }
+    final merged = Map<Character, int>.of(ownedLevels);
+    for (final entry in floors.entries) {
+      final committed = merged[entry.key]!;
+      if (entry.value > committed) {
+        merged[entry.key] = entry.value;
+      }
+    }
+    return copyWith(ownedLevels: merged);
+  }
+
   /// Applies a rolled [FlareBatch]: charges the pack upfront, adds every
   /// NEW recruit at level 1 and credits every DUPLICATE's Scrip refund.
   ///

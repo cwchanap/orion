@@ -641,6 +641,11 @@ class PlacedTower {
   bool get canUpgrade => level < 3;
   bool get isMaxLevel => level >= 3;
 
+  /// Whether the persistent profile level can still grow (1..<40),
+  /// independent of the battle-tier [canUpgrade] gate.
+  bool get canLevelUp => characterLevel >= 1 && characterLevel < 40;
+  bool get isMaxCharacterLevel => characterLevel >= 40;
+
   /// One merged progression step: tier 1→2, then tier 2→3 which applies the
   /// character's fixed signature automatically.
   PlacedTower upgraded() {
@@ -657,11 +662,14 @@ class PlacedTower {
     );
   }
 
-  PlacedTower copyWith({TowerTargetingMode? targetingMode}) {
+  PlacedTower copyWith({
+    int? characterLevel,
+    TowerTargetingMode? targetingMode,
+  }) {
     return PlacedTower(
       id: id,
       character: character,
-      characterLevel: characterLevel,
+      characterLevel: characterLevel ?? this.characterLevel,
       position: position,
       level: level,
       targetingMode: targetingMode ?? this.targetingMode,
@@ -702,6 +710,8 @@ class GameSnapshot {
     List<PlacedTower> placedTowers = const [],
     this.selectedTowerStats,
     this.selectedTowerUpgradeStats,
+    this.selectedTowerLevelUpCost,
+    this.selectedTowerLevelStats,
     Map<RunModuleId, int> pendingRunModuleBeneficiaries = const {},
   }) : unlockedTowerTypes = List.unmodifiable(unlockedTowerTypes),
        squad = List.unmodifiable(squad),
@@ -765,6 +775,16 @@ class GameSnapshot {
   /// tier-1 tower, or the fixed signature stats at tier 2→3. Non-null only
   /// while the tower can still upgrade.
   final TowerStats? selectedTowerUpgradeStats;
+
+  /// Battle-gold price of [selectedTower]'s next persistent profile level
+  /// (`100 × current level`). Non-null only while the tower can still level
+  /// up; never confuse with the tier [selectedTowerUpgradeStats] path.
+  final int? selectedTowerLevelUpCost;
+
+  /// Resolved stats for [selectedTower]'s next persistent profile level,
+  /// same tier/stage/modules with the level +1 scaling. Non-null only while
+  /// the tower can still level up.
+  final TowerStats? selectedTowerLevelStats;
 
   /// Placed towers each offered Salvage Module would affect; non-empty only
   /// while a module draft is pending.
@@ -1016,6 +1036,16 @@ class GameBalance {
   /// persistent level: `60 + 40 × (level - 1)`. Null once the
   /// [characterMaxLevel] cap is reached or for out-of-band levels — no
   /// purchase is possible in either case.
+  /// Battle-gold price of raising a character from [currentLevel] to the
+  /// next persistent level: `100 × currentLevel`. Null once the
+  /// [characterMaxLevel] cap is reached or for out-of-band levels.
+  static int? battleLevelUpCost(int currentLevel) {
+    if (currentLevel < 1 || currentLevel >= characterMaxLevel) {
+      return null;
+    }
+    return 100 * currentLevel;
+  }
+
   static int? levelUpCost(int currentLevel) {
     if (currentLevel < 1 || currentLevel >= characterMaxLevel) {
       return null;

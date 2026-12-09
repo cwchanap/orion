@@ -2514,6 +2514,138 @@ void main() {
       );
     });
 
+    group('buySelectedMemberLevel', () {
+      test('buys one level, refreshes selection and publishes snapshot', () {
+        final feedback = _RecordingGameFeedback();
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          campaignModifiers: const CampaignModifiers(bonusGold: 100),
+          gameFeedback: feedback,
+        );
+        game.onGameResize(Vector2(800, 1200));
+        _tapCell(game, const GridPosition(0, 0));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.processLifecycleEvents();
+        _tapCell(game, const GridPosition(0, 0));
+        final selected = game.snapshot.selectedTower!;
+        final goldBefore = game.snapshot.gold;
+
+        final result = game.buySelectedMemberLevel(selected.id, 1);
+
+        expect(result, isNotNull);
+        expect(result!.character, selected.character);
+        expect(result.level, 2);
+        expect(game.snapshot.gold, goldBefore - 100);
+        expect(game.snapshot.selectedTower!.characterLevel, 2);
+        expect(game.snapshot.squadLevels[selected.character], 2);
+        expect(feedback.calls, [_RecordedFeedbackCall.towerConfirmed]);
+      });
+
+      test('accepted purchase tracks one silent gold ring', () {
+        final feedback = _RecordingGameFeedback();
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          campaignModifiers: const CampaignModifiers(bonusGold: 100),
+          gameFeedback: feedback,
+        );
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        _tapCell(game, const GridPosition(0, 0));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.processLifecycleEvents();
+        _tapCell(game, const GridPosition(0, 0));
+        final selected = game.snapshot.selectedTower!;
+        final component = game.children.whereType<TowerComponent>().single;
+
+        expect(
+          game.buySelectedMemberLevel(selected.id, selected.characterLevel),
+          isNotNull,
+        );
+        game.processLifecycleEvents();
+
+        final cues = game.children
+            .whereType<CombatFeedbackComponent>()
+            .toList();
+        expect(cues, hasLength(1));
+        expect(cues.single.kind, CombatFeedbackKind.levelUp);
+        expect(cues.single.origin, component.position);
+        expect(game.snapshot.squadLevels[selected.character], 2);
+        expect(feedback.calls, [_RecordedFeedbackCall.towerConfirmed]);
+      });
+
+      test('rejected purchase mutates nothing and tracks no ring', () {
+        final game = OrionDefenseGame(squad: testGameSquad);
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        _tapCell(game, const GridPosition(0, 0));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.processLifecycleEvents();
+        _tapCell(game, const GridPosition(0, 0));
+        final selected = game.snapshot.selectedTower!;
+        final goldBefore = game.snapshot.gold;
+
+        expect(game.buySelectedMemberLevel(9999, 1), isNull);
+        expect(game.buySelectedMemberLevel(selected.id, 2), isNull);
+        game.processLifecycleEvents();
+
+        expect(game.snapshot.gold, goldBefore);
+        expect(game.snapshot.selectedTower!.characterLevel, 1);
+        expect(game.children.whereType<CombatFeedbackComponent>(), isEmpty);
+      });
+
+      test('rejects another member selected at the same level', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          campaignModifiers: const CampaignModifiers(bonusGold: 200),
+        );
+        game.onGameResize(Vector2(800, 1200));
+        _tapCell(game, const GridPosition(0, 0));
+        game.placeTower(Character.hikari);
+        _tapCell(game, const GridPosition(0, 2));
+        game.placeTower(Character.haruto);
+        game.processLifecycleEvents();
+        final hikariId = game.children
+            .whereType<TowerComponent>()
+            .firstWhere((c) => c.placedTower.character == Character.hikari)
+            .placedTower
+            .id;
+        // Haruto is selected; Hikari's id at the same displayed level
+        // must not buy a level for Hikari.
+        expect(game.buySelectedMemberLevel(hikariId, 1), isNull);
+        expect(game.snapshot.squadLevels[Character.hikari], 1);
+        expect(game.snapshot.squadLevels[Character.haruto], 1);
+      });
+
+      test('refreshes selection and component stats without the component', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          campaignModifiers: const CampaignModifiers(bonusGold: 100),
+        );
+        game.onGameResize(Vector2(800, 1200));
+        _tapCell(game, const GridPosition(0, 0));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.processLifecycleEvents();
+        _tapCell(game, const GridPosition(0, 0));
+        final selected = game.snapshot.selectedTower!;
+        final before = game.children.whereType<TowerComponent>().single;
+        final damageBefore = before.stats.damage;
+        before.removeFromParent();
+        game.processLifecycleEvents();
+        expect(game.children.whereType<TowerComponent>(), isEmpty);
+
+        final result = game.buySelectedMemberLevel(selected.id, 1);
+
+        expect(result, isNotNull);
+        expect(game.snapshot.selectedTower!.characterLevel, 2);
+        expect(
+          game.snapshot.selectedTowerStats!.damage,
+          greaterThan(damageBefore),
+        );
+      });
+    });
+
     test('successful place, upgrade, and specialize each confirm once', () {
       final feedback = _RecordingGameFeedback();
       final game = OrionDefenseGame(

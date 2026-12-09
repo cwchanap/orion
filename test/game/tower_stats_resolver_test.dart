@@ -288,6 +288,29 @@ void main() {
       },
     );
 
+    test('level 6 scales damage channels by rank times 1.25', () {
+      // Independent of GameBalance.characterScalingFactor: rank-adjusted
+      // base times (1 + 0.05 x (level - 1)). Haruto (rank E, x1.0) at
+      // level 6: 1.25. Tetsuo (rank D, x1.2) drone channel: 1.2 x 1.25.
+      final harutoBase = baseStats(Character.haruto);
+      final haruto = TowerStatsResolver.resolve(
+        characterTower(Character.haruto, level: 6),
+      );
+      expect(haruto.damage, closeTo(harutoBase.damage * 1.25, 1e-9));
+      expect(haruto.range, harutoBase.range);
+      expect(haruto.fireInterval, harutoBase.fireInterval);
+
+      final tetsuoBase = baseStats(Character.tetsuo);
+      final tetsuo = TowerStatsResolver.resolve(
+        characterTower(Character.tetsuo, level: 6),
+      );
+      expect(
+        tetsuo.droneDamage,
+        closeTo(tetsuoBase.droneDamage * 1.2 * 1.25, 1e-9),
+      );
+      expect(tetsuo.droneCount, tetsuoBase.droneCount);
+    });
+
     test('level 2 adds one 5% base step to the direct damage channel', () {
       final base = baseStats(Character.haruto);
       final resolved = TowerStatsResolver.resolve(

@@ -1596,6 +1596,19 @@ void main() {
       expect(GameBalance.levelUpCost(-1), isNull);
     });
 
+    test('battleLevelUpCost charges 100 gold per current level', () {
+      expect(GameBalance.battleLevelUpCost(1), 100);
+      expect(GameBalance.battleLevelUpCost(5), 500);
+      expect(GameBalance.battleLevelUpCost(10), 1000);
+      expect(GameBalance.battleLevelUpCost(39), 3900);
+    });
+
+    test('battleLevelUpCost stops at the cap and out-of-band levels', () {
+      expect(GameBalance.battleLevelUpCost(40), isNull);
+      expect(GameBalance.battleLevelUpCost(41), isNull);
+      expect(GameBalance.battleLevelUpCost(0), isNull);
+    });
+
     test('flare pull price matches the approved design', () {
       expect(GameBalance.flareCost, 100);
       expect(GameBalance.flareCost * 10, 1000);

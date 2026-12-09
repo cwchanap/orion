@@ -6,4 +6,5 @@ import 'dart:ui';
 abstract final class CombatColors {
   static const Color enemyBody = Color(0xFFE35D6A);
   static const Color shield = Color(0xFF6EC6FF);
+  static const Color levelUpGold = Color(0xFFFFD166);
 }

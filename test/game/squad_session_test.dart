@@ -325,6 +325,29 @@ void main() {
       expect(tier3Preview!.level, 3);
       expect(tier3Preview.specialization, Character.haruto.signature);
     });
+
+    test('level preview carries price and next stats apart from tier path', () {
+      final session = GameSession.initial(
+        squad: {Character.haruto: 1},
+        gold: 500,
+      );
+      session.placeTower(const GridPosition(0, 0), Character.haruto);
+      final tower = session.towers.single;
+
+      final snapshot = session.snapshot(selectedTower: tower);
+      expect(snapshot.selectedTowerLevelUpCost, 100);
+      expect(snapshot.selectedTowerLevelStats, isNotNull);
+      expect(
+        snapshot.selectedTowerLevelStats!.damage,
+        closeTo(snapshot.selectedTowerStats!.damage * 1.05, 1e-9),
+      );
+      // Tier preview is the orthogonal path: tier 2 stats at level 1.
+      expect(snapshot.selectedTowerUpgradeStats!.level, 2);
+      expect(
+        snapshot.selectedTowerUpgradeStats!.damage,
+        isNot(closeTo(snapshot.selectedTowerLevelStats!.damage, 1e-9)),
+      );
+    });
   });
 
   group('GameSession recall (HPA-922)', () {
