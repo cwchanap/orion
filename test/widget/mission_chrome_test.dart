@@ -2844,7 +2844,7 @@ void main() {
           selectedTowerStats: GameBalance.towerStats(TowerType.laser, level: 1),
         );
 
-    testWidgets('mounted radial keeps its four actions wired inside the '
+    testWidgets('mounted radial keeps its five actions wired inside the '
         'viewport', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;

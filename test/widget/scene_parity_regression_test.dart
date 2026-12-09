@@ -14,6 +14,7 @@ import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
+import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/ui/camp_view.dart';
 import 'package:orion/game/ui/codex_view.dart';
 import 'package:orion/game/ui/mission_chrome.dart';
@@ -594,17 +595,32 @@ void main() {
           () => captureReactorRimFixture(boundary, 'mounted-radial.png'),
         );
         if (action == 'gap tap') {
-          const cell = GridPosition(2, 3);
-          final point = game.boardCellCenter(cell);
-          expect(rect.contains(point), isTrue);
-          for (final element
-              in find
-                  .descendant(of: radial, matching: find.byType(IconButton))
-                  .evaluate()) {
-            final control = tester.getRect(find.byWidget(element.widget));
-            expect(control.contains(point), isFalse);
+          // The five-action top row (Upgrade + LV+) covers the old (2,3)
+          // gap, so probe nearby cells for a live gap: inside the radial
+          // rect but outside every control. The dismiss behavior under
+          // test is unchanged — only the calibrated point moved.
+          final controls = [
+            for (final element
+                in find
+                    .descendant(of: radial, matching: find.byType(IconButton))
+                    .evaluate())
+              tester.getRect(find.byWidget(element.widget)),
+          ];
+          Offset? point;
+          for (var column = 0; column < BoardLayout.columns; column++) {
+            final candidate = game.boardCellCenter(GridPosition(column, 3));
+            if (rect.contains(candidate) &&
+                controls.every((control) => !control.contains(candidate))) {
+              point = candidate;
+              break;
+            }
           }
-          await tester.tapAt(point, kind: kind);
+          expect(
+            point,
+            isNotNull,
+            reason: 'the radial must leave a dismiss gap in row 3',
+          );
+          await tester.tapAt(point!, kind: kind);
           // Flame's multi-tap tracker keeps a 40 ms gesture timer.
           await tester.pump(const Duration(milliseconds: 50));
           final selectedTower = game.snapshot.selectedTower;
