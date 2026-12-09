@@ -228,9 +228,16 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+    final badgeTextSize = tester.getSize(find.text('1 NEW GUARANTEED'));
+    // At 3x the badge must wrap inside the padded 260dp strip instead of
+    // scaling its single-line text down: one unwrapped line is 30dp tall.
+    expect(badgeTextSize.width, lessThanOrEqualTo(242));
+    expect(badgeTextSize.height, greaterThan(30));
     final badgeRect = tester.getRect(
       find.byKey(const ValueKey('flare-first-ten-badge')),
     );
+    // The large-text button label already fills the button, so a wrapped
+    // badge must reflow fully above it rather than keep the normal overlap.
     expect(badgeRect.left, greaterThanOrEqualTo(0));
     expect(badgeRect.right, lessThanOrEqualTo(viewport.width));
     expect(badgeRect.top, greaterThanOrEqualTo(0));

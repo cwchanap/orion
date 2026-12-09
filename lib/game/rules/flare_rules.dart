@@ -99,6 +99,14 @@ abstract final class FlareRules {
         'Flare pack size must be one of $allowedPackCounts',
       );
     }
+    assert(
+      GameBalance.flareRankWeights.values.fold<int>(
+            0,
+            (sum, weight) => sum + weight,
+          ) ==
+          10000,
+      'Flare rank weights must sum to 10,000 basis points.',
+    );
     final ownedCharacters = Set<Character>.of(owned);
     final draws = [
       for (var index = 0; index < count; index += 1)
