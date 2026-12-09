@@ -31,9 +31,11 @@ import '../rules/module_offer_picker.dart';
 import '../rules/run_module_unlocks.dart';
 import '../rules/stage_modifier_rules.dart';
 import '../rules/stage_scrip_rules.dart';
+import '../l10n/character_text.dart';
 import '../util/format.dart';
 import 'camp_view.dart';
 import 'codex_view.dart';
+import 'command_toast.dart';
 import 'feedback_settings_sheet.dart';
 import 'flare_view.dart';
 import 'first_mission_guide_callout.dart';
@@ -1258,6 +1260,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
                     onUpgrade: game.upgradeSelectedTower,
                     onTargetingChanged: game.setTargetingMode,
                     onSell: game.sellSelectedTower,
+                    onLevelUp: _levelUpActionFor(game, snapshot),
+                    hideToast: inspectorOpen,
                     onRecallHint: game.showRecallHint,
                     onPlacementPreviewEvent: _handlePlacementPreviewEvent,
                   ),
@@ -1279,16 +1283,43 @@ class _OrionGamePageState extends State<OrionGamePage> {
                             onDismiss: () =>
                                 setState(() => _inspectedTowerId = null),
                           ),
-                          TowerInspector(
-                            snapshot: snapshot,
-                            onUpgrade: game.upgradeSelectedTower,
-                            onTargetingChanged: game.setTargetingMode,
-                            onSell: game.sellSelectedTower,
-                            sellRefund: GameBalance.refundValue(
-                              snapshot.selectedTower!,
+                          Positioned.fill(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.max,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: CommandToast(
+                                    key: const ValueKey(
+                                      'inspector-command-toast',
+                                    ),
+                                    feedback: snapshot.feedback,
+                                    tone: snapshot.feedbackTone,
+                                  ),
+                                ),
+                                Flexible(
+                                  child: TowerInspector(
+                                    snapshot: snapshot,
+                                    onUpgrade: game.upgradeSelectedTower,
+                                    onTargetingChanged: game.setTargetingMode,
+                                    onLevelUp: _levelUpActionFor(
+                                      game,
+                                      snapshot,
+                                    ),
+                                    onSell: game.sellSelectedTower,
+                                    sellRefund: GameBalance.refundValue(
+                                      snapshot.selectedTower!,
+                                    ),
+                                    onClose: () => setState(
+                                      () => _inspectedTowerId = null,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            onClose: () =>
-                                setState(() => _inspectedTowerId = null),
                           ),
                         ],
                       ),
@@ -1699,6 +1730,79 @@ class _OrionGamePageState extends State<OrionGamePage> {
       },
       onFailed: _setPersistenceFailureFeedback,
     );
+  }
+
+  /// The battle-gold purchase from the radial LV+ and inspector Level up
+  /// buttons (HPA-1174): one page action serving both surfaces. [game] is
+  /// the originating game and [towerId]/[displayedLevel] are the two ints
+  /// the frame rendered — never the later live selection. A null game
+  /// return leaves battle state untouched. On accept the freshly published
+  /// squad floors are captured immutably at once, queued through the
+  /// single save queue (every later purchase heals an earlier missed
+  /// floor), and the existing level-up cue plays once without awaiting the
+  /// save — a throwing cue never prevents persistence. The saved toast
+  /// fires only from the commit, while the originating game is still
+  /// mounted on the stage; a failed write keeps the battle mutation and
+  /// routes the existing persistence failure warning instead.
+  void _buySelectedMemberLevel(
+    OrionDefenseGame game,
+    int towerId,
+    int displayedLevel,
+  ) {
+    final result = game.buySelectedMemberLevel(towerId, displayedLevel);
+    if (result == null) {
+      return;
+    }
+    final character = result.character;
+    final purchasedLevel = result.level;
+    final floors = Map<Character, int>.of(game.snapshot.squadLevels);
+    final savedText = _l10n.toastMemberLeveledUp(
+      character.displayName(_l10n),
+      purchasedLevel,
+    );
+    unawaited(
+      _persistSave(
+        buildSave: (committed) => committed.withLevelsAtLeast(floors),
+        onCommitted: (_) {
+          if (_mapFeedback?.kind == _NoticeKind.saveFailed) {
+            if (mounted) {
+              setState(() => _mapFeedback = null);
+            } else {
+              _mapFeedback = null;
+            }
+          }
+          if (!mounted ||
+              !identical(_game, game) ||
+              _activeView != _ShellView.stage) {
+            return;
+          }
+          game.overrideFeedback(savedText);
+        },
+        onFailed: () {
+          if (!mounted) return;
+          _showCampaignPersistenceFailure();
+        },
+      ),
+    );
+    _emitFeedbackBestEffort(_gameFeedback.characterLeveledUp);
+  }
+
+  /// One closure per rendered frame for both purchase surfaces: the
+  /// originating game plus the frame's selected tower id and profile level.
+  /// Null while no tower is selected or the frame cannot buy (wave, draft,
+  /// short gold) — the widgets disable those states and never imply MAX.
+  VoidCallback? _levelUpActionFor(OrionDefenseGame game, GameSnapshot frame) {
+    final tower = frame.selectedTower;
+    final cost = frame.selectedTowerLevelUpCost;
+    if (tower == null ||
+        !frame.canStartWave ||
+        cost == null ||
+        frame.gold < cost) {
+      return null;
+    }
+    final towerId = tower.id;
+    final displayedLevel = tower.characterLevel;
+    return () => _buySelectedMemberLevel(game, towerId, displayedLevel);
   }
 
   _Notice _levelUpRejection(Character character) {

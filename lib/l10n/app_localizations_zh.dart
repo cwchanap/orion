@@ -949,6 +949,40 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chromeLevelUp => 'LV+';
+
+  @override
+  String chromeLevelUpCost(int cost) {
+    return 'LV+ $cost';
+  }
+
+  @override
+  String levelMaxSemantics(String member) {
+    return '$member已達等級上限';
+  }
+
+  @override
+  String get inspectorLevelUp => '升級';
+
+  @override
+  String get inspectorLevelPermanent => '永久：此等級將保留，並於下一波次生效。';
+
+  @override
+  String inspectorLevelStepHeading(int level) {
+    return '升級 - LV $level';
+  }
+
+  @override
+  String inspectorLevelPreview(String rows) {
+    return '升級預覽。$rows';
+  }
+
+  @override
+  String toastMemberLeveledUp(String member, int level) {
+    return '$member LV $level・已儲存至名冊';
+  }
+
+  @override
   String get hudPhasePaused => '暫停';
 
   @override

@@ -955,6 +955,40 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chromeLevelUp => 'LV+';
+
+  @override
+  String chromeLevelUpCost(int cost) {
+    return 'LV+ $cost';
+  }
+
+  @override
+  String levelMaxSemantics(String member) {
+    return '$memberは最大レベルです';
+  }
+
+  @override
+  String get inspectorLevelUp => 'レベルアップ';
+
+  @override
+  String get inspectorLevelPermanent => '永続：このレベルは保持され、次のウェーブから適用されます。';
+
+  @override
+  String inspectorLevelStepHeading(int level) {
+    return 'レベルアップ - LV$level';
+  }
+
+  @override
+  String inspectorLevelPreview(String rows) {
+    return 'レベルアップのプレビュー。$rows';
+  }
+
+  @override
+  String toastMemberLeveledUp(String member, int level) {
+    return '$member LV$level・仲間一覧に保存しました';
+  }
+
+  @override
   String get hudPhasePaused => '一時停止中';
 
   @override

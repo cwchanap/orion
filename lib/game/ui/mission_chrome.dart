@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/character_text.dart';
 import '../l10n/l10n.dart';
 import '../l10n/stage_modifier_text.dart';
 import '../l10n/tower_text.dart';
@@ -39,6 +40,8 @@ class MissionChrome extends StatefulWidget {
     required this.onUpgrade,
     required this.onTargetingChanged,
     required this.onSell,
+    this.onLevelUp,
+    this.hideToast = false,
     this.onRecallHint,
     this.onPlacementPreviewEvent,
     this.towerAnchor,
@@ -68,6 +71,17 @@ class MissionChrome extends StatefulWidget {
   final VoidCallback onUpgrade;
   final ValueChanged<TowerTargetingMode> onTargetingChanged;
   final VoidCallback onSell;
+
+  /// Buys one permanent profile level for the selected member. Null (or a
+  /// denied gate inside) leaves the action disabled below the profile cap —
+  /// never a second MAX. The page passes a closure over the rendered
+  /// selection; the game revalidates the displayed level before charging.
+  final VoidCallback? onLevelUp;
+
+  /// Hides the chrome toast while the member inspector is open: the modal
+  /// shows the same snapshot feedback above its own sheet instead, so one
+  /// message never appears twice.
+  final bool hideToast;
 
   /// Tells the player that Recall needs a hold, after a short tap on it.
   final VoidCallback? onRecallHint;
@@ -256,6 +270,7 @@ class _MissionChromeState extends State<MissionChrome> {
                     child: TowerRadialActions(
                       snapshot: widget.snapshot,
                       onUpgrade: widget.onUpgrade,
+                      onLevelUp: widget.onLevelUp,
                       onInspect: widget.onInspectTower!,
                       onSell: widget.onSell,
                       onRecallHint: widget.onRecallHint,
@@ -280,11 +295,14 @@ class _MissionChromeState extends State<MissionChrome> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CommandToast(
-                  key: const ValueKey('mission-command-toast'),
-                  feedback: widget.snapshot.feedback,
-                  tone: widget.snapshot.feedbackTone,
-                ),
+                if (widget.hideToast)
+                  const SizedBox.shrink(key: ValueKey('mission-command-toast'))
+                else
+                  CommandToast(
+                    key: const ValueKey('mission-command-toast'),
+                    feedback: widget.snapshot.feedback,
+                    tone: widget.snapshot.feedbackTone,
+                  ),
                 const SizedBox(height: 8),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -415,6 +433,7 @@ class TowerRadialActions extends StatelessWidget {
     required this.onInspect,
     required this.onSell,
     required this.onTargetingChanged,
+    this.onLevelUp,
     this.onRecallHint,
     this.upgradeGuideAnchorKey,
     this.targetingGuideAnchorKey,
@@ -422,6 +441,7 @@ class TowerRadialActions extends StatelessWidget {
   final GameSnapshot snapshot;
   final VoidCallback onUpgrade;
   final VoidCallback onInspect;
+  final VoidCallback? onLevelUp;
   final VoidCallback onSell;
   final ValueChanged<TowerTargetingMode> onTargetingChanged;
 
@@ -448,15 +468,24 @@ class TowerRadialActions extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Guide anchor wraps the top Upgrade surface; the
+            // Guide anchor wraps the top Upgrade surface only; the
             // surface itself (and its tooltip/semantics) is unchanged.
-            if (upgradeGuideAnchorKey != null)
-              KeyedSubtree(
-                key: upgradeGuideAnchorKey,
-                child: _upgradeSurface(context, t, labelStyle),
-              )
-            else
-              _upgradeSurface(context, t, labelStyle),
+            // LV+ sits beside it in the same 56dp row: five controls total,
+            // radial height and anchor offset unchanged.
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (upgradeGuideAnchorKey != null)
+                  KeyedSubtree(
+                    key: upgradeGuideAnchorKey,
+                    child: _upgradeSurface(context, t, labelStyle),
+                  )
+                else
+                  _upgradeSurface(context, t, labelStyle),
+                const SizedBox(width: 8),
+                _levelUpSurface(context, t, labelStyle),
+              ],
+            ),
             const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -509,6 +538,70 @@ class TowerRadialActions extends StatelessWidget {
     ),
     child: child,
   );
+
+  /// The LV+ surface beside tier Upgrade: one permanent profile level
+  /// for the displayed gold price. Profile MAX shows the localized MAX in
+  /// this control (never a second tier MAX); below the cap a missing price
+  /// or callback disables the ordinary label instead of implying MAX.
+  Widget _levelUpSurface(
+    BuildContext context,
+    OrionUiTheme t,
+    TextStyle labelStyle,
+  ) {
+    final tower = snapshot.selectedTower!;
+    final cost = snapshot.selectedTowerLevelUpCost;
+    final canAct =
+        snapshot.canStartWave &&
+        tower.canLevelUp &&
+        cost != null &&
+        snapshot.gold >= cost &&
+        onLevelUp != null;
+    final member = tower.character.displayName(context.l10n);
+    final String label;
+    final String spoken;
+    if (tower.isMaxCharacterLevel) {
+      label = context.l10n.inspectorMax;
+      spoken = context.l10n.levelMaxSemantics(member);
+    } else if (cost == null) {
+      label = context.l10n.chromeLevelUp;
+      spoken = context.l10n.chromeLevelUp;
+    } else {
+      label = context.l10n.chromeLevelUpCost(cost);
+      spoken = context.l10n.chromeLevelUpCost(cost);
+    }
+    return Semantics(
+      key: const ValueKey('radial-level-up'),
+      button: true,
+      enabled: canAct,
+      label: spoken,
+      onTap: canAct ? onLevelUp : null,
+      excludeSemantics: true,
+      child: _radialFab(
+        t,
+        IconButton(
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
+          tooltip: spoken,
+          onPressed: canAct ? onLevelUp : null,
+          icon: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                tower.isMaxCharacterLevel ? Icons.check : Icons.arrow_upward,
+                color: canAct ? t.creditGold : t.textMuted,
+                size: 22,
+              ),
+              Text(
+                label,
+                style: labelStyle.copyWith(
+                  color: canAct ? t.creditGold : t.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   /// The bottom targeting action, unchanged; split out only so the
   /// optional contextual-tip anchor can wrap it.
