@@ -388,63 +388,79 @@ class _FlareViewState extends State<FlareView> {
   /// is small enough to stay clear of the button label and spinner, and
   /// [IgnorePointer] leaves the whole button tappable under it.
   Widget _buildFirstTenPack(OrionUiTheme uiTheme, bool busy, int count) {
-    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
-    // The pill text's height:1.0 line box is exactly 10 × textScale, so
-    // this reserved strip is measured, not guessed.
-    final pillHeight = 10 * textScale + 8;
     const overlap = 5.0;
-    return Padding(
-      padding: EdgeInsets.only(top: pillHeight - overlap),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          _buildPackButton(busy, count),
-          Positioned(
-            top: overlap - pillHeight,
-            // Left+right give the pill a finite slot: a lone right offset
-            // leaves FittedBox unbounded, so a 3x label would run off the
-            // left edge instead of scaling down.
-            left: 16,
-            right: 16,
-            child: Align(
-              alignment: Alignment.centerRight,
-              // Shrink (never grow) on very large text or narrow strips so
-              // the pill stays inside the viewport instead of ellipsizing.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: IgnorePointer(
-                  child: Semantics(
-                    key: const ValueKey('flare-first-ten-badge'),
-                    container: true,
-                    label: context.l10n.flareGuaranteeBadge,
-                    child: ExcludeSemantics(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: uiTheme.creditGold,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          context.l10n.flareGuaranteeBadge,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: OrionTypography.microLabel(
-                            size: 10,
-                            color: uiTheme.voidBlack,
-                          ).copyWith(height: 1),
+    const horizontalInset = 16.0;
+    const pillHorizontalPadding = 9.0;
+    final label = context.l10n.flareGuaranteeBadge;
+    final style = OrionTypography.microLabel(
+      size: 10,
+      color: uiTheme.voidBlack,
+    ).copyWith(height: 1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Measure the wrapped label at the same width the padded pill gives
+        // it, then reserve exactly that height above the button. Large text
+        // reflows onto more lines instead of scaling down or ellipsizing.
+        final textWidth = math.max(
+          0.0,
+          constraints.maxWidth -
+              horizontalInset * 2 -
+              pillHorizontalPadding * 2,
+        );
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: textWidth);
+        final pillHeight = painter.height + 8;
+        final wraps = painter.computeLineMetrics().length > 1;
+        painter.dispose();
+        // Keep the mockup's edge overlap only while the pill is one line.
+        // Once it wraps, the large-text button label fills the button face,
+        // so the pill reflows wholly above the button instead of covering it.
+        final edgeOverlap = wraps ? 0.0 : overlap;
+        return Padding(
+          padding: EdgeInsets.only(top: pillHeight - edgeOverlap),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _buildPackButton(busy, count),
+              Positioned(
+                top: edgeOverlap - pillHeight,
+                left: horizontalInset,
+                right: horizontalInset,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: IgnorePointer(
+                    child: Semantics(
+                      key: const ValueKey('flare-first-ten-badge'),
+                      container: true,
+                      label: label,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: pillHorizontalPadding,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: uiTheme.creditGold,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: style,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
