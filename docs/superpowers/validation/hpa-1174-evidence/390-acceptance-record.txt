@@ -65,9 +65,10 @@ idle for hours during the session pause. When input resumed, chrome-devtools ret
 including `Input.dispatchMouseEvent: Internal error` and `Page.captureScreenshot: Internal error`; the daemon
 subsequently timed out. Process evidence showed Chrome's SwiftShader GPU process at roughly 41% CPU. Those
 exact records are retained in [`browser-daemon-timeout-probe.txt`](browser-daemon-timeout-probe.txt) and
-[`browser-restart-process-evidence.txt`](browser-restart-process-evidence.txt). The browser was restarted
-with the same documented profile. This is a harness limitation disclosure, not a gameplay defect and not a
-vague resource-exhaustion claim.
+[`browser-restart-process-evidence.txt`](browser-restart-process-evidence.txt). The daemon probe file
+includes the exact `Input.dispatchMouseEvent` and `Page.captureScreenshot` protocol errors before the timeout
+output. The browser was restarted with the same documented profile. This is a harness limitation disclosure,
+not a gameplay defect and not a vague resource-exhaustion claim.
 
 ## Profile chronology and why Haruto was already leveled
 
@@ -84,7 +85,8 @@ exact 100-gold LV 1→2 debit. The immediate read-only campaign probe was:
 The decoded artifact is [`campaign-after-preliminary-haruto-radial.json`](campaign-after-preliminary-haruto-radial.json).
 This purchase explains why the later mission started with Haruto already LV 2. It was earned in browser play,
 not preset. The supplementary contact sheet [`13-supplement-haruto-purchases.jpg`](retained/13-supplement-haruto-purchases.jpg)
-shows this radial debit and the later Haruto inspector debit.
+shows this radial debit and the later Haruto inspector debit; the intermediate inspector save floor is
+[`campaign-after-haruto-inspector.json`](campaign-after-haruto-inspector.json).
 
 ### Final mission entry and normal gold earning
 
@@ -188,7 +190,7 @@ This extra mission made no purchase and is not part of the save ledger.
 | Scrip | 0 before and after every purchase/reload | campaign JSON files, Camp frame |
 | Tier | Mio tier 1 before and after LV 2→3 | `05`, `06`, `07` |
 | Damage | preview 27.3 → 28.6; settled value 28.6 | `05`, `06`, `07` |
-| Persistent floors | H2/M1 → H3/M2 → H3/M3 → unchanged after reload | campaign JSON files |
+| Persistent floors | H2/M1 → H3/M1 → H3/M2 → H3/M3 → unchanged after reload | campaign JSON files |
 
 ## Mockup comparison
 
@@ -217,7 +219,9 @@ above, not persistent layout elements.
 
 - The full input/screenshot/probe ledger is [`390-actions.jsonl`](390-actions.jsonl). It includes the failed/
   interrupted first-session steps, the restart, the final purchase chain, recall/redeploy, reload, Camp return,
-  and the separate edge-layout probe.
+  and the separate edge-layout probe. Purchase/save-chain entries were written by the command wrapper at invocation
+  time. The later edge-layout click entries were appended manually after direct CLI use and are marked
+  `approximateTime`; their screenshot entries use the exact retained-file mtimes.
 - `click_at` is real browser coordinate input through Chrome DevTools Protocol in a touch/mobile-emulated
   390×844 viewport. It is not a raw physical touchscreen event. No physical-device or native-platform claim is
   made.
