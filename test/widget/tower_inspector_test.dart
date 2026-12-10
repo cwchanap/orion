@@ -637,6 +637,41 @@ void main() {
       expect(find.byKey(const ValueKey('tower-upgrade')), findsOneWidget);
     });
 
+    testWidgets('level-up stays disabled below profile level 1 despite a '
+        'price', (tester) async {
+      await loadRealFonts();
+      const tower = PlacedTower(
+        id: 7,
+        character: Character.haruto,
+        position: GridPosition(2, 3),
+        characterLevel: 0,
+      );
+      var levels = 0;
+      final stats = GameBalance.towerStats(TowerType.laser, level: 1);
+      await pumpInspector(
+        tester,
+        tower: tower,
+        stats: stats,
+        levelCost: 100,
+        levelStats: stats.scaleDamageChannels(1.05),
+        onLevelUp: () => levels++,
+      );
+      await tester.pumpAndSettle();
+      final semantics = tester.widget<Semantics>(
+        find.byKey(const ValueKey('tower-level-up')),
+      );
+      expect(
+        semantics.properties.enabled,
+        isFalse,
+        reason: 'out-of-band characterLevel < 1 must match the radial gate',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('tower-level-up')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tower-level-up')));
+      await tester.pump();
+      expect(levels, 0);
+    });
+
     testWidgets('overflowing inspector exposes a persistent scroll indicator', (
       tester,
     ) async {
@@ -1194,7 +1229,18 @@ void main() {
       VoidCallback? onClose,
       ValueChanged<TowerTargetingMode>? onTargetingChanged,
       VoidCallback? onUpgrade,
+      VoidCallback? onLevelUp,
     }) {
+      final resolvedStats =
+          stats ??
+          GameBalance.towerStats(
+            tower.type,
+            level: tower.level,
+            specialization: tower.specialization,
+          );
+      // Level fields ride only with a real callback, so legacy fixtures
+      // keep the compact footer fold.
+      final withLevelInfo = onLevelUp != null && tower.canLevelUp;
       return tester.pumpWidget(
         MaterialApp(
           theme: orionThemeData,
@@ -1207,13 +1253,7 @@ void main() {
               phase: phase,
               gold: gold,
               selectedTower: tower,
-              selectedTowerStats:
-                  stats ??
-                  GameBalance.towerStats(
-                    tower.type,
-                    level: tower.level,
-                    specialization: tower.specialization,
-                  ),
+              selectedTowerStats: resolvedStats,
               selectedTowerUpgradeStats: tower.canUpgrade
                   ? GameBalance.towerStats(
                       tower.type,
@@ -1223,8 +1263,15 @@ void main() {
                           : null,
                     )
                   : null,
+              selectedTowerLevelUpCost: withLevelInfo
+                  ? GameBalance.battleLevelUpCost(tower.characterLevel)
+                  : null,
+              selectedTowerLevelStats: withLevelInfo
+                  ? resolvedStats.scaleDamageChannels(1.05)
+                  : null,
             ),
             onUpgrade: onUpgrade ?? () {},
+            onLevelUp: onLevelUp,
             onTargetingChanged: onTargetingChanged ?? (_) {},
             onSell: onSell ?? () {},
             sellRefund: 84,
@@ -1859,6 +1906,7 @@ void main() {
           required Size screen,
           required List<TowerTargetingMode> targetingCalls,
           required List<int> upgrades,
+          required List<int> levels,
           TextScaler textScaler = const TextScaler.linear(4),
         }) async {
           final scaleLabel = '${textScaler.scale(1)}x text';
@@ -1881,6 +1929,7 @@ void main() {
             textScaler: textScaler,
             onTargetingChanged: targetingCalls.add,
             onUpgrade: () => upgrades.add(1),
+            onLevelUp: () => levels.add(1),
             onClose: () => closes.add(1),
             onSell: () => sells.add(1),
           );
@@ -1897,13 +1946,14 @@ void main() {
             find.byKey(const ValueKey('tower-inspector-scroll')),
           );
 
-          // At <=2x text on roomy sheets the header/footer chrome is pinned
-          // (fully on screen, outside the body viewport); past 2x — or on
-          // compact sheets under 320dp of content width, e.g. 320x568 — it
-          // rides the scroll viewport so the stacked progression buttons
-          // never squeeze the usable body below 96dp.
+          // At <=1.5x text the header/footer chrome is pinned (fully on
+          // screen, outside the body viewport); past 1.5x — where the
+          // progression footer stacks full-width — or on compact sheets
+          // under 320dp of content width, e.g. 320x568 — it rides the
+          // scroll viewport so the stacked buttons and level info never
+          // squeeze the usable body below 96dp.
           final chromeScrolls =
-              textScaler.scale(1) > 2 || screen.width - 32 < 320;
+              textScaler.scale(1) > 1.5 || screen.width - 32 < 320;
           void expectChromeVisible(Rect rect, String description) {
             if (chromeScrolls) {
               expectInside(rect, viewport, description);
@@ -2002,6 +2052,14 @@ void main() {
           await tester.pump();
           expect(upgrades, [1]);
 
+          final levelUp = find.byKey(const ValueKey('tower-level-up'));
+          expect(levelUp, findsOneWidget);
+          await scrollFullyIntoView(tester, levelUp);
+          expectChromeVisible(tester.getRect(levelUp), 'footer level-up');
+          await tester.tap(levelUp);
+          await tester.pump();
+          expect(levels, [1]);
+
           // Activate both header callbacks, not just their visibility: the
           // enabled Close fires on tap, and the enabled Recall fires once on
           // a genuine stationary hold — pinned on screen at <=2x, riding the
@@ -2038,6 +2096,7 @@ void main() {
             screen: const Size(320, 568),
             targetingCalls: [],
             upgrades: [],
+            levels: [],
           );
         });
 
@@ -2048,6 +2107,7 @@ void main() {
             screen: const Size(360, 640),
             targetingCalls: [],
             upgrades: [],
+            levels: [],
           );
         });
 
@@ -2059,6 +2119,7 @@ void main() {
             textScaler: const TextScaler.linear(2),
             targetingCalls: [],
             upgrades: [],
+            levels: [],
           );
         });
 
@@ -2070,6 +2131,46 @@ void main() {
             textScaler: const TextScaler.linear(2.1),
             targetingCalls: [],
             upgrades: [],
+            levels: [],
+          );
+        });
+
+        testWidgets('every control stays reachable at 360x640 with 1.6x text', (
+          tester,
+        ) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(360, 640),
+            textScaler: const TextScaler.linear(1.6),
+            targetingCalls: [],
+            upgrades: [],
+            levels: [],
+          );
+        });
+
+        testWidgets('every control stays reachable at 360x640 with 2x text', (
+          tester,
+        ) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(360, 640),
+            textScaler: const TextScaler.linear(2),
+            targetingCalls: [],
+            upgrades: [],
+            levels: [],
+          );
+        });
+
+        testWidgets('every control stays reachable at 390x844 with 2x text', (
+          tester,
+        ) async {
+          await runReachabilityChecks(
+            tester,
+            screen: const Size(390, 844),
+            textScaler: const TextScaler.linear(2),
+            targetingCalls: [],
+            upgrades: [],
+            levels: [],
           );
         });
 
