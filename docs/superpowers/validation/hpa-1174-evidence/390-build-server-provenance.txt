@@ -1,0 +1,40 @@
+utc=2026-12-10T18:39:08Z
+tested commit:
+28544831c1b4762193badd4d50b5f07f4f3c4bd0 2026-12-10T04:27:40Z fix(HPA-1174): address latest review findings on scaling and save breadcrumbs
+build command: Flutter 3.47.4 local binary; flutter build web --release --no-web-resources-cdn
+flutter binary sha256 (identical at /tmp/hflutter/bin/flutter and /tmp/flutter-3.47.4-native/bin/flutter):
+7d486c33b30a0cf1ea5146231c68bb8f966cdb4e087c5cd8b37e14513f536e7d
+flutter version:
+Flutter 3.47.4 • channel [user-branch] • https://github.com/flutter/flutter.git
+Framework • revision 9584c6713b (3 months ago) • 2026-09-10 15:25:10 -0700
+Engine • hash 0e228ec8c8d2abc9fcf1d053e8a40665bb859ec7 (revision 06a2e2a110) (3 months ago) • 2026-09-03 16:07:13.000Z
+Tools • Dart 3.13.3 • DevTools 2.60.0
+build fingerprints:
+c94b2f5acb29ce489cfc3208440593fe23f1fa7cc996b6fac1ee368e8eb5ed0b  build/web/main.dart.js
+92b6c0e1a6d065869adcc9b2823e13354879a3184b0491b660a2771a315129e1  build/web/flutter_bootstrap.js
+ebe84ce21f2ed688be4c89c0fef45b6d206f7bafbf33ac67b1f15defcb53f587  build/web/version.json
+1582a3d47997b37318377da0c5518846d9d0cee1f495c85edad449a8dd042e40  build/web/index.html
+31187ceab4d8da13b6d2dd24edb21d810ea03a37c1be96b02af8a219f27d26fe  build/web/manifest.json
+7d94bdb18653757fb89119b775ac793918077eb97cf9d3ec4484ea683a3d97af  build/web/assets/AssetManifest.bin
+60c77bea5c52db3a5af7a4f46bb321a8b967e556145cac81668d272ff384c979  build/web/assets/AssetManifest.bin.json
+69455fb23e276ff7009e0a568e73852f972f2cd5f1cf7d04eea39a8e146260a8  build/web/assets/FontManifest.json
+build mtimes/sizes:
+2026-12-10 05:20:06.186274513 +0000 3718702 build/web/main.dart.js
+2026-12-10 05:18:12.609241494 +0000 1543 build/web/index.html
+served main.dart.js:
+c94b2f5acb29ce489cfc3208440593fe23f1fa7cc996b6fac1ee368e8eb5ed0b  -
+disk main.dart.js:
+c94b2f5acb29ce489cfc3208440593fe23f1fa7cc996b6fac1ee368e8eb5ed0b  -
+pubspec.lock:
+6d6fd5ed9895fe34ce48e2060ba634c5c0fe53d069f36e6d03721076befefd0a
+server:
+pid 1580300 python3 /tmp/hpa1174-acceptance/no_store_server.py serving build/web at http://127.0.0.1:8123 with Cache-Control no-store
+curl index 200 1543
+chrome version:
+Google Chrome for Testing 157.0.8103.78 
+chrome sha256:
+2c7b95042fcb53f6fa31ae9fb5e8492ee5319869424df930f94677bbb2aa7ea3
+chrome-devtools-mcp version: 1.15.0
+node: v26.13.1
+python: Python 3.15.2
+os: Linux 6.12.0-207.111.5.6.el9uek.aarch64 aarch64 GNU/Linux
