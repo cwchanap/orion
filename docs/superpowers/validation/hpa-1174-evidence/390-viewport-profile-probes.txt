@@ -1,0 +1,27 @@
+# Viewport and profile probes
+
+## Initial fresh-profile probe (2026-12-10T05:22Z, before gameplay)
+
+```json
+{"w":390,"h":844,"dpr":1,"touch":1,"mobile":true,"url":"http://127.0.0.1:8123/index.html","title":"Last Hearth","guide":"true","campaign":null}
+```
+
+The initial localStorage boundary was `guide=true` and `campaign=null`: only the first-mission-guide
+completion flag was preseeded. No campaign save, gold, combat outcome, Scrip, level or squad data was
+injected.
+
+## Restart correction probe (2026-12-10T17:54Z, before the final mission)
+
+```json
+{"w":390,"h":844,"dpr":1,"touch":1,"campaign":"{\"version\":4,\"scrip\":0,\"firstTenFlareUsed\":false,\"stageResults\":{},\"endlessBest\":{},\"ownedCharacters\":{\"haruto\":2,\"mio\":1},\"squad\":[\"haruto\",\"mio\"]}"}
+```
+
+The restart first opened at the browser default 1905×2053 size; that incorrect probe was not used for
+acceptance. Emulation was reapplied before mission entry:
+
+```json
+{"deviceScaleFactor":1,"isMobile":true,"hasTouch":true,"isLandscape":false,"width":390,"height":844}
+```
+
+Every acceptance screenshot afterward is a 390×844 frame, and the retained CLI screenshot responses carry
+the same viewport metadata.
