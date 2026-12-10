@@ -2303,9 +2303,20 @@ class _OrionGamePageState extends State<OrionGamePage> {
       buildSave: (committed) => committed.copyWith(
         progress: committed.progress.recordEndlessBest(stageId, wavesCleared),
       ),
-      onCommitted: (_) {
+      onCommitted: (payload) {
         if (saveSequence == _endlessSaveSequence) {
-          if (_mapFeedback?.kind == _NoticeKind.saveFailed) {
+          // This write carries only progress: a battle-bought level whose
+          // floor write failed is still unsaved at the old committed
+          // levels, so keep its warning while the live squad sits above
+          // them. Launches are busy-gated while this save is in flight,
+          // so the live game is still the endless run that queued it.
+          final squadLevels = _game?.snapshot.squadLevels;
+          final floorsCovered =
+              squadLevels == null ||
+              squadLevels.entries.every(
+                (entry) => (payload.ownedLevels[entry.key] ?? 0) >= entry.value,
+              );
+          if (floorsCovered && _mapFeedback?.kind == _NoticeKind.saveFailed) {
             _mapFeedback = null;
           }
           _setMissionSaveState(MissionSaveState.saved);
