@@ -1,0 +1,232 @@
+# HPA-1174 browser acceptance record — 390×844 touch-emulated Chrome, 2026-12-10
+
+## Scope of closure claimed
+
+This record covers the reviewer-requested real-browser journey for PR #64 at the tested production-code
+revision `28544831c1b4762193badd4d50b5f07f4f3c4bd0` (`2854483`, `fix(HPA-1174): address latest review
+findings on scaling and save breadcrumbs`). The later commit that adds this directory is evidence-only and
+does not change the tested game code.
+
+The completed journey demonstrates, in one persistent browser profile:
+
+- Mio LV 1→2 bought through the radial `LV+` action for exactly 100 gold.
+- Mio LV 2→3 bought through the inspector `LV+` action for exactly 200 gold.
+- Battle tier unchanged at tier 1 across the inspector purchase.
+- Damage preview/increase 27.3 → 28.6 for Mio LV 2→3.
+- Immediate roster-floor commits with Scrip unchanged at 0 and no stage result written.
+- Shape-only gold ring and saved toast for the radial purchase.
+- Saved toast above the still-open inspector for the inspector purchase.
+- Waves played normally to earn the purchase gold; no gold or combat outcome was injected.
+- Recall at the purchased level, exact refund excluding permanent-level gold, and redeploy at LV 3.
+- Normal exit to the map, browser reload, return to Camp, and durable Haruto LV 3 / Mio LV 3 roster levels.
+- Five-action radial layout at 390×844, including a separate right-edge clamp probe.
+
+## Code, build and serving provenance
+
+- Runtime commit: `28544831c1b4762193badd4d50b5f07f4f3c4bd0` (`2854483`), committed 2026-12-10T04:27:40Z.
+- Build: Flutter 3.47.4 local release build, `flutter build web --release --no-web-resources-cdn`; output
+  completed with `✓ Built build/web`. `build/web/main.dart.js` was 3,718,702 bytes, mtime
+  2026-12-10T05:20:06Z.
+- Important fingerprints are in [`390-build-server-provenance.txt`](390-build-server-provenance.txt).
+  In particular, disk and served `main.dart.js` both hashed to
+  `c94b2f5acb29ce489cfc3208440593fe23f1fa7cc996b6fac1ee368e8eb5ed0b` when checked.
+- Server: `python3 /tmp/hpa1174-acceptance/no_store_server.py`, serving this worktree's `build/web` at
+  `http://127.0.0.1:8123` with `Cache-Control: no-store`; `/` returned HTTP 200 and 1,543 bytes.
+- Browser: Google Chrome for Testing 157.0.8103.78, headless, SwiftShader WebGL enabled.
+- Browser-control layer: chrome-devtools-mcp CLI/daemon 1.15.0. Coordinate input used its vision-enabled
+  `click_at` command. Recall used the app's keyboard/focus confirmation path (`Shift+Tab`, `Enter`, then the
+  visible Recall confirmation) because Recall is intentionally hold-to-salvage for pointer input.
+
+## Browser profile, viewport and injection boundary
+
+Profile path: `/tmp/hpa1174-acceptance/profile`. This was one documented persistent profile across the run.
+
+Before gameplay, the in-page probe returned:
+
+```json
+{"w":390,"h":844,"dpr":1,"touch":1,"mobile":true,"url":"http://127.0.0.1:8123/index.html","title":"Last Hearth","guide":"true","campaign":null}
+```
+
+That is the exact seeding boundary: `flutter.orion.firstMissionGuide` was preset to `true` so the guide would
+not obscure coordinate-based acceptance. `flutter.orion.campaign.progress` was `null`. No campaign save,
+gold, combat outcome, Scrip, level, squad or stage-result data was injected. During gameplay, the only
+localStorage use was read-only inspection of the campaign key after purchases/reload. No DOM event synthesis,
+Flutter semantics invocation, game-state mutation, tuning change or balance change was used.
+
+The viewport probes are retained in [`390-viewport-profile-probes.txt`](390-viewport-profile-probes.txt).
+After the browser restart described below, Chrome initially opened at its large default window size; that
+incorrect probe was not used for acceptance. Emulation was reapplied and verified as 390×844, DPR 1,
+touch/mobile enabled before entering the final mission. Every curated live frame is 390×844.
+
+### Browser restart disclosure
+
+The first long-lived browser session completed the preliminary Haruto radial purchase below, then was left
+idle for hours during the session pause. When input resumed, chrome-devtools returned precise protocol errors
+including `Input.dispatchMouseEvent: Internal error` and `Page.captureScreenshot: Internal error`; the daemon
+subsequently timed out. Process evidence showed Chrome's SwiftShader GPU process at roughly 41% CPU. Those
+exact records are retained in [`browser-daemon-timeout-probe.txt`](browser-daemon-timeout-probe.txt) and
+[`browser-restart-process-evidence.txt`](browser-restart-process-evidence.txt). The browser was restarted
+with the same documented profile. This is a harness limitation disclosure, not a gameplay defect and not a
+vague resource-exhaustion claim.
+
+## Profile chronology and why Haruto was already leveled
+
+### Preliminary Haruto radial purchase (supplementary, not the final chain)
+
+In the initial fresh-profile mission, Haruto and Mio were deployed and wave 1 was played normally. At
+2026-12-10T07:44:30Z the radial `LV+` action for Haruto was tapped. The before/after gold was 106 → 6, an
+exact 100-gold LV 1→2 debit. The immediate read-only campaign probe was:
+
+```json
+{"ownedCharacters":{"haruto":2,"mio":1},"scrip":0,"stageResults":{}}
+```
+
+The decoded artifact is [`campaign-after-preliminary-haruto-radial.json`](campaign-after-preliminary-haruto-radial.json).
+This purchase explains why the later mission started with Haruto already LV 2. It was earned in browser play,
+not preset. The supplementary contact sheet [`13-supplement-haruto-purchases.jpg`](retained/13-supplement-haruto-purchases.jpg)
+shows this radial debit and the later Haruto inspector debit.
+
+### Final mission entry and normal gold earning
+
+After the browser restart and corrected viewport, the same profile entered a fresh Ember Road mission at
+2026-12-10T17:55Z. [`01-mission-start-haruto-lv2.jpg`](retained/01-mission-start-haruto-lv2.jpg) shows 150 starting
+gold, wave 1 build phase, Haruto's persistent LV 2 card and Mio's persistent LV 1 card. Haruto (50) and Mio
+(80) were deployed normally.
+
+Gold was then earned through normal waves and field-module choices; no gold was injected:
+[`00-gold-earned-normally-contact.jpg`](retained/00-gold-earned-normally-contact.jpg).
+
+- Wave 1 clear: 114 gold.
+- Wave 2 draft: Emergency Supplies offered `Gain 90 gold immediately`; after the wave/module the HUD was 320.
+- Before Mio's purchases, Haruto also made a supplementary inspector LV 2→3 purchase: 320 → 120, exact 200.
+- After later waves the HUD was 134 and then 263, providing the gold for Mio's inspector purchase.
+
+The mission was not played perfectly and leaks occurred in later waves; that is normal combat evidence, not
+injected outcome manipulation.
+
+## Required purchase 1 — Mio radial LV 1→2, exact 100 debit
+
+Before the purchase, [`02-mio-radial-before-lv2.jpg`](retained/02-mio-radial-before-lv2.jpg) shows the five-action
+radial open for Mio at LV 1, HUD gold 120, tier Upgrade 100 and permanent `LV+ 100` beside it.
+
+At 2026-12-10T18:12:49Z the `LV+ 100` control was tapped while recording
+[`mio-radial-lv2.mp4`](mio-radial-lv2.mp4) (390×844 AV1, about 4.9 seconds). Two transient frames were
+extracted from that video:
+
+- [`03-mio-radial-ring.jpg`](retained/03-mio-radial-ring.jpg): shape-only gold ring at Mio's feet. The radial has
+  already republished the next price (`LV+ 200`), while the tier Upgrade price remains 100.
+- [`04-mio-radial-toast-gold20.jpg`](retained/04-mio-radial-toast-gold20.jpg): toast `Mio LV 2 · saved to your roster`,
+  HUD gold exactly 20, Mio dock card LV 2.
+
+Exact debit: `120 − 100 = 20`. The immediate read-only save probe changed Mio's persistent roster floor to 2
+and left Scrip/stage results unchanged:
+[`campaign-after-mio-radial.json`](campaign-after-mio-radial.json).
+
+## Required purchase 2 — Mio inspector LV 2→3, exact 200 debit
+
+After waves 3 and 4, the HUD had 263 gold. [`05-mio-inspector-before-lv3.jpg`](retained/05-mio-inspector-before-lv3.jpg)
+shows Mio `Lv.2 · Tier 1`, damage 27.3, the permanence copy, `LEVEL UP - LV 3`, preview `DAMAGE 27.3 → 28.6`,
+and two separate footer actions: tier `Upgrade 100` and permanent `LV+ 200`.
+
+At 2026-12-10T18:18:25Z the inspector `LV+ 200` action was tapped while recording
+[`mio-inspector-lv3.mp4`](mio-inspector-lv3.mp4) (390×844 AV1, about 4.6 seconds). The direct post-click
+screenshot missed the transient toast because of CLI capture latency, so the toast evidence is the extracted
+screencast frame [`06-mio-inspector-toast-lv3.jpg`](retained/06-mio-inspector-toast-lv3.jpg). It shows:
+
+- HUD gold exactly 63 (`263 − 200`).
+- Header `MIO Lv.3 · Tier 1`: permanent level increased, battle tier unchanged.
+- Damage now 28.6, matching the previewed 27.3 → 28.6 increase.
+- The next footer state `LV+ 300` for the following level.
+- Toast `Mio LV 3 · saved to your roster` above the still-open inspector sheet, not covering either footer
+  control.
+
+The settled direct screenshot [`07-mio-inspector-after-lv3.jpg`](retained/07-mio-inspector-after-lv3.jpg) confirms the
+same gold/level/tier/damage state after the transient toast expired. The immediate read-only save probe is
+[`campaign-after-mio-inspector.json`](campaign-after-mio-inspector.json): Haruto 3, Mio 3, Scrip 0,
+`stageResults` empty.
+
+## Recall, redeploy, normal exit and reload durability
+
+Mio was still the LV 3 purchased member when Recall was exercised through the app's keyboard confirmation path:
+
+- [`08-recall-confirm-refund56.jpg`](retained/08-recall-confirm-refund56.jpg): confirmation reads `MIO · LV 3` and
+  `REFUND +56`.
+- [`09-after-recall-119.jpg`](retained/09-after-recall-119.jpg): gold is 119, exactly `63 + 56`. Mio had spent
+  100 + 200 permanent-level gold; none of that 300 appears in the refund. The +56 is the existing 70% refund
+  of the 80 deploy investment at tier 1.
+- [`10-after-redeploy-39.jpg`](retained/10-after-redeploy-39.jpg): after normal redeploy, gold is 39, exactly
+  `119 − 80`; Mio is on the field again and the dock card still shows LV 3.
+
+The player then left through the normal map affordance. [`11-map-after-leaving.jpg`](retained/11-map-after-leaving.jpg)
+shows the Patrol Map, not a victory/loss report. The browser page was reloaded. The read-only post-reload
+campaign probe is [`campaign-after-browser-reload.json`](campaign-after-browser-reload.json), still Haruto 3,
+Mio 3, Scrip 0, empty stage results. Continuing from the title screen produced
+[`12-camp-after-reload.jpg`](retained/12-camp-after-reload.jpg): Camp shows Haruto `Lv 3` and Mio `Lv 3`, with the
+Scrip wallet still 0. Because `stageResults` remained empty, this is direct evidence that the purchases
+persisted independently of mission outcome.
+
+## Radial edge/layout probe
+
+After the main save-durability chain, one additional non-purchase mission was entered only to probe edge
+layout. Haruto was deployed at the far right side of the board and the radial opened.
+[`14-radial-right-edge.jpg`](retained/14-radial-right-edge.jpg) shows all five controls visible and clamped inside the
+390px viewport: tier Upgrade, permanent LV+, Inspect, Recall and targeting. The control labels remain readable;
+there is no viewport clipping or dock overlap. The visible `Hold to recall +35` tooltip is a coordinate-input
+hover artifact because the mouse position remains over the control; it is not a gameplay purchase or mutation.
+This extra mission made no purchase and is not part of the save ledger.
+
+## Exact economy/persistence reconciliation
+
+| Step | Observed arithmetic | Evidence |
+|---|---:|---|
+| Supplementary Haruto radial LV 1→2 | 106 − 100 = 6 | `retained/13-supplement-haruto-purchases.jpg` |
+| Supplementary Haruto inspector LV 2→3 | 320 − 200 = 120 | `retained/13-supplement-haruto-purchases.jpg` |
+| Mio radial LV 1→2 | 120 − 100 = 20 | `02`, `03`, `04`, `mio-radial-lv2.mp4` |
+| Mio inspector LV 2→3 | 263 − 200 = 63 | `05`, `06`, `07`, `mio-inspector-lv3.mp4` |
+| Recall Mio LV 3 | 63 + 56 = 119 | `08`, `09` |
+| Redeploy Mio LV 3 | 119 − 80 = 39 | `10` |
+| Scrip | 0 before and after every purchase/reload | campaign JSON files, Camp frame |
+| Tier | Mio tier 1 before and after LV 2→3 | `05`, `06`, `07` |
+| Damage | preview 27.3 → 28.6; settled value 28.6 | `05`, `06`, `07` |
+| Persistent floors | H2/M1 → H3/M2 → H3/M3 → unchanged after reload | campaign JSON files |
+
+## Mockup comparison
+
+The original Linear mockup was rendered from its attached HTML/source and compared against the live frames:
+
+1. [`compare-01-radial.jpg`](retained/compare-01-radial.jpg) — mockup radial vs live lower-member radial vs live
+   right-edge radial. Matches: five controls, permanent LV+ with gold price beside tier Upgrade, circular
+   control hierarchy, readable cost labels, no board/dock overlap. The live implementation keeps the plan's
+   existing 56dp radial control height rather than the mockup's larger illustrative circles; the targets remain
+   above 48dp. Real game prices/levels differ from the mockup's LV 5 example.
+2. [`compare-02-inspector.jpg`](retained/compare-02-inspector.jpg) — mockup inspector vs live before/after. Matches:
+   split tier/permanent footer actions, permanent copy, level step and damage preview, post-purchase damage and
+   saved toast above the still-open sheet. The live English compact label is `LV+ 200` rather than the mockup's
+   wider `LV+ Level up 500`, and live uses the existing Orion gold/amber primary-button treatment rather than
+   introducing the mockup's violet example color. The ticket text requires the split, price, permanence copy,
+   damage preview and feedback; it does not mandate the violet color or the mockup's exact example numbers.
+3. [`compare-03-postpurchase.jpg`](retained/compare-03-postpurchase.jpg) — mockup post-purchase composite vs live ring
+   and toast. The mockup's `LEVEL UP!` text flash is explicitly superseded by the ticket's shapes-only ring
+   decision. The live evidence shows that ring plus the localized saved toast and reduced HUD gold.
+
+No clipping, control overlap, unreadable label or HUD/dock collision was observed in the curated live frames.
+The small white targeting/recall tooltips visible in two frames are coordinate-mouse hover artifacts disclosed
+above, not persistent layout elements.
+
+## Input and evidence honesty
+
+- The full input/screenshot/probe ledger is [`390-actions.jsonl`](390-actions.jsonl). It includes the failed/
+  interrupted first-session steps, the restart, the final purchase chain, recall/redeploy, reload, Camp return,
+  and the separate edge-layout probe.
+- `click_at` is real browser coordinate input through Chrome DevTools Protocol in a touch/mobile-emulated
+  390×844 viewport. It is not a raw physical touchscreen event. No physical-device or native-platform claim is
+  made.
+- The shape-only ring lifetime is about 0.45 seconds, and CLI screenshots were sometimes slower than that
+  transient. Therefore the ring and inspector-toast evidence intentionally uses frames extracted from the
+  retained screencast videos rather than pretending a later direct screenshot caught them.
+- Audio was not verified; this record makes no audibility claim.
+- The mission was deliberately left before a win/loss outcome. That matches the review request's normal-exit
+  path and proves immediate persistence independently of mission completion; it is not evidence for win/loss
+  report behavior, which remains covered by automated tests.
+
+No production code, asset, balance, test or localization change was made during this acceptance run.

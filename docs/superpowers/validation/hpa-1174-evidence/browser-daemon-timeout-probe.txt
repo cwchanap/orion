@@ -1,0 +1,36 @@
+## pages
+
+Update available: 1.15.0 -> 1.16.0
+Run `npm install -g chrome-devtools-mcp@latest` and `chrome-devtools start` to update and restart the daemon.
+
+Failed to execute command: Error: Timeout waiting for daemon response
+    at Timeout._onTimeout (file:///home/opc/.npm/_npx/c0b24496a16b913f/node_modules/chrome-devtools-mcp/out/Default/gen/src/daemon/client.js:158:20)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)
+## eval
+
+Update available: 1.15.0 -> 1.16.0
+Run `npm install -g chrome-devtools-mcp@latest` and `chrome-devtools start` to update and restart the daemon.
+
+Failed to execute command: Error: Timeout waiting for daemon response
+    at Timeout._onTimeout (file:///home/opc/.npm/_npx/c0b24496a16b913f/node_modules/chrome-devtools-mcp/out/Default/gen/src/daemon/client.js:158:20)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)
+## shot retry
+
+Update available: 1.15.0 -> 1.16.0
+Run `npm install -g chrome-devtools-mcp@latest` and `chrome-devtools start` to update and restart the daemon.
+
+Failed to execute command: Error: Timeout waiting for daemon response
+    at Timeout._onTimeout (file:///home/opc/.npm/_npx/c0b24496a16b913f/node_modules/chrome-devtools-mcp/out/Default/gen/src/daemon/client.js:158:20)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)
+## console
+
+Update available: 1.15.0 -> 1.16.0
+Run `npm install -g chrome-devtools-mcp@latest` and `chrome-devtools start` to update and restart the daemon.
+
+Failed to execute command: Error: Timeout waiting for daemon response
+    at Timeout._onTimeout (file:///home/opc/.npm/_npx/c0b24496a16b913f/node_modules/chrome-devtools-mcp/out/Default/gen/src/daemon/client.js:158:20)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)

@@ -1,0 +1,126 @@
+{"time":"2026-12-10T05:25:09.934Z","command":["click_at", "1", "195", "786"]}
+{"time":"2026-12-10T05:25:16.943Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/03-mission-initial.png"]}
+{"time":"2026-12-10T05:25:48.413Z","command":["click_at", "1", "262", "334"]}
+{"time":"2026-12-10T05:25:51.195Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/04-cell-haruto-selected.png"]}
+{"time":"2026-12-10T05:26:16.042Z","command":["click_at", "1", "52", "776"]}
+{"time":"2026-12-10T05:26:21.818Z","command":["click_at", "1", "218", "469"]}
+{"time":"2026-12-10T05:26:24.446Z","command":["click_at", "1", "123", "776"]}
+{"time":"2026-12-10T05:26:27.717Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/05-deployed.png"]}
+{"time":"2026-12-10T05:26:54.768Z","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T05:26:56.890Z","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T05:26:59.020Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/06-speed3-before-w1.png"]}
+{"time":"2026-12-10T05:27:00.241Z","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T05:27:03.924Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/07-w1-live.png"]}
+{"time":"2026-12-10T05:27:41.207Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/08-w1-poll.png"]}
+{"time":"2026-12-10T05:28:01.774Z","command":["click_at", "1", "262", "334"]}
+{"time":"2026-12-10T05:28:05.260Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/09-haruto-radial-before-lvplus.png"]}
+{"time":"2026-12-10T05:29:20.832Z","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T05:29:22.918Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/10-radial-speed1-before-lvplus.png"]}
+{"time":"2026-12-10T07:44:29.539Z","command":["screencast_start", "1", "--filePath", "/tmp/hpa1174-acceptance/video/lvplus-radial.mp4"]}
+{"time":"2026-12-10T07:44:30.923Z","command":["click_at", "1", "300", "272"]}
+{"time":"2026-12-10T07:44:33.999Z","command":["screencast_stop", "1"]}
+{"time":"2026-12-10T07:44:34.995Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/11-after-radial-lvplus.png"]}
+{"time":"2026-12-10T07:44:37.103Z","command":["evaluate_script", "() => ({goldText:document.body.innerText,campaign:localStorage.getItem(\"flutter.orion.campaign.progress\"),keys:Object.keys(localStorage)})", "--pageId", "1"]}
+{"time":"2026-12-10T07:47:15.291Z","command":["click_at", "1", "340", "488"]}
+{"time":"2026-12-10T07:47:18.199Z","command":["click_at", "1", "60", "590"]}
+{"time":"2026-12-10T07:47:20.632Z","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T07:47:22.358Z","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T07:47:24.676Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/14-before-w2.png"]}
+{"time":"2026-12-10T07:47:49.444Z","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T07:47:59.265Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/15-w2-poll.png"]}
+{"time":"2026-12-10T07:48:32.979Z","command":["click_at", "1", "195", "335"]}
+{"time":"2026-12-10T07:48:35.247Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/16-after-module-wave2.png"]}
+{"time":"2026-12-10T07:49:04.657Z","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T07:49:15.231Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/17-w3-poll.png"]}
+{"time":"2026-12-10T07:49:45.855Z","command":["click_at", "1", "262", "330"]}
+{"time":"2026-12-10T07:49:49.516Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/18-before-inspector-radial.png"]}
+{"time":"2026-12-10T17:47:43.051Z","command":["click_at", "1", "194", "368"]}
+{"time":"2026-12-10T17:47:45.700Z","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/19-inspector-before-lv3.png"]}
+{"time":"2026-12-10T17:55:49.033Z","session":"restart","command":["click_at", "1", "195", "607"]}
+{"time":"2026-12-10T17:55:54.501Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/22-restart-briefing.png"]}
+{"time":"2026-12-10T17:55:56.097Z","session":"restart","command":["click_at", "1", "195", "786"]}
+{"time":"2026-12-10T17:56:03.052Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/23-restart-mission-initial.png"]}
+{"time":"2026-12-10T17:56:29.386Z","session":"restart","command":["click_at", "1", "262", "334"]}
+{"time":"2026-12-10T17:56:31.150Z","session":"restart","command":["click_at", "1", "52", "776"]}
+{"time":"2026-12-10T17:56:35.583Z","session":"restart","command":["click_at", "1", "218", "469"]}
+{"time":"2026-12-10T17:56:38.136Z","session":"restart","command":["click_at", "1", "123", "776"]}
+{"time":"2026-12-10T17:56:39.817Z","session":"restart","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T17:56:41.271Z","session":"restart","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T17:56:42.623Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/24-restart-deployed.png"]}
+{"time":"2026-12-10T17:57:00.524Z","session":"restart","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T17:57:08.968Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/25-restart-w1-poll.png"]}
+{"time":"2026-12-10T17:57:30.800Z","session":"restart","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T17:57:39.635Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/26-restart-w2-poll.png"]}
+{"time":"2026-12-10T17:58:09.336Z","session":"restart","command":["click_at", "1", "195", "105"]}
+{"time":"2026-12-10T17:58:11.658Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/27-restart-after-module.png"]}
+{"time":"2026-12-10T17:59:53.099Z","session":"restart","command":["click_at", "1", "262", "330"]}
+{"time":"2026-12-10T17:59:58.400Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/28-inspector-path-radial.png"]}
+{"time":"2026-12-10T18:00:18.819Z","session":"restart","command":["click_at", "1", "194", "366"]}
+{"time":"2026-12-10T18:00:23.176Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/29-inspector-before-lv3.png"]}
+{"time":"2026-12-10T18:00:59.096Z","session":"restart","command":["click_at", "1", "295", "800"]}
+{"time":"2026-12-10T18:01:02.763Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/30-inspector-after-lv3-toast.png"]}
+{"time":"2026-12-10T18:01:05.290Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/31-inspector-after-lv3-settled.png"]}
+{"time":"2026-12-10T18:01:08.075Z","session":"restart","command":["evaluate_script", "() => ({campaign:localStorage.getItem(\"flutter.orion.campaign.progress\")})", "--pageId", "1"]}
+{"time":"2026-12-10T18:09:41.349Z","session":"restart","command":["screencast_start", "1", "--filePath", "/tmp/hpa1174-acceptance/video/inspector-toast-reopen.mp4"]}
+{"time":"2026-12-10T18:09:42.774Z","session":"restart","command":["click_at", "1", "351", "389"]}
+{"time":"2026-12-10T18:09:46.936Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/33-after-close-inspector.png"]}
+{"time":"2026-12-10T18:09:48.503Z","session":"restart","command":["click_at", "1", "194", "366"]}
+{"time":"2026-12-10T18:09:54.770Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/34-reopen-inspector-toast-candidate.png"]}
+{"time":"2026-12-10T18:09:56.894Z","session":"restart","command":["screencast_stop", "1"]}
+{"time":"2026-12-10T18:11:32.883Z","session":"restart","command":["click_at", "1", "351", "389"]}
+{"time":"2026-12-10T18:11:41.007Z","session":"restart","command":["click_at", "1", "218", "469"]}
+{"time":"2026-12-10T18:11:45.985Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/35-mio-radial-before-lv2.png"]}
+{"time":"2026-12-10T18:12:42.832Z","session":"restart","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T18:12:45.318Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/36-mio-radial-speed1-before-lv2.png"]}
+{"time":"2026-12-10T18:12:47.974Z","session":"restart","command":["screencast_start", "1", "--filePath", "/tmp/hpa1174-acceptance/video/mio-radial-lv2.mp4"]}
+{"time":"2026-12-10T18:12:49.267Z","session":"restart","command":["click_at", "1", "263", "424"]}
+{"time":"2026-12-10T18:12:52.986Z","session":"restart","command":["screencast_stop", "1"]}
+{"time":"2026-12-10T18:12:54.268Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/37-mio-after-radial-lv2.png"]}
+{"time":"2026-12-10T18:12:56.814Z","session":"restart","command":["evaluate_script", "() => ({campaign:localStorage.getItem(\"flutter.orion.campaign.progress\")})", "--pageId", "1"]}
+{"time":"2026-12-10T18:15:11.033Z","session":"restart","command":["click_at", "1", "60", "590"]}
+{"time":"2026-12-10T18:15:15.830Z","session":"restart","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T18:15:19.018Z","session":"restart","command":["click_at", "1", "92", "662"]}
+{"time":"2026-12-10T18:15:21.088Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/40-before-w3.png"]}
+{"time":"2026-12-10T18:15:23.096Z","session":"restart","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T18:15:34.869Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/41-w3-poll.png"]}
+{"time":"2026-12-10T18:16:04.602Z","session":"restart","command":["click_at", "1", "330", "662"]}
+{"time":"2026-12-10T18:16:16.520Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/42-w4-poll.png"]}
+{"time":"2026-12-10T18:16:54.159Z","session":"restart","command":["click_at", "1", "195", "373"]}
+{"time":"2026-12-10T18:16:56.888Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/43-after-module2.png"]}
+{"time":"2026-12-10T18:17:30.357Z","session":"restart","command":["click_at", "1", "218", "469"]}
+{"time":"2026-12-10T18:17:32.444Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/44-mio-radial-before-inspector-lv3.png"]}
+{"time":"2026-12-10T18:17:52.951Z","session":"restart","command":["click_at", "1", "174", "484"]}
+{"time":"2026-12-10T18:17:56.015Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/45-mio-inspector-before-lv3.png"]}
+{"time":"2026-12-10T18:18:25.247Z","session":"restart","command":["screencast_start", "1", "--filePath", "/tmp/hpa1174-acceptance/video/mio-inspector-lv3.mp4"]}
+{"time":"2026-12-10T18:18:25.979Z","session":"restart","command":["click_at", "1", "295", "800"]}
+{"time":"2026-12-10T18:18:29.975Z","session":"restart","command":["screencast_stop", "1"]}
+{"time":"2026-12-10T18:18:30.731Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/46-mio-inspector-after-lv3-settled.png"]}
+{"time":"2026-12-10T18:18:32.506Z","session":"restart","command":["evaluate_script", "() => ({campaign:localStorage.getItem(\"flutter.orion.campaign.progress\")})", "--pageId", "1"]}
+{"time":"2026-12-10T18:22:19.568Z","session":"restart","command":["press_key", "1", "Shift+Tab"]}
+{"time":"2026-12-10T18:22:24.038Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/48-recall-focus-candidate.png"]}
+{"time":"2026-12-10T18:22:47.430Z","session":"restart","command":["press_key", "1", "Enter"]}
+{"time":"2026-12-10T18:22:50.917Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/49-recall-confirm-candidate.png"]}
+{"time":"2026-12-10T18:23:29.992Z","session":"restart","command":["click_at", "1", "266", "470"]}
+{"time":"2026-12-10T18:23:33.869Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/50-after-recall.png"]}
+{"time":"2026-12-10T18:23:35.716Z","session":"restart","command":["click_at", "1", "218", "469"]}
+{"time":"2026-12-10T18:23:37.866Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/51-redeploy-cell-selected.png"]}
+{"time":"2026-12-10T18:23:39.040Z","session":"restart","command":["click_at", "1", "123", "776"]}
+{"time":"2026-12-10T18:23:41.389Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/52-after-redeploy.png"]}
+{"time":"2026-12-10T18:24:18.604Z","session":"restart","command":["click_at", "1", "350", "776"]}
+{"time":"2026-12-10T18:24:23.601Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/53-after-worldmap-tap.png"]}
+{"time":"2026-12-10T18:25:00.444Z","session":"restart","command":["navigate_page", "1", "--type", "reload"]}
+{"time":"2026-12-10T18:25:06.987Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/54-after-browser-reload.png"]}
+{"time":"2026-12-10T18:25:11.744Z","session":"restart","command":["evaluate_script", "() => ({url:location.href,campaign:localStorage.getItem(\"flutter.orion.campaign.progress\")})", "--pageId", "1"]}
+{"time":"2026-12-10T18:25:41.771Z","session":"restart","command":["click_at", "1", "147", "692"]}
+{"time":"2026-12-10T18:25:46.893Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/55-camp-after-reload.png"]}
+{"time":"2026-12-10T18:48:39.000Z","session":"layout-probe","command":["click_at","1","52","803"]}
+{"time":"2026-12-10T18:49:08.419Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/56-map-layout-probe.png"]}
+{"time":"2026-12-10T18:49:20.000Z","session":"layout-probe","command":["click_at","1","195","726"]}
+{"time":"2026-12-10T18:49:47.092Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/57-layout-briefing.png"]}
+{"time":"2026-12-10T18:49:50.000Z","session":"layout-probe","command":["click_at","1","195","786"]}
+{"time":"2026-12-10T18:51:06.968Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/58-layout-mission.png"]}
+{"time":"2026-12-10T18:51:35.000Z","session":"layout-probe","command":["click_at","1","355","440"]}
+{"time":"2026-12-10T18:51:36.000Z","session":"layout-probe","command":["click_at","1","52","776"]}
+{"time":"2026-12-10T18:51:55.721Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/59-edge-deploy-attempt.png"]}
+{"time":"2026-12-10T18:52:10.000Z","session":"layout-probe","command":["click_at","1","355","440"]}
+{"time":"2026-12-10T18:52:21.913Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/60-radial-right-edge.png"]}
