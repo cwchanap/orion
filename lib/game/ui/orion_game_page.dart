@@ -1764,7 +1764,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
       _persistSave(
         buildSave: (committed) => committed.withLevelsAtLeast(floors),
         onCommitted: (_) {
-          if (_mapFeedback?.kind == _NoticeKind.saveFailed) {
+          // A level-only write cannot heal an Endless-best failure: that
+          // progress is still unsaved while _missionSaveState is failed.
+          if (_missionSaveState != MissionSaveState.failed &&
+              _mapFeedback?.kind == _NoticeKind.saveFailed) {
             if (mounted) {
               setState(() => _mapFeedback = null);
             } else {
@@ -2298,6 +2301,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
 
     final saveSequence = ++_endlessSaveSequence;
+    // Capture the floors this write must cover now: the commit may drain
+    // after _game is gone (return to map, reset, dispose), and a null live
+    // squad must not read as "covered" for an unsaved battle level.
+    final capturedSquadLevels = Map<Character, int>.of(
+      _game?.snapshot.squadLevels ?? const {},
+    );
     _setMissionSaveState(MissionSaveState.saving);
     _persistSave(
       buildSave: (committed) => committed.copyWith(
@@ -2310,12 +2319,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
           // levels, so keep its warning while the live squad sits above
           // them. Launches are busy-gated while this save is in flight,
           // so the live game is still the endless run that queued it.
-          final squadLevels = _game?.snapshot.squadLevels;
-          final floorsCovered =
-              squadLevels == null ||
-              squadLevels.entries.every(
-                (entry) => (payload.ownedLevels[entry.key] ?? 0) >= entry.value,
-              );
+          final squadLevels =
+              _game?.snapshot.squadLevels ?? capturedSquadLevels;
+          final floorsCovered = squadLevels.entries.every(
+            (entry) => (payload.ownedLevels[entry.key] ?? 0) >= entry.value,
+          );
           if (floorsCovered && _mapFeedback?.kind == _NoticeKind.saveFailed) {
             _mapFeedback = null;
           }

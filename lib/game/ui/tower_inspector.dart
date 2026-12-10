@@ -51,15 +51,17 @@ class TowerInspector extends StatelessWidget {
     );
     final uiTheme = OrionUiTheme.of(context);
     final canMutate = snapshot.phase == GamePhase.build;
-    // Past 2x text the fixed header/footer chrome alone outgrows the
-    // screen-capped band and would squeeze the scrolling body to a sliver
-    // (or overflow). There the chrome joins the body scroll so every
-    // action stays reachable; normal scales keep it pinned. Compact sheets
-    // (content under 320dp, e.g. 320x568) scroll chrome at any scale so the
-    // stacked progression buttons and the modal toast never squeeze the
-    // usable body below 96dp.
+    // Past 1.5x text the progression footer stacks full-width (see
+    // _ProgressionFooter) and its permanence prose, step heading and stat
+    // preview grow the pinned footer enough to squeeze the scrolling body
+    // to a sliver (or overflow) inside the screen-capped band. There —
+    // aligned with the stacked-footer threshold — the chrome joins the
+    // body scroll so every action stays reachable; normal scales keep it
+    // pinned. Compact sheets (content under 320dp, e.g. 320x568) scroll
+    // chrome at any scale so the stacked progression buttons and the modal
+    // toast never squeeze the usable body below 96dp.
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final chromeScrolls = textScale > 2 || size.width - 32 < 320;
+    final chromeScrolls = textScale > 1.5 || size.width - 32 < 320;
     final header = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -780,7 +782,11 @@ class _ProgressionFooter extends StatelessWidget {
     }
     final cost = snapshot.selectedTowerLevelUpCost;
     final enabled =
-        canMutate && cost != null && snapshot.gold >= cost && onLevelUp != null;
+        canMutate &&
+        tower.canLevelUp &&
+        cost != null &&
+        snapshot.gold >= cost &&
+        onLevelUp != null;
     final label = cost == null
         ? l10n.inspectorLevelUp
         : l10n.chromeLevelUpCost(cost);

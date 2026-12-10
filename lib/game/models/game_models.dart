@@ -641,10 +641,12 @@ class PlacedTower {
   bool get canUpgrade => level < 3;
   bool get isMaxLevel => level >= 3;
 
-  /// Whether the persistent profile level can still grow (1..<40),
+  /// Whether the persistent profile level can still grow (1..<max),
   /// independent of the battle-tier [canUpgrade] gate.
-  bool get canLevelUp => characterLevel >= 1 && characterLevel < 40;
-  bool get isMaxCharacterLevel => characterLevel >= 40;
+  bool get canLevelUp =>
+      characterLevel >= 1 && characterLevel < GameBalance.characterMaxLevel;
+  bool get isMaxCharacterLevel =>
+      characterLevel >= GameBalance.characterMaxLevel;
 
   /// One merged progression step: tier 1→2, then tier 2→3 which applies the
   /// character's fixed signature automatically.
@@ -1032,10 +1034,6 @@ class GameBalance {
     CharacterRank.s: 2000,
   };
 
-  /// Scrip price of raising a character from [currentLevel] to the next
-  /// persistent level: `60 + 40 × (level - 1)`. Null once the
-  /// [characterMaxLevel] cap is reached or for out-of-band levels — no
-  /// purchase is possible in either case.
   /// Battle-gold price of raising a character from [currentLevel] to the
   /// next persistent level: `100 × currentLevel`. Null once the
   /// [characterMaxLevel] cap is reached or for out-of-band levels.
@@ -1046,6 +1044,10 @@ class GameBalance {
     return 100 * currentLevel;
   }
 
+  /// Scrip price of raising a character from [currentLevel] to the next
+  /// persistent level: `60 + 40 × (level - 1)`. Null once the
+  /// [characterMaxLevel] cap is reached or for out-of-band levels — no
+  /// purchase is possible in either case.
   static int? levelUpCost(int currentLevel) {
     if (currentLevel < 1 || currentLevel >= characterMaxLevel) {
       return null;
