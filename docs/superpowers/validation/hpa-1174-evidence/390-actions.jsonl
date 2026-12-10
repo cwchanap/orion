@@ -113,14 +113,14 @@
 {"time":"2026-12-10T18:25:11.744Z","session":"restart","command":["evaluate_script", "() => ({url:location.href,campaign:localStorage.getItem(\"flutter.orion.campaign.progress\")})", "--pageId", "1"]}
 {"time":"2026-12-10T18:25:41.771Z","session":"restart","command":["click_at", "1", "147", "692"]}
 {"time":"2026-12-10T18:25:46.893Z","session":"restart","command":["take_screenshot", "1", "--filePath", "/tmp/hpa1174-acceptance/shots/55-camp-after-reload.png"]}
-{"time":"2026-12-10T18:48:39.000Z","session":"layout-probe","command":["click_at","1","52","803"]}
+{"time":"2026-12-10T18:48:39.000Z","session":"layout-probe","command":["click_at","1","52","803"],"approximateTime":true}
 {"time":"2026-12-10T18:49:08.419Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/56-map-layout-probe.png"]}
-{"time":"2026-12-10T18:49:20.000Z","session":"layout-probe","command":["click_at","1","195","726"]}
+{"time":"2026-12-10T18:49:20.000Z","session":"layout-probe","command":["click_at","1","195","726"],"approximateTime":true}
 {"time":"2026-12-10T18:49:47.092Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/57-layout-briefing.png"]}
-{"time":"2026-12-10T18:49:50.000Z","session":"layout-probe","command":["click_at","1","195","786"]}
+{"time":"2026-12-10T18:49:50.000Z","session":"layout-probe","command":["click_at","1","195","786"],"approximateTime":true}
 {"time":"2026-12-10T18:51:06.968Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/58-layout-mission.png"]}
-{"time":"2026-12-10T18:51:35.000Z","session":"layout-probe","command":["click_at","1","355","440"]}
-{"time":"2026-12-10T18:51:36.000Z","session":"layout-probe","command":["click_at","1","52","776"]}
+{"time":"2026-12-10T18:51:35.000Z","session":"layout-probe","command":["click_at","1","355","440"],"approximateTime":true}
+{"time":"2026-12-10T18:51:36.000Z","session":"layout-probe","command":["click_at","1","52","776"],"approximateTime":true}
 {"time":"2026-12-10T18:51:55.721Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/59-edge-deploy-attempt.png"]}
-{"time":"2026-12-10T18:52:10.000Z","session":"layout-probe","command":["click_at","1","355","440"]}
+{"time":"2026-12-10T18:52:10.000Z","session":"layout-probe","command":["click_at","1","355","440"],"approximateTime":true}
 {"time":"2026-12-10T18:52:21.913Z","session":"layout-probe","command":["take_screenshot","1","--filePath","/tmp/hpa1174-acceptance/shots/60-radial-right-edge.png"]}
