@@ -700,7 +700,7 @@ class _ProgressionFooter extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (showLevelInfo) ...[
-                OrionText.micro(
+                OrionText.prose(
                   l10n.inspectorLevelPermanent,
                   color: uiTheme.textMuted,
                   size: 11,

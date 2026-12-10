@@ -13226,6 +13226,76 @@ void main() {
       expect(find.text(savedToast('Haruto', 2)), findsNothing);
     });
 
+    testWidgets('an endless save cannot clear a warning for an unsaved level', (
+      tester,
+    ) async {
+      // The endless-best payload carries progress only, at the old
+      // committed levels: its success must not read as recovery for a
+      // failed battle level write sharing the same notice kind.
+      final store = _TestCampaignProgressStore(
+        progress: _progressWithAlphaCleared(),
+        ownedLevels: const {Character.haruto: 1, Character.mio: 1},
+        squad: const [Character.haruto, Character.mio],
+        failOnSaveIndices: {0},
+        delaySaves: true,
+      );
+      final feedback = _CueCountingFeedback();
+      OrionDefenseGame? game;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(loadRealFonts);
+      await _warmGameImages(tester, squad: CampaignSave.starterSquad);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+      });
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          gameFeedback: feedback,
+          onGameCreated: (value) => game = value,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await startStageFromBriefing(tester, actionLabel: 'Endless');
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      final mounted = game!;
+      // Starting gold covers the 50 deploy and leaves the LV1->2 price.
+      mounted.handleBoardTap(mounted.boardCellCenter(const GridPosition(0, 0)));
+      mounted.placeTower(Character.haruto);
+      await tester.pump();
+      await tester.pump();
+      await selectHaruto(tester, mounted);
+      await tester.tap(find.byTooltip('LV+ 100'));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      await tester.pump();
+      await tester.pump();
+      expect(mounted.snapshot.squadLevels[Character.haruto], 2);
+      store.saveCompletions[0].complete();
+      await tester.pump();
+      await tester.pump();
+      expect(store.ownedLevels[Character.haruto], 1);
+      expect(find.text('Could not save campaign progress.'), findsOneWidget);
+
+      // The endless best commits at the old levels; the warning stays.
+      await publishEndlessWaveClear(tester, mounted, 1);
+      await _pumpUntil(tester, () => store.saveCompletions.length > 1);
+      store.saveCompletions[1].complete();
+      await tester.pump();
+      await tester.pump();
+      expect(store.progress.endlessBestFor('outpost-alpha'), 1);
+      expect(store.ownedLevels[Character.haruto], 1);
+
+      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('Could not save campaign progress.'), findsOneWidget);
+    });
+
     testWidgets(
       'a failed purchase heals on the next success with frozen payloads',
       (tester) async {
