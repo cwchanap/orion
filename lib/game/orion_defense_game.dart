@@ -634,6 +634,19 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     }
     _replaceSelectedTower(bought.position);
     final component = _towerComponents[bought.id];
+    // Surviving drones/fields keep the stats they were launched with;
+    // refresh the bought member's tracked entities (the selectRunModule
+    // seam) so every damage channel reflects the purchase next wave.
+    if (component != null) {
+      for (final entity in _combatEntityComponents.toList()) {
+        if (entity is DroneComponent && entity.ownerTowerId == bought.id) {
+          entity.updateStats(component.stats);
+        } else if (entity is GravityFieldComponent &&
+            entity.ownerTowerId == bought.id) {
+          entity.updateStats(component.stats);
+        }
+      }
+    }
     _addCombatFeedback(
       CombatFeedbackComponent.levelUp(
         origin: component?.position.clone() ?? _cellCenter(bought.position),

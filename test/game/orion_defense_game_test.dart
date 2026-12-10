@@ -2611,11 +2611,77 @@ void main() {
             .firstWhere((c) => c.placedTower.character == Character.hikari)
             .placedTower
             .id;
-        // Haruto is selected; Hikari's id at the same displayed level
-        // must not buy a level for Hikari.
+        // Placement clears the selection, so select Haruto explicitly:
+        // Hikari's id at the same displayed level must not buy a level
+        // for Hikari through the selected tower.
+        _tapCell(game, const GridPosition(0, 2));
+        game.processLifecycleEvents();
+        expect(game.snapshot.selectedTower?.character, Character.haruto);
         expect(game.buySelectedMemberLevel(hikariId, 1), isNull);
         expect(game.snapshot.squadLevels[Character.hikari], 1);
         expect(game.snapshot.squadLevels[Character.haruto], 1);
+      });
+
+      test('refreshes surviving drones with the purchased stats', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _droneBayUnlockStage(),
+          campaignModifiers: const CampaignModifiers(bonusGold: 300),
+        );
+        game.onGameResize(Vector2(800, 1200));
+
+        // Advance 5 empty waves so the drone bay (unlocks at wave 6) is
+        // available.
+        for (var wave = 0; wave < 5; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        expect(game.snapshot.phase, GamePhase.build);
+        expect(game.snapshot.unlockedTowerTypes, contains(TowerType.droneBay));
+
+        _tapCell(game, const GridPosition(0, 1));
+        game.placeTower(testCharacterFor(TowerType.droneBay));
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 6: one durable enemy
+        game.update(0.01); // spawn the enemy
+        game.processLifecycleEvents();
+        // Fire via the tower's own update (see the sell tests): launches
+        // drones without concurrent modification in unmounted tests.
+        game.children.whereType<TowerComponent>().single.update(0.01);
+        game.processLifecycleEvents();
+        final drone = game.children.whereType<DroneComponent>().first;
+
+        // End the wave by resolving the enemy; the drone lingers into the
+        // build phase with its launch stats.
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        enemy.applyDamage(10000);
+        game.update(0.01);
+        game.processLifecycleEvents();
+        expect(game.snapshot.phase, GamePhase.build);
+        _selectPendingModuleIfNeeded(game);
+        expect(drone.parent, same(game));
+        // Baseline after any draft module refreshes the drone (the offer
+        // picker is unseeded and some modules trade damage away), so the
+        // assertion below isolates the purchase effect.
+        final damageBefore = drone.stats.droneDamage;
+
+        _tapCell(game, const GridPosition(0, 1)); // select the drone bay
+        game.processLifecycleEvents();
+        final selected = game.snapshot.selectedTower!;
+        final result = game.buySelectedMemberLevel(
+          selected.id,
+          selected.characterLevel,
+        );
+
+        expect(result, isNotNull);
+        expect(drone.stats.droneDamage, greaterThan(damageBefore));
+        expect(
+          drone.stats.droneDamage,
+          game.children.whereType<TowerComponent>().single.stats.droneDamage,
+        );
       });
 
       test('refreshes selection and component stats without the component', () {
