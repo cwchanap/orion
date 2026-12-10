@@ -1,3 +1,17 @@
+## protocol errors after the long idle period
+
+Update available: 1.15.0 -> 1.16.0
+Run `npm install -g chrome-devtools-mcp@latest` and `chrome-devtools start` to update and restart the daemon.
+
+[{"type":"text","text":"Emulating viewport: {\"deviceScaleFactor\":1,\"isMobile\":true,\"hasTouch\":true,\"isLandscape\":false,\"width\":390,\"height\":844}\nError: Protocol error (Input.dispatchMouseEvent): Internal error"}]
+
+Update available: 1.15.0 -> 1.16.0
+Run `npm install -g chrome-devtools-mcp@latest` and `chrome-devtools start` to update and restart the daemon.
+
+[{"type":"text","text":"Emulating viewport: {\"deviceScaleFactor\":1,\"isMobile\":true,\"hasTouch\":true,\"isLandscape\":false,\"width\":390,\"height\":844}\nError: Protocol error (Page.captureScreenshot): Internal error"}]
+
+## subsequent daemon timeout probes
+
 ## pages
 
 Update available: 1.15.0 -> 1.16.0
