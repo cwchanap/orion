@@ -13177,6 +13177,7 @@ void main() {
           find.byKey(const ValueKey('tower-inspector')),
         );
         expect(messageRect.bottom, lessThanOrEqualTo(sheetRect.top));
+        expect(sheetRect.top - messageRect.bottom, lessThanOrEqualTo(16));
         expect(messageRect.top, greaterThanOrEqualTo(0));
         expect(messageRect.bottom, lessThanOrEqualTo(844));
         final levelButtonRect = tester.getRect(

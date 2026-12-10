@@ -146,6 +146,7 @@ class TowerInspector extends StatelessWidget {
       autofocus: true,
       child: Align(
         alignment: Alignment.bottomCenter,
+        heightFactor: 1,
         child: OrionSurface(
           role: OrionSurfaceRole.sheet,
           radius: 26,
