@@ -1,0 +1,103 @@
+# HPA-1180 Task 0 baseline record — 2026-12-11T08:25Z
+
+Baseline provenance: branch HEAD f5973273b6512af4f2fbae4eff2d5493580cad29; runtime
+code is identical to spec baseline main 34bd636627aa5206bb12061d40e800d49e68faab
+(the 6 commits between them touch only the spec/plan docs). Local Flutter 3.50.0
+(CI pins 3.47.9), release web build `flutter build web --release
+--no-web-resources-cdn`, main.dart.js sha256
+4f91e0762140def0190eef94aa94060d8dcba1bcc97358fc3c4363840c4dab59, index.html
+1582a3d47997b37318377da0c5518846d9d0cee1f495c85edad449a8dd042e40. Served from
+build/web by a no-store python server on 127.0.0.1:8124; driven by
+chrome-devtools-mcp CLI daemon 1.13.0 (click_at, experimentalVision) with
+Google Chrome for Testing 157.0.8103.78 headless. Viewport probe verified before
+play: {"w":390,"h":844,"dpr":1,"touch":1} and every curated frame is 390x844.
+
+Presets (browser profile localStorage, the only injection): guide completion
+`flutter.orion.firstMissionGuide=true` for the main captures (campaign null,
+matching the HPA-1174 boundary). Mid-run, after 13 was captured, all four
+contextual tips were preset seen (`flutter.orion.contextualTips` =
+["bossWave","signature","stageModifier","targeting"]) because the targeting
+learned-tip banner covered the lower radial and its Got-it tap fell through to
+the board; 13b was then captured clean. The guide-enabled capture (16) used a
+fully cleared profile (guide/campaign/tips all absent) and shows the inferred
+first-mission callout. No gold, combat, save or game-state data was injected;
+all play was real taps on the served build.
+
+Canonical frames (scratch /tmp/opencode/hpa1180-baseline/shots/, NOT committed;
+sha256 shown for provenance, re-capture same-state at fit for Task 6 parity):
+- 10-baseline-dock-build.png
+  7f5b764c134e9decf21c590b62059d9db76a142e0f7fb21ba2d5ee45e0b97973
+  Ember Road build 1/8, 150g, 20/20, idle dock (Haruto 50 / Mio 80), no selection.
+- 11-baseline-empty-cell.png
+  3016e1be2ba64c10552203301795cd26d4ec0a39a0e4add2e0e26547fe67350b
+  Same state after tapping the empty cell at (262,334): green cell highlight,
+  selection dock replaces pacing row.
+- 13-baseline-radial-lvplus.png
+  89883bfa429ab48f9753050042615c172d9132c7789bc6337315c5c90b7f82f6
+  Haruto deployed (100g left), tapped: member radial with tier upgrade 70,
+  LV+ 100 (affordable), recall +35, FIRST targeting, inspect; targeting
+  learned-tip banner below (pre-tip-preset capture).
+- 13b-baseline-radial-lvplus-clean.png
+  9d263b1460d21d14528edfa0eedfa397548fe9b9c35d9583fd21bd9a32e6b358
+  Same radial after tip preset, both members deployed (20g, LV+ shown greyed).
+- 14-baseline-wave-boss.png
+  f6ff5d85da03ec9eda0bfefebbeb8ae713864dff0e83a7785b33e093c0b3207c
+  Wave 8 active at 1x, boss "Gatebreaker" just spawned at the top-left entry
+  with nameplate + health/shield bars, 9 hostiles left, 10/20 Hearth.
+- 15-baseline-wave-boss-midpath.png
+  fb53bfb5844b326c4fccabbab38d43fb8767a8bd0625655a410018ecbbec4b58
+  Boss alone mid-path (1 hostile left), nameplate above sprite, 10/20 Hearth.
+- 16-baseline-guide-enabled.png
+  9ef6bbfe156e5e0beb217f1ed7487e5d4f544076e09ae5ee279381bd50441582
+  Separate cleared-profile state: fresh build 1/8 with first-mission callout
+  "Tap an empty cell to deploy here." + target ring + Skip tutorial.
+
+Journey notes: five real Ember Road playthroughs from the served build
+(deploy Haruto upper-right bend + Mio mid-board, 3x, tier both to T3, pick
+Field Module drafts after waves 2/4/6). Run 1 won 12/20 but the boss passed
+between 8s polls; run 2 won 20/20 (boss melted between polls); run 3 lost
+wave 7 (a chained upgrade tap missed); run 4 reached wave 8 at 8/20 and died
+to leaks before the boss spawned; run 5 added a Mio LV+ purchase in build 6
+and polled wave 8 at 1x every 5s, capturing 14/15. Boss ("Gatebreaker") is a
+late/final group in wave 8: at 3x its whole window is <8s; at 1x a 5s poll
+cadence catches it at spawn and mid-path.
+
+Linear mockup basis (obtained 2026-12-11, scratch only, do not commit):
+HPA-1180 attachment "Camera zoom and pan mockup (390x844, full size)" is a
+3440x2246 PNG sheet (sha256
+6966eac2567f17156addeb3e7f63700513a0c7fd8826d2d855c366cbcce872b2) compositing
+three 390x844 phone panels (1x fit wave / 2x zoomed wave with bottom-right Fit
+chip / 1.7x zoomed build with card-drag preview) plus gesture/rule notes; the
+HTML source attachment was also fetched to scratch (1,185,065 bytes). Later
+visual comparison should crop the panels to 390x844 logical frames.
+
+Focused baseline tests (all listed files in one invocation):
+`flutter test test/game/board_backdrop_component_test.dart
+test/game/member_tap_selection_test.dart
+test/game/enemy_overlay_placement_test.dart test/components/enemy_overlay_test.dart
+test/game/orion_defense_game_test.dart test/widget/mission_chrome_test.dart
+test/widget_test.dart` -> 501 passed, 0 failed.
+test/game/game_test_fixtures.dart inspected (helpers only, no test cases).
+
+Pointer-semantics baseline (preserve except intentionally delayed selection):
+- lib has exactly one tap entry: OrionDefenseGame.onTapDown
+  (lib/game/orion_defense_game.dart:294) -> handleBoardTap(canvasPosition);
+  setBoardViewport :245, _canvasToBoard :274, boardCellCenter :310. No
+  tapDown/startGesture/MultiTapDispatcher anywhere in lib.
+- integration_test/app_smoke_test.dart asserts a MultiTapDispatcher child
+  exists after mount (:97 deploy test, :473 loss test) and drives dock drag
+  via _dragMioCard long-press startGesture (:533) and cell taps via
+  _cellCenter = GameWidget rect + game.boardCellCenter (:625).
+- Tests drive the board mostly by direct handleBoardTap(boardCellCenter(...))
+  calls (member_tap_selection_test, orion_defense_game_test,
+  widget_test, scene_parity/stage_one/build_phase/post_module tests) and by
+  tester.startGesture for dock-card drags and holds (mission_command_dock_test,
+  mission_chrome_test:134, tower_inspector_test, sell_button_test,
+  hold_to_salvage_test, widget_test:442/1052/9625, world_map_command_deck_test).
+- orion_defense_game_test _tapCell/_tapPoint helpers (:6929+) call
+  game.onTapDown(TapDownEvent(...)) directly; moving Flame taps to onTapUp
+  must update or bypass these helpers (direct handleBoardTap callers unaffected).
+- setBoardViewport is exercised in orion_defense_game_test (:188,:233,:252,
+  :280,:444,:1720,:1749) and widget_test (:10492,:10964); mission_chrome_test
+  chromeHost exposes onBoardViewportChanged + towerAnchor; widget_test
+  testGamePage defaults the guide store to completed:true (opt-in otherwise).
