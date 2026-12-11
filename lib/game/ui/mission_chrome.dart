@@ -291,7 +291,11 @@ class _MissionChromeState extends State<MissionChrome> {
           widget.snapshot.pendingRunModuleOffer == null &&
           !widget.hideToast;
       Widget layer() {
-        if (!showFit()) return const SizedBox.shrink();
+        // Positioned even when hidden: a non-positioned child sizes the
+        // Stack, collapsing a loose-constraint chrome to 0x0.
+        if (!showFit()) {
+          return const Positioned.fill(child: SizedBox.shrink());
+        }
         final viewport = _lastViewport!;
         return Positioned(
           left: viewport.right - 48 - 12,

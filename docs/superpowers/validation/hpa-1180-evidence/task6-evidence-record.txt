@@ -1,0 +1,116 @@
+# HPA-1180 Task 6 evidence record — 2026-12-11
+
+Automated pipeline (local Flutter 3.50.0; CI pins 3.47.9):
+- `flutter pub get` OK (pubspec.lock drift from newer SDK reverted, not committed).
+- `flutter gen-l10n` OK, no drift beyond intended localizations (none new in Task 6).
+- `dart format .` — 207 files formatted, 0 changed.
+- `flutter analyze` — 0 errors/warnings; 73 pre-existing `deprecated_member_use` infos
+  (newer local SDK, unchanged set).
+- `flutter test` (full) — initially 1 failure:
+  `scene_parity_regression_test.dart: expanded scanner blocks the real underlying
+  Auto control` (passes at baseline f597327 and at Task 4 0781148; fails at HEAD).
+  Root cause (Task 5 regression): MissionChrome's hidden Fit layer returned a
+  non-positioned `SizedBox.shrink()`, which sizes the chrome Stack; in a
+  loose-constraint parent the Stack collapses to 0x0 and the bottom-anchored dock
+  lays out off-screen (scanner tooltip at y=-208 in a probe). Fixed by returning a
+  positioned empty layer when Fit is hidden (see commit). After fix:
+  `flutter test` — 2367 passed, 0 failed.
+- `flutter build web --release --no-web-resources-cdn` OK; index.html sha256
+  1582a3d47997b37318377da0c5518846d9d0cee1f495c85edad449a8dd042e40 (identical to
+  Task 0 baseline); main.dart.js a0bd5691afb12a0f6ffc38515aa06b5825ce54a260e5d8d780623eb84206f5dd.
+- Audio contract: `python3 -m unittest discover -s scripts -p 'test_*.py'` OK (10, 3 skipped).
+- No image/SFX assets, balance values, or save-schema changes in the branch diff
+  beyond Tasks 1-5; no CI changes. Integration job (Android emulator) not runnable
+  locally (no emulator/device in this environment) — left to PR CI.
+
+MCP/CDP end-to-end (release web build served no-store from build/web on
+127.0.0.1:8124; Playwright-core + Chromium 1255, CDP
+`Emulation.setDeviceMetricsOverride` 390x844 mobile + touch enabled,
+`Input.dispatchTouchEvent` with simultaneous two-touch pinch — actual touch
+events, no game-method calls, no wheel substitution). Screenshots are 390x844
+(sha256[:16] shown; scratch /tmp/opencode/hpa1180-task6/shots/, NOT committed):
+
+Fit parity vs Task 0 baseline (pixel-diff, RGB):
+- t6-10-fit-build (d9aee1a6af717b3b) vs baseline 10: 0 differing pixels.
+- t6-21-after-fit-tap: 0 differing pixels (Fit restores exact fit).
+- t6-171-after-retry (report Retry after defeat): 0 differing pixels.
+- t6-183-return-new-battle-fitted (map chip -> Patrol Map -> re-enter): 0 differing pixels.
+- t6-22-empty-cell-selected vs baseline 11: 0 differing pixels.
+- t6-31-radial-fit vs baseline 13: same LV+/70/+35/FIRST radial layout; 8.8% pixels
+  differ (baseline 13 carries the targeting learned-tip banner; Task 6 preset tips seen).
+- t6-64-pinch-out-fit vs baseline 10: 2.1% differ — Mio deployed on board (state, expected).
+
+Interaction (all real CDP touch unless noted):
+- Pinch in to ~2x and beyond max (t6-11 bf9bcd5be2f3c039, t6-12 a2dba7324631c33c):
+  focal-tracked zoom, Fit chip appears bottom-right of board viewport, HUD/dock
+  fixed, ground+grid registered, vignette unchanged. Pinch out to min with
+  in-bounds fingers returns to exact fit (t6-64). (An earlier pinch-out attempt
+  with fingers starting off-viewport was a script error, corrected.)
+- Pan to all four edges at zoom (t6-15 50f6ac68934466c1 left, t6-16 right,
+  t6-17 up, t6-18 down): board stops at edges, ground covers canvas, no gaps/seams.
+- One/two-finger transitions (t6-20): second finger joins, one lifts, pan
+  continues, no spurious selection.
+- Open-cell drag at zoom pans, selects nothing (t6-19, idle dock retained).
+- Empty-cell selection survives pinch zoom and pan (t6-23 f063458739856040,
+  t6-24), Fit keeps selection (t6-25).
+- Dock drag deploy at zoom: mid-drag preview with green target cell, ghost,
+  "-80 -> 70", DROP TO DEPLOY (t6-60 ffc5dc07bf6bee51); lands on visible cell,
+  gold 150->70 (t6-61 8807acb5a4325057). Invalid path drop: "Cannot deploy on
+  the enemy path." toast, gold unchanged (t6-58 40f85b580e35e650). Outside-
+  viewport drop (dock zone): no spend/depoly (gold still 150 at t6-60 preview).
+- Member tap at zoom opens radial anchored to member (t6-74); pan dismisses
+  radial at zoom (t6-81 b14091affaafecc5). Hold member at zoom opens inspector
+  (t6-75 62821144de9eeb47).
+- HUD-origin drag into board rejected: frame after drag byte-identical to before
+  (t6-62 == t6-61 hash). HUD long-press opens no inspector (t6-63).
+- Live wave (real battle build->wave->build): camera persists build->wave
+  (t6-121 6bb72935fbf8e083, WAVE ACTIVE at zoom, enemy readable), wave->build
+  (t6-125, BUILD 2/8 at zoom), Fit works in wave (t6-122/t6-85), speed 3x at
+  zoom works (t6-83/t6-125), pause freezes gold/hostiles at zoom (t6-132 run:
+  gold frozen 132 across shots), enemy-cell tap while paused highlights the
+  visible enemy's cell (t6-132-enemy-tap-paused 6090e00effed84ea).
+- Restart (report Retry button) resets to fitted (t6-171, pixel-identical to
+  baseline fit). Return to Patrol Map via map chip then re-entering Ember Road
+  starts fitted (t6-181/t6-183).
+- Guide: follow at fit (t6-200), follows target under zoom (t6-204
+  d33fac4d396d2bdc), unmounts fully off-view with no ghost (drive13 t6-201/202),
+  remounts unacknowledged (t6-206). Flicker-freeness additionally covered by
+  Task 5 widget tests (green in full suite).
+- Locales: JA (t6-191-ja fb7ebebcb1a1982e) and zh_Hant (t6-191-zh 731327c07d388769)
+  zoomed battles via real Settings UI: localized HUD/dock, Fit chip present, no
+  overflow/clipping. Fit label text itself (tooltip/semantics) covered by
+  mission_chrome/l10n_layout widget tests.
+- Desktop same build (1280x800, mouse): wheel zoom around cursor
+  (t6-212 d2ce917e7e654595, Fit chip shown), resize to 900x640 preserves zoom,
+  re-clamps, no gaps (t6-213 ad1aaa7684aa6b69), wheel back out to fit.
+
+Visual parity vs Linear mockup (Task 0 record basis; scratch sheet sha256
+6966eac2567f17156addeb3e7f63700513a0c7fd8826d2d855c366cbcce872b2, hash-verified
+unchanged; panels are composited from real screenshots per mockup caption):
+- Fit panel: real fit shot pixel-identical to main baseline (above).
+- 2x zoomed-wave panel: same composition — fixed HUD/dock, board clipped to
+  viewport, ground moves with board, vignette fixed, map-styled Fit chip
+  bottom-right only while zoomed, members/enemies readable at zoom (t6-121).
+- 1.7x build card-drag panel: drag preview target/ghost/cost chip matches
+  (t6-60); tap-on-lift selection semantics verified (t6-19 vs t6-22).
+No unintended visual differences found.
+
+UNMET (reported, not passed):
+- Live-boss screenshot evidence (boss plate inside viewport near top at zoom;
+  no pinned plate after panning boss off-view): two scripted playthrough
+  attempts desynced before wave 8 (fixed-wait run; adaptive PNG-classified run
+  miscounted waves and reached only wave 2 + module draft). No boss screenshot
+  was captured. Boss overlay visibility/placement logic is covered by Task 4
+  deterministic fixture tests (enemy_overlay placement/visibility suites, green
+  in the full run above) and baseline boss captures in Task 0 (t6 evidence does
+  not extend them). Per brief, this criterion remains UNMET and the PR should
+  stay draft until a live-boss capture (or explicit waiver) lands.
+- In-wave member tap screenshot: captured tap landed after wave end (build
+  radial, t6-124); live-wave member interaction covered by widget tests.
+- Android integration job: CI-only in this environment (no emulator locally).
+
+Other notes: contextual-tip camera behavior and toast non-revival are covered by
+Task 5 widget tests (board_camera_gestures_test, green). HUD module
+expand/collapse geometry: covered by viewport-measure unit tests; MCP resize
+evidence above. Scratch screenshots/scripts remain under
+/tmp/opencode/hpa1180-task6/ (not committed).
