@@ -2056,10 +2056,9 @@ void main() {
             return count;
           }
 
-          // Fully above (sprite y 25..95 vs the viewport top at 100) and
-          // fully left (sprite x -95..-25): without the off-view rule the
-          // clamp would pin the plate into the viewport and the natural
-          // stack would detach into view. Both must paint nothing at all.
+          // Fully above (sprite y 25..95 vs the viewport top at 100):
+          // without the off-view rule the clamp would pin the plate
+          // into the viewport. It must paint nothing at all.
           expect(
             await paintedPixels(
               center: const Offset(80, 60),
@@ -2068,13 +2067,24 @@ void main() {
             0,
             reason: 'fully above: no pinned or detached boss overlay',
           );
+          // Fully left of an inset viewport while the sprite itself is
+          // well inside the raster (sprite x 1..71 in a 160-wide image):
+          // only the off-view rule can suppress the overlay here.
+          const sideViewport = Rect.fromLTWH(80, 100, 80, 100);
           expect(
             await paintedPixels(
-              center: const Offset(-60, 150),
-              viewport: viewport,
+              center: const Offset(36, 150),
+              viewport: sideViewport,
             ),
             0,
-            reason: 'fully left: no boss overlay',
+            reason: 'fully left of inset viewport: no boss overlay',
+          );
+          // Same sprite position without a viewport paints, proving the
+          // sprite was inside the image all along.
+          expect(
+            await paintedPixels(center: const Offset(36, 150), viewport: null),
+            greaterThan(0),
+            reason: 'no viewport: left-inside-image boss overlay paints',
           );
           // Partially visible at the bottom (sprite y 195..265 vs the
           // viewport bottom at 200) still paints.

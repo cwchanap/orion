@@ -119,13 +119,18 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// Read-only to listeners: mutations go through [panBoardCamera],
   /// [zoomBoardCameraAt] and [resetBoardCamera] so clamping, member-menu
   /// dismissal and notification coalescing stay in one place.
-  late final ValueNotifier<BoardCameraFrame> cameraNotifier =
+  late final ValueNotifier<BoardCameraFrame> _cameraNotifier =
       ValueNotifier<BoardCameraFrame>((
         camera: BoardCamera.identity,
         viewport: null,
         scale: 1,
         translation: Offset.zero,
       ));
+
+  /// The camera frame listenable for presentation listeners (Fit chip,
+  /// radial anchor, board-cell callouts). Read-only: there is deliberately
+  /// no setter, so only the game's own mutation methods publish frames.
+  ValueListenable<BoardCameraFrame> get cameraNotifier => _cameraNotifier;
 
   BoardCamera _camera = BoardCamera.identity;
   bool _cameraNotificationPending = false;
@@ -356,6 +361,16 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     // The backdrop is presentation-only, so it still tracks the viewport
     // while combat geometry stays frozen below.
     _boardBackdrop?.size = size.clone();
+    // The chrome reports the new measured viewport only post-paint, so
+    // until then resolve against the old viewport intersected with the
+    // new canvas: a viewport extending past a shrunk canvas would break
+    // the contained-viewport clamp that keeps the ground covering it.
+    final reportedViewport = _boardViewport;
+    if (reportedViewport != null && size.x > 0 && size.y > 0) {
+      final canvas = Rect.fromLTWH(0, 0, size.x, size.y);
+      final contained = reportedViewport.intersect(canvas);
+      _boardViewport = contained.isEmpty ? canvas : contained;
+    }
     // Enemy paths are immutable after spawn, so keep active-wave coordinates stable.
     if (_session.phase == GamePhase.wave) {
       // Presentation only: re-derive the transform from the frozen board
@@ -370,7 +385,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   @override
   void onRemove() {
     stateNotifier.dispose();
-    cameraNotifier.dispose();
+    _cameraNotifier.dispose();
     super.onRemove();
   }
 
@@ -421,14 +436,14 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
           }
           _cameraNotificationPending = false;
           if (!isRemoved) {
-            cameraNotifier.value = _cameraFrame;
+            _cameraNotifier.value = _cameraFrame;
           }
         });
       }
       return;
     }
     _cameraNotificationPending = false;
-    cameraNotifier.value = _cameraFrame;
+    _cameraNotifier.value = _cameraFrame;
   }
 
   /// Maps a canvas point to board coordinates, or null when zoomed and the
