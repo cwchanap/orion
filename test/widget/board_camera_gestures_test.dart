@@ -11,6 +11,7 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_game_page.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
@@ -19,13 +20,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/real_fonts.dart';
 
-Widget _host(ValueChanged<OrionDefenseGame> onGameCreated) {
+Widget _host(
+  ValueChanged<OrionDefenseGame> onGameCreated, {
+  FirstMissionGuideStore? guideStore,
+}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: orionThemeData,
     home: OrionGamePage(
       startOnWorldMap: true,
-      firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: true),
+      firstMissionGuideStore:
+          guideStore ?? InMemoryFirstMissionGuideStore(completed: true),
       onGameCreated: onGameCreated,
       gameFeedback: const NoOpGameFeedback(),
     ),
@@ -44,7 +49,10 @@ Future<void> _startStage(WidgetTester tester) async {
 /// Mounts the real stage with a live (warm-cache) Flame game. Returns the
 /// game and registers view/image teardown plus GameWidget unmount so the
 /// live ticker never leaks into the next test.
-Future<OrionDefenseGame> _mountStage(WidgetTester tester) async {
+Future<OrionDefenseGame> _mountStage(
+  WidgetTester tester, {
+  FirstMissionGuideStore? guideStore,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -72,7 +80,9 @@ Future<OrionDefenseGame> _mountStage(WidgetTester tester) async {
   });
 
   OrionDefenseGame? game;
-  await tester.pumpWidget(_host((created) => game = created));
+  await tester.pumpWidget(
+    _host((created) => game = created, guideStore: guideStore),
+  );
   await tester.pumpAndSettle();
   await _startStage(tester);
   // Fixed pumps: the briefing pop is a 220ms route animation and the
@@ -775,5 +785,195 @@ void main() {
     await tester.pump();
     expect(game.boardZoom, oldZoom);
     expect(game.boardCellCenter(const GridPosition(4, 5)), oldCenter);
+  });
+
+  testWidgets('cell guide callout follows zoom, unmounts off-view without '
+      'a ghost ring, and remounts unacknowledged', (tester) async {
+    final guideStore = InMemoryFirstMissionGuideStore(completed: false);
+    final game = await _mountStage(tester, guideStore: guideStore);
+    const bubble = ValueKey('first-mission-guide-callout-bubble');
+    expect(firstMissionGuideBubbleKey, bubble);
+    // The buildCell lesson points at board cell (2,2) on a fresh stage.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
+    final bubbleBefore = tester.getRect(find.byKey(bubble));
+
+    // Zoom in place through the real camera entry point: the visible
+    // moving target keeps the bubble mounted (no opacity-zero frame).
+    final center = game.boardViewportRect!.center;
+    game.zoomBoardCameraAt(
+      oldFocalPoint: center,
+      newFocalPoint: center,
+      scaleFactor: 1.5,
+    );
+    await tester.pump();
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Opacity && widget.opacity == 0,
+      ),
+      findsNothing,
+    );
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(bubble)),
+      isNot(bubbleBefore),
+      reason: 'the bubble must follow the moving board cell',
+    );
+
+    // Pan the guide cell fully out of the measured viewport: the callout
+    // unmounts (no bubble, no connector ring at a fallback point) while
+    // the lesson stays unacknowledged.
+    game.panBoardCamera(const Offset(-500, -500));
+    await tester.pump();
+    expect(
+      game.boardViewportContains(
+        game.boardCellCenter(const GridPosition(2, 2)),
+      ),
+      isFalse,
+    );
+    expect(find.byKey(bubble), findsNothing);
+    expect(find.text('Tap an empty cell to deploy here.'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(FirstMissionGuideCallout),
+        matching: find.byType(CustomPaint),
+      ),
+      findsNothing,
+    );
+    expect(guideStore.completed, isFalse);
+
+    // Pan back: the same lesson remounts by itself, still unacknowledged.
+    game.panBoardCamera(const Offset(500, 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump();
+    expect(
+      game.boardViewportContains(
+        game.boardCellCenter(const GridPosition(2, 2)),
+      ),
+      isTrue,
+    );
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(find.text('Tap an empty cell to deploy here.'), findsOneWidget);
+    expect(guideStore.completed, isFalse);
+  });
+
+  testWidgets('camera ticks never revive or extend an expired toast', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const feedback = 'Toast expiry probe.';
+    game.overrideFeedback(feedback);
+    await tester.pump();
+    expect(find.text(feedback), findsOneWidget);
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+
+    // Let the toast expire on its own timer (2400ms), then move the camera
+    // with real pinch + pan pointers. The stable snapshot still carries
+    // the same feedback string, but no snapshot rebuild may re-accept it:
+    // a camera tick must never rebuild the toast (its didUpdateWidget
+    // treats every non-null feedback as a fresh event).
+    await tester.pump(const Duration(milliseconds: 2400));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text(feedback), findsNothing);
+    expect(game.snapshot.feedback, feedback);
+
+    await _zoomViaPinch(tester, game);
+    expect(find.byKey(const ValueKey('mission-board-fit')), findsOneWidget);
+    final rect = _gameRect(tester);
+    final pan = await tester.startGesture(
+      rect.topLeft + game.boardViewportRect!.center,
+      pointer: 95,
+    );
+    await pan.moveBy(const Offset(40, -20));
+    await tester.pump();
+    await pan.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+    expect(find.text(feedback), findsNothing);
+    expect(find.byKey(const ValueKey('command-toast')), findsNothing);
+
+    // A visible toast's expiry is not extended by camera ticks either:
+    // raise a fresh event, tick the camera halfway through its window,
+    // and it still expires on the original schedule.
+    game.overrideFeedback(feedback);
+    await tester.pump();
+    expect(find.text(feedback), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    game.panBoardCamera(const Offset(-40, 20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      find.text(feedback),
+      findsNothing,
+      reason: 'the camera tick must not restart the toast timer',
+    );
+  });
+
+  testWidgets('real-pointer zoom pan deploy then Fit resets exactly', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const fittedCell = GridPosition(4, 5);
+    final fittedCenter = game.boardCellCenter(fittedCell);
+    final fittedZoom = game.boardZoom;
+    expect(fittedZoom, 1);
+    expect(find.byKey(const ValueKey('mission-board-fit')), findsNothing);
+
+    await _zoomViaPinch(tester, game);
+    expect(find.byKey(const ValueKey('mission-board-fit')), findsOneWidget);
+
+    // One-finger pan at zoom (no selection follows from the release).
+    final rect = _gameRect(tester);
+    final pan = await tester.startGesture(
+      rect.topLeft + game.boardViewportRect!.center,
+      pointer: 96,
+    );
+    await pan.moveBy(const Offset(30, 20));
+    await tester.pump();
+    await pan.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+
+    // Deploy at zoom on a visible buildable cell via a real tap + card.
+    final visibleCells = [
+      for (var row = 0; row < BoardLayout.rows; row++)
+        for (var column = 0; column < BoardLayout.columns; column++)
+          if (BoardLayout.isBuildableCell(
+                GridPosition(column, row),
+                pathCells: game.stage.pathCells,
+              ) &&
+              game.boardViewportContains(
+                game.boardCellCenter(GridPosition(column, row)),
+              ))
+            GridPosition(column, row),
+    ];
+    expect(visibleCells, isNotEmpty);
+    final target = visibleCells.first;
+    final goldBefore = game.snapshot.gold;
+    await _tapAtCell(tester, game, target, pointer: 97);
+    expect(game.snapshot.selectedCell, target);
+    await tester.tap(find.byKey(const ValueKey('tower-card-haruto')));
+    await tester.pump();
+    expect(game.snapshot.placedTowers.single.position, target);
+    expect(
+      game.snapshot.gold,
+      goldBefore - GameBalance.towerStats(TowerType.laser, level: 1).cost,
+    );
+
+    // Fit returns exactly to the fitted view; the deployment survives.
+    await tester.tap(find.byKey(const ValueKey('mission-board-fit')));
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(game.boardCellCenter(fittedCell), fittedCenter);
+    expect(game.snapshot.placedTowers.single.position, target);
+    expect(find.byKey(const ValueKey('mission-board-fit')), findsNothing);
   });
 }

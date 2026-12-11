@@ -936,6 +936,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commonPatrolMap => '巡回マップ';
 
   @override
+  String get missionBoardFit => '全体表示';
+
+  @override
   String get chromeInspectMember => '仲間の詳細を見る';
 
   @override

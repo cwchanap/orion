@@ -297,6 +297,7 @@
   "toastNotEnoughGoldToUpgrade": "ゴールドが足りず、強化できません。",
 
   "commonPatrolMap": "巡回マップ",
+  "missionBoardFit": "全体表示",
 
   "chromeInspectMember": "仲間の詳細を見る",
   "chromeTargetingTooltip": "ターゲット：{mode}。ターゲットを変更",

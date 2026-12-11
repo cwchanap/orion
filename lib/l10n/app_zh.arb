@@ -297,6 +297,7 @@
   "toastNotEnoughGoldToUpgrade": "金幣不足，無法強化該成員。",
 
   "commonPatrolMap": "巡邏地圖",
+  "missionBoardFit": "顯示全部",
 
   "chromeInspectMember": "查看成員",
   "chromeTargetingTooltip": "鎖定：{mode}。變更鎖定模式",
