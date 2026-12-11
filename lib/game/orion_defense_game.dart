@@ -145,6 +145,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   Rect? _boardViewport;
   double _boardScale = 1;
   Offset _boardTranslation = Offset.zero;
+  BoardCameraTransform? _boardCameraTransform;
   double _spawnTimer = 0;
   int _spawnedCount = 0;
   int _activeGroupIndex = 0;
@@ -399,6 +400,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     // the previous fitted arithmetic.
     _camera = _camera.reclamp(board: board, viewport: viewport);
     final transform = _camera.resolve(board: board, viewport: viewport);
+    _boardCameraTransform = transform;
     _boardScale = transform.scale;
     _boardTranslation = transform.translation;
     _notifyCameraChanged();
@@ -445,10 +447,13 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
   @override
   void renderTree(Canvas canvas) {
-    // Keep the backdrop full-bleed. Every combat component stays in its
-    // original coordinate system and receives the same presentation transform.
+    // Keep the backdrop full-bleed: the ground is drawn once, unclipped,
+    // under the fitted-relative camera delta (inside renderGround), then
+    // the fixed screen vignette. Every combat component stays in its
+    // original coordinate system and receives the effective transform.
     for (final component in children.whereType<BoardBackdropComponent>()) {
-      component.renderTree(canvas);
+      component.renderGround(canvas, cameraTransform: _boardCameraTransform);
+      component.renderVignette(canvas);
     }
     canvas.save();
     // Zoomed combat rendering clips to the measured viewport in canvas
