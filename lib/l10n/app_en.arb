@@ -327,6 +327,7 @@
   "toastNotEnoughGoldToUpgrade": "Not enough gold to upgrade that member.",
 
   "commonPatrolMap": "Patrol Map",
+  "missionBoardFit": "Fit",
 
   "chromeInspectMember": "Inspect member",
   "chromeTargetingTooltip": "Targeting: {mode}. Change targeting",

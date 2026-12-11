@@ -1258,14 +1258,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 : null;
 
             GlobalKey? guideAnchorKey;
-            Offset? guideTargetPoint;
+            GridPosition? guideTargetCell;
             switch (guideStep) {
               case null:
                 break;
               case FirstMissionGuideStep.buildCell:
-                guideTargetPoint = game.boardCellCenter(
-                  const GridPosition(2, 2),
-                );
+                guideTargetCell = const GridPosition(2, 2);
               case FirstMissionGuideStep.towerCard:
                 guideAnchorKey = _towerCardGuideAnchorKey;
               case FirstMissionGuideStep.startWave:
@@ -1274,9 +1272,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 // The resolver guarantees a tower exists for the upgrade
                 // step, so the unselected branch can always point at one.
                 if (snapshot.selectedTower == null) {
-                  guideTargetPoint = game.boardCellCenter(
-                    snapshot.placedTowers.first.position,
-                  );
+                  guideTargetCell = snapshot.placedTowers.first.position;
                 } else {
                   guideAnchorKey = _upgradeGuideAnchorKey;
                 }
@@ -1293,7 +1289,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
             // guarantees a qualifying member exists whenever it resolves
             // signature.
             GlobalKey? contextualAnchorKey;
-            Offset? contextualTargetPoint;
+            GridPosition? contextualTargetCell;
             switch (contextualTip) {
               case null:
                 break;
@@ -1303,9 +1299,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 if (snapshot.selectedTower != null) {
                   contextualAnchorKey = _upgradeGuideAnchorKey;
                 } else {
-                  contextualTargetPoint = game.boardCellCenter(
-                    signatureCandidateIn(snapshot)!.position,
-                  );
+                  contextualTargetCell = signatureCandidateIn(
+                    snapshot,
+                  )!.position;
                 }
               case ContextualTip.targeting:
                 contextualAnchorKey = _targetingGuideAnchorKey;
@@ -1419,11 +1415,23 @@ class _OrionGamePageState extends State<OrionGamePage> {
                         setState(() {});
                       }
                     },
-                    towerAnchor: snapshot.selectedTower == null
-                        ? null
-                        : game.boardCellCenter(
-                            snapshot.selectedTower!.position,
-                          ),
+                    // Camera wiring stays scoped inside the chrome: the
+                    // listenable drives only Fit and the radial anchor,
+                    // never this snapshot builder (toast/HUD/dock safe).
+                    // The live getter reads the game's current selection
+                    // board center at tick time, so a dismissal landing in
+                    // the same frame hides the radial instead of throwing.
+                    cameraListenable: game.cameraNotifier,
+                    isBoardZoomed: () =>
+                        identical(_game, game) && game.isBoardZoomed,
+                    onResetBoardCamera: game.resetBoardCamera,
+                    selectedTowerAnchor: () {
+                      if (!identical(_game, game)) return null;
+                      final tower = game.snapshot.selectedTower;
+                      return tower == null
+                          ? null
+                          : game.boardCellCenter(tower.position);
+                    },
                     // Guide anchor keys are only attached for the active
                     // step, so gameplay surfaces stay untouched otherwise.
                     towerCardGuideAnchor: anchoredCardCharacter == null
@@ -1629,37 +1637,81 @@ class _OrionGamePageState extends State<OrionGamePage> {
                   ),
                 // Rendered last so it sits above the module panel/report
                 // layers while remaining non-modal (no barrier, no lock).
+                // Board-cell callouts resolve their point inside a scoped
+                // camera builder (step/tip and acknowledgment stay on the
+                // snapshot path above): a visible point follows pan/zoom, an
+                // off-view cell unmounts entirely — never a null target,
+                // which would draw the fallback ring at screen center — and
+                // remounts on return without retiring the guide/tip.
+                // Widget-anchored callouts mount on their existing anchor.
                 if (guideStep case final step?)
                   Positioned.fill(
-                    child: FirstMissionGuideCallout(
-                      step: step,
-                      anchorKey: guideAnchorKey,
-                      targetPoint: guideTargetPoint,
-                      onSkip: () => _setFirstMissionGuideCompleted(true),
-                      // "Got it" is scanner-only: the callout renders it iff
-                      // onDone is non-null.
-                      onDone: step == FirstMissionGuideStep.scanner
-                          ? () => _setFirstMissionGuideCompleted(true)
-                          : null,
+                    child: ListenableBuilder(
+                      listenable: game.cameraNotifier,
+                      builder: (context, _) {
+                        if (!identical(_game, game)) {
+                          return const SizedBox.shrink();
+                        }
+                        final point = guideTargetCell == null
+                            ? null
+                            : game.boardCellCenter(guideTargetCell);
+                        // No measured viewport yet (the first fitted frame)
+                        // keeps the legacy mount; once measured, an
+                        // off-view cell unmounts until it returns.
+                        if (guideAnchorKey == null &&
+                            (point == null ||
+                                (game.boardViewportRect != null &&
+                                    !game.boardViewportContains(point)))) {
+                          return const SizedBox.shrink();
+                        }
+                        return FirstMissionGuideCallout(
+                          step: step,
+                          anchorKey: guideAnchorKey,
+                          targetPoint: point,
+                          onSkip: () => _setFirstMissionGuideCompleted(true),
+                          // "Got it" is scanner-only: the callout renders it
+                          // iff onDone is non-null.
+                          onDone: step == FirstMissionGuideStep.scanner
+                              ? () => _setFirstMissionGuideCompleted(true)
+                              : null,
+                        );
+                      },
                     ),
                   ),
                 if (contextualTip case final ContextualTip tip)
                   Positioned.fill(
-                    child: ContextualTipCallout(
-                      tip: tip,
-                      anchorKey: contextualAnchorKey,
-                      targetPoint: contextualTargetPoint,
-                      boardViewport: _boardViewport,
-                      onDone: () => _acknowledgeContextualTip(tip),
-                      // The radial progression surface tops the radial
-                      // menu: pin its bubble up so it never covers the
-                      // Inspect/Salvage row beneath. The targeting anchor
-                      // sits at the radial's bottom — below it is free
-                      // space down to the board viewport edge, so it keeps
-                      // the default below-first placement and only flips
-                      // up when the dock leaves no room.
-                      preferAbove:
-                          contextualAnchorKey == _upgradeGuideAnchorKey,
+                    child: ListenableBuilder(
+                      listenable: game.cameraNotifier,
+                      builder: (context, _) {
+                        if (!identical(_game, game)) {
+                          return const SizedBox.shrink();
+                        }
+                        final point = contextualTargetCell == null
+                            ? null
+                            : game.boardCellCenter(contextualTargetCell);
+                        if (contextualAnchorKey == null &&
+                            (point == null ||
+                                (game.boardViewportRect != null &&
+                                    !game.boardViewportContains(point)))) {
+                          return const SizedBox.shrink();
+                        }
+                        return ContextualTipCallout(
+                          tip: tip,
+                          anchorKey: contextualAnchorKey,
+                          targetPoint: point,
+                          boardViewport: _boardViewport,
+                          onDone: () => _acknowledgeContextualTip(tip),
+                          // The radial progression surface tops the radial
+                          // menu: pin its bubble up so it never covers the
+                          // Inspect/Salvage row beneath. The targeting anchor
+                          // sits at the radial's bottom — below it is free
+                          // space down to the board viewport edge, so it
+                          // keeps the default below-first placement and only
+                          // flips up when the dock leaves no room.
+                          preferAbove:
+                              contextualAnchorKey == _upgradeGuideAnchorKey,
+                        );
+                      },
                     ),
                   ),
               ],

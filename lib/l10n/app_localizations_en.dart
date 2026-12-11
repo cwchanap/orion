@@ -991,6 +991,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonPatrolMap => 'Patrol Map';
 
   @override
+  String get missionBoardFit => 'Fit';
+
+  @override
   String get chromeInspectMember => 'Inspect member';
 
   @override

@@ -930,6 +930,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonPatrolMap => '巡邏地圖';
 
   @override
+  String get missionBoardFit => '顯示全部';
+
+  @override
   String get chromeInspectMember => '查看成員';
 
   @override
