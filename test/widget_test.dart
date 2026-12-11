@@ -11033,11 +11033,10 @@ void main() {
       );
       final collapsedViewport = reportedViewport!;
       expect(
-        boss.minTopScreenY,
-        collapsedViewport.top,
-        reason: 'the live boss carries the real collapsed-chip floor',
+        boss.screenViewport,
+        collapsedViewport,
+        reason: 'the live boss carries the real collapsed-chip viewport',
       );
-      expect(boss.maxBottomScreenY, collapsedViewport.bottom);
 
       // TRUE board transform (round-5): the old fixture derived translate +
       // scale from the viewport alone, assuming a zero board origin — which
@@ -11251,9 +11250,7 @@ void main() {
           // exactly the list change this control isolates).
           logic.health = boss.logic.health;
         }
-        twin
-          ..minTopScreenY = boss.minTopScreenY
-          ..maxBottomScreenY = boss.maxBottomScreenY;
+        twin.screenViewport = boss.screenViewport;
         return twin;
       }
 
@@ -11990,8 +11987,7 @@ void main() {
             'the readability proof must run the SAME live enemy across '
             'the viewport change, not a second constructed boss',
       );
-      expect(bossAfter.minTopScreenY, expandedViewport.top);
-      expect(bossAfter.maxBottomScreenY, expandedViewport.bottom);
+      expect(bossAfter.screenViewport, expandedViewport);
       await expectLiveGameBossPlacement(bossAfter, expandedViewport);
       final expandedFrame = await tester.runAsync(renderFrame);
       await expectReadable(expandedFrame!, expandedViewport);

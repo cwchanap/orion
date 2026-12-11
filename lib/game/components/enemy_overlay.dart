@@ -40,8 +40,7 @@ class EnemyOverlayRenderer {
     GameTowerVarietySheet? towerVarietySheet,
     String? name,
     Locale? nameLocale,
-    double? minTopScreenY,
-    double? maxBottomScreenY,
+    Rect? screenViewport,
   }) {
     if (!state.shouldRender) {
       return;
@@ -75,6 +74,24 @@ class EnemyOverlayRenderer {
         );
         labelScale = rawScale > 0 ? rawScale : 1.0;
         final scale = labelScale;
+        // A boss panned fully off-view must not pin its plate (or stack)
+        // into the viewport via the clamp below, nor detach into view at
+        // its natural position: omit the overlay entirely. No zoom flag —
+        // at fit the path lies inside the viewport, so this only fires
+        // when the sprite really is outside it.
+        final viewport = screenViewport;
+        if (viewport != null &&
+            !spriteIntersectsViewport(
+              viewport: viewport,
+              screenCenter: Offset(
+                transform[12] + scale * radius,
+                transform[13] + scale * radius,
+              ),
+              scale: scale,
+              radius: radius,
+            )) {
+          return;
+        }
         labelPainter = TextPainter(
           text: TextSpan(
             text: label,
@@ -94,8 +111,8 @@ class EnemyOverlayRenderer {
           labelHeight: labelPainter.height,
           scale: scale,
           translationY: transform[13],
-          minTopScreenY: minTopScreenY,
-          maxBottomScreenY: maxBottomScreenY,
+          minTopScreenY: viewport?.top,
+          maxBottomScreenY: viewport?.bottom,
         );
         labelPlacement = placement;
         stackShift = placement.stackShift;
