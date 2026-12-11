@@ -247,6 +247,84 @@ void main() {
         return game;
       }
 
+      test(
+        'ground marker follows the fitted cell through renderTree',
+        () async {
+          // Marker skin: black with a white square centred on cell (4,5)'s
+          // fitted canvas point (195,245) in the 360x640 fixture. The game
+          // backdrop is swapped for it so renderTree paints a known ground.
+          final skinRecorder = PictureRecorder();
+          final skinCanvas = Canvas(skinRecorder);
+          skinCanvas.drawRect(
+            const Rect.fromLTWH(0, 0, 360, 640),
+            Paint()..color = const Color(0xFF000000),
+          );
+          skinCanvas.drawRect(
+            Rect.fromCenter(
+              center: const Offset(195, 245),
+              width: 20,
+              height: 20,
+            ),
+            Paint()..color = const Color(0xFFFFFFFF),
+          );
+          final skinPicture = skinRecorder.endRecording();
+          final skin = await skinPicture.toImage(360, 640);
+          skinPicture.dispose();
+
+          Future<List<int>> pixelAt(OrionDefenseGame game, Offset point) async {
+            final recorder = PictureRecorder();
+            game.renderTree(Canvas(recorder));
+            final picture = recorder.endRecording();
+            final frame = await picture.toImage(360, 640);
+            final data = await frame.toByteData(
+              format: ImageByteFormat.rawRgba,
+            );
+            picture.dispose();
+            frame.dispose();
+            final index = (point.dy.round() * 360 + point.dx.round()) * 4;
+            return [
+              data!.getUint8(index),
+              data.getUint8(index + 1),
+              data.getUint8(index + 2),
+              data.getUint8(index + 3),
+            ];
+          }
+
+          final game = zoomedGame(2);
+          game.children
+              .whereType<BoardBackdropComponent>()
+              .single
+              .removeFromParent();
+          game.add(
+            BoardBackdropComponent(image: skin, size: Vector2(360, 640)),
+          );
+          game.update(0);
+          game.processLifecycleEvents();
+          expect(
+            game.children.whereType<BoardBackdropComponent>().single.image,
+            same(skin),
+          );
+
+          const cell = GridPosition(4, 5);
+          final zoomedCenter = game.boardCellCenter(cell);
+          expect(zoomedCenter, const Offset(210, 230));
+          expect(
+            (await pixelAt(game, zoomedCenter))[0],
+            greaterThan(0x80),
+            reason: 'tinted white ground marker (~0x9E) under the zoomed cell',
+          );
+
+          // At fit the same canvas point is black ground: the bright paint
+          // only sits there because renderTree drew the ground under D.
+          game.resetBoardCamera();
+          expect(
+            (await pixelAt(game, zoomedCenter))[0],
+            lessThan(0x40),
+            reason: 'fitted marker is at (195,245), not (210,230)',
+          );
+        },
+      );
+
       test('visible cells hit and hidden cells are rejected', () {
         final game = zoomedGame(2);
         expect(game.boardZoom, 2);
