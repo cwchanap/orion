@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
@@ -18,6 +19,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_inspector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 
 Widget _host(
@@ -862,6 +864,84 @@ void main() {
     expect(guideStore.completed, isFalse);
   });
 
+  testWidgets('signature tip follows zoom, unmounts off-view without a '
+      'ghost ring, and remounts unacknowledged', (tester) async {
+    final guideStore = InMemoryFirstMissionGuideStore(completed: true);
+    final game = await _mountStage(tester, guideStore: guideStore);
+    const bubble = ValueKey('first-mission-guide-callout-bubble');
+    const copy = 'Signature ready. Upgrade this member to tier 3 to apply it.';
+    const tipCell = GridPosition(2, 2);
+
+    // The idle signature tip points at the qualifying tier-2 member's
+    // board cell (no selection, affordable tier-3 step, unseen tip).
+    game.stateNotifier.value = commandDeckSnapshot(
+      gold: 500,
+      placedTowers: const [
+        PlacedTower(
+          id: 1,
+          character: Character.haruto,
+          position: tipCell,
+          level: 2,
+        ),
+      ],
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(find.text(copy), findsOneWidget);
+    final bubbleBefore = tester.getRect(find.byKey(bubble));
+
+    // Zoom in place: the visible moving cell keeps the tip mounted and
+    // the bubble follows it, with no opacity-zero intermediate frame.
+    final center = game.boardViewportRect!.center;
+    game.zoomBoardCameraAt(
+      oldFocalPoint: center,
+      newFocalPoint: center,
+      scaleFactor: 1.5,
+    );
+    await tester.pump();
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Opacity && widget.opacity == 0,
+      ),
+      findsNothing,
+    );
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(bubble)),
+      isNot(bubbleBefore),
+      reason: 'the tip bubble must follow the moving board cell',
+    );
+
+    // Pan the tip cell fully out of the measured viewport: the tip
+    // unmounts (no bubble, no connector ring) and stays unacknowledged.
+    game.panBoardCamera(const Offset(-500, -500));
+    await tester.pump();
+    expect(game.boardViewportContains(game.boardCellCenter(tipCell)), isFalse);
+    expect(find.byKey(bubble), findsNothing);
+    expect(find.text(copy), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ContextualTipCallout),
+        matching: find.byType(CustomPaint),
+      ),
+      findsNothing,
+    );
+    expect(guideStore.seenTips, isNot(contains(ContextualTip.signature)));
+
+    // Pan back: the same tip remounts by itself, still unacknowledged.
+    game.panBoardCamera(const Offset(500, 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump();
+    expect(game.boardViewportContains(game.boardCellCenter(tipCell)), isTrue);
+    expect(find.byKey(bubble), findsOneWidget);
+    expect(find.text(copy), findsOneWidget);
+    expect(guideStore.seenTips, isNot(contains(ContextualTip.signature)));
+  });
+
   testWidgets('camera ticks never revive or extend an expired toast', (
     tester,
   ) async {
@@ -931,6 +1011,10 @@ void main() {
     expect(find.byKey(const ValueKey('mission-board-fit')), findsOneWidget);
 
     // One-finger pan at zoom (no selection follows from the release).
+    // Prove the pan actually landed: the camera pan offset and a board
+    // cell's canvas center both move by the gesture delta.
+    final panBefore = game.boardCamera.pan;
+    final centerBefore = game.boardCellCenter(fittedCell);
     final rect = _gameRect(tester);
     final pan = await tester.startGesture(
       rect.topLeft + game.boardViewportRect!.center,
@@ -941,6 +1025,15 @@ void main() {
     await pan.up();
     await tester.pump();
     expect(game.snapshot.selectedCell, isNull);
+    expect(
+      game.boardCamera.pan.dx,
+      closeTo(panBefore.dx + 30, 1.0),
+      reason: 'the pan gesture must move the camera pan offset',
+    );
+    expect(game.boardCamera.pan.dy, closeTo(panBefore.dy + 20, 1.0));
+    final centerAfterPan = game.boardCellCenter(fittedCell);
+    expect(centerAfterPan.dx, closeTo(centerBefore.dx + 30, 1.0));
+    expect(centerAfterPan.dy, closeTo(centerBefore.dy + 20, 1.0));
 
     // Deploy at zoom on a visible buildable cell via a real tap + card.
     final visibleCells = [
