@@ -191,9 +191,11 @@ class _GuideCalloutState extends State<_GuideCallout> {
   void didUpdateWidget(covariant _GuideCallout oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.copy != widget.copy ||
-        oldWidget.anchorKey != widget.anchorKey ||
-        oldWidget.targetPoint != widget.targetPoint) {
-      // Drop stale geometry; the post-frame measure re-derives both.
+        oldWidget.anchorKey != widget.anchorKey) {
+      // Drop stale geometry; the post-frame measure re-derives both. A
+      // targetPoint-only move (camera pan/zoom) keeps the measured bubble
+      // size and anchor rect, so the bubble slides instead of flashing
+      // through the invisible first-measure frame.
       _anchorRect = null;
       _bubbleSize = null;
     }

@@ -522,6 +522,48 @@ void main() {
     },
   );
 
+  testWidgets('moving a measured targetPoint keeps the bubble visible', (
+    tester,
+  ) async {
+    // A camera pan/zoom rebuilds the callout with a new board point on
+    // every tick: the measured bubble must slide, never flash through the
+    // invisible first-measure (opacity-zero) frame.
+    _setSize(tester);
+    await tester.pumpWidget(
+      _host(
+        FirstMissionGuideStep.buildCell,
+        targetPoint: const Offset(120, 316),
+      ),
+    );
+    await _settle(tester);
+    expect(find.byKey(_bubbleKey), findsOneWidget);
+    Finder invisibleBubble() => find.byWidgetPredicate(
+      (widget) => widget is Opacity && widget.opacity == 0,
+    );
+    expect(invisibleBubble(), findsNothing);
+
+    await tester.pumpWidget(
+      _host(
+        FirstMissionGuideStep.buildCell,
+        targetPoint: const Offset(220, 380),
+      ),
+    );
+    // One frame only: the pre-fix invalidation dropped the measured size
+    // here, re-rendering the bubble invisible while it re-measured.
+    await tester.pump();
+    expect(find.byKey(_bubbleKey), findsOneWidget);
+    expect(invisibleBubble(), findsNothing);
+    expect(
+      find.text(_copyByStep[FirstMissionGuideStep.buildCell]!),
+      findsOneWidget,
+    );
+
+    await _settle(tester);
+    expect(find.byKey(_bubbleKey), findsOneWidget);
+    expect(invisibleBubble(), findsNothing);
+    _expectBubbleInsideSafeArea(tester);
+  });
+
   testWidgets('empty overlay space passes taps through to content beneath', (
     tester,
   ) async {

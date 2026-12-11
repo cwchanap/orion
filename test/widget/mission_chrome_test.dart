@@ -22,6 +22,7 @@ import '../support/real_fonts.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/enemy_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/l10n/app_localizations.dart';
 
 const _productViewport = Size(390, 844);
 
@@ -39,8 +40,21 @@ Widget chromeHost(
   VoidCallback? onLevelUp,
   VoidCallback? onSell,
   ValueChanged<TowerTargetingMode>? onTargetingChanged,
+  Listenable? cameraListenable,
+  bool Function()? isBoardZoomed,
+  VoidCallback? onResetBoardCamera,
+  Offset? Function()? selectedTowerAnchor,
+  bool hideToast = false,
+  Locale? locale,
 }) {
   return MaterialApp(
+    locale: locale,
+    localizationsDelegates: locale == null
+        ? null
+        : AppLocalizations.localizationsDelegates,
+    supportedLocales: locale == null
+        ? const [Locale('en')]
+        : AppLocalizations.supportedLocales,
     // The product app hides this banner; a fixture host must too, or the
     // parity evidence carries a stripe the shipped game never shows.
     debugShowCheckedModeBanner: false,
@@ -79,6 +93,11 @@ Widget chromeHost(
               onTargetingChanged: onTargetingChanged ?? (_) {},
               onSell: onSell ?? () {},
               towerAnchor: towerAnchor,
+              cameraListenable: cameraListenable,
+              isBoardZoomed: isBoardZoomed,
+              onResetBoardCamera: onResetBoardCamera,
+              selectedTowerAnchor: selectedTowerAnchor,
+              hideToast: hideToast,
               onInspectTower: onInspectTower,
               onPlacementPreviewEvent: onPlacementPreviewEvent,
               onBoardViewportChanged: onBoardViewportChanged,
@@ -3082,5 +3101,170 @@ void main() {
       expect(button.onPressed, isNull);
       expect(find.text('Max'), findsNothing);
     });
+  });
+
+  group('board Fit action (HPA-1180)', () {
+    const fitKey = ValueKey('mission-board-fit');
+
+    testWidgets('hidden at fit, shown zoomed bottom-right, tap resets once and '
+        'absorbs the tap, with no extra viewport reserve', (tester) async {
+      tester.view.physicalSize = _productViewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var zoomed = false;
+      var resets = 0;
+      var backgroundTaps = 0;
+      final camera = ValueNotifier<int>(0);
+      addTearDown(camera.dispose);
+      Rect? board;
+      Widget host() => chromeHost(
+        commandDeckSnapshot(nextWavePreview: commandDeckPreview()),
+        onBackgroundTap: () => backgroundTaps++,
+        onBoardViewportChanged: (rect) => board = rect,
+        cameraListenable: camera,
+        isBoardZoomed: () => zoomed,
+        onResetBoardCamera: () => resets++,
+      );
+
+      await tester.pumpWidget(host());
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(fitKey), findsNothing, reason: 'hidden at fit');
+      final idleBoard = board!;
+
+      zoomed = true;
+      camera.value++;
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(fitKey), findsOneWidget);
+      expect(find.byTooltip('Fit'), findsOneWidget);
+      expect(board, idleBoard, reason: 'Fit adds no viewport reserve');
+
+      final fitRect = tester.getRect(find.byKey(fitKey));
+      expect(fitRect.width, 48);
+      expect(fitRect.height, 48);
+      expect(
+        fitRect.right,
+        closeTo(idleBoard.right - 12, 0.01),
+        reason: 'Fit sits 12dp inside the measured viewport right edge',
+      );
+      expect(
+        fitRect.bottom,
+        closeTo(idleBoard.bottom - 12, 0.01),
+        reason: 'Fit sits 12dp above the dock-side viewport edge',
+      );
+      _expectWithinViewport(tester, find.byKey(fitKey), _productViewport);
+
+      await tester.tap(find.byKey(fitKey));
+      await tester.pump();
+      expect(resets, 1);
+      expect(backgroundTaps, 0, reason: 'Fit must not forward to board');
+    });
+
+    testWidgets('gated by modal draft, terminal state and inspector', (
+      tester,
+    ) async {
+      tester.view.physicalSize = _productViewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> pumpFit(
+        GameSnapshot snapshot, {
+        bool hideToast = false,
+      }) async {
+        await tester.pumpWidget(
+          chromeHost(
+            snapshot,
+            hideToast: hideToast,
+            isBoardZoomed: () => true,
+            onResetBoardCamera: () {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await pumpFit(commandDeckSnapshot());
+      expect(find.byKey(fitKey), findsOneWidget);
+
+      await pumpFit(
+        commandDeckSnapshot(
+          pendingRunModuleOffer: RunModuleOffer(
+            offerId: 1,
+            draftNumber: 1,
+            draftTotal: 3,
+            moduleIds: const [RunModuleId.heavyCaliber],
+          ),
+        ),
+      );
+      expect(find.byKey(fitKey), findsNothing, reason: 'draft modal');
+
+      await pumpFit(commandDeckSnapshot(phase: GamePhase.lost));
+      expect(find.byKey(fitKey), findsNothing, reason: 'terminal');
+
+      await pumpFit(commandDeckSnapshot(), hideToast: true);
+      expect(find.byKey(fitKey), findsNothing, reason: 'inspector modal');
+    });
+
+    testWidgets('stays inside the measured viewport after a resize', (
+      tester,
+    ) async {
+      tester.view.physicalSize = _productViewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Rect? board;
+      Widget host() => chromeHost(
+        commandDeckSnapshot(nextWavePreview: commandDeckPreview()),
+        onBoardViewportChanged: (rect) => board = rect,
+        isBoardZoomed: () => true,
+        onResetBoardCamera: () {},
+      );
+
+      await tester.pumpWidget(host());
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(fitKey), findsOneWidget);
+
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpWidget(host());
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(fitKey), findsOneWidget);
+      final fitRect = tester.getRect(find.byKey(fitKey));
+      expect(board, isNotNull);
+      expect(fitRect.right, closeTo(board!.right - 12, 0.01));
+      expect(fitRect.bottom, closeTo(board!.bottom - 12, 0.01));
+      _expectWithinViewport(tester, find.byKey(fitKey), const Size(320, 568));
+    });
+
+    for (final locale in [
+      const Locale('en'),
+      const Locale('ja'),
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    ]) {
+      testWidgets('localized Fit label in $locale', (tester) async {
+        tester.view.physicalSize = _productViewport;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final label = lookupAppLocalizations(locale).missionBoardFit;
+        await tester.pumpWidget(
+          chromeHost(
+            commandDeckSnapshot(),
+            locale: locale,
+            isBoardZoomed: () => true,
+            onResetBoardCamera: () {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(fitKey), findsOneWidget);
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        // The Patrol Map chip keeps its own key/label/behavior alongside.
+        expect(
+          find.byTooltip(lookupAppLocalizations(locale).commonPatrolMap),
+          findsOneWidget,
+        );
+      });
+    }
   });
 }

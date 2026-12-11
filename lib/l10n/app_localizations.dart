@@ -1808,6 +1808,12 @@ abstract class AppLocalizations {
   /// **'Patrol Map'**
   String get commonPatrolMap;
 
+  /// No description provided for @missionBoardFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit'**
+  String get missionBoardFit;
+
   /// No description provided for @chromeInspectMember.
   ///
   /// In en, this message translates to:
