@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../rules/board_camera.dart';
+
 /// The board skin, bled across the whole viewport behind the playable grid.
 ///
 /// The grid is square-celled, so on a taller-than-2:3 viewport it is
@@ -25,7 +27,36 @@ class BoardBackdropComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     super.render(canvas);
+    renderGround(canvas);
+    renderVignette(canvas);
+  }
 
+  /// Draws the full-screen cover-cropped, tinted ground (or the fallback
+  /// fill) exactly once, unclipped.
+  ///
+  /// When [cameraTransform] is valid, the ground is drawn under the
+  /// fitted-relative camera delta D(x) = z*(x - V.center) + V.center + p,
+  /// so it stays registered with the zoomed grid; at fit D is the identity.
+  /// The viewport-contained pan clamp keeps the transformed full-screen
+  /// rect covering the canvas at every allowed zoom/pan, so no second
+  /// ground pass is needed. [canvas] must be in component-local
+  /// coordinates (the game renders this full-screen backdrop at the
+  /// origin, so local coordinates are canvas coordinates before D).
+  void renderGround(Canvas canvas, {BoardCameraTransform? cameraTransform}) {
+    canvas.save();
+    final transform = cameraTransform;
+    if (transform != null && transform.isValid) {
+      final center = transform.viewportRect.center;
+      final offset = center + transform.pan - center * transform.zoom;
+      canvas
+        ..translate(offset.dx, offset.dy)
+        ..scale(transform.zoom);
+    }
+    _drawGround(canvas);
+    canvas.restore();
+  }
+
+  void _drawGround(Canvas canvas) {
     final destination = Offset.zero & size.toSize();
     final image = this.image;
     if (image == null) {
@@ -61,6 +92,13 @@ class BoardBackdropComponent extends PositionComponent {
           0,
         ]),
     );
+  }
+
+  /// Draws the fixed screen-space vignette once, in canvas coordinates.
+  /// Skipped with no skin, preserving the legacy fallback behavior.
+  void renderVignette(Canvas canvas) {
+    if (image == null) return;
+    final destination = Offset.zero & size.toSize();
 
     final centre = destination.center;
     final vignette = Matrix4.identity()
