@@ -43,6 +43,17 @@ class BoardBackdropComponent extends PositionComponent {
   /// coordinates (the game renders this full-screen backdrop at the
   /// origin, so local coordinates are canvas coordinates before D).
   void renderGround(Canvas canvas, {BoardCameraTransform? cameraTransform}) {
+    // Coverage precondition: the ground proof needs the transform's
+    // viewport contained in this component (canvas-sized) rect.
+    assert(
+      cameraTransform == null ||
+          !cameraTransform.isValid ||
+          (cameraTransform.viewportRect.left >= 0 &&
+              cameraTransform.viewportRect.top >= 0 &&
+              cameraTransform.viewportRect.right <= size.x &&
+              cameraTransform.viewportRect.bottom <= size.y),
+      'camera viewport must be contained in the backdrop canvas rect',
+    );
     canvas.save();
     final transform = cameraTransform;
     if (transform != null && transform.isValid) {

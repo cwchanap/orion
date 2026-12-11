@@ -217,14 +217,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
   OrionDefenseGame? _game;
   int? _inspectedTowerId;
   final GlobalKey _gameWidgetKey = GlobalKey();
-  // One recognizer instance handed to the RawGestureDetector factory and
-  // to the semantics delegate, so the accessibility long-press action
-  // invokes the same hold-to-inspect callback the screen gesture uses
-  // (the default delegate only finds the stock recognizer by exact type).
-  final _BoardHoldLongPressRecognizer _holdRecognizer =
-      _BoardHoldLongPressRecognizer();
-  late final SemanticsGestureDelegate _boardSemanticsDelegate =
-      _BoardSemanticsDelegate(_holdRecognizer);
+  // The hold recognizer is owned per mounted _BoardGestureDetector (see
+  // there): RawGestureDetector disposes it on unmount, so a page-level
+  // instance reused after returning to battle could misread a held
+  // pointer's state. Each mount gets a fresh recognizer instead.
   // The single profile aggregate (HPA-923): campaign progress, roster
   // levels, squad and the Scrip wallet in one immutable value. Queued
   // saves compose their payload from it, so a later transaction's mutation
@@ -1092,6 +1088,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
     ScaleUpdateDetails details,
   ) {
     if (!identical(_game, game) || _cameraGestureAdmitted != true) return;
+    // A blocking state (module draft, inspector, ended battle, dock drag)
+    // may have taken over since the initial down: revoke admission so the
+    // rest of this gesture cannot pan/zoom under it. The false decision
+    // is retained until every pointer lifts; a fresh down re-decides.
+    if (!_cameraInteractionAllowed(game)) {
+      _cameraGestureAdmitted = false;
+      return;
+    }
     final scale = details.scale;
     final lastScale = _cameraLastScale;
     // Guard before dividing: an invalid sample-skip must not poison the
@@ -1337,62 +1341,42 @@ class _OrionGamePageState extends State<OrionGamePage> {
                       // stock long-press accepts at its deadline whenever
                       // the first pointer is still within pan slop, which
                       // would steal the arena from a slow pinch spread.
-                      child: RawGestureDetector(
-                        semantics: _boardSemanticsDelegate,
-                        gestures: {
-                          ScaleGestureRecognizer:
-                              GestureRecognizerFactoryWithHandlers<
-                                ScaleGestureRecognizer
-                              >(() => ScaleGestureRecognizer(), (instance) {
-                                instance
-                                  ..onStart = (details) {
-                                    _handleCameraScaleStart(game, details);
-                                  }
-                                  ..onUpdate = (details) {
-                                    _handleCameraScaleUpdate(game, details);
-                                  }
-                                  ..onEnd = (details) {
-                                    _handleCameraScaleEnd(game, details);
-                                  };
-                              }),
-                          _BoardHoldLongPressRecognizer:
-                              GestureRecognizerFactoryWithHandlers<
-                                _BoardHoldLongPressRecognizer
-                              >(() => _holdRecognizer, (instance) {
-                                instance.onLongPressStart = (details) {
-                                  if (!identical(_game, game)) return;
-                                  final box = _gameRenderBox;
-                                  if (box == null) return;
-                                  final local = box.globalToLocal(
-                                    details.globalPosition,
-                                  );
-                                  // At zoom, hold-to-inspect requires the
-                                  // gesture to have begun as an admitted
-                                  // board gesture AND the actual hold
-                                  // point to still be inside the visible
-                                  // viewport; a rejected hit must not
-                                  // inspect a previously selected member.
-                                  // The fitted hold behavior is unchanged.
-                                  // A screen-reader invocation has no active
-                                  // pointer gesture; it is admitted by the
-                                  // hold point alone (the detector center).
-                                  if (game.isBoardZoomed &&
-                                      (!game.boardViewportContains(local) ||
-                                          (_cameraPointerIds.isNotEmpty &&
-                                              _cameraGestureAdmitted !=
-                                                  true))) {
-                                    return;
-                                  }
-                                  game.handleBoardTap(local);
-                                  setState(
-                                    () => _inspectedTowerId = game
-                                        .stateNotifier
-                                        .value
-                                        .selectedTower
-                                        ?.id,
-                                  );
-                                };
-                              }),
+                      child: _BoardGestureDetector(
+                        onScaleStart: (details) =>
+                            _handleCameraScaleStart(game, details),
+                        onScaleUpdate: (details) =>
+                            _handleCameraScaleUpdate(game, details),
+                        onScaleEnd: (details) =>
+                            _handleCameraScaleEnd(game, details),
+                        onLongPressStart: (details) {
+                          if (!identical(_game, game)) return;
+                          final box = _gameRenderBox;
+                          if (box == null) return;
+                          final local = box.globalToLocal(
+                            details.globalPosition,
+                          );
+                          // At zoom, hold-to-inspect requires the
+                          // gesture to have begun as an admitted
+                          // board gesture AND the actual hold
+                          // point to still be inside the visible
+                          // viewport; a rejected hit must not
+                          // inspect a previously selected member.
+                          // The fitted hold behavior is unchanged.
+                          // A screen-reader invocation has no active
+                          // pointer gesture; it is admitted by the
+                          // hold point alone (the detector center).
+                          if (game.isBoardZoomed &&
+                              (!game.boardViewportContains(local) ||
+                                  !_cameraInteractionAllowed(game) ||
+                                  (_cameraPointerIds.isNotEmpty &&
+                                      _cameraGestureAdmitted != true))) {
+                            return;
+                          }
+                          game.handleBoardTap(local);
+                          setState(
+                            () => _inspectedTowerId =
+                                game.stateNotifier.value.selectedTower?.id,
+                          );
                         },
                         child: GameWidget(game: game),
                       ),
@@ -1424,7 +1408,16 @@ class _OrionGamePageState extends State<OrionGamePage> {
                     cameraListenable: game.cameraNotifier,
                     isBoardZoomed: () =>
                         identical(_game, game) && game.isBoardZoomed,
-                    onResetBoardCamera: game.resetBoardCamera,
+                    // Same gates as board gestures: a Fit tap landing
+                    // mid dock-preview (or under a draft/inspector, or on
+                    // a replaced game) must not shift the release mapping.
+                    onResetBoardCamera: () {
+                      if (!identical(_game, game) ||
+                          !_cameraInteractionAllowed(game)) {
+                        return;
+                      }
+                      game.resetBoardCamera();
+                    },
                     selectedTowerAnchor: () {
                       if (!identical(_game, game)) return null;
                       final tower = game.snapshot.selectedTower;
@@ -3080,6 +3073,67 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (_activeView == _ShellView.stage && game != null) {
       game.overrideFeedback(message.text(_l10n), tone: FeedbackTone.danger);
     }
+  }
+}
+
+/// Board pan/pinch + hold-to-inspect detector. Owns the hold recognizer
+/// per mount: RawGestureDetector disposes the recognizers it creates on
+/// unmount, so the instance must be created fresh for each mounted
+/// detector (a page-held instance reused after leaving battle would be
+/// disposed, with stale pointer state). The semantics delegate drives
+/// this same per-mount instance, so the accessibility long-press action
+/// invokes the same callback the screen gesture uses (the default
+/// delegate only finds the stock recognizer by exact type).
+class _BoardGestureDetector extends StatefulWidget {
+  const _BoardGestureDetector({
+    required this.child,
+    required this.onScaleStart,
+    required this.onScaleUpdate,
+    required this.onScaleEnd,
+    required this.onLongPressStart,
+  });
+
+  final Widget child;
+  final ValueChanged<ScaleStartDetails> onScaleStart;
+  final ValueChanged<ScaleUpdateDetails> onScaleUpdate;
+  final ValueChanged<ScaleEndDetails> onScaleEnd;
+  final ValueChanged<LongPressStartDetails> onLongPressStart;
+
+  @override
+  State<_BoardGestureDetector> createState() => _BoardGestureDetectorState();
+}
+
+class _BoardGestureDetectorState extends State<_BoardGestureDetector> {
+  late final _BoardHoldLongPressRecognizer _holdRecognizer =
+      _BoardHoldLongPressRecognizer();
+  late final SemanticsGestureDelegate _semanticsDelegate =
+      _BoardSemanticsDelegate(_holdRecognizer);
+
+  @override
+  Widget build(BuildContext context) {
+    return RawGestureDetector(
+      semantics: _semanticsDelegate,
+      gestures: {
+        ScaleGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
+              () => ScaleGestureRecognizer(),
+              (instance) {
+                instance
+                  ..onStart = widget.onScaleStart
+                  ..onUpdate = widget.onScaleUpdate
+                  ..onEnd = widget.onScaleEnd;
+              },
+            ),
+        _BoardHoldLongPressRecognizer:
+            GestureRecognizerFactoryWithHandlers<_BoardHoldLongPressRecognizer>(
+              () => _holdRecognizer,
+              (instance) {
+                instance.onLongPressStart = widget.onLongPressStart;
+              },
+            ),
+      },
+      child: widget.child,
+    );
   }
 }
 

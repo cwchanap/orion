@@ -325,6 +325,55 @@ void main() {
         },
       );
 
+      test(
+        'first frame after a mid-wave shrink covers ground at extreme pan',
+        () async {
+          // Resize against the old viewport (which extends past the
+          // shrunk canvas) at a pan limit used to leave the transformed
+          // ground short of the new canvas edge for the frame before
+          // MissionChrome reports the new viewport post-paint.
+          final game = zoomedGame(2.5);
+          game.panBoardCamera(const Offset(-1000, -1000));
+          expect(game.boardCamera.pan.dx, lessThan(0));
+          game.startWave();
+          game.update(.01);
+          game.processLifecycleEvents();
+
+          game.onGameResize(Vector2(100, 500));
+          // Render immediately: no setBoardViewport call yet, so this is
+          // the first painted frame after the shrink. Probes sit outside
+          // the (contained) viewport clip, so only the ground can cover
+          // them (fallback paint: opaque, blue > red; a gap is clear).
+          final recorder = PictureRecorder();
+          game.renderTree(Canvas(recorder));
+          final picture = recorder.endRecording();
+          final frame = await picture.toImage(100, 500);
+          final data = await frame.toByteData(format: ImageByteFormat.rawRgba);
+          picture.dispose();
+          frame.dispose();
+          for (final (x, y) in const [
+            (2, 2),
+            (97, 2),
+            (2, 497),
+            (97, 497),
+            (2, 250),
+            (97, 250),
+          ]) {
+            final index = (y * 100 + x) * 4;
+            expect(
+              data!.getUint8(index + 3),
+              0xFF,
+              reason: 'ground must cover ($x,$y) on the first frame',
+            );
+            expect(
+              data.getUint8(index + 2),
+              greaterThan(data.getUint8(index)),
+              reason: 'fallback ground (not a gap) at ($x,$y)',
+            );
+          }
+        },
+      );
+
       test('visible cells hit and hidden cells are rejected', () {
         final game = zoomedGame(2);
         expect(game.boardZoom, 2);

@@ -167,6 +167,37 @@ void main() {
       expect(zoomedOut.pan, Offset.zero);
     });
 
+    test('zoomAt snaps a sub-epsilon overshoot above fit to exactly 1', () {
+      final fromFit = BoardCamera().zoomAt(
+        board: board,
+        viewport: viewport,
+        oldFocalPoint: viewport.center,
+        newFocalPoint: viewport.center,
+        scaleFactor: 1.0001,
+      );
+      expect(fromFit.zoom, 1.0);
+      expect(fromFit.isFitted, isTrue);
+      expect(fromFit.pan, Offset.zero);
+
+      final barelyIn = BoardCamera().zoomAt(
+        board: board,
+        viewport: viewport,
+        oldFocalPoint: viewport.center,
+        newFocalPoint: viewport.center,
+        scaleFactor: 1.5,
+      );
+      final pinchedOut = barelyIn.zoomAt(
+        board: board,
+        viewport: viewport,
+        oldFocalPoint: viewport.center,
+        newFocalPoint: viewport.center,
+        scaleFactor: 1.00005 / 1.5,
+      );
+      expect(pinchedOut.zoom, 1.0);
+      expect(pinchedOut.isFitted, isTrue);
+      expect(pinchedOut.pan, Offset.zero);
+    });
+
     test('constructor clamps zoom into range and zeroes pan at fit', () {
       expect(BoardCamera(zoom: 99).zoom, 2.5);
       final atFit = BoardCamera(zoom: 0.5, pan: const Offset(10, 10));
