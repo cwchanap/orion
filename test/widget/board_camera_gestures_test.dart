@@ -13,6 +13,7 @@ import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/ui/first_mission_guide_callout.dart';
+import 'package:orion/game/ui/mission_chrome.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_game_page.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
@@ -787,6 +788,157 @@ void main() {
     await tester.pump();
     expect(game.boardZoom, oldZoom);
     expect(game.boardCellCenter(const GridPosition(4, 5)), oldCenter);
+
+    // Re-entering battle mounts a fresh detector/recognizer: the first
+    // hold of the new battle must open the inspector, not be misread as
+    // a second finger by a disposed recognizer still holding pointer 91.
+    await _startStage(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    final newGame =
+        tester.widget<GameWidget>(find.bySubtype<GameWidget>()).game
+            as OrionDefenseGame;
+    for (var i = 0; i < 5 && newGame.boardViewportRect == null; i += 1) {
+      await tester.pump();
+    }
+    expect(newGame.boardViewportRect, isNotNull);
+    const cell = GridPosition(4, 5);
+    newGame.handleBoardTap(newGame.boardCellCenter(cell));
+    newGame.placeTower(Character.haruto);
+    newGame.update(0);
+    newGame.processLifecycleEvents();
+
+    final hold = await tester.startGesture(
+      _globalFor(newGame, cell, _gameRect(tester)),
+      pointer: 92,
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(find.byType(TowerInspector), findsOneWidget);
+    expect(newGame.snapshot.selectedTower?.position, cell);
+    await hold.up();
+    await tester.pump();
+  });
+
+  testWidgets('module draft opening mid-pan revokes the admitted gesture', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    const probeCell = GridPosition(4, 5);
+    final rect = _gameRect(tester);
+    final pan = await tester.startGesture(
+      rect.topLeft + game.boardViewportRect!.center,
+      pointer: 83,
+    );
+    await pan.moveBy(const Offset(30, 20));
+    await tester.pump();
+    final afterFirstPan = game.boardCellCenter(probeCell);
+    final zoomAfterFirstPan = game.boardZoom;
+
+    // The draft takes over mid-gesture (same snapshot-replacement seam
+    // the signature-tip test above uses): further movement must not
+    // pan or zoom the camera out from under the modal.
+    game.stateNotifier.value = commandDeckSnapshot(
+      pendingRunModuleOffer: RunModuleOffer(
+        offerId: 1,
+        draftNumber: 1,
+        draftTotal: GameBalance.moduleDraftWaves.length,
+        moduleIds: const [
+          RunModuleId.heavyCaliber,
+          RunModuleId.emergencySalvage,
+          RunModuleId.cryoReservoir,
+        ],
+      ),
+    );
+    await tester.pump();
+    await pan.moveBy(const Offset(60, 40));
+    await tester.pump();
+    expect(game.boardCellCenter(probeCell), afterFirstPan);
+    expect(game.boardZoom, zoomAfterFirstPan);
+    await pan.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Fit is inert while a dock drag preview owns input', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    expect(find.byKey(const ValueKey('mission-board-fit')), findsOneWidget);
+    // Select an empty cell so the dock shows placement cards, then hold
+    // a card to begin the drag preview (pointer stays down throughout).
+    game.handleBoardTap(game.boardCellCenter(const GridPosition(3, 3)));
+    await tester.pump();
+    final zoomBefore = game.boardZoom;
+    final centerBefore = game.boardCellCenter(const GridPosition(4, 5));
+    final cardStart = tester.getCenter(
+      find.byKey(const ValueKey('tower-card-haruto')),
+    );
+    final drag = await tester.startGesture(cardStart, pointer: 84);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    expect(game.hasTowerPlacementPreview, isTrue);
+
+    // A second finger taps Fit mid-preview: the camera must not reset,
+    // or the preview/release mapping would shift under the held drag.
+    await tester.tap(find.byKey(const ValueKey('mission-board-fit')));
+    await tester.pump();
+    expect(game.boardZoom, zoomBefore);
+    expect(game.boardCellCenter(const GridPosition(4, 5)), centerBefore);
+    expect(game.hasTowerPlacementPreview, isTrue);
+
+    await drag.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Once the preview releases, Fit works again.
+    await tester.tap(find.byKey(const ValueKey('mission-board-fit')));
+    await tester.pump();
+    expect(game.boardZoom, 1);
+  });
+
+  testWidgets('radial survives a camera tick and Fit tap, re-anchored', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    final fittedCenter = game.boardCellCenter(cell);
+    await _zoomViaPinch(tester, game);
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(Character.haruto);
+    game.update(0);
+    game.processLifecycleEvents();
+    await _tapAtCell(tester, game, cell, pointer: 85);
+    expect(game.snapshot.selectedTower?.position, cell);
+    expect(find.byType(TowerRadialActions), findsOneWidget);
+    final snapshotBefore = game.snapshot;
+    final radialBefore = tester.getRect(find.byType(TowerRadialActions));
+
+    // A presentation-only camera tick (viewport reclamp + notify, no
+    // pan/pinch dismissal) must not publish a snapshot or lose the radial.
+    game.setBoardViewport(game.boardViewportRect!.shift(const Offset(1, 0)));
+    await tester.pump();
+    await tester.pump();
+    expect(identical(game.snapshot, snapshotBefore), isTrue);
+    expect(find.byType(TowerRadialActions), findsOneWidget);
+    expect(game.snapshot.selectedTower?.position, cell);
+
+    // Fit resets only the camera: selection/radial survive with no new
+    // snapshot, re-anchored on the member's fitted cell center.
+    await tester.tap(find.byKey(const ValueKey('mission-board-fit')));
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(identical(game.snapshot, snapshotBefore), isTrue);
+    expect(game.snapshot.selectedTower?.position, cell);
+    expect(find.byType(TowerRadialActions), findsOneWidget);
+    final radialAfter = tester.getRect(find.byType(TowerRadialActions));
+    expect(radialAfter, isNot(radialBefore));
+    expect(radialAfter.center.dx, closeTo(fittedCenter.dx, 1.0));
+    expect(
+      (radialAfter.top - (fittedCenter.dy - 88)).abs(),
+      lessThanOrEqualTo(1.0),
+    );
   });
 
   testWidgets('cell guide callout follows zoom, unmounts off-view without '

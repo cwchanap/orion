@@ -240,7 +240,9 @@ class _MissionChromeState extends State<MissionChrome> {
     Widget buildRadialLayer() {
       Widget layer(Offset? anchor) {
         if (anchor == null || _lastViewport == null) {
-          return const SizedBox.shrink();
+          // Positioned even when hidden, like Fit below: a non-positioned
+          // child sizes the Stack and can collapse a loose chrome to 0x0.
+          return const Positioned.fill(child: SizedBox.shrink());
         }
         return Positioned.fill(
           child: CustomSingleChildLayout(
@@ -289,6 +291,7 @@ class _MissionChromeState extends State<MissionChrome> {
           !_lastViewport!.isEmpty &&
           !widget.snapshot.isEnded &&
           widget.snapshot.pendingRunModuleOffer == null &&
+          // hideToast is the inspector-modal gate for Fit (sole caller passes inspectorOpen).
           !widget.hideToast;
       Widget layer() {
         // Positioned even when hidden: a non-positioned child sizes the
