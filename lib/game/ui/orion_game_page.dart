@@ -8,6 +8,8 @@ import 'package:flutter/gestures.dart'
     show
         GestureBinding,
         GestureDisposition,
+        LongPressDownDetails,
+        LongPressEndDetails,
         LongPressGestureRecognizer,
         PointerCancelEvent,
         PointerDownEvent,
@@ -215,6 +217,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
   OrionDefenseGame? _game;
   int? _inspectedTowerId;
   final GlobalKey _gameWidgetKey = GlobalKey();
+  // One recognizer instance handed to the RawGestureDetector factory and
+  // to the semantics delegate, so the accessibility long-press action
+  // invokes the same hold-to-inspect callback the screen gesture uses
+  // (the default delegate only finds the stock recognizer by exact type).
+  final _BoardHoldLongPressRecognizer _holdRecognizer =
+      _BoardHoldLongPressRecognizer();
+  late final SemanticsGestureDelegate _boardSemanticsDelegate =
+      _BoardSemanticsDelegate(_holdRecognizer);
   // The single profile aggregate (HPA-923): campaign progress, roster
   // levels, squad and the Scrip wallet in one immutable value. Queued
   // saves compose their payload from it, so a later transaction's mutation
@@ -1332,6 +1342,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                       // the first pointer is still within pan slop, which
                       // would steal the arena from a slow pinch spread.
                       child: RawGestureDetector(
+                        semantics: _boardSemanticsDelegate,
                         gestures: {
                           ScaleGestureRecognizer:
                               GestureRecognizerFactoryWithHandlers<
@@ -1351,9 +1362,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                           _BoardHoldLongPressRecognizer:
                               GestureRecognizerFactoryWithHandlers<
                                 _BoardHoldLongPressRecognizer
-                              >(() => _BoardHoldLongPressRecognizer(), (
-                                instance,
-                              ) {
+                              >(() => _holdRecognizer, (instance) {
                                 instance.onLongPressStart = (details) {
                                   if (!identical(_game, game)) return;
                                   final box = _gameRenderBox;
@@ -1368,9 +1377,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
                                   // viewport; a rejected hit must not
                                   // inspect a previously selected member.
                                   // The fitted hold behavior is unchanged.
+                                  // A screen-reader invocation has no active
+                                  // pointer gesture; it is admitted by the
+                                  // hold point alone (the detector center).
                                   if (game.isBoardZoomed &&
-                                      (_cameraGestureAdmitted != true ||
-                                          !game.boardViewportContains(local))) {
+                                      (!game.boardViewportContains(local) ||
+                                          (_cameraPointerIds.isNotEmpty &&
+                                              _cameraGestureAdmitted !=
+                                                  true))) {
                                     return;
                                   }
                                   game.handleBoardTap(local);
@@ -3051,5 +3065,61 @@ class _BoardHoldLongPressRecognizer extends LongPressGestureRecognizer {
     // except for route cleanup, which must run for the yielded pointer
     // too or this recognizer never returns to its ready state.
     super.handleEvent(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    // The superclass can stop tracking the primary pointer before its
+    // release (movement past the long-press slop), so the up/cancel above
+    // may never arrive. Tracking has ended either way: forget the pointer
+    // so the next gesture's first finger is not mistaken for a second one.
+    _primaryPointer = null;
+    super.didStopTrackingLastPointer(pointer);
+  }
+}
+
+/// Restores the board's accessibility long-press action, which the default
+/// semantics delegate only wires to a recognizer registered under the exact
+/// `LongPressGestureRecognizer` type. Mirrors the default delegate's
+/// center-point invocation, but drives [_BoardHoldLongPressRecognizer].
+class _BoardSemanticsDelegate extends SemanticsGestureDelegate {
+  _BoardSemanticsDelegate(this._recognizer);
+
+  final _BoardHoldLongPressRecognizer _recognizer;
+
+  @override
+  void assignSemantics(RenderSemanticsGestureHandler renderObject) {
+    final recognizer = _recognizer;
+    renderObject
+      ..onTap = null
+      ..onHorizontalDragUpdate = null
+      ..onVerticalDragUpdate = null
+      ..onLongPress = recognizer.onLongPressStart == null
+          ? null
+          : () {
+              final size = (renderObject as RenderBox).size;
+              final localCenter = Offset(size.width / 2, size.height / 2);
+              final globalCenter = renderObject.localToGlobal(localCenter);
+              recognizer.onLongPressDown?.call(
+                LongPressDownDetails(
+                  localPosition: localCenter,
+                  globalPosition: globalCenter,
+                ),
+              );
+              recognizer.onLongPressStart?.call(
+                LongPressStartDetails(
+                  localPosition: localCenter,
+                  globalPosition: globalCenter,
+                ),
+              );
+              recognizer.onLongPress?.call();
+              recognizer.onLongPressEnd?.call(
+                LongPressEndDetails(
+                  localPosition: localCenter,
+                  globalPosition: globalCenter,
+                ),
+              );
+              recognizer.onLongPressUp?.call();
+            };
   }
 }
