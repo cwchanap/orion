@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerScrollEvent, kLongPressTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
@@ -269,6 +270,92 @@ void main() {
     await second.up();
     await tester.pump();
   });
+
+  testWidgets('small pre-deadline drag does not break the next hold', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(Character.haruto);
+    game.update(0);
+    game.processLifecycleEvents();
+
+    // A 25px drag crosses the long-press slop (18) but not the scale pan
+    // slop (36): the long-press recognizer stops tracking before the
+    // release, so no up/cancel ever reaches the hold recognizer subclass.
+    final drag = await tester.startGesture(
+      _globalFor(game, const GridPosition(2, 3), _gameRect(tester)),
+      pointer: 17,
+    );
+    await drag.moveBy(const Offset(25, 0));
+    await tester.pump();
+    await drag.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+
+    // The next gesture must still hold-to-inspect normally (regression:
+    // stale pointer state used to take the pinch-yield path here).
+    final hold = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 18,
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(find.byType(TowerInspector), findsOneWidget);
+    await hold.up();
+    await tester.pump();
+  });
+
+  testWidgets(
+    'semantics long-press action inspects the centered member at zoom',
+    (tester) async {
+      final game = await _mountStage(tester);
+      const cell = GridPosition(4, 5);
+      game.handleBoardTap(game.boardCellCenter(cell));
+      game.placeTower(Character.haruto);
+      game.update(0);
+      game.processLifecycleEvents();
+
+      // Center the member under the detector center at zoom: the semantics
+      // action fires there, and the zoom hold gate admits a pointer-free
+      // invocation whose point lies inside the viewport.
+      final rect = _gameRect(tester);
+      final localCenter = Offset(rect.width / 2, rect.height / 2);
+      game.zoomBoardCameraAt(
+        oldFocalPoint: localCenter,
+        newFocalPoint: localCenter,
+        scaleFactor: 2,
+      );
+      game.panBoardCamera(localCenter - game.boardCellCenter(cell));
+      expect(game.isBoardZoomed, isTrue);
+      expect(game.boardViewportContains(localCenter), isTrue);
+      expect(game.boardCellCenter(cell).dx, closeTo(localCenter.dx, 0.5));
+      expect(game.boardCellCenter(cell).dy, closeTo(localCenter.dy, 0.5));
+
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        final node = tester.getSemantics(
+          find.ancestor(
+            of: find.bySubtype<GameWidget>(),
+            matching: find.bySubtype<RawGestureDetector>(),
+          ),
+        );
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.longPress),
+          isTrue,
+        );
+        node.owner!.performAction(node.id, SemanticsAction.longPress);
+        await tester.pump();
+        expect(find.byType(TowerInspector), findsOneWidget);
+        expect(game.snapshot.selectedTower?.position, cell);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    },
+  );
 
   testWidgets('drag at zoom pans without selecting on release', (tester) async {
     final game = await _mountStage(tester);
