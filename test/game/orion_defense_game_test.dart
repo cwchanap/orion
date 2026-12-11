@@ -581,30 +581,20 @@ void main() {
       expect(enemies, isNotEmpty);
       for (final enemy in enemies) {
         expect(
-          enemy.minTopScreenY,
-          80,
-          reason: 'enemies spawned with a viewport set must carry its top',
-        );
-        expect(
-          enemy.maxBottomScreenY,
-          440,
-          reason: 'enemies spawned with a viewport set must carry its bottom',
+          enemy.screenViewport,
+          const Rect.fromLTWH(20, 80, 320, 360),
+          reason: 'enemies spawned with a viewport set must carry it',
         );
       }
 
       game.setBoardViewport(const Rect.fromLTWH(20, 110, 320, 360));
       for (final enemy in enemies) {
         expect(
-          enemy.minTopScreenY,
-          110,
+          enemy.screenViewport,
+          const Rect.fromLTWH(20, 110, 320, 360),
           reason:
               'live enemies must follow viewport changes (Modules chip '
               'expansion/collapse moves the top edge mid-wave)',
-        );
-        expect(
-          enemy.maxBottomScreenY,
-          470,
-          reason: 'live enemies must follow viewport bottom changes too',
         );
       }
     });
