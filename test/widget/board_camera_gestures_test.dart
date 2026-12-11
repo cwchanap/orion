@@ -1,0 +1,692 @@
+import 'package:flame/flame.dart';
+import 'package:flame/game.dart';
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent, kLongPressTimeout;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/components/tower_component.dart';
+import 'package:orion/game/feedback/game_feedback.dart';
+import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/onboarding/first_mission_guide_store.dart';
+import 'package:orion/game/orion_defense_game.dart';
+import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import 'package:orion/game/ui/orion_game_page.dart';
+import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/tower_inspector.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/real_fonts.dart';
+
+Widget _host(ValueChanged<OrionDefenseGame> onGameCreated) {
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: orionThemeData,
+    home: OrionGamePage(
+      startOnWorldMap: true,
+      firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: true),
+      onGameCreated: onGameCreated,
+      gameFeedback: const NoOpGameFeedback(),
+    ),
+  );
+}
+
+Future<void> _startStage(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Ember'));
+  await tester.tap(find.text('Ember'));
+  await tester.pumpAndSettle();
+  expect(find.byTooltip('Start Mission'), findsOneWidget);
+  await tester.tap(find.byTooltip('Start Mission'));
+  await tester.pump();
+}
+
+/// Mounts the real stage with a live (warm-cache) Flame game. Returns the
+/// game and registers view/image teardown plus GameWidget unmount so the
+/// live ticker never leaks into the next test.
+Future<OrionDefenseGame> _mountStage(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.runAsync(loadRealFonts);
+  // Warm Flame's image cache before the game exists so onLoad completes
+  // under the fake-async binding and raw Flame taps dispatch for real.
+  await tester.runAsync(() async {
+    for (final name in [
+      'reactor_rim_ui/boards/nebula.png',
+      'orion_path_tiles.png',
+      'orion_sprite_sheet.png',
+      'orion_tower_variety_sheet.png',
+      'orion_boss_sheet.png',
+      'characters/haruto/chibi.png',
+      'characters/mio/chibi.png',
+    ]) {
+      await Flame.images.load(name);
+    }
+  });
+  OrionArtDescriptor.resetSpriteCache();
+  addTearDown(Flame.images.clearCache);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  OrionDefenseGame? game;
+  await tester.pumpWidget(_host((created) => game = created));
+  await tester.pumpAndSettle();
+  await _startStage(tester);
+  // Fixed pumps: the briefing pop is a 220ms route animation and the
+  // mounted game loop never lets pumpAndSettle settle afterwards.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(game!.isMounted, isTrue);
+  // MissionChrome reports the measured board viewport in a post-frame
+  // callback after the stage mounts.
+  for (var i = 0; i < 5 && game!.boardViewportRect == null; i += 1) {
+    await tester.pump();
+  }
+  expect(game!.boardViewportRect, isNotNull);
+  return game!;
+}
+
+Rect _gameRect(WidgetTester tester) =>
+    tester.getRect(find.bySubtype<GameWidget>());
+
+Offset _globalFor(OrionDefenseGame game, GridPosition cell, Rect rect) =>
+    rect.topLeft + game.boardCellCenter(cell);
+
+Future<void> _tapAtCell(
+  WidgetTester tester,
+  OrionDefenseGame game,
+  GridPosition cell, {
+  int pointer = 31,
+}) async {
+  final gesture = await tester.startGesture(
+    _globalFor(game, cell, _gameRect(tester)),
+    pointer: pointer,
+  );
+  await tester.pump();
+  await gesture.up();
+  await tester.pump();
+}
+
+Future<void> _zoomViaPinch(WidgetTester tester, OrionDefenseGame game) async {
+  final rect = _gameRect(tester);
+  final center = rect.topLeft + game.boardViewportRect!.center;
+  final first = await tester.startGesture(
+    center - const Offset(40, 0),
+    pointer: 41,
+  );
+  await tester.pump();
+  final second = await tester.startGesture(
+    center + const Offset(40, 0),
+    pointer: 42,
+  );
+  await tester.pump();
+  for (final halfSpan in [70.0, 100.0]) {
+    // Both fingers move together per step, like a real pinch: the focal
+    // point stays at the viewport center and pan does not drift.
+    await first.moveTo(center - Offset(halfSpan, 0));
+    await second.moveTo(center + Offset(halfSpan, 0));
+    await tester.pump();
+  }
+  await first.up();
+  await second.up();
+  await tester.pump();
+  expect(game.boardZoom, greaterThan(1.5));
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('tap selects only on lift', (tester) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(2, 3);
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 11,
+    );
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+
+    await gesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, cell);
+  });
+
+  testWidgets('one-finger drag at fit is a no-op and selects nothing', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    final before = game.boardCellCenter(cell);
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 11,
+    );
+    await gesture.moveBy(const Offset(60, 40));
+    await tester.pump();
+    await gesture.moveBy(const Offset(20, 10));
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(game.boardCellCenter(cell), before);
+
+    await gesture.up();
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+  });
+
+  testWidgets(
+    'pinch zooms, 1->2->1 pointers never jump, drag pans without selecting',
+    (tester) async {
+      final game = await _mountStage(tester);
+      final rect = _gameRect(tester);
+      final center = rect.topLeft + game.boardViewportRect!.center;
+      const probeCell = GridPosition(4, 5);
+
+      final first = await tester.startGesture(
+        center - const Offset(40, 0),
+        pointer: 11,
+      );
+      await tester.pump();
+      final second = await tester.startGesture(
+        center + const Offset(40, 0),
+        pointer: 12,
+      );
+      await tester.pump();
+      // Adding the second finger restarts the scale segment in place.
+      expect(game.boardZoom, 1);
+
+      for (final halfSpan in [70.0, 110.0]) {
+        await first.moveTo(center - Offset(halfSpan, 0));
+        await tester.pump();
+        await second.moveTo(center + Offset(halfSpan, 0));
+        await tester.pump();
+      }
+      final zoomed = game.boardZoom;
+      expect(zoomed, greaterThan(1.8));
+
+      // Lifting to one finger keeps the zoom; continuing to drag pans by
+      // exactly the focal delta (no segment-restart jump, no double delta).
+      await second.up();
+      await tester.pump();
+      expect(game.boardZoom, closeTo(zoomed, 0.001));
+      final beforePan = game.boardCellCenter(probeCell);
+      await first.moveBy(const Offset(50, -30));
+      await tester.pump();
+      expect(game.boardZoom, closeTo(zoomed, 0.001));
+      final afterPan = game.boardCellCenter(probeCell);
+      expect(afterPan.dx, closeTo(beforePan.dx + 50, 0.5));
+      expect(afterPan.dy, closeTo(beforePan.dy - 30, 0.5));
+
+      await first.up();
+      await tester.pump();
+      expect(game.snapshot.selectedCell, isNull);
+      expect(game.snapshot.selectedTower, isNull);
+    },
+  );
+
+  testWidgets('slow pinch past the long-press deadline still zooms', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    final rect = _gameRect(tester);
+    final center = rect.topLeft + game.boardViewportRect!.center;
+
+    final first = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 15,
+    );
+    // Let over half the long-press deadline pass with one finger down.
+    await tester.pump(const Duration(milliseconds: 300));
+    final second = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 16,
+    );
+    // Cross the deadline while still pinched at the initial span: without
+    // the hold recognizer yielding to the second finger, hold-to-inspect
+    // would win the arena here and the spread below would do nothing.
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(TowerInspector), findsNothing);
+
+    await first.moveTo(center - const Offset(80, 0));
+    await second.moveTo(center + const Offset(80, 0));
+    await tester.pump();
+    await first.moveTo(center - const Offset(110, 0));
+    await second.moveTo(center + const Offset(110, 0));
+    await tester.pump();
+
+    expect(game.boardZoom, greaterThan(1.5));
+    expect(find.byType(TowerInspector), findsNothing);
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+
+    await first.up();
+    await second.up();
+    await tester.pump();
+  });
+
+  testWidgets('drag at zoom pans without selecting on release', (tester) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    const cell = GridPosition(4, 5);
+    final before = game.boardCellCenter(cell);
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 11,
+    );
+    await gesture.moveBy(const Offset(35, 15));
+    await tester.pump();
+
+    await gesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+    final after = game.boardCellCenter(cell);
+    expect(after.dx, closeTo(before.dx + 35, 0.5));
+    expect(after.dy, closeTo(before.dy + 15, 0.5));
+  });
+
+  testWidgets('hold inspects the member once, at fit and at zoom', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(Character.haruto);
+    game.update(0);
+    game.processLifecycleEvents();
+
+    Future<void> holdAndExpectInspector() async {
+      final gesture = await tester.startGesture(
+        _globalFor(game, cell, _gameRect(tester)),
+        pointer: 13,
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(find.byType(TowerInspector), findsOneWidget);
+      await gesture.up();
+      await tester.pump();
+      expect(find.byType(TowerInspector), findsOneWidget);
+      expect(game.snapshot.selectedTower?.position, cell);
+    }
+
+    await holdAndExpectInspector();
+    // Close the modal inspector before continuing at zoom.
+    final close = find.byTooltip('Close inspector');
+    if (close.evaluate().isNotEmpty) {
+      await tester.tap(close);
+      await tester.pump();
+    }
+    expect(find.byType(TowerInspector), findsNothing);
+
+    // Deselect so the radial menu cannot cover the pinch start points.
+    await _tapAtCell(tester, game, const GridPosition(2, 3), pointer: 14);
+    expect(game.snapshot.selectedTower, isNull);
+
+    await _zoomViaPinch(tester, game);
+    expect(game.boardViewportContains(game.boardCellCenter(cell)), isTrue);
+    await holdAndExpectInspector();
+  });
+
+  testWidgets('pointer cancel produces no tap; a fresh gesture still works', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(2, 3);
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 11,
+    );
+    await tester.pump();
+    await gesture.cancel();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+
+    await _tapAtCell(tester, game, cell, pointer: 12);
+    expect(game.snapshot.selectedCell, cell);
+  });
+
+  testWidgets('wheel over chrome is ignored; wheel over board anchors', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    final rect = _gameRect(tester);
+    final viewport = game.boardViewportRect!;
+    const cell = GridPosition(4, 5);
+    final localCenter = game.boardCellCenter(cell);
+    expect(viewport.contains(localCenter), isTrue);
+
+    Future<void> wheelAt(Offset global, Offset delta) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: global,
+          scrollDelta: delta,
+          kind: PointerDeviceKind.mouse,
+        ),
+      );
+      await tester.pump();
+    }
+
+    // Over the top chrome band (outside the measured viewport): no zoom.
+    await wheelAt(
+      rect.topLeft + Offset(viewport.center.dx, viewport.top - 24),
+      const Offset(0, -150),
+    );
+    expect(game.boardZoom, 1);
+
+    await wheelAt(rect.topLeft + localCenter, const Offset(0, -150));
+    expect(game.boardZoom, greaterThan(1.1));
+    expect(game.boardZoom, lessThanOrEqualTo(2.5));
+    // Anchored: the board point under the cursor did not move.
+    final anchored = game.boardCellCenter(cell);
+    expect(anchored.dx, closeTo(localCenter.dx, 1.0));
+    expect(anchored.dy, closeTo(localCenter.dy, 1.0));
+    expect(game.boardCellAt(localCenter), cell);
+  });
+
+  testWidgets('wheel dismisses the open member radial', (tester) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(Character.haruto);
+    game.update(0);
+    game.processLifecycleEvents();
+    await _tapAtCell(tester, game, cell);
+    expect(game.snapshot.selectedTower?.position, cell);
+
+    final rect = _gameRect(tester);
+    final viewport = game.boardViewportRect!;
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        // Far from the radial anchored on the member cell.
+        position: rect.topLeft + Offset(viewport.left + 16, viewport.top + 16),
+        scrollDelta: const Offset(0, -150),
+        kind: PointerDeviceKind.mouse,
+      ),
+    );
+    await tester.pump();
+    expect(game.boardZoom, greaterThan(1.1));
+    expect(game.snapshot.selectedTower, isNull);
+  });
+
+  testWidgets('dock drag at zoom previews and deploys without panning; '
+      'release over chrome cannot deploy', (tester) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    // Pick two distinct visible buildable cells at whatever pan the pinch
+    // ended with.
+    final visibleBuildable = [
+      for (var row = 0; row < BoardLayout.rows; row++)
+        for (var column = 0; column < BoardLayout.columns; column++)
+          if (BoardLayout.isBuildableCell(
+                GridPosition(column, row),
+                pathCells: game.stage.pathCells,
+              ) &&
+              game.boardViewportContains(
+                game.boardCellCenter(GridPosition(column, row)),
+              ))
+            GridPosition(column, row),
+    ];
+    expect(visibleBuildable.length, greaterThanOrEqualTo(2));
+    final startCell = visibleBuildable[0];
+    final dropCell = visibleBuildable[1];
+    game.handleBoardTap(game.boardCellCenter(startCell));
+    await tester.pump();
+    final zoomBefore = game.boardZoom;
+    final centerBefore = game.boardCellCenter(dropCell);
+    final goldBefore = game.snapshot.gold;
+
+    Future<void> dockDrag(String cardKey, Offset releaseGlobal) async {
+      final start = tester.getCenter(find.byKey(ValueKey(cardKey)));
+      final gesture = await tester.startGesture(start, pointer: 21);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveTo(releaseGlobal);
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    final validRelease = _globalFor(game, dropCell, _gameRect(tester));
+    final cardStart = tester.getCenter(
+      find.byKey(const ValueKey('tower-card-haruto')),
+    );
+    final dragGesture = await tester.startGesture(cardStart, pointer: 21);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await dragGesture.moveTo(validRelease);
+    await tester.pump();
+    expect(game.placementPreview.cell, dropCell);
+    expect(game.placementPreview.allowed, isTrue);
+    expect(game.boardZoom, zoomBefore);
+    expect(game.boardCellCenter(dropCell), centerBefore);
+    await dragGesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.children.whereType<TowerComponent>(), hasLength(1));
+    expect(
+      game.snapshot.gold,
+      goldBefore - GameBalance.towerStats(TowerType.laser, level: 1).cost,
+    );
+
+    // Release over the top chrome band (outside the viewport) cancels.
+    game.handleBoardTap(game.boardCellCenter(startCell));
+    await tester.pump();
+    final chromeRelease =
+        _gameRect(tester).topLeft +
+        Offset(
+          game.boardViewportRect!.center.dx,
+          game.boardViewportRect!.top - 30,
+        );
+    await dockDrag('tower-card-mio', chromeRelease);
+    expect(game.children.whereType<TowerComponent>(), hasLength(1));
+    expect(game.boardZoom, zoomBefore);
+  });
+
+  testWidgets('HUD-down crossing into the board is rejected; '
+      'board-edge-down outward stays admitted', (tester) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    final rect = _gameRect(tester);
+    final viewport = game.boardViewportRect!;
+    const probeCell = GridPosition(4, 5);
+    final centerBefore = game.boardCellCenter(probeCell);
+    final zoomBefore = game.boardZoom;
+
+    final hudStart =
+        rect.topLeft + Offset(viewport.center.dx, viewport.top - 30);
+    final hudGesture = await tester.startGesture(hudStart, pointer: 51);
+    await tester.pump();
+    await hudGesture.moveTo(rect.topLeft + viewport.center);
+    await tester.pump();
+    await hudGesture.moveBy(const Offset(40, 30));
+    await tester.pump();
+    expect(game.boardZoom, zoomBefore);
+    expect(game.boardCellCenter(probeCell), centerBefore);
+    await hudGesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+
+    final edgeStart =
+        rect.topLeft + Offset(viewport.left + 6, viewport.center.dy);
+    final edgeGesture = await tester.startGesture(edgeStart, pointer: 52);
+    await tester.pump();
+    await edgeGesture.moveBy(const Offset(-70, 0));
+    await tester.pump();
+    await edgeGesture.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    final afterEdge = game.boardCellCenter(probeCell);
+    expect(afterEdge.dx, lessThan(centerBefore.dx));
+    await edgeGesture.up();
+    await tester.pump();
+  });
+
+  testWidgets('final cancel clears ownership; fresh gestures re-decide', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    final rect = _gameRect(tester);
+    final viewport = game.boardViewportRect!;
+    const probeCell = GridPosition(4, 5);
+
+    final first = await tester.startGesture(
+      rect.topLeft + viewport.center,
+      pointer: 61,
+    );
+    await tester.pump();
+    await first.moveBy(const Offset(60, 0));
+    await tester.pump();
+    final afterDrag = game.boardCellCenter(probeCell);
+    await first.cancel();
+    await tester.pump();
+
+    // A fresh HUD-originated gesture is still rejected after the cancel.
+    final hud = await tester.startGesture(
+      rect.topLeft + Offset(viewport.center.dx, viewport.top - 30),
+      pointer: 62,
+    );
+    await tester.pump();
+    await hud.moveTo(rect.topLeft + viewport.center);
+    await tester.pump();
+    await hud.moveBy(const Offset(30, 10));
+    await tester.pump();
+    expect(game.boardCellCenter(probeCell), afterDrag);
+    await hud.up();
+    await tester.pump();
+
+    // A fresh board-originated gesture pans again.
+    final fresh = await tester.startGesture(
+      rect.topLeft + viewport.center,
+      pointer: 63,
+    );
+    await tester.pump();
+    await fresh.moveBy(const Offset(-60, 0));
+    await tester.pump();
+    expect(game.boardCellCenter(probeCell).dx, closeTo(afterDrag.dx - 60, 0.5));
+    await fresh.up();
+    await tester.pump();
+  });
+
+  testWidgets('HUD long-press at zoom opens no inspector and keeps selection; '
+      'board long-press inside the viewport inspects', (tester) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(Character.haruto);
+    game.update(0);
+    game.processLifecycleEvents();
+    await _zoomViaPinch(tester, game);
+    final rect = _gameRect(tester);
+    final viewport = game.boardViewportRect!;
+    final memberCenter = game.boardCellCenter(cell);
+    expect(viewport.contains(memberCenter), isTrue);
+
+    await _tapAtCell(tester, game, cell, pointer: 71);
+    expect(game.snapshot.selectedTower?.position, cell);
+
+    final hudHold = await tester.startGesture(
+      rect.topLeft + Offset(viewport.center.dx, viewport.top - 30),
+      pointer: 72,
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.byType(TowerInspector), findsNothing);
+    expect(game.snapshot.selectedTower?.position, cell);
+    await hudHold.up();
+    await tester.pump();
+    expect(find.byType(TowerInspector), findsNothing);
+    expect(game.snapshot.selectedTower?.position, cell);
+
+    await _tapAtCell(tester, game, cell, pointer: 73);
+    expect(game.snapshot.selectedTower?.position, cell);
+  });
+
+  testWidgets('two fingers starting coincident cannot poison the scale', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    final rect = _gameRect(tester);
+    final center = rect.topLeft + game.boardViewportRect!.center;
+    final first = await tester.startGesture(center, pointer: 81);
+    await tester.pump();
+    final second = await tester.startGesture(center, pointer: 82);
+    await tester.pump();
+    await second.moveTo(center + const Offset(80, 0));
+    await tester.pump();
+    await first.moveTo(center - const Offset(80, 0));
+    await tester.pump();
+    expect(game.boardZoom.isFinite, isTrue);
+    expect(game.boardZoom, inInclusiveRange(1, 2.5));
+    expect(tester.takeException(), isNull);
+    await first.up();
+    await second.up();
+    await tester.pump();
+  });
+
+  testWidgets('resize during layout keeps zoom, coalesces notifications, '
+      'and raises no assertion', (tester) async {
+    final game = await _mountStage(tester);
+    game.zoomBoardCameraAt(
+      oldFocalPoint: game.boardViewportRect!.center,
+      newFocalPoint: game.boardViewportRect!.center,
+      scaleFactor: 2,
+    );
+    expect(game.boardZoom, 2);
+    var notifications = 0;
+    void listener() => notifications += 1;
+    game.cameraNotifier.addListener(listener);
+    addTearDown(() => game.cameraNotifier.removeListener(listener));
+
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pump();
+    final afterFirstFrame = notifications;
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // All transform updates inside one layout pass coalesce to at most
+    // one notification; a later post-frame viewport remeasure may add
+    // one more, never one per intermediate layout.
+    expect(afterFirstFrame, lessThanOrEqualTo(1));
+    expect(notifications, lessThanOrEqualTo(2));
+    expect(game.boardZoom, 2);
+    expect(game.cameraNotifier.value.camera, game.boardCamera);
+    expect(game.cameraNotifier.value.viewport, game.boardViewportRect);
+  });
+
+  testWidgets('replacing the game discards its camera and old callbacks', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    game.zoomBoardCameraAt(
+      oldFocalPoint: game.boardViewportRect!.center,
+      newFocalPoint: game.boardViewportRect!.center,
+      scaleFactor: 2,
+    );
+    final oldZoom = game.boardZoom;
+    final oldCenter = game.boardCellCenter(const GridPosition(4, 5));
+
+    // Return to the map while a board pointer is still down (admitted):
+    // its later movement must not drive the removed game's camera.
+    final rect = _gameRect(tester);
+    final held = await tester.startGesture(
+      rect.topLeft + game.boardViewportRect!.center,
+      pointer: 91,
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('world-map-action')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await held.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await held.up();
+    await tester.pump();
+    expect(game.boardZoom, oldZoom);
+    expect(game.boardCellCenter(const GridPosition(4, 5)), oldCenter);
+  });
+}

@@ -2,7 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui'
-    show Canvas, Image, PictureRecorder, Rect, Offset, Size, ImageByteFormat;
+    show
+        Canvas,
+        Image,
+        PictureRecorder,
+        PointerDeviceKind,
+        Rect,
+        Offset,
+        Size,
+        ImageByteFormat;
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
@@ -220,6 +228,263 @@ void main() {
         expect(game.inspectedEnemyId, enemy.enemyId);
       },
     );
+
+    group('board camera at 2x', () {
+      // Fixture geometry: 360x640 game -> cellSize 45, board (0,0,360,540);
+      // viewport (20,80,320,360) -> fit 2/3, 2x effective 4/3.
+      const viewport = Rect.fromLTWH(20, 80, 320, 360);
+      const viewportCenter = Offset(180, 260);
+
+      OrionDefenseGame zoomedGame(double factor) {
+        final game = OrionDefenseGame(squad: testGameSquad);
+        game.onGameResize(Vector2(360, 640));
+        game.setBoardViewport(viewport);
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: factor,
+        );
+        return game;
+      }
+
+      test('visible cells hit and hidden cells are rejected', () {
+        final game = zoomedGame(2);
+        expect(game.boardZoom, 2);
+        var visibleCount = 0;
+        for (var row = 0; row < BoardLayout.rows; row++) {
+          for (var column = 0; column < BoardLayout.columns; column++) {
+            final cell = GridPosition(column, row);
+            final center = game.boardCellCenter(cell);
+            if (viewport.contains(center)) {
+              visibleCount += 1;
+              expect(game.boardCellAt(center), cell, reason: '$cell');
+            } else {
+              // A hidden board position resolves to no cell at the common
+              // conversion every preview/commit/tap path shares.
+              expect(game.boardCellAt(center), isNull, reason: '$cell');
+            }
+          }
+        }
+        expect(visibleCount, inInclusiveRange(1, 95));
+
+        // A tap on a hidden cell center neither selects nor dismisses.
+        game.handleBoardTap(game.boardCellCenter(const GridPosition(0, 0)));
+        expect(game.snapshot.selectedCell, isNull);
+        expect(game.snapshot.selectedTower, isNull);
+      });
+
+      test('member and enemy hits follow the visible board', () {
+        final game = zoomedGame(2);
+        const memberCell = GridPosition(3, 5);
+        game.handleBoardTap(game.boardCellCenter(memberCell));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.update(0);
+        game.processLifecycleEvents();
+        expect(game.children.whereType<TowerComponent>(), hasLength(1));
+
+        game.handleBoardTap(game.boardCellCenter(memberCell));
+        expect(game.snapshot.selectedTower?.position, memberCell);
+
+        // Fit preserves the member selection; re-zooming keeps it tappable.
+        game.resetBoardCamera();
+        expect(game.snapshot.selectedTower?.position, memberCell);
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: 2,
+        );
+        game.handleBoardTap(game.boardCellCenter(memberCell));
+        expect(game.snapshot.selectedTower?.position, memberCell);
+
+        // Enemy hit radius keeps its minimum screen size at 2x: a tap 20px
+        // from the displayed center still lands (radius is 19.8 board units
+        // = 26.4px on screen at effective 4/3).
+        game.startWave();
+        game.update(.01);
+        game.processLifecycleEvents();
+        final enemy = game.children.whereType<EnemyComponent>().first;
+        // Pan the entry path row into the visible viewport (the spawn cell
+        // itself is off-view at the centered 2x pan).
+        game.panBoardCamera(const Offset(60, 120));
+        final scale =
+            (game.boardCellCenter(const GridPosition(1, 0)).dx -
+                game.boardCellCenter(const GridPosition(0, 0)).dx) /
+            45;
+        final boardCenter00 = BoardLayout.cellCenter(
+          const GridPosition(0, 0),
+          cellSize: 45,
+          boardOrigin: Offset.zero,
+        );
+        final translation =
+            game.boardCellCenter(const GridPosition(0, 0)) -
+            boardCenter00 * scale;
+        final display = enemy.position.toOffset() * scale + translation;
+        game.handleBoardTap(display + const Offset(20, 0));
+        expect(game.inspectedEnemyId, enemy.enemyId);
+
+        // A hidden tap (outside the viewport at zoom) does not clear the
+        // live-wave inspection either.
+        game.handleBoardTap(const Offset(2, 2));
+        expect(game.inspectedEnemyId, enemy.enemyId);
+      });
+
+      test('placement preview and commit map to visible cells only', () {
+        final game = zoomedGame(2);
+        final goldBefore = game.snapshot.gold;
+        game.beginTowerPlacementPreview(testCharacterFor(TowerType.cryo));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(4, 5)),
+        );
+        expect(game.placementPreview.cell, const GridPosition(4, 5));
+        expect(game.placementPreview.allowed, isTrue);
+
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(0, 0)),
+        );
+        expect(game.placementPreview.cell, isNull);
+
+        // Committing at a hidden release cancels — never a blind placement.
+        game.commitTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(0, 0)),
+        );
+        game.update(0);
+        game.processLifecycleEvents();
+        expect(game.children.whereType<TowerComponent>(), isEmpty);
+        expect(game.snapshot.gold, goldBefore);
+
+        game.beginTowerPlacementPreview(testCharacterFor(TowerType.cryo));
+        game.commitTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(4, 5)),
+        );
+        game.update(0);
+        game.processLifecycleEvents();
+        expect(game.children.whereType<TowerComponent>(), hasLength(1));
+      });
+
+      test('pan and pinch close the member menu but keep empty selection', () {
+        final game = zoomedGame(2);
+        const cell = GridPosition(2, 3);
+        game.handleBoardTap(game.boardCellCenter(cell));
+        expect(game.snapshot.selectedCell, cell);
+
+        game.panBoardCamera(const Offset(30, 20));
+        expect(game.snapshot.selectedCell, cell);
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: 1.1,
+        );
+        expect(game.snapshot.selectedCell, cell);
+        expect(game.snapshot.selectedTower, isNull);
+
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.handleBoardTap(game.boardCellCenter(cell));
+        expect(game.snapshot.selectedTower?.position, cell);
+        game.panBoardCamera(const Offset(20, 0));
+        expect(game.snapshot.selectedTower, isNull);
+        expect(game.snapshot.selectedCell, isNull);
+
+        game.handleBoardTap(game.boardCellCenter(cell));
+        expect(game.snapshot.selectedTower?.position, cell);
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: 1.2,
+        );
+        expect(game.snapshot.selectedTower, isNull);
+      });
+
+      test('restart resets, waves and resize preserve the clamped zoom', () {
+        final fresh = OrionDefenseGame(squad: testGameSquad);
+        expect(fresh.boardZoom, 1);
+        expect(fresh.isBoardZoomed, isFalse);
+
+        final game = OrionDefenseGame(squad: testGameSquad);
+        game.onGameResize(Vector2(360, 640));
+        game.setBoardViewport(viewport);
+        const memberCell = GridPosition(3, 5);
+        game.handleBoardTap(game.boardCellCenter(memberCell));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.update(0);
+        game.processLifecycleEvents();
+        final tower = game.children.whereType<TowerComponent>().single;
+        final towerPosition = tower.position.clone();
+        final towerRadius = tower.radius;
+        final towerRange = tower.stats.range;
+
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: 2.5,
+        );
+        game.panBoardCamera(const Offset(1000, 1000));
+        expect(game.boardZoom, 2.5);
+        // Simulation geometry is untouched by camera motion.
+        expect(tower.position, towerPosition);
+        expect(tower.radius, towerRadius);
+        expect(tower.stats.range, towerRange);
+
+        game.startWave();
+        expect(game.boardZoom, 2.5);
+        game.update(.01);
+        game.processLifecycleEvents();
+        final enemy = game.children.whereType<EnemyComponent>().first;
+        final enemyPosition = enemy.position.clone();
+
+        // A live-wave resize recomputes only presentation from the frozen
+        // board geometry and reported viewport.
+        game.onGameResize(Vector2(300, 700));
+        expect(tower.position, towerPosition);
+        expect(enemy.position, enemyPosition);
+        const smallerViewport = Rect.fromLTWH(20, 80, 160, 180);
+        game.setBoardViewport(smallerViewport);
+        expect(tower.position, towerPosition);
+        expect(enemy.position, enemyPosition);
+        expect(game.boardZoom, 2.5);
+        expect(
+          game.boardCamera,
+          game.boardCamera.reclamp(
+            board: const Rect.fromLTWH(0, 0, 360, 540),
+            viewport: smallerViewport,
+          ),
+        );
+
+        game.restart();
+        expect(game.boardZoom, 1);
+        expect(game.isBoardZoomed, isFalse);
+        expect(game.cameraNotifier.value.camera, game.boardCamera);
+      });
+
+      test('pure camera motion publishes no snapshot; bad factors ignored', () {
+        final game = zoomedGame(1);
+        final before = game.snapshot;
+        var notifications = 0;
+        void listener() => notifications += 1;
+        game.cameraNotifier.addListener(listener);
+        addTearDown(() => game.cameraNotifier.removeListener(listener));
+
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: 2,
+        );
+        expect(game.boardZoom, 2);
+        expect(notifications, 1);
+        expect(identical(game.snapshot, before), isTrue);
+
+        for (final bad in [0.0, -1.0, double.nan, double.infinity]) {
+          final cameraBefore = game.boardCamera;
+          game.zoomBoardCameraAt(
+            oldFocalPoint: viewportCenter,
+            newFocalPoint: viewportCenter,
+            scaleFactor: bad,
+          );
+          expect(game.boardCamera, cameraBefore, reason: 'factor $bad');
+        }
+        expect(notifications, 1);
+        expect(identical(game.snapshot, before), isTrue);
+      });
+    });
 
     test('viewport bounds propagate to spawned and live enemies', () {
       // Wave-8 bosses spawn on the top path row and paint their name label
@@ -6932,7 +7197,13 @@ void _tapCell(OrionDefenseGame game, GridPosition position) {
     cellSize: 100,
     boardOrigin: Offset.zero,
   );
-  game.onTapDown(TapDownEvent(1, game, TapDownDetails(globalPosition: center)));
+  game.onTapUp(
+    TapUpEvent(
+      1,
+      game,
+      TapUpDetails(globalPosition: center, kind: PointerDeviceKind.touch),
+    ),
+  );
 }
 
 void _selectPendingModuleIfNeeded(OrionDefenseGame game) {
@@ -6945,11 +7216,14 @@ void _selectPendingModuleIfNeeded(OrionDefenseGame game) {
 }
 
 void _tapPoint(OrionDefenseGame game, Vector2 point) {
-  game.onTapDown(
-    TapDownEvent(
+  game.onTapUp(
+    TapUpEvent(
       1,
       game,
-      TapDownDetails(globalPosition: Offset(point.x, point.y)),
+      TapUpDetails(
+        globalPosition: Offset(point.x, point.y),
+        kind: PointerDeviceKind.touch,
+      ),
     ),
   );
 }
