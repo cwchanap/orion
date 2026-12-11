@@ -4,6 +4,21 @@ import 'dart:math' as math;
 import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart'
+    show
+        GestureBinding,
+        GestureDisposition,
+        LongPressGestureRecognizer,
+        PointerCancelEvent,
+        PointerDownEvent,
+        PointerEvent,
+        PointerSignalEvent,
+        PointerScrollEvent,
+        PointerUpEvent,
+        ScaleEndDetails,
+        ScaleGestureRecognizer,
+        ScaleStartDetails,
+        ScaleUpdateDetails;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -243,6 +258,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
   // the top chrome and the dock, in this Stack's coordinates. Contextual-tip
   // bubbles clamp to it so they can never land inside the idle bar.
   Rect? _boardViewport;
+  // Board-camera gesture ownership, decided on the initial pointer down
+  // (inside the measured viewport plus the modal/dock/terminal gates) and
+  // retained across ScaleGestureRecognizer segment restarts and outward
+  // movement until every tracked pointer lifts or cancels. A rejected
+  // initial down can never become eligible mid-gesture.
+  final Set<int> _cameraPointerIds = <int>{};
+  bool? _cameraGestureAdmitted;
+  double _cameraLastScale = 1;
   // Serializes seen-tip write-throughs: acknowledgements replace the whole
   // set, so an older write landing after a newer one would forget tips.
   Future<void> _seenTipsWrite = Future<void>.value();
@@ -357,8 +380,20 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _syncMusic();
   }
 
+  void _resetCameraGesture() {
+    _cameraPointerIds.clear();
+    _cameraGestureAdmitted = null;
+    _cameraLastScale = 1;
+  }
+
   void _listenToGame(OrionDefenseGame? game) {
     final previous = _game;
+    // A replaced (or removed) game discards any in-flight camera gesture:
+    // pointers still down belong to the old surface and must not drive the
+    // new game's camera when they move or lift.
+    if (!identical(previous, game)) {
+      _resetCameraGesture();
+    }
     final previousListener = _gameSnapshotListener;
     if (previous != null && previousListener != null) {
       previous.stateNotifier.removeListener(previousListener);
@@ -984,6 +1019,127 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
   }
 
+  Offset? _gameLocalPosition(Offset globalPosition) {
+    final box = _gameRenderBox;
+    if (box == null || !box.attached) return null;
+    return box.globalToLocal(globalPosition);
+  }
+
+  /// The modal/terminal/dock gates camera gestures must never steal input
+  /// from: a pending module draft, a finished battle, the open tower
+  /// inspector, or a dock placement drag that owns the pointer.
+  bool _cameraInteractionAllowed(OrionDefenseGame game) {
+    final snapshot = game.snapshot;
+    if (snapshot.isEnded || snapshot.pendingRunModuleOffer != null) {
+      return false;
+    }
+    if (_inspectedTowerId != null &&
+        snapshot.selectedTower?.id == _inspectedTowerId) {
+      return false;
+    }
+    if (game.hasTowerPlacementPreview) return false;
+    return true;
+  }
+
+  /// Decides camera ownership from the initial down's GameWidget-local
+  /// position inside the measured board viewport plus the interaction
+  /// gates — never from scale start, which fires only after slop.
+  bool _isCameraGestureAdmitted(Offset globalPosition) {
+    final game = _game;
+    if (game == null) return false;
+    final local = _gameLocalPosition(globalPosition);
+    if (local == null) return false;
+    return game.boardViewportContains(local) && _cameraInteractionAllowed(game);
+  }
+
+  void _handleCameraPointerDown(PointerEvent event) {
+    final isInitialDown = _cameraPointerIds.isEmpty;
+    _cameraPointerIds.add(event.pointer);
+    if (isInitialDown) {
+      _cameraGestureAdmitted = _isCameraGestureAdmitted(event.position);
+    }
+  }
+
+  void _handleCameraPointerEnd(PointerEvent event) {
+    _cameraPointerIds.remove(event.pointer);
+    if (_cameraPointerIds.isEmpty) {
+      _resetCameraGesture();
+    }
+  }
+
+  void _handleCameraScaleStart(
+    OrionDefenseGame game,
+    ScaleStartDetails details,
+  ) {
+    if (!identical(_game, game)) return;
+    // Each recognizer segment (pointer-count changes restart segments)
+    // re-seeds the incremental ratio; the admission decision is retained.
+    _cameraLastScale = 1;
+  }
+
+  void _handleCameraScaleUpdate(
+    OrionDefenseGame game,
+    ScaleUpdateDetails details,
+  ) {
+    if (!identical(_game, game) || _cameraGestureAdmitted != true) return;
+    final scale = details.scale;
+    final lastScale = _cameraLastScale;
+    // Guard before dividing: an invalid sample-skip must not poison the
+    // next ratio by overwriting the last good scale.
+    if (!scale.isFinite ||
+        scale <= 0 ||
+        !lastScale.isFinite ||
+        lastScale <= 0) {
+      return;
+    }
+    final focalPoint = details.localFocalPoint;
+    final oldFocalPoint = focalPoint - details.focalPointDelta;
+    if (!focalPoint.dx.isFinite ||
+        !focalPoint.dy.isFinite ||
+        !oldFocalPoint.dx.isFinite ||
+        !oldFocalPoint.dy.isFinite) {
+      return;
+    }
+    // One combined incremental focal update per event (zoom + pan), then
+    // remember the reported cumulative scale even when the camera clamped.
+    game.zoomBoardCameraAt(
+      oldFocalPoint: oldFocalPoint,
+      newFocalPoint: focalPoint,
+      scaleFactor: scale / lastScale,
+    );
+    _cameraLastScale = scale;
+  }
+
+  void _handleCameraScaleEnd(OrionDefenseGame game, ScaleEndDetails _) {
+    if (!identical(_game, game)) return;
+    // A segment end with pointers remaining retains the admission decision;
+    // only the final pointer release/cancel (or game replacement) clears
+    // it, in _handleCameraPointerEnd/_listenToGame. There is deliberately
+    // no scale-cancel handling.
+  }
+
+  void _handleCameraPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final game = _game;
+    if (game == null) return;
+    final local = _gameLocalPosition(event.position);
+    if (local == null || !game.boardViewportContains(local)) return;
+    if (!_cameraInteractionAllowed(game)) return;
+    final scrollDeltaDy = event.scrollDelta.dy;
+    if (!scrollDeltaDy.isFinite || scrollDeltaDy == 0) return;
+    // Only board-owned signals register (and therefore resolve) here, so
+    // the wheel zooms toward the cursor anchored under it and never scrolls
+    // or zooms over HUD/dock chrome.
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      if (!identical(_game, game)) return;
+      game.zoomBoardCameraAt(
+        oldFocalPoint: local,
+        newFocalPoint: local,
+        scaleFactor: math.exp(-scrollDeltaDy * 0.002),
+      );
+    });
+  }
+
   Widget _buildStageScaffold() {
     final game = _game;
     if (game == null) {
@@ -1159,19 +1315,77 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 Positioned.fill(
                   child: KeyedSubtree(
                     key: _gameWidgetKey,
-                    child: GestureDetector(
-                      onLongPressStart: (details) {
-                        final box = _gameRenderBox;
-                        if (box == null) return;
-                        game.handleBoardTap(
-                          box.globalToLocal(details.globalPosition),
-                        );
-                        setState(
-                          () => _inspectedTowerId =
-                              game.stateNotifier.value.selectedTower?.id,
-                        );
-                      },
-                      child: GameWidget(game: game),
+                    child: Listener(
+                      // Translucent so board-area hit testing is unchanged
+                      // for the GestureDetector/GameWidget below while this
+                      // Listener still observes every pointer on the board
+                      // surface (including initial downs the arena later
+                      // gives to scale, tap, or long-press).
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: _handleCameraPointerDown,
+                      onPointerUp: _handleCameraPointerEnd,
+                      onPointerCancel: _handleCameraPointerEnd,
+                      onPointerSignal: _handleCameraPointerSignal,
+                      // RawGestureDetector (not GestureDetector) so the
+                      // hold recognizer can yield to a second finger: the
+                      // stock long-press accepts at its deadline whenever
+                      // the first pointer is still within pan slop, which
+                      // would steal the arena from a slow pinch spread.
+                      child: RawGestureDetector(
+                        gestures: {
+                          ScaleGestureRecognizer:
+                              GestureRecognizerFactoryWithHandlers<
+                                ScaleGestureRecognizer
+                              >(() => ScaleGestureRecognizer(), (instance) {
+                                instance
+                                  ..onStart = (details) {
+                                    _handleCameraScaleStart(game, details);
+                                  }
+                                  ..onUpdate = (details) {
+                                    _handleCameraScaleUpdate(game, details);
+                                  }
+                                  ..onEnd = (details) {
+                                    _handleCameraScaleEnd(game, details);
+                                  };
+                              }),
+                          _BoardHoldLongPressRecognizer:
+                              GestureRecognizerFactoryWithHandlers<
+                                _BoardHoldLongPressRecognizer
+                              >(() => _BoardHoldLongPressRecognizer(), (
+                                instance,
+                              ) {
+                                instance.onLongPressStart = (details) {
+                                  if (!identical(_game, game)) return;
+                                  final box = _gameRenderBox;
+                                  if (box == null) return;
+                                  final local = box.globalToLocal(
+                                    details.globalPosition,
+                                  );
+                                  // At zoom, hold-to-inspect requires the
+                                  // gesture to have begun as an admitted
+                                  // board gesture AND the actual hold
+                                  // point to still be inside the visible
+                                  // viewport; a rejected hit must not
+                                  // inspect a previously selected member.
+                                  // The fitted hold behavior is unchanged.
+                                  if (game.isBoardZoomed &&
+                                      (_cameraGestureAdmitted != true ||
+                                          !game.boardViewportContains(local))) {
+                                    return;
+                                  }
+                                  game.handleBoardTap(local);
+                                  setState(
+                                    () => _inspectedTowerId = game
+                                        .stateNotifier
+                                        .value
+                                        .selectedTower
+                                        ?.id,
+                                  );
+                                };
+                              }),
+                        },
+                        child: GameWidget(game: game),
+                      ),
                     ),
                   ),
                 ),
@@ -2800,5 +3014,42 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (_activeView == _ShellView.stage && game != null) {
       game.overrideFeedback(message.text(_l10n), tone: FeedbackTone.danger);
     }
+  }
+}
+
+/// Hold-to-inspect long-press that yields to a pinch: when a second finger
+/// joins before the long-press deadline, this recognizer rejects itself in
+/// every arena so the scale recognizer can own the gesture no matter how
+/// slowly the fingers spread. One-finger hold timing is unchanged (the
+/// stock deadline still applies), and a hold that already fired before the
+/// second finger lands keeps its existing behavior.
+class _BoardHoldLongPressRecognizer extends LongPressGestureRecognizer {
+  int? _primaryPointer;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_primaryPointer != null) {
+      // Second finger: yield this gesture to the scale recognizer. Keep
+      // routing the extra pointer only so its release is observed and the
+      // next gesture starts clean; its events never reach the long-press
+      // state machine.
+      resolve(GestureDisposition.rejected);
+      startTrackingPointer(event.pointer, event.transform);
+      return;
+    }
+    _primaryPointer = event.pointer;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event.pointer == _primaryPointer &&
+        (event is PointerUpEvent || event is PointerCancelEvent)) {
+      _primaryPointer = null;
+    }
+    // Forward everything: the superclass ignores non-primary pointers
+    // except for route cleanup, which must run for the yielded pointer
+    // too or this recognizer never returns to its ready state.
+    super.handleEvent(event);
   }
 }

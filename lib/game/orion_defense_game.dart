@@ -27,6 +27,7 @@ import 'feedback/game_feedback.dart';
 import 'l10n/enemy_text.dart';
 import 'l10n/l10n.dart';
 import 'models/game_models.dart';
+import 'rules/board_camera.dart';
 import 'rules/board_layout.dart';
 import 'rules/combat_effects.dart';
 import 'rules/enemy_logic.dart';
@@ -38,6 +39,17 @@ import 'ui/orion_atlas_sprite.dart';
 
 /// A toast message and the tone it is shown in, picked where it is raised.
 typedef _Feedback = ({String text, FeedbackTone tone});
+
+/// One published camera frame: the camera value plus the measured board
+/// viewport and the derived effective transform it currently resolves to.
+/// Camera listeners rebuild only when this frame actually changes; camera
+/// motion alone never publishes a [GameSnapshot].
+typedef BoardCameraFrame = ({
+  BoardCamera camera,
+  Rect? viewport,
+  double scale,
+  Offset translation,
+});
 
 class StageCompletion {
   const StageCompletion({
@@ -103,6 +115,21 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _session.snapshot(),
   );
 
+  /// Presentation-only camera state (zoom/pan plus its derived transform).
+  /// Read-only to listeners: mutations go through [panBoardCamera],
+  /// [zoomBoardCameraAt] and [resetBoardCamera] so clamping, member-menu
+  /// dismissal and notification coalescing stay in one place.
+  late final ValueNotifier<BoardCameraFrame> cameraNotifier =
+      ValueNotifier<BoardCameraFrame>((
+        camera: BoardCamera.identity,
+        viewport: null,
+        scale: 1,
+        translation: Offset.zero,
+      ));
+
+  BoardCamera _camera = BoardCamera.identity;
+  bool _cameraNotificationPending = false;
+
   BoardComponent? _board;
   GridPosition? _selectedCell;
   PlacedTower? _selectedTower;
@@ -161,6 +188,107 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   int _emittedFeedbackCues = 0;
 
   GameSnapshot get snapshot => stateNotifier.value;
+
+  /// The current board camera (zoom relative to fit plus pan offset).
+  BoardCamera get boardCamera => _camera;
+
+  /// Current zoom relative to the fitted view (1.0 at fit, up to 2.5).
+  double get boardZoom => _camera.zoom;
+
+  /// Whether the board is currently zoomed beyond the fitted view.
+  bool get isBoardZoomed => !_camera.isFitted;
+
+  /// The measured board viewport in GameWidget-local coordinates, if the
+  /// mission chrome has reported one yet.
+  Rect? get boardViewportRect => _boardViewport;
+
+  /// Whether [canvasPosition] (GameWidget-local) lies inside the measured
+  /// board viewport. False before any viewport is reported.
+  bool boardViewportContains(Offset canvasPosition) =>
+      _boardViewport?.contains(canvasPosition) ?? false;
+
+  Rect? get _boardRect {
+    if (_cellSize <= 0) return null;
+    return Rect.fromLTWH(
+      _boardOrigin.dx,
+      _boardOrigin.dy,
+      BoardLayout.columns * _cellSize,
+      BoardLayout.rows * _cellSize,
+    );
+  }
+
+  BoardCameraFrame get _cameraFrame => (
+    camera: _camera,
+    viewport: _boardViewport,
+    scale: _boardScale,
+    translation: _boardTranslation,
+  );
+
+  /// Pans the board by [delta] GameWidget-local pixels. A no-op at fit (a
+  /// one-finger drag there selects nothing and dismisses nothing); at zoom
+  /// the first recognized pan dismisses an open member menu while an empty
+  /// cell selection survives. Publishes no snapshot unless a member menu
+  /// was dismissed.
+  void panBoardCamera(Offset delta) {
+    if (_camera.isFitted) return;
+    final board = _boardRect;
+    final viewport = _boardViewport;
+    if (board == null || viewport == null) return;
+    _camera = _camera.panBy(delta, board: board, viewport: viewport);
+    _dismissSelectedMemberMenu();
+    _updateBoardTransform();
+  }
+
+  /// One incremental pinch/wheel step: zoom by [scaleFactor] (a per-event
+  /// ratio, never a cumulative gesture scale) anchored so the board point
+  /// under [oldFocalPoint] lands on [newFocalPoint], then clamp. An admitted
+  /// pinch or wheel zoom dismisses an open member menu once, even when the
+  /// zoom is clamped; a pure pan at fit via this entry point (factor 1)
+  /// changes nothing and dismisses nothing.
+  void zoomBoardCameraAt({
+    required Offset oldFocalPoint,
+    required Offset newFocalPoint,
+    required double scaleFactor,
+  }) {
+    if (!scaleFactor.isFinite || scaleFactor <= 0) return;
+    final board = _boardRect;
+    final viewport = _boardViewport;
+    if (board == null || viewport == null) return;
+    final wasZoomed = !_camera.isFitted;
+    _camera = _camera.zoomAt(
+      board: board,
+      viewport: viewport,
+      oldFocalPoint: oldFocalPoint,
+      newFocalPoint: newFocalPoint,
+      scaleFactor: scaleFactor,
+    );
+    if (wasZoomed || scaleFactor != 1.0 || !_camera.isFitted) {
+      _dismissSelectedMemberMenu();
+    }
+    _updateBoardTransform();
+  }
+
+  /// Returns exactly to the fitted view. Selections (empty cell or member)
+  /// survive a Fit; only the camera resets.
+  void resetBoardCamera() {
+    _camera = BoardCamera.identity;
+    _updateBoardTransform();
+    _notifyCameraChanged();
+  }
+
+  /// Closes an open member menu through the existing selection machinery
+  /// (which also clears the board highlight). Empty-cell selections are
+  /// untouched by construction: the two are mutually exclusive.
+  void _dismissSelectedMemberMenu() {
+    if (_selectedTower == null) return;
+    _clearSelection();
+    _publishSnapshot();
+  }
+
+  /// Whether a dock placement-drag preview currently owns board input.
+  /// The page's camera admission reads this to keep board gestures from
+  /// stealing a dock drag.
+  bool get hasTowerPlacementPreview => _previewCharacter != null;
 
   /// Current transient placement-preview presentation state.
   @visibleForTesting
@@ -229,6 +357,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _boardBackdrop?.size = size.clone();
     // Enemy paths are immutable after spawn, so keep active-wave coordinates stable.
     if (_session.phase == GamePhase.wave) {
+      // Presentation only: re-derive the transform from the frozen board
+      // geometry and the last reported viewport — never _layoutBoard, which
+      // would change cellSize and shift live enemy coordinates.
+      _updateBoardTransform();
       return;
     }
     _layoutBoard(size);
@@ -237,6 +369,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   @override
   void onRemove() {
     stateNotifier.dispose();
+    cameraNotifier.dispose();
     super.onRemove();
   }
 
@@ -259,20 +392,56 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
   void _updateBoardTransform() {
     final viewport = _boardViewport;
-    if (viewport == null || _cellSize <= 0) return;
-    final width = BoardLayout.columns * _cellSize;
-    final height = BoardLayout.rows * _cellSize;
-    _boardScale = math.min(
-      1,
-      math.min(viewport.width / width, viewport.height / height),
-    );
-    _boardTranslation =
-        viewport.center -
-        (_boardOrigin + Offset(width / 2, height / 2)) * _boardScale;
+    final board = _boardRect;
+    if (viewport == null || board == null) return;
+    // Re-clamp for the new geometry first (retaining zoom), then derive the
+    // one effective transform every consumer shares. At fit this is exactly
+    // the previous fitted arithmetic.
+    _camera = _camera.reclamp(board: board, viewport: viewport);
+    final transform = _camera.resolve(board: board, viewport: viewport);
+    _boardScale = transform.scale;
+    _boardTranslation = transform.translation;
+    _notifyCameraChanged();
   }
 
-  Offset _canvasToBoard(Offset point) =>
-      (point - _boardTranslation) / _boardScale;
+  /// Publishes the latest camera frame, coalescing repeats that land during
+  /// GameRenderBox layout (`SchedulerPhase.persistentCallbacks`): the math
+  /// above already updated immediately, listeners get the newest frame once
+  /// post-frame, and an immediate publish invalidates any queued one.
+  void _notifyCameraChanged() {
+    if (isRemoved) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (!_cameraNotificationPending) {
+        _cameraNotificationPending = true;
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (!_cameraNotificationPending) {
+            return;
+          }
+          _cameraNotificationPending = false;
+          if (!isRemoved) {
+            cameraNotifier.value = _cameraFrame;
+          }
+        });
+      }
+      return;
+    }
+    _cameraNotificationPending = false;
+    cameraNotifier.value = _cameraFrame;
+  }
+
+  /// Maps a canvas point to board coordinates, or null when zoomed and the
+  /// point lies outside the visible board viewport (a hidden board position
+  /// can neither be selected nor deployed into). At fit the mapping is the
+  /// previous unconditional one, so art overhang and 1× miss/dismiss parity
+  /// are preserved.
+  Offset? _canvasToBoard(Offset point) {
+    final viewport = _boardViewport;
+    if (!_camera.isFitted && viewport != null && !viewport.contains(point)) {
+      return null;
+    }
+    return (point - _boardTranslation) / _boardScale;
+  }
 
   @override
   void renderTree(Canvas canvas) {
@@ -282,6 +451,13 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       component.renderTree(canvas);
     }
     canvas.save();
+    // Zoomed combat rendering clips to the measured viewport in canvas
+    // coordinates, before the effective transform — hidden board areas are
+    // neither drawn over the HUD/dock nor tappable (see _canvasToBoard).
+    final viewport = _boardViewport;
+    if (!_camera.isFitted && viewport != null) {
+      canvas.clipRect(viewport);
+    }
     canvas.translate(_boardTranslation.dx, _boardTranslation.dy);
     canvas.scale(_boardScale);
     for (final component in children) {
@@ -291,7 +467,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   }
 
   @override
-  void onTapDown(TapDownEvent event) {
+  void onTapUp(TapUpEvent event) {
     handleBoardTap(event.canvasPosition.toOffset());
   }
 
@@ -299,8 +475,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// or null when it misses the board. Path cells are included: during waves
   /// enemies travel on them and must stay tappable through overlay chrome.
   GridPosition? boardCellAt(Offset canvasPosition) {
+    final boardPosition = _canvasToBoard(canvasPosition);
+    if (boardPosition == null) return null;
     return BoardLayout.cellAt(
-      _canvasToBoard(canvasPosition),
+      boardPosition,
       cellSize: _cellSize,
       boardOrigin: _boardOrigin,
     );
@@ -328,7 +506,12 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// chrome (e.g. the collapsed next-wave scanner) forward a tap that would
   /// otherwise be swallowed while it hovers over a board cell.
   void handleBoardTap(Offset canvasPosition) {
+    // A hidden position (zoomed, outside the viewport) exits before any
+    // enemy/member-art lookup, so it cannot select, deploy, inspect, or
+    // clear a live-wave inspection. At fit _canvasToBoard never returns
+    // null and the previous miss/dismiss behavior is unchanged.
     final boardPosition = _canvasToBoard(canvasPosition);
+    if (boardPosition == null) return;
     if (_session.phase == GamePhase.won || _session.phase == GamePhase.lost) {
       return;
     }
@@ -705,6 +888,9 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _resetWaveSpawnState();
     _nextEnemyId = 1;
     _clearSelection();
+    // A restarted battle starts fitted; waves, pause, pacing and the module
+    // draft never touch the camera.
+    resetBoardCamera();
     _session.restart(
       campaignModifiers: campaignModifiers,
       availableRunModules: availableRunModules,
