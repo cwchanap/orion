@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart'
     show
         GestureBinding,
         GestureDisposition,
+        kTouchSlop,
         LongPressDownDetails,
         LongPressEndDetails,
         LongPressGestureRecognizer,
@@ -273,11 +274,26 @@ class _OrionGamePageState extends State<OrionGamePage> {
   final Set<int> _cameraPointerIds = <int>{};
   bool? _cameraGestureAdmitted;
   double _cameraLastScale = 1;
-  // Page-owned dock-drag ownership, tracked from the placement-preview
-  // events below (begin/commit/cancel) so the camera gate never reads
-  // mutable game state outside the snapshot. Cleared on commit, cancel
-  // and game replacement.
-  bool _placementPreviewActive = false;
+  // Scale-segment record for the drifted-tap fallback: a tap whose drift
+  // cancelled Flame's tap recognizer but was claimed by the scale
+  // recognizer (a mouse click moving a few px, a touch tap rolling past
+  // slop) ends near where it started and must still select. Recorded at
+  // scale start and consumed at scale end — the pointer-up Listener may
+  // run before the recognizers, so live pointer/admission state cannot
+  // be trusted at end time.
+  Offset? _cameraScaleStartFocalPoint;
+  // The initial down's global position: "ends near where it started" is
+  // measured from the down, not from the scale segment's start (which is
+  // already past slop by the time the recognizer claims the gesture).
+  Offset? _cameraPointerDownFocalPoint;
+  // ScaleEndDetails carries no focal point, so the last update's focal
+  // point stands in for the end position.
+  Offset? _cameraScaleLastFocalPoint;
+  bool _cameraScaleTapCandidate = false;
+  // Set when hold-to-inspect already handled this gesture, so the
+  // scale-end fallback does not handle the same press again. Reset on
+  // the next sequence's initial down.
+  bool _boardHoldFired = false;
   // Serializes seen-tip write-throughs: acknowledgements replace the whole
   // set, so an older write landing after a newer one would forget tips.
   Future<void> _seenTipsWrite = Future<void>.value();
@@ -411,7 +427,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (!identical(previous, game)) {
       _resetCameraGesture();
       previous?.setBoardTapUpSuppressed(false);
-      _placementPreviewActive = false;
+      previous?.setTowerPlacementDragActive(false);
     }
     final previousListener = _gameSnapshotListener;
     if (previous != null && previousListener != null) {
@@ -1020,15 +1036,15 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
     switch (event) {
       case TowerPlacementPreviewBegin(:final character):
-        _placementPreviewActive = true;
         game.beginTowerPlacementPreview(character);
+        game.setTowerPlacementDragActive(true);
       case TowerPlacementPreviewUpdate(:final globalPosition):
         final box = _gameRenderBox;
         if (box != null && box.attached) {
           game.updateTowerPlacementPreview(box.globalToLocal(globalPosition));
         }
       case TowerPlacementPreviewCommit(:final globalPosition):
-        _placementPreviewActive = false;
+        game.setTowerPlacementDragActive(false);
         final box = _gameRenderBox;
         if (box == null || !box.attached) {
           game.cancelTowerPlacementPreview();
@@ -1036,7 +1052,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
           game.commitTowerPlacementPreview(box.globalToLocal(globalPosition));
         }
       case TowerPlacementPreviewCancel():
-        _placementPreviewActive = false;
+        game.setTowerPlacementDragActive(false);
         game.cancelTowerPlacementPreview();
     }
   }
@@ -1059,7 +1075,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
         snapshot.selectedTower?.id == _inspectedTowerId) {
       return false;
     }
-    if (_placementPreviewActive) return false;
+    // The game's own preview is the gate, not a page mirror of the dock
+    // events: the game cancels its preview on wave start/restart/sell
+    // even when the rail vanished mid-drag without a commit/cancel, so
+    // the camera can never stay locked by a stale page flag.
+    if (game.hasTowerPlacementPreview) return false;
     return true;
   }
 
@@ -1079,6 +1099,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _cameraPointerIds.add(event.pointer);
     if (isInitialDown) {
       _cameraGestureAdmitted = _isCameraGestureAdmitted(event.position);
+      _cameraPointerDownFocalPoint = event.position;
+      _boardHoldFired = false;
       // A new sequence starts unsuppressed; any suppression still set
       // belongs to the previous sequence's final release (handled).
       _game?.setBoardTapUpSuppressed(false);
@@ -1118,13 +1140,24 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // Each recognizer segment (pointer-count changes restart segments)
     // re-seeds the incremental ratio; the admission decision is retained.
     _cameraLastScale = 1;
+    // Snapshot the drifted-tap candidacy for this segment (see the field
+    // comment): one admitted pointer, not a multi-pointer sequence.
+    _cameraScaleStartFocalPoint =
+        _cameraPointerDownFocalPoint ?? details.focalPoint;
+    _cameraScaleLastFocalPoint = details.focalPoint;
+    _cameraScaleTapCandidate =
+        details.pointerCount == 1 &&
+        _cameraGestureAdmitted == true &&
+        !game.isBoardTapUpSuppressed;
   }
 
   void _handleCameraScaleUpdate(
     OrionDefenseGame game,
     ScaleUpdateDetails details,
   ) {
-    if (!identical(_game, game) || _cameraGestureAdmitted != true) return;
+    if (!identical(_game, game)) return;
+    _cameraScaleLastFocalPoint = details.focalPoint;
+    if (_cameraGestureAdmitted != true) return;
     // A blocking state (module draft, inspector, ended battle, dock drag)
     // may have taken over since the initial down: revoke admission so the
     // rest of this gesture cannot pan/zoom under it. The false decision
@@ -1167,6 +1200,25 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // only the final pointer release/cancel (or game replacement) clears
     // it, in _handleCameraPointerEnd/_listenToGame. There is deliberately
     // no scale-cancel handling.
+    final startFocalPoint = _cameraScaleStartFocalPoint;
+    final endFocalPoint = _cameraScaleLastFocalPoint;
+    final tapCandidate = _cameraScaleTapCandidate;
+    _cameraScaleStartFocalPoint = null;
+    _cameraScaleLastFocalPoint = null;
+    _cameraScaleTapCandidate = false;
+    if (startFocalPoint == null || endFocalPoint == null || !tapCandidate) {
+      return;
+    }
+    if (_boardHoldFired) return;
+    if (game.isBoardTapUpSuppressed) return;
+    if (!_cameraInteractionAllowed(game)) return;
+    // A drifted tap ends near where it started (the down position); a
+    // pan does not. The platform tap slop is the boundary.
+    if ((endFocalPoint - startFocalPoint).distance > kTouchSlop) return;
+    final local = _gameLocalPosition(endFocalPoint);
+    if (local == null) return;
+    if (game.isBoardZoomed && !game.boardViewportContains(local)) return;
+    game.handleBoardTap(local);
   }
 
   void _handleCameraPointerSignal(PointerSignalEvent event) {
@@ -1381,6 +1433,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                       // the first pointer is still within pan slop, which
                       // would steal the arena from a slow pinch spread.
                       child: _BoardGestureDetector(
+                        secondPointerDown: () => _cameraPointerIds.length > 1,
                         onScaleStart: (details) =>
                             _handleCameraScaleStart(game, details),
                         onScaleUpdate: (details) =>
@@ -1389,6 +1442,14 @@ class _OrionGamePageState extends State<OrionGamePage> {
                             _handleCameraScaleEnd(game, details),
                         onLongPressStart: (details) {
                           if (!identical(_game, game)) return;
+                          // A second finger already down makes this a
+                          // camera attempt, not a hold. The first finger
+                          // may have moved past the hold recognizer's
+                          // slop (stopping its tracking), which hands
+                          // the second finger a fresh long-press timer
+                          // that fires before the scale recognizer can
+                          // claim a slow pinch.
+                          if (_cameraPointerIds.length > 1) return;
                           final box = _gameRenderBox;
                           if (box == null) return;
                           final local = box.globalToLocal(
@@ -1411,6 +1472,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                                       _cameraGestureAdmitted != true))) {
                             return;
                           }
+                          _boardHoldFired = true;
                           game.handleBoardTap(local);
                           setState(
                             () => _inspectedTowerId =
@@ -3126,6 +3188,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
 class _BoardGestureDetector extends StatefulWidget {
   const _BoardGestureDetector({
     required this.child,
+    required this.secondPointerDown,
     required this.onScaleStart,
     required this.onScaleUpdate,
     required this.onScaleEnd,
@@ -3133,6 +3196,13 @@ class _BoardGestureDetector extends StatefulWidget {
   });
 
   final Widget child;
+
+  /// Whether a second board pointer is currently down (page-tracked).
+  /// The hold recognizer consults it at its deadline: after the first
+  /// finger moves past the long-press slop this recognizer stops
+  /// tracking it, so a second finger otherwise gets a fresh timer of
+  /// its own and can steal a slow pinch from the scale recognizer.
+  final bool Function() secondPointerDown;
   final ValueChanged<ScaleStartDetails> onScaleStart;
   final ValueChanged<ScaleUpdateDetails> onScaleUpdate;
   final ValueChanged<ScaleEndDetails> onScaleEnd;
@@ -3168,6 +3238,7 @@ class _BoardGestureDetectorState extends State<_BoardGestureDetector> {
               () => _holdRecognizer,
               (instance) {
                 instance.onLongPressStart = widget.onLongPressStart;
+                instance.secondPointerDown = widget.secondPointerDown;
               },
             ),
       },
@@ -3184,6 +3255,24 @@ class _BoardGestureDetectorState extends State<_BoardGestureDetector> {
 /// second finger lands keeps its existing behavior.
 class _BoardHoldLongPressRecognizer extends LongPressGestureRecognizer {
   int? _primaryPointer;
+
+  /// Page-tracked "second board pointer down" probe, wired per mount by
+  /// [_BoardGestureDetectorState]. Defaults to false (single-pointer
+  /// hold timing unchanged).
+  bool Function() secondPointerDown = () => false;
+
+  @override
+  void didExceedDeadline() {
+    // Second finger down at the deadline: this is a camera attempt, not
+    // a hold. Rejecting here (instead of merely skipping the callback)
+    // leaves the arena to the scale recognizer, so a slow pinch still
+    // zooms after the deadline passes.
+    if (secondPointerDown()) {
+      resolve(GestureDisposition.rejected);
+      return;
+    }
+    super.didExceedDeadline();
+  }
 
   @override
   void addAllowedPointer(PointerDownEvent event) {

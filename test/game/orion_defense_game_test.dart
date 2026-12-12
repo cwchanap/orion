@@ -5945,24 +5945,31 @@ void main() {
         expect(game.placementPreview.range, 0);
       });
 
-      test('miss-tap during preview is ignored; direct tap still clears', () {
+      test('miss-tap clears leftover preview; active drag blocks tap', () {
         final game = OrionDefenseGame(squad: testGameSquad);
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
         game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
 
-        // A board miss-tap while a preview is live is a separate
-        // finger's release (the drag finger holds the preview): it must
-        // not clear the selection or cancel the preview.
+        // No drag in flight (the rail vanished mid-drag, leaving the
+        // preview behind): the miss-tap clears the selection and the
+        // leftover preview with it, as it did before the camera work.
+        _tapPoint(game, Vector2(850, 1100));
+        expect(game.placementPreview.character, isNull);
+        expect(game.snapshot.selectedCell, isNull);
+
+        // While a drag is actually in flight, a separate finger's
+        // board release must not clear the preview out from under it.
+        game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
+        game.setTowerPlacementDragActive(true);
         _tapPoint(game, Vector2(850, 1100));
         expect(game.placementPreview.character, isNotNull);
 
-        // The direct board-tap entry point (scanner forwarding,
-        // long-press) still routes a miss through _clearSelection,
-        // which cancels the preview.
-        game.handleBoardTap(const Offset(850, 1100));
+        // The drag ending without a commit/cancel (rail gone) unblocks
+        // taps again: the next miss-tap clears the leftover preview.
+        game.setTowerPlacementDragActive(false);
+        _tapPoint(game, Vector2(850, 1100));
         expect(game.placementPreview.character, isNull);
-        expect(game.snapshot.selectedCell, isNull);
       });
 
       test(
@@ -5979,9 +5986,8 @@ void main() {
           game.restart();
           expect(game.placementPreview.character, isNull);
 
-          // Select before beginning the preview (a tap during preview
-          // is a separate finger's release and is ignored); placing
-          // then cleans the preview up.
+          // Select before beginning the preview; placing then cleans
+          // the preview up.
           _tapCell(game, const GridPosition(2, 0));
           game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
           game.placeTower(testCharacterFor(TowerType.laser));
