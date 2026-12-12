@@ -26,7 +26,7 @@ fail() {
   echo "  uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc" >&2
   echo "  mkdir -p \"$shared_cache\"" >&2
   echo "  dvc cache dir --local \"$shared_cache\"" >&2
-  echo "  dvc pull -j 4   # first time only; needs trusted OAuth configured with --local" >&2
+  echo "  dvc pull -j 4   # first time only; configure OAuth with --local first (see README Assets)" >&2
   echo "  dvc checkout    # in already-seeded worktrees" >&2
   exit 1
 }
@@ -40,4 +40,13 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_QUARANTINE_PATH \
   GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 
 dvc cache dir --local "$shared_cache" >/dev/null 2>&1 || fail
+
+# Gate on cache completeness before checkout: with a partial cache, bare
+# `dvc checkout` falls back to the gdrive remote (interactive OAuth hang
+# with no TTY), violating the offline-only hook. `dvc status` is local.
+status=$(dvc status --json) || fail
+case "$status" in
+  *"not in cache"*) fail ;;
+esac
+
 dvc checkout || fail

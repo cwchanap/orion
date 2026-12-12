@@ -1,6 +1,6 @@
 # Orion audio
 
-> **Restore note:** the shipped WAVs in this directory are DVC-tracked — Git holds sibling `*.dvc` pointers, so a fresh clone has pointer stubs until you restore. Run `dvc checkout` (after a first-time `dvc pull -j 4`) before regenerating or running the contract tests, and confirm `dvc status --json` prints `{}`. The private source takes described below (`sources/`, `music_sources/`) are deliberately **not** in DVC or Git and stay with the project owner.
+> **Restore note:** the shipped WAVs in this directory are DVC-tracked — Git holds sibling `*.dvc` pointers, so a fresh clone has the WAV files absent (gitignored) until you restore. Run `dvc checkout` (after a first-time `dvc pull -j 4` — see the `--local` OAuth `dvc remote modify` commands in the [README Assets section](../../README.md#assets)) before regenerating or running the contract tests, and confirm `dvc status --json` prints `{}`. The private source takes described below (`sources/`, `music_sources/`) are deliberately **not** in DVC or Git and stay with the project owner.
 
 ## Background music (HPA-168)
 
