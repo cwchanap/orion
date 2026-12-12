@@ -60,7 +60,7 @@ Progress is stored **locally on the device** via `shared_preferences` as one pro
 
 ## Getting started
 
-**Prerequisites:** Flutter ≥ 3.44 (Dart SDK ^3.12).
+**Prerequisites:** Flutter ≥ 3.44 (Dart SDK ^3.12, and [uv](https://docs.astral.sh/uv/getting-started/installation/) with its tool bin dir on `PATH` for the DVC install in [Assets](#assets)).
 
 Before the first Flutter command, restore the DVC-tracked assets — see the [Assets](#assets) section below (shared-cache setup first, then the first-time pull).
 
@@ -128,12 +128,12 @@ dvc cache dir --local "$HOME/.cache/dvc/orion"
 # dvc remote modify --local gdrive_storage gdrive_client_id <your-client-id>
 # dvc remote modify --local gdrive_storage gdrive_client_secret <your-client-secret>
 # dvc remote modify --local gdrive_storage gdrive_user_credentials_file <path-to-token-json>
-dvc pull -j 4                  # first time only, then:
+dvc pull -j 4                  # first time, and again when a later revision's objects are missing from the shared cache (configure OAuth --local in that worktree first), then:
 dvc checkout                   # before flutter pub get / test / build and the pre-commit analyzer
 dvc status --json              # must print {}
 ```
 
-New worktrees restore offline from the shared cache (`$HOME/.cache/dvc/orion`) via the hook — no per-worktree install. After editing a tracked binary, run `dvc add <path>` and `dvc push` its objects **before** pushing the pointer commit. Never run `dvc gc` against the shared cache or the remote. CI restores from a cache credential-free and only falls back to the Viewer-only `GDRIVE_CREDENTIALS_DATA` secret (required in both the Actions and Dependabot secret stores) on a cache miss, so fork PRs without the secret fail explicitly rather than skipping. After the planned history rewrite, take a fresh clone instead of merging old history back; pre-rewrite history is recoverable from operator-held backup mirrors, and an R2 remote is documentation-only so far. Audio tracks have their own restore note in [`assets/audio/README.md`](assets/audio/README.md).
+New worktrees restore offline from the shared cache (`$HOME/.cache/dvc/orion`) via the hook — no per-worktree install. If a later revision references objects missing from that cache, the hook fails: configure OAuth with `--local` in that worktree and run `dvc pull -j 4` again, then `dvc checkout`. After editing a tracked binary, run `dvc add <path>` (autostage only stages the pointer — commit it explicitly) and `dvc push` its objects **before** pushing the pointer commit. Never run `dvc gc` against the shared cache or the remote. CI restores from a cache credential-free and only falls back to the Viewer-only `GDRIVE_CREDENTIALS_DATA` secret (required in both the Actions and Dependabot secret stores) on a cache miss, so fork PRs without the secret fail explicitly rather than skipping. After the planned history rewrite, take a fresh clone instead of merging old history back; pre-rewrite history is recoverable from operator-held backup mirrors, and an R2 remote is documentation-only so far. Audio tracks have their own restore note in [`assets/audio/README.md`](assets/audio/README.md).
 
 ## Roadmap & planning
 

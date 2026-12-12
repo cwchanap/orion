@@ -26,7 +26,7 @@ fail() {
   echo "  uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc" >&2
   echo "  mkdir -p \"$shared_cache\"" >&2
   echo "  dvc cache dir --local \"$shared_cache\"" >&2
-  echo "  dvc pull -j 4   # first time only; configure OAuth with --local first (see README Assets)" >&2
+  echo "  dvc pull -j 4   # configure OAuth with --local first if objects are missing from the shared cache (see README Assets)" >&2
   echo "  dvc checkout    # in already-seeded worktrees" >&2
   exit 1
 }
