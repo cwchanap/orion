@@ -563,7 +563,13 @@ class _TowerRadialLayout extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints(maxWidth: viewport.width, maxHeight: viewport.height);
+      BoxConstraints(
+        maxWidth: viewport.width,
+        // Cap at the space above the bottom reserve (the Fit band while
+        // Fit shows): a taller radial scrolls inside that height instead
+        // of the top-edge fallback placing its lower part in the band.
+        maxHeight: (viewport.height - bottomReserve).clamp(0, double.infinity),
+      );
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {

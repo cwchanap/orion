@@ -254,6 +254,80 @@ void main() {
     await _flushTapCountdown(tester);
   });
 
+  testWidgets(
+    'clamped zoomed pan dismisses the radial without re-tapping on release',
+    (tester) async {
+      final game = await _mountStage(tester);
+      await _zoomViaPinch(tester, game);
+      // Clamp the pan at the positive edge on both axes so a further
+      // small drag in that direction cannot move the camera.
+      game.panBoardCamera(const Offset(10000, 10000));
+      final cameraBefore = game.boardCamera;
+      expect(game.isBoardZoomed, isTrue);
+
+      final visibleBuildable = [
+        for (var row = 0; row < BoardLayout.rows; row++)
+          for (var column = 0; column < BoardLayout.columns; column++)
+            if (BoardLayout.isBuildableCell(
+                  GridPosition(column, row),
+                  pathCells: game.stage.pathCells,
+                ) &&
+                game.boardViewportContains(
+                  game.boardCellCenter(GridPosition(column, row)),
+                ))
+              GridPosition(column, row),
+      ];
+      final towerCell = visibleBuildable.first;
+      game.handleBoardTap(game.boardCellCenter(towerCell));
+      game.placeTower(Character.haruto);
+      game.update(0);
+      game.processLifecycleEvents();
+      await _tapAtCell(tester, game, towerCell, pointer: 61);
+      expect(game.snapshot.selectedTower?.position, towerCell);
+
+      // Start the clamped drag far from the open radial so the radial
+      // cannot intercept the pointer, and end within drift slop.
+      final towerGlobal = _globalFor(game, towerCell, _gameRect(tester));
+      Offset? farGlobal;
+      var farthest = 0.0;
+      for (final candidate in visibleBuildable) {
+        final global = _globalFor(game, candidate, _gameRect(tester));
+        final distance = (global - towerGlobal).distance;
+        if (distance > farthest) {
+          farthest = distance;
+          farGlobal = global;
+        }
+      }
+      expect(farthest, greaterThan(120));
+      final gesture = await tester.startGesture(
+        farGlobal!,
+        kind: PointerDeviceKind.mouse,
+        pointer: 62,
+      );
+      await gesture.moveBy(const Offset(3, 1));
+      await tester.pump();
+      expect(
+        game.boardCamera,
+        cameraBefore,
+        reason: 'precondition: the pan is clamped at the edge',
+      );
+      expect(
+        game.snapshot.selectedTower,
+        isNull,
+        reason: 'a clamped zoomed pan still dismisses the radial',
+      );
+      await gesture.up();
+      await tester.pump();
+      expect(
+        game.snapshot.selectedTower,
+        isNull,
+        reason: 'release must not re-open the just-dismissed radial',
+      );
+      expect(game.snapshot.selectedCell, isNull);
+      await _flushTapCountdown(tester);
+    },
+  );
+
   testWidgets('touch pan returning near its start at zoom selects nothing', (
     tester,
   ) async {
@@ -764,6 +838,55 @@ void main() {
     await tester.pump();
     expect(game.boardZoom, greaterThan(1.4));
     expect(game.boardCellCenter(const GridPosition(4, 5)), zoomedCenter);
+  });
+
+  testWidgets('native trackpad pan at fit never synthesizes a board tap', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    final center = _globalFor(game, cell, _gameRect(tester));
+    // A scale-1 trackpad pan at fit cannot move the camera and reports a
+    // single pointer, so only the pan/zoom-sequence gate can keep the
+    // drifted-tap fallback from selecting the cell under the cursor.
+    // Pan out past slop and back near the start: the release lands within
+    // drift distance of the scale-start focal point.
+    final gesture = await tester.startGesture(
+      center,
+      pointer: 71,
+      kind: PointerDeviceKind.trackpad,
+    );
+    await tester.pump();
+    await gesture.panZoomUpdate(center + const Offset(40, 0));
+    await tester.pump();
+    await gesture.panZoomUpdate(center + const Offset(3, 1));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+
+    // A stationary trackpad pinch-out at fit (already at min zoom, so the
+    // camera cannot move) must not tap the cell under the focal point
+    // either.
+    final pinchOut = await tester.startGesture(
+      center,
+      pointer: 73,
+      kind: PointerDeviceKind.trackpad,
+    );
+    await tester.pump();
+    await pinchOut.panZoomUpdate(center, scale: 0.5);
+    await tester.pump();
+    await pinchOut.up();
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+
+    // A following ordinary touch tap still selects (sequence state cleared).
+    await _tapAtCell(tester, game, cell, pointer: 72);
+    expect(game.snapshot.selectedCell, cell);
   });
 
   testWidgets('dock drag at zoom previews and deploys without panning; '

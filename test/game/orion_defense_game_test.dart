@@ -732,6 +732,31 @@ void main() {
       expect(game.boardViewportContains(const Offset(180, 260)), isTrue);
     });
 
+    test('unexposed viewport fallback rejects zoomed board mapping', () {
+      final game = OrionDefenseGame(squad: testGameSquad);
+      game.onGameResize(Vector2(360, 640));
+      game.setBoardViewport(const Rect.fromLTWH(20, 80, 320, 360));
+      game.zoomBoardCameraAt(
+        oldFocalPoint: const Offset(180, 260),
+        newFocalPoint: const Offset(180, 260),
+        scaleFactor: 2,
+      );
+      expect(game.boardZoom, 2);
+      game.setBoardViewport(const Rect.fromLTWH(8, 700, 344, 100));
+      expect(game.boardViewportRect, const Rect.fromLTWH(0, 0, 360, 640));
+      expect(game.boardZoom, 2);
+      const cell = GridPosition(4, 5);
+      final center = game.boardCellCenter(cell);
+      expect(game.boardViewportContains(center), isFalse);
+      // The fallback viewport is the full canvas, so a raw rect check
+      // would still map this point onto the cell; the exposed guard
+      // must reject it for preview/commit and tap handling alike.
+      expect(game.boardCellAt(center), isNull);
+      game.handleBoardTap(center);
+      expect(game.snapshot.selectedCell, isNull);
+      expect(game.snapshot.selectedTower, isNull);
+    });
+
     test('adjacent members keep their own cells at the compact transform', () {
       // Real 320x568 compact geometry (residual probe, 2026-11-28): the
       // board viewport squeezed between the mission HUD and the command

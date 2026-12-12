@@ -3230,6 +3230,87 @@ void main() {
       },
     );
 
+    testWidgets(
+      'short viewport caps the radial above the Fit band; both actions '
+      'stay tappable after scrolling the radial',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 500);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var resets = 0;
+        final targeting = <TowerTargetingMode>[];
+        final camera = ValueNotifier<int>(0);
+        addTearDown(camera.dispose);
+        await tester.pumpWidget(
+          chromeHost(
+            commandDeckSnapshot(
+              selectedTower: const PlacedTower(
+                id: 8,
+                character: Character.haruto,
+                position: GridPosition(4, 5),
+              ),
+              selectedTowerStats: GameBalance.towerStats(
+                TowerType.laser,
+                level: 1,
+              ),
+            ),
+            textScaler: TextScaler.linear(2),
+            towerAnchor: const Offset(382, 470),
+            onInspectTower: () {},
+            onTargetingChanged: targeting.add,
+            cameraListenable: camera,
+            isBoardZoomed: () => true,
+            onResetBoardCamera: () => resets++,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(fitKey), findsOneWidget);
+        final fitRect = tester.getRect(find.byKey(fitKey));
+        final scrollRect = tester.getRect(find.byType(SingleChildScrollView));
+        expect(
+          scrollRect.intersect(fitRect).isEmpty,
+          isTrue,
+          reason:
+              'the radial scroll view must end above the Fit band '
+              'even when it is taller than the space above Fit',
+        );
+        expect(scrollRect.bottom, lessThanOrEqualTo(fitRect.top + 0.01));
+
+        // Scroll the capped radial to its end so Targeting is fully
+        // inside the capped height, then both actions must work. Jump
+        // (not drag) to the end: drag-arena outcomes vary with the
+        // font metrics active mid-file, the layout under test does not.
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+        await tester.pump();
+        final targetingRect = tester.getRect(
+          find.byTooltip('Targeting: First. Change targeting'),
+        );
+        expect(
+          targetingRect.intersect(fitRect).isEmpty,
+          isTrue,
+          reason: 'Targeting must clear Fit once scrolled into view',
+        );
+        expect(targetingRect.bottom, lessThanOrEqualTo(fitRect.top + 0.01));
+        await tester.tapAt(targetingRect.center);
+        await tester.pump();
+        expect(targeting, [TowerTargetingMode.strongest]);
+        expect(resets, 0, reason: 'Fit must not steal the radial tap');
+
+        await tester.tapAt(fitRect.center);
+        await tester.pump();
+        expect(resets, 1, reason: 'the radial must not cover Fit');
+        expect(targeting, [TowerTargetingMode.strongest]);
+      },
+    );
+
     testWidgets('gated by modal draft, terminal state and inspector', (
       tester,
     ) async {

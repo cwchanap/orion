@@ -517,7 +517,12 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// are preserved.
   Offset? _canvasToBoard(Offset point) {
     final viewport = _boardViewport;
-    if (!_camera.isFitted && viewport != null && !viewport.contains(point)) {
+    // boardViewportContains also rejects the unexposed fallback (viewport
+    // set to the full canvas while chrome reported no on-canvas area):
+    // a raw rect check would map points under the chrome onto hidden cells.
+    if (!_camera.isFitted &&
+        viewport != null &&
+        !boardViewportContains(point)) {
       return null;
     }
     return (point - _boardTranslation) / _boardScale;
