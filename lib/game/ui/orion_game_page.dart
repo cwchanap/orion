@@ -290,6 +290,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
   // point stands in for the end position.
   Offset? _cameraScaleLastFocalPoint;
   bool _cameraScaleTapCandidate = false;
+  // Native trackpad pan/zoom sequences are camera gestures, never taps:
+  // they arrive without a pointer down and the scale recognizer reports
+  // a single pointer, so candidacy is suppressible only via this flag.
+  bool _cameraPanZoomSequence = false;
   // Set when hold-to-inspect already handled this gesture, so the
   // scale-end fallback does not handle the same press again. Reset on
   // the next sequence's initial down.
@@ -412,6 +416,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _cameraPointerIds.clear();
     _cameraGestureAdmitted = null;
     _cameraLastScale = 1;
+    _cameraPanZoomSequence = false;
+    _cameraPointerDownFocalPoint = null;
     // Board-tap suppression is deliberately NOT cleared here: the final
     // pointer's own release can still dispatch a tap-up after this
     // callback, and that release belongs to the suppressed sequence.
@@ -1100,6 +1106,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (isInitialDown) {
       _cameraGestureAdmitted = _isCameraGestureAdmitted(event.position);
       _cameraPointerDownFocalPoint = event.position;
+      _cameraPanZoomSequence = false;
       _boardHoldFired = false;
       // A new sequence starts unsuppressed; any suppression still set
       // belongs to the previous sequence's final release (handled).
@@ -1122,6 +1129,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _cameraPointerIds.add(event.pointer);
     if (isInitialDown) {
       _cameraGestureAdmitted = _isCameraGestureAdmitted(event.position);
+      // Never a tap: clear the stale down focal from any previous touch
+      // sequence and keep scale-start candidacy off for this sequence.
+      _cameraPanZoomSequence = true;
+      _cameraPointerDownFocalPoint = null;
+      _cameraScaleTapCandidate = false;
     }
   }
 
@@ -1156,6 +1168,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _cameraScaleLastFocalPoint = details.focalPoint;
     _cameraScaleTapCandidate =
         details.pointerCount == 1 &&
+        !_cameraPanZoomSequence &&
         _cameraGestureAdmitted == true &&
         !game.isBoardTapUpSuppressed;
   }
@@ -1196,17 +1209,20 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // One combined incremental focal update per event (zoom + pan), then
     // remember the reported cumulative scale even when the camera clamped.
     final cameraBefore = game.boardCamera;
+    final wasZoomed = game.isBoardZoomed;
     game.zoomBoardCameraAt(
       oldFocalPoint: oldFocalPoint,
       newFocalPoint: focalPoint,
       scaleFactor: scale / lastScale,
     );
-    if (game.boardCamera != cameraBefore) {
+    if (wasZoomed || game.boardCamera != cameraBefore || scale != lastScale) {
       // The update handled this as a camera pan/zoom, so the drifted-tap
       // fallback must not also fire on release — even when the gesture
       // ends near its start (a few-px mouse pan, or a touch pan that
-      // returns). At fit the camera cannot change, so the fallback keeps
-      // its fit behavior.
+      // returns). A clamped zoomed pan leaves the camera unchanged but
+      // still dismisses the member menu, so wasZoomed clears candidacy
+      // too; a scale change at fit (pinch-out already at minZoom) is a
+      // pinch, not a drift. Only a scale-1 drag at fit keeps the fallback.
       _cameraScaleTapCandidate = false;
     }
     _cameraLastScale = scale;
