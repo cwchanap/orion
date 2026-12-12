@@ -62,6 +62,8 @@ Progress is stored **locally on the device** via `shared_preferences` as one pro
 
 **Prerequisites:** Flutter ≥ 3.44 (Dart SDK ^3.12).
 
+Before the first Flutter command, restore the DVC-tracked assets — see the [Assets](#assets) section below (shared-cache setup first, then the first-time pull).
+
 Install dependencies:
 
 ```bash
@@ -119,7 +121,14 @@ Heavy runtime binaries (the character art, standalone PNGs, and WAVs) are tracke
 ```bash
 uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc
 scripts/install-git-hooks.sh   # post-checkout hook restores new worktrees from the shared cache
-dvc pull -j 4                  # first time only (OAuth configured --local), then:
+mkdir -p "$HOME/.cache/dvc/orion"
+dvc cache dir --local "$HOME/.cache/dvc/orion"
+# First time only: configure OAuth locally (values from your own Google OAuth
+# credentials and existing token file; .dvc/config.local is gitignored):
+# dvc remote modify --local gdrive_storage gdrive_client_id <your-client-id>
+# dvc remote modify --local gdrive_storage gdrive_client_secret <your-client-secret>
+# dvc remote modify --local gdrive_storage gdrive_user_credentials_file <path-to-token-json>
+dvc pull -j 4                  # first time only, then:
 dvc checkout                   # before flutter pub get / test / build and the pre-commit analyzer
 dvc status --json              # must print {}
 ```

@@ -48,16 +48,26 @@ runs:
         # OAuth browser flow instead of failing (observed in CI logs).
         # `dvc status` is purely local, so use its "not in cache"
         # entries to skip straight to the credentialed pull step.
-        if dvc status --json | grep -q "not in cache"; then
-          echo "ok=false" >> "$GITHUB_OUTPUT"
-          echo "::warning::DVC cache incomplete (objects not in cache); falling back to dvc pull."
-        elif dvc checkout && [ "$(dvc status --json)" = '{}' ]; then
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-          echo "DVC assets restored from cache (dvc status: {})."
-        else
-          echo "ok=false" >> "$GITHUB_OUTPUT"
-          echo "::warning::Cache did not restore a clean workspace; falling back to dvc pull."
+        # The "not in cache" wording is coupled to the pinned dvc in requirements-dvc.txt; revalidate on upgrade.
+        if ! status="$(dvc status --json)"; then
+          echo "::error::dvc status failed; falling back to dvc pull instead of a bare checkout."
+          status="not in cache"
         fi
+        case "$status" in
+          *"not in cache"*)
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::DVC cache incomplete (objects not in cache); falling back to dvc pull."
+            ;;
+          *)
+            if dvc checkout && [ "$(dvc status --json)" = '{}' ]; then
+              echo "ok=true" >> "$GITHUB_OUTPUT"
+              echo "DVC assets restored from cache (dvc status: {})."
+            else
+              echo "ok=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::Cache did not restore a clean workspace; falling back to dvc pull."
+            fi
+            ;;
+        esac
 
     - name: Pull DVC assets
       if: steps.dvc-checkout.outputs.ok != 'true'
