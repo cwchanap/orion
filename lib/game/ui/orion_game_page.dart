@@ -14,6 +14,7 @@ import 'package:flutter/gestures.dart'
         PointerCancelEvent,
         PointerDownEvent,
         PointerEvent,
+        PointerPanZoomStartEvent,
         PointerSignalEvent,
         PointerScrollEvent,
         PointerUpEvent,
@@ -272,6 +273,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
   final Set<int> _cameraPointerIds = <int>{};
   bool? _cameraGestureAdmitted;
   double _cameraLastScale = 1;
+  // Page-owned dock-drag ownership, tracked from the placement-preview
+  // events below (begin/commit/cancel) so the camera gate never reads
+  // mutable game state outside the snapshot. Cleared on commit, cancel
+  // and game replacement.
+  bool _placementPreviewActive = false;
   // Serializes seen-tip write-throughs: acknowledgements replace the whole
   // set, so an older write landing after a newer one would forget tips.
   Future<void> _seenTipsWrite = Future<void>.value();
@@ -390,6 +396,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _cameraPointerIds.clear();
     _cameraGestureAdmitted = null;
     _cameraLastScale = 1;
+    // Board-tap suppression is deliberately NOT cleared here: the final
+    // pointer's own release can still dispatch a tap-up after this
+    // callback, and that release belongs to the suppressed sequence.
+    // It clears at the next sequence's initial down (and on game
+    // replacement in [_listenToGame]).
   }
 
   void _listenToGame(OrionDefenseGame? game) {
@@ -399,6 +410,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // new game's camera when they move or lift.
     if (!identical(previous, game)) {
       _resetCameraGesture();
+      previous?.setBoardTapUpSuppressed(false);
+      _placementPreviewActive = false;
     }
     final previousListener = _gameSnapshotListener;
     if (previous != null && previousListener != null) {
@@ -1007,6 +1020,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
     switch (event) {
       case TowerPlacementPreviewBegin(:final character):
+        _placementPreviewActive = true;
         game.beginTowerPlacementPreview(character);
       case TowerPlacementPreviewUpdate(:final globalPosition):
         final box = _gameRenderBox;
@@ -1014,6 +1028,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
           game.updateTowerPlacementPreview(box.globalToLocal(globalPosition));
         }
       case TowerPlacementPreviewCommit(:final globalPosition):
+        _placementPreviewActive = false;
         final box = _gameRenderBox;
         if (box == null || !box.attached) {
           game.cancelTowerPlacementPreview();
@@ -1021,6 +1036,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
           game.commitTowerPlacementPreview(box.globalToLocal(globalPosition));
         }
       case TowerPlacementPreviewCancel():
+        _placementPreviewActive = false;
         game.cancelTowerPlacementPreview();
     }
   }
@@ -1043,7 +1059,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         snapshot.selectedTower?.id == _inspectedTowerId) {
       return false;
     }
-    if (game.hasTowerPlacementPreview) return false;
+    if (_placementPreviewActive) return false;
     return true;
   }
 
@@ -1059,6 +1075,27 @@ class _OrionGamePageState extends State<OrionGamePage> {
   }
 
   void _handleCameraPointerDown(PointerEvent event) {
+    final isInitialDown = _cameraPointerIds.isEmpty;
+    _cameraPointerIds.add(event.pointer);
+    if (isInitialDown) {
+      _cameraGestureAdmitted = _isCameraGestureAdmitted(event.position);
+      // A new sequence starts unsuppressed; any suppression still set
+      // belongs to the previous sequence's final release (handled).
+      _game?.setBoardTapUpSuppressed(false);
+    } else {
+      // A second board pointer joining makes this a camera attempt:
+      // suppress board taps for the whole sequence, even if the scale
+      // recognizer has not won the arena by the first release (the page
+      // re-arms suppression at the next initial down — see
+      // [_resetCameraGesture]).
+      _game?.setBoardTapUpSuppressed(true);
+    }
+  }
+
+  /// Native trackpad pan/zoom sequences arrive without a pointer down, so
+  /// admission is decided on the pan/zoom start's position with the same
+  /// gates as touch; the end reuses the touch release path.
+  void _handleCameraPanZoomStart(PointerPanZoomStartEvent event) {
     final isInitialDown = _cameraPointerIds.isEmpty;
     _cameraPointerIds.add(event.pointer);
     if (isInitialDown) {
@@ -1335,6 +1372,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
                       onPointerDown: _handleCameraPointerDown,
                       onPointerUp: _handleCameraPointerEnd,
                       onPointerCancel: _handleCameraPointerEnd,
+                      onPointerPanZoomStart: _handleCameraPanZoomStart,
+                      onPointerPanZoomEnd: _handleCameraPointerEnd,
                       onPointerSignal: _handleCameraPointerSignal,
                       // RawGestureDetector (not GestureDetector) so the
                       // hold recognizer can yield to a second finger: the

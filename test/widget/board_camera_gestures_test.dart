@@ -297,6 +297,48 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('second finger before slop suppresses the board tap on release', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(Character.haruto);
+    game.update(0);
+    game.processLifecycleEvents();
+    await _zoomViaPinch(tester, game);
+    expect(game.snapshot.selectedTower, isNull);
+    final memberGlobal = _globalFor(game, cell, _gameRect(tester));
+
+    // First finger on the member, second finger joins before the hold
+    // deadline and before the scale recognizer crosses slop: lifting
+    // the first finger must not award the release to the board tap
+    // (which would open the radial) — the sequence is a camera attempt
+    // until every pointer ends.
+    final first = await tester.startGesture(memberGlobal, pointer: 31);
+    await tester.pump(const Duration(milliseconds: 100));
+    final second = await tester.startGesture(
+      memberGlobal + const Offset(30, 0),
+      pointer: 32,
+    );
+    await tester.pump();
+    await first.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      game.snapshot.selectedTower,
+      isNull,
+      reason: 'two-finger camera attempt must not select on release',
+    );
+    await second.up();
+    await tester.pump();
+    expect(game.snapshot.selectedTower, isNull);
+
+    // A single-finger tap still selects afterwards.
+    await _tapAtCell(tester, game, cell, pointer: 33);
+    expect(game.snapshot.selectedTower?.position, cell);
+  });
+
   testWidgets('small pre-deadline drag does not break the next hold', (
     tester,
   ) async {
@@ -530,6 +572,28 @@ void main() {
     await _flushTapCountdown(tester);
   });
 
+  testWidgets('native trackpad pinch is admitted like touch', (tester) async {
+    final game = await _mountStage(tester);
+    final rect = _gameRect(tester);
+    final center = rect.topLeft + game.boardViewportRect!.center;
+    // Trackpad sequences start with pan/zoom events, not a pointer down:
+    // admission must be decided there (same gates as touch).
+    final pinch = await tester.startGesture(
+      center,
+      pointer: 71,
+      kind: PointerDeviceKind.trackpad,
+    );
+    await tester.pump();
+    await pinch.panZoomUpdate(center + const Offset(60, 20), scale: 1.8);
+    await tester.pump();
+    expect(game.boardZoom, greaterThan(1.4));
+    final zoomedCenter = game.boardCellCenter(const GridPosition(4, 5));
+    await pinch.up();
+    await tester.pump();
+    expect(game.boardZoom, greaterThan(1.4));
+    expect(game.boardCellCenter(const GridPosition(4, 5)), zoomedCenter);
+  });
+
   testWidgets('dock drag at zoom previews and deploys without panning; '
       'release over chrome cannot deploy', (tester) async {
     final game = await _mountStage(tester);
@@ -720,8 +784,20 @@ void main() {
     expect(find.byType(TowerInspector), findsNothing);
     expect(game.snapshot.selectedTower?.position, cell);
 
-    await _tapAtCell(tester, game, cell, pointer: 73);
+    // Recovery is a fresh board HOLD (not a tap on the already-selected
+    // member): the rejected HUD hold must leave subsequent board holds
+    // working, opening the inspector before release.
+    final boardHold = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 73,
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.byType(TowerInspector), findsOneWidget);
     expect(game.snapshot.selectedTower?.position, cell);
+    await boardHold.up();
+    await tester.pump();
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('two fingers starting coincident cannot poison the scale', (
@@ -822,6 +898,11 @@ void main() {
       await tester.pump();
     }
     expect(newGame.boardViewportRect, isNotNull);
+    // The replacement battle starts fitted — it must not inherit the old
+    // battle's centered 2x zoom (which could still pass the inspector
+    // checks below).
+    expect(newGame.boardZoom, 1);
+    expect(find.byKey(const ValueKey('mission-board-fit')), findsNothing);
     const cell = GridPosition(4, 5);
     newGame.handleBoardTap(newGame.boardCellCenter(cell));
     newGame.placeTower(Character.haruto);
@@ -876,10 +957,107 @@ void main() {
     await tester.pump();
     expect(game.boardCellCenter(probeCell), afterFirstPan);
     expect(game.boardZoom, zoomAfterFirstPan);
+
+    // Clearing the draft must not re-admit the SAME held pointer: the
+    // revoked decision is retained until every pointer lifts.
+    game.stateNotifier.value = commandDeckSnapshot();
+    await tester.pump();
+    await pan.moveBy(const Offset(30, 0));
+    await tester.pump();
+    expect(game.boardCellCenter(probeCell), afterFirstPan);
+    expect(game.boardZoom, zoomAfterFirstPan);
     await pan.up();
+    await tester.pump();
+
+    // A fresh pointer pans again.
+    final fresh = await tester.startGesture(
+      rect.topLeft + game.boardViewportRect!.center,
+      pointer: 85,
+    );
+    await tester.pump();
+    await fresh.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    expect(
+      game.boardCellCenter(probeCell).dx,
+      closeTo(afterFirstPan.dx - 40, 0.5),
+    );
+    await fresh.up();
     await tester.pump();
     expect(tester.takeException(), isNull);
     await _flushTapCountdown(tester);
+  });
+
+  testWidgets('separate board release cannot cancel an active dock drag', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    // A buildable cell in column 0, so its left edge is the grid edge.
+    GridPosition? edgeCell;
+    GridPosition? dropCell;
+    for (var row = 0; row < BoardLayout.rows; row++) {
+      for (var column = 0; column < BoardLayout.columns; column++) {
+        final candidate = GridPosition(column, row);
+        if (!BoardLayout.isBuildableCell(
+          candidate,
+          pathCells: game.stage.pathCells,
+        )) {
+          continue;
+        }
+        edgeCell ??= column == 0 ? candidate : null;
+        dropCell ??= column == 1 ? candidate : null;
+      }
+    }
+    expect(edgeCell, isNotNull);
+    expect(dropCell, isNotNull);
+    final edge = edgeCell!;
+    final drop = dropCell!;
+    game.handleBoardTap(game.boardCellCenter(edge));
+    await tester.pump();
+    expect(game.snapshot.selectedCell, edge);
+    final goldBefore = game.snapshot.gold;
+    final cellWidth =
+        game.boardCellCenter(GridPosition(1, edge.row)).dx -
+        game.boardCellCenter(GridPosition(0, edge.row)).dx;
+    final insideEdge =
+        _globalFor(game, edge, _gameRect(tester)) -
+        Offset(cellWidth / 2 - 4, 0);
+    final outsideGrid =
+        _globalFor(game, edge, _gameRect(tester)) -
+        Offset(cellWidth / 2 + 4, 0);
+
+    // Hold the dock card; just before its preview starts, a second
+    // finger lands just inside the selected cell's left edge.
+    final cardStart = tester.getCenter(
+      find.byKey(const ValueKey('tower-card-haruto')),
+    );
+    final drag = await tester.startGesture(cardStart, pointer: 21);
+    final boardFinger = await tester.startGesture(insideEdge, pointer: 22);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    expect(game.hasTowerPlacementPreview, isTrue);
+
+    // That finger lifts just outside the grid (still inside the game
+    // surface): the release must not clear the selection or cancel the
+    // preview out from under the held dock drag.
+    await boardFinger.moveTo(outsideGrid);
+    await tester.pump();
+    await boardFinger.up();
+    await tester.pump();
+    expect(game.hasTowerPlacementPreview, isTrue);
+    expect(game.snapshot.selectedCell, edge);
+
+    // The held drag still deploys on a valid cell.
+    await drag.moveTo(_globalFor(game, drop, _gameRect(tester)));
+    await tester.pump();
+    expect(game.placementPreview.cell, drop);
+    expect(game.placementPreview.allowed, isTrue);
+    await drag.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.children.whereType<TowerComponent>(), hasLength(1));
+    expect(
+      game.snapshot.gold,
+      goldBefore - GameBalance.towerStats(TowerType.laser, level: 1).cost,
+    );
   });
 
   testWidgets('Fit is inert while a dock drag preview owns input', (

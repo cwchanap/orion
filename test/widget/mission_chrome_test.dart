@@ -3161,6 +3161,61 @@ void main() {
       expect(backgroundTaps, 0, reason: 'Fit must not forward to board');
     });
 
+    testWidgets(
+      'radial wins taps over Fit at the clamped bottom-right corner',
+      (tester) async {
+        tester.view.physicalSize = _productViewport;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var resets = 0;
+        final targeting = <TowerTargetingMode>[];
+        final camera = ValueNotifier<int>(0);
+        addTearDown(camera.dispose);
+        await tester.pumpWidget(
+          chromeHost(
+            commandDeckSnapshot(
+              selectedTower: const PlacedTower(
+                id: 8,
+                character: Character.haruto,
+                position: GridPosition(4, 5),
+              ),
+              selectedTowerStats: GameBalance.towerStats(
+                TowerType.laser,
+                level: 1,
+              ),
+            ),
+            // A large text scale widens Targeting past the point where
+            // its centered surface reaches the Fit chip's band.
+            textScaler: TextScaler.linear(2),
+            towerAnchor: const Offset(382, 820),
+            onInspectTower: () {},
+            onTargetingChanged: targeting.add,
+            cameraListenable: camera,
+            isBoardZoomed: () => true,
+            onResetBoardCamera: () => resets++,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(fitKey), findsOneWidget);
+        final fitRect = tester.getRect(find.byKey(fitKey));
+        final targetingRect = tester.getRect(
+          find.byTooltip('Targeting: First. Change targeting'),
+        );
+        final overlap = fitRect.intersect(targetingRect);
+        expect(
+          overlap.isEmpty,
+          isFalse,
+          reason: 'precondition: Targeting must reach into the Fit band',
+        );
+        await tester.tapAt(overlap.center);
+        await tester.pump();
+        expect(targeting, [TowerTargetingMode.strongest]);
+        expect(resets, 0, reason: 'Fit must not steal the radial tap');
+      },
+    );
+
     testWidgets('gated by modal draft, terminal state and inspector', (
       tester,
     ) async {

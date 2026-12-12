@@ -109,6 +109,19 @@ UNMET (reported, not passed):
   radial, t6-124); live-wave member interaction covered by widget tests.
 - Android integration job: CI-only in this environment (no emulator locally).
 
+WAIVER (recorded 2026-12-12, PR #65 review discussion_r4897046404):
+The two screenshot checks above are explicitly WAIVED, not passed:
+(1) live boss sprite+plate inside the viewport at zoom, then both fully
+out of view after panning; (2) member tap captured during the wave before
+it ends. Rationale: reaching wave 8 under scripted CDP touch desynced
+twice (above); the underlying behavior is covered deterministically by
+the Task 4 enemy-overlay placement/visibility fixture suites (partial /
+fully-off-view boss plate, green in the full run) and by the in-wave
+member/enemy interaction widget tests. This waiver was recorded after
+the PR had already been marked ready for review by the owner; the
+checks remain WAIVED (not evidence of a pass) regardless of PR state,
+and a future live capture can supersede this note.
+
 Other notes: contextual-tip camera behavior and toast non-revival are covered by
 Task 5 widget tests (board_camera_gestures_test, green). HUD module
 expand/collapse geometry: covered by viewport-measure unit tests; MCP resize

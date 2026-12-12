@@ -358,6 +358,12 @@ class _MissionChromeState extends State<MissionChrome> {
               ],
             ),
           ),
+          // Fit paints below the radial: when the radial clamps into the
+          // bottom-right corner its controls (Targeting last) would
+          // otherwise sit under the Fit chip and lose taps in the
+          // overlap. Stack order makes the hit areas disjoint — the
+          // radial wins where they overlap, Fit keeps the rest.
+          buildFitLayer(),
           if (widget.snapshot.selectedTower != null &&
               (widget.selectedTowerAnchor != null ||
                   widget.towerAnchor != null) &&
@@ -424,7 +430,6 @@ class _MissionChromeState extends State<MissionChrome> {
               ],
             ),
           ),
-          buildFitLayer(),
         ],
       ),
     );
