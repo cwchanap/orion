@@ -226,6 +226,61 @@ void main() {
     await _flushTapCountdown(tester);
   });
 
+  testWidgets('mouse drag at zoom pans without selecting on release', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    const cell = GridPosition(4, 5);
+    final before = game.boardCellCenter(cell);
+    // The same few-px mouse drift that selects at fit is a camera pan at
+    // zoom: the release must not also select.
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      kind: PointerDeviceKind.mouse,
+      pointer: 14,
+    );
+    await gesture.moveBy(const Offset(3, 1));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+    expect(
+      game.boardCellCenter(cell).dx,
+      isNot(closeTo(before.dx, 0.1)),
+      reason: 'the drag must still have panned the camera',
+    );
+    await _flushTapCountdown(tester);
+  });
+
+  testWidgets('touch pan returning near its start at zoom selects nothing', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    await _zoomViaPinch(tester, game);
+    const cell = GridPosition(4, 5);
+    final before = game.boardCellCenter(cell);
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 14,
+    );
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-35, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+    expect(
+      game.boardCellCenter(cell).dx,
+      closeTo(before.dx + 5, 0.5),
+      reason: 'the pan netted 5px and still counts as a pan',
+    );
+    await _flushTapCountdown(tester);
+  });
+
   testWidgets('one-finger drag at fit is a no-op and selects nothing', (
     tester,
   ) async {
@@ -596,6 +651,31 @@ void main() {
     expect(game.snapshot.selectedCell, isNull);
 
     await _tapAtCell(tester, game, cell, pointer: 12);
+    expect(game.snapshot.selectedCell, cell);
+    await _flushTapCountdown(tester);
+  });
+
+  testWidgets('cancel after the scale recognizer claims a drift taps nothing', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(2, 3);
+    // The few-px mouse drift claims the scale recognizer (starting the
+    // drifted-tap candidacy); cancelling instead of releasing must not
+    // synthesize the tap the release path would.
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      kind: PointerDeviceKind.mouse,
+      pointer: 14,
+    );
+    await gesture.moveBy(const Offset(3, 1));
+    await tester.pump();
+    await gesture.cancel();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+
+    await _tapAtCell(tester, game, cell, pointer: 15);
     expect(game.snapshot.selectedCell, cell);
     await _flushTapCountdown(tester);
   });

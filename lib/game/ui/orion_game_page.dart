@@ -1132,6 +1132,15 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
   }
 
+  /// Cancellation is not a release: the scale recognizer fires its end
+  /// callback for a cancelled pointer too, so the drifted-tap fallback
+  /// would synthesize a tap. The Listener runs before the recognizers,
+  /// so clearing candidacy here lands first.
+  void _handleCameraPointerCancel(PointerEvent event) {
+    _cameraScaleTapCandidate = false;
+    _handleCameraPointerEnd(event);
+  }
+
   void _handleCameraScaleStart(
     OrionDefenseGame game,
     ScaleStartDetails details,
@@ -1186,11 +1195,20 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
     // One combined incremental focal update per event (zoom + pan), then
     // remember the reported cumulative scale even when the camera clamped.
+    final cameraBefore = game.boardCamera;
     game.zoomBoardCameraAt(
       oldFocalPoint: oldFocalPoint,
       newFocalPoint: focalPoint,
       scaleFactor: scale / lastScale,
     );
+    if (game.boardCamera != cameraBefore) {
+      // The update handled this as a camera pan/zoom, so the drifted-tap
+      // fallback must not also fire on release — even when the gesture
+      // ends near its start (a few-px mouse pan, or a touch pan that
+      // returns). At fit the camera cannot change, so the fallback keeps
+      // its fit behavior.
+      _cameraScaleTapCandidate = false;
+    }
     _cameraLastScale = scale;
   }
 
@@ -1198,8 +1216,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (!identical(_game, game)) return;
     // A segment end with pointers remaining retains the admission decision;
     // only the final pointer release/cancel (or game replacement) clears
-    // it, in _handleCameraPointerEnd/_listenToGame. There is deliberately
-    // no scale-cancel handling.
+    // it, in _handleCameraPointerEnd/_listenToGame. A cancelled segment
+    // reaches this same end callback, so its tap candidacy is cleared in
+    // _handleCameraPointerCancel before the recognizer ends.
     final startFocalPoint = _cameraScaleStartFocalPoint;
     final endFocalPoint = _cameraScaleLastFocalPoint;
     final tapCandidate = _cameraScaleTapCandidate;
@@ -1423,7 +1442,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
                       behavior: HitTestBehavior.translucent,
                       onPointerDown: _handleCameraPointerDown,
                       onPointerUp: _handleCameraPointerEnd,
-                      onPointerCancel: _handleCameraPointerEnd,
+                      onPointerCancel: _handleCameraPointerCancel,
                       onPointerPanZoomStart: _handleCameraPanZoomStart,
                       onPointerPanZoomEnd: _handleCameraPointerEnd,
                       onPointerSignal: _handleCameraPointerSignal,
