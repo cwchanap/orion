@@ -109,7 +109,9 @@ class BoardCamera {
     var targetZoom = (zoom * scaleFactor).clamp(minZoom, maxZoom).toDouble();
     // Snap a pinch-out stopping a hair above fit to exactly fit, so the
     // fitted view shows neither the Fit chip nor the zoom-only clip.
-    if (targetZoom < minZoom + 1e-3) targetZoom = minZoom;
+    // Zooming in must not snap: per-event ratios near 1 would otherwise
+    // discard every small increment and stall a slow pinch/wheel zoom.
+    if (scaleFactor < 1 && targetZoom < minZoom + 1e-3) targetZoom = minZoom;
     final boardPoint = resolve(
       board: board,
       viewport: viewport,

@@ -167,7 +167,7 @@ void main() {
       expect(zoomedOut.pan, Offset.zero);
     });
 
-    test('zoomAt snaps a sub-epsilon overshoot above fit to exactly 1', () {
+    test('zoomAt snaps only pinch-outs to fit; zoom-in increments stick', () {
       final fromFit = BoardCamera().zoomAt(
         board: board,
         viewport: viewport,
@@ -175,9 +175,10 @@ void main() {
         newFocalPoint: viewport.center,
         scaleFactor: 1.0001,
       );
-      expect(fromFit.zoom, 1.0);
-      expect(fromFit.isFitted, isTrue);
-      expect(fromFit.pan, Offset.zero);
+      // A tiny zoom-in step is retained (not snapped back), so a slow
+      // pinch or small wheel ticks accumulate instead of stalling at fit.
+      expect(fromFit.zoom, greaterThan(1.0));
+      expect(fromFit.isFitted, isFalse);
 
       final barelyIn = BoardCamera().zoomAt(
         board: board,
