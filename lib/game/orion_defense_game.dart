@@ -143,6 +143,13 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   // GameSnapshot and never published by pointer moves; GameSession stays the
   // only validity/mutation authority.
   Character? _previewCharacter;
+  // True only while a dock drag is actually in flight (the page raises it
+  // on the drag's begin event; commit/cancel and every internal preview
+  // cleanup clear it with the preview). A leftover preview whose drag has
+  // ended — the rail vanished mid-drag without a commit/cancel — leaves
+  // this false, so board taps recover and clear it instead of being
+  // ignored forever.
+  bool _towerPlacementDragActive = false;
   // Set by the page while a multi-pointer camera sequence is in flight
   // (a second board pointer joined): releases inside such a sequence are
   // pinch/pan attempts, never board taps, even when the scale recognizer
@@ -314,6 +321,20 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// The page's camera admission reads this to keep board gestures from
   /// stealing a dock drag.
   bool get hasTowerPlacementPreview => _previewCharacter != null;
+
+  /// Whether a dock drag is actually in flight (as opposed to a leftover
+  /// preview whose drag already ended). The page raises it on drag begin;
+  /// commit/cancel and internal preview cleanup clear it. Board taps are
+  /// blocked only while this is true.
+  bool get hasTowerPlacementDrag => _towerPlacementDragActive;
+
+  void setTowerPlacementDragActive(bool active) =>
+      _towerPlacementDragActive = active;
+
+  /// Whether a multi-pointer camera sequence currently suppresses board
+  /// tap-up handling. The page reads it before treating a short scale
+  /// gesture's end as a drifted tap.
+  bool get isBoardTapUpSuppressed => _suppressBoardTapUp;
 
   /// Current transient placement-preview presentation state.
   @visibleForTesting
@@ -536,11 +557,14 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
   @override
   void onTapUp(TapUpEvent event) {
-    // A dock placement drag owns board input while its preview is live:
-    // a separate finger's board release must not clear the selection or
-    // cancel the preview out from under the drag. Multi-pointer camera
-    // attempts are suppressed the same way (see [_suppressBoardTapUp]).
-    if (_suppressBoardTapUp || _previewCharacter != null) return;
+    // A dock placement drag owns board input while it is actually in
+    // flight: a separate finger's board release must not clear the
+    // selection or cancel the preview out from under the drag. A
+    // leftover preview with no drag in progress does not block the tap —
+    // the tap clears the selection (and the preview with it) as it did
+    // before. Multi-pointer camera attempts are suppressed the same way
+    // (see [_suppressBoardTapUp]).
+    if (_suppressBoardTapUp || _towerPlacementDragActive) return;
     handleBoardTap(event.canvasPosition.toOffset());
   }
 
@@ -748,6 +772,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   }
 
   void cancelTowerPlacementPreview() {
+    _towerPlacementDragActive = false;
     _previewCharacter = null;
     _previewCell = null;
     _previewAllowed = false;
