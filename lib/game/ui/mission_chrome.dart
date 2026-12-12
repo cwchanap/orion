@@ -18,6 +18,11 @@ import 'hold_to_salvage.dart';
 /// Horizontal padding for the top mission overlay band.
 const double _commandDeckPadding = 12;
 
+/// Vertical band the Fit chip occupies at the viewport's bottom-right:
+/// the 48dp chip plus its 12dp inset. The radial clamps above this band
+/// while Fit is visible, so the two never share hit area.
+const double _boardFitBand = 48 + 12;
+
 /// The mission's full-screen chrome: the status band, next-wave scanner,
 /// toast, and command dock composed over the board. Presentation only — it
 /// owns no game reference; every interaction is forwarded through the
@@ -47,6 +52,10 @@ class MissionChrome extends StatefulWidget {
     this.towerAnchor,
     this.onInspectTower,
     this.onBoardViewportChanged,
+    this.cameraListenable,
+    this.isBoardZoomed,
+    this.onResetBoardCamera,
+    this.selectedTowerAnchor,
     this.towerCardGuideAnchor,
     this.waveGuideAnchorKey,
     this.upgradeGuideAnchorKey,
@@ -58,6 +67,25 @@ class MissionChrome extends StatefulWidget {
   final ValueChanged<Rect>? onBoardViewportChanged;
   final Offset? towerAnchor;
   final VoidCallback? onInspectTower;
+
+  /// Camera presentation listenable. Only the Fit chip and the radial
+  /// layout subscribe to it (scoped [ListenableBuilder]s below), so a
+  /// camera tick never rebuilds this chrome wholesale — HUD, toast, dock
+  /// and viewport measurement stay untouched. Null in static fixtures.
+  final Listenable? cameraListenable;
+
+  /// Live zoomed flag for the Fit chip; read inside its scoped builder so
+  /// it follows camera ticks without a snapshot rebuild. Null keeps Fit
+  /// hidden.
+  final bool Function()? isBoardZoomed;
+
+  /// Resets the board camera exactly to fit. Null hides the Fit chip.
+  final VoidCallback? onResetBoardCamera;
+
+  /// Live anchor for the selected member's radial. When supplied it wins
+  /// over the static [towerAnchor] (the preserved fixture input) and may
+  /// return null mid-dismissal, which hides the radial for that frame.
+  final Offset? Function()? selectedTowerAnchor;
 
   /// Arbiter for taps over board cells: the collapsed scanner band and the
   /// idle dock forward board-area taps here so the board handles them.
@@ -207,6 +235,100 @@ class _MissionChromeState extends State<MissionChrome> {
       onCollapsedTapIntercept: widget.onBoardTapIntercept,
       collapsedGuideAnchorKey: widget.scannerGuideAnchorKey,
     );
+    // The radial follows the live camera anchor inside a scoped builder:
+    // a camera tick re-lays only this leaf, never the chrome around it.
+    // A supplied live getter wins outright (its null hides the radial);
+    // the static [towerAnchor] remains for fixtures with no camera.
+    Offset? liveTowerAnchor() => widget.selectedTowerAnchor != null
+        ? widget.selectedTowerAnchor!()
+        : widget.towerAnchor;
+    // Fit visibility gates both the chip and the radial's bottom reserve
+    // below, so the two readouts can never drift apart.
+    bool fitVisible() =>
+        widget.isBoardZoomed?.call() == true &&
+        widget.onResetBoardCamera != null &&
+        _lastViewport != null &&
+        !_lastViewport!.isEmpty &&
+        !widget.snapshot.isEnded &&
+        widget.snapshot.pendingRunModuleOffer == null &&
+        // hideToast is the inspector-modal gate for Fit (sole caller passes inspectorOpen).
+        !widget.hideToast;
+    Widget buildRadialLayer() {
+      Widget layer(Offset? anchor) {
+        if (anchor == null || _lastViewport == null) {
+          // Positioned even when hidden, like Fit below: a non-positioned
+          // child sizes the Stack and can collapse a loose chrome to 0x0.
+          return const Positioned.fill(child: SizedBox.shrink());
+        }
+        return Positioned.fill(
+          child: CustomSingleChildLayout(
+            delegate: _TowerRadialLayout(
+              anchor,
+              _lastViewport!,
+              // While Fit shows, the radial clamps above its band so
+              // neither control can cover the other's hit area, at any
+              // text scale or locale.
+              bottomReserve: fitVisible() ? _boardFitBand : 0,
+            ),
+            // The automatic desktop scrollbar intercepts the empty gaps.
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: SingleChildScrollView(
+                hitTestBehavior: HitTestBehavior.deferToChild,
+                child: TowerRadialActions(
+                  snapshot: widget.snapshot,
+                  onUpgrade: widget.onUpgrade,
+                  onLevelUp: widget.onLevelUp,
+                  onInspect: widget.onInspectTower!,
+                  onSell: widget.onSell,
+                  onRecallHint: widget.onRecallHint,
+                  onTargetingChanged: widget.onTargetingChanged,
+                  upgradeGuideAnchorKey: widget.upgradeGuideAnchorKey,
+                  targetingGuideAnchorKey: widget.targetingGuideAnchorKey,
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      final listenable = widget.cameraListenable;
+      if (listenable == null) return layer(liveTowerAnchor());
+      return ListenableBuilder(
+        listenable: listenable,
+        builder: (context, _) => layer(liveTowerAnchor()),
+      );
+    }
+
+    // Fit: bottom-right inside the measured board rect, just above the
+    // dock. Scoped to the camera listenable like the radial, and gated on
+    // the modal/terminal states plus a valid measured viewport. It adds
+    // no viewport reserve and never forwards its tap to the board.
+    Widget buildFitLayer() {
+      Widget layer() {
+        // Positioned even when hidden: a non-positioned child sizes the
+        // Stack, collapsing a loose-constraint chrome to 0x0.
+        if (!fitVisible()) {
+          return const Positioned.fill(child: SizedBox.shrink());
+        }
+        final viewport = _lastViewport!;
+        return Positioned(
+          left: viewport.right - 48 - 12,
+          top: viewport.bottom - _boardFitBand,
+          child: _BoardFitAction(onReset: widget.onResetBoardCamera!),
+        );
+      }
+
+      final listenable = widget.cameraListenable;
+      if (listenable == null) return layer();
+      return ListenableBuilder(
+        listenable: listenable,
+        builder: (context, _) => layer(),
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
         children: [
@@ -250,38 +372,17 @@ class _MissionChromeState extends State<MissionChrome> {
               ],
             ),
           ),
+          // Fit paints below the radial. The radial's layout reserves
+          // Fit's band while Fit is visible (see _TowerRadialLayout), so
+          // their hit areas are disjoint by construction; the stack
+          // order is only a backstop.
+          buildFitLayer(),
           if (widget.snapshot.selectedTower != null &&
-              widget.towerAnchor != null &&
+              (widget.selectedTowerAnchor != null ||
+                  widget.towerAnchor != null) &&
               widget.onInspectTower != null &&
               _lastViewport != null)
-            Positioned.fill(
-              child: CustomSingleChildLayout(
-                delegate: _TowerRadialLayout(
-                  widget.towerAnchor!,
-                  _lastViewport!,
-                ),
-                // The automatic desktop scrollbar intercepts the empty gaps.
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(
-                    context,
-                  ).copyWith(scrollbars: false),
-                  child: SingleChildScrollView(
-                    hitTestBehavior: HitTestBehavior.deferToChild,
-                    child: TowerRadialActions(
-                      snapshot: widget.snapshot,
-                      onUpgrade: widget.onUpgrade,
-                      onLevelUp: widget.onLevelUp,
-                      onInspect: widget.onInspectTower!,
-                      onSell: widget.onSell,
-                      onRecallHint: widget.onRecallHint,
-                      onTargetingChanged: widget.onTargetingChanged,
-                      upgradeGuideAnchorKey: widget.upgradeGuideAnchorKey,
-                      targetingGuideAnchorKey: widget.targetingGuideAnchorKey,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            buildRadialLayer(),
           // Bottom overlay band: toast + command dock. The idle dock hosts
           // the pacing controls beside the primary action; a selection
           // replaces them with build or inspector controls so the taller dock
@@ -367,30 +468,79 @@ class WorldMapAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _FloatingIconChip(
+      chipKey: const ValueKey('world-map-action'),
+      label: context.l10n.commonPatrolMap,
+      icon: Icons.map_outlined,
+      enabled: enabled,
+      onTap: onWorldMap,
+    );
+  }
+}
+
+/// The board-camera Fit action: the same floating chip as the patrol-map
+/// exit, shown only while the board is zoomed. Its label is localized in
+/// the tooltip and semantics; the opaque surface never forwards to the
+/// board beneath.
+class _BoardFitAction extends StatelessWidget {
+  const _BoardFitAction({required this.onReset});
+
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    return _FloatingIconChip(
+      chipKey: const ValueKey('mission-board-fit'),
+      label: context.l10n.missionBoardFit,
+      icon: Icons.fit_screen_outlined,
+      enabled: true,
+      onTap: onReset,
+    );
+  }
+}
+
+/// Shared 48dp floating icon chip for the map exit and board Fit: tooltip
+/// and semantics carry the label, the opaque gesture surface owns the full
+/// chip so taps in every corner reach the action.
+class _FloatingIconChip extends StatelessWidget {
+  const _FloatingIconChip({
+    required this.chipKey,
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final Key chipKey;
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     return Tooltip(
-      message: context.l10n.commonPatrolMap,
+      message: label,
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
         enabled: enabled,
-        label: context.l10n.commonPatrolMap,
-        onTap: enabled ? onWorldMap : null,
+        label: label,
+        onTap: enabled ? onTap : null,
         excludeSemantics: true,
         child: GestureDetector(
-          // The opaque gesture surface owns the full 48dp chip so taps in
-          // every corner reach the action (mirrors the scanner chip).
           behavior: HitTestBehavior.opaque,
-          onTap: enabled ? onWorldMap : null,
+          onTap: enabled ? onTap : null,
           child: SizedBox.square(
-            key: const ValueKey('world-map-action'),
+            key: chipKey,
             dimension: 48,
             child: OrionSurface(
               role: OrionSurfaceRole.floating,
               padding: const EdgeInsets.all(10),
               radius: 12,
               child: Icon(
-                Icons.map_outlined,
+                icon,
                 size: 24,
                 color: enabled ? uiTheme.textPrimary : uiTheme.textMuted,
               ),
@@ -403,26 +553,44 @@ class WorldMapAction extends StatelessWidget {
 }
 
 class _TowerRadialLayout extends SingleChildLayoutDelegate {
-  _TowerRadialLayout(this.anchor, this.viewport);
+  _TowerRadialLayout(this.anchor, this.viewport, {this.bottomReserve = 0});
   final Offset anchor;
   final Rect viewport;
 
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints(maxWidth: viewport.width, maxHeight: viewport.height);
+  /// Extra inset above the viewport's bottom edge (the Fit band while
+  /// the Fit chip shows), keeping the radial clear of the chip.
+  final double bottomReserve;
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) => Offset(
-    (anchor.dx - childSize.width / 2).clamp(
-      viewport.left,
-      viewport.right - childSize.width,
-    ),
-    (anchor.dy - 88).clamp(viewport.top, viewport.bottom - childSize.height),
-  );
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(
+        maxWidth: viewport.width,
+        // Cap at the space above the bottom reserve (the Fit band while
+        // Fit shows): a taller radial scrolls inside that height instead
+        // of the top-edge fallback placing its lower part in the band.
+        maxHeight: (viewport.height - bottomReserve).clamp(0, double.infinity),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final maxY = viewport.bottom - bottomReserve - childSize.height;
+    return Offset(
+      (anchor.dx - childSize.width / 2).clamp(
+        viewport.left,
+        viewport.right - childSize.width,
+      ),
+      (anchor.dy - 88).clamp(
+        viewport.top,
+        maxY < viewport.top ? viewport.top : maxY,
+      ),
+    );
+  }
 
   @override
   bool shouldRelayout(_TowerRadialLayout oldDelegate) =>
-      anchor != oldDelegate.anchor || viewport != oldDelegate.viewport;
+      anchor != oldDelegate.anchor ||
+      viewport != oldDelegate.viewport ||
+      bottomReserve != oldDelegate.bottomReserve;
 }
 
 class TowerRadialActions extends StatelessWidget {

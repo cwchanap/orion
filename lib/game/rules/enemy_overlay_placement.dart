@@ -1,6 +1,25 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'enemy_overlay_state.dart';
+
+/// Whether the enemy sprite, mapped to screen space, intersects the board
+/// [viewport] on either axis. The sprite half-extent follows the shared
+/// overlay convention (`radius * EnemyOverlayLayout.spriteExtentFactor`,
+/// in board units, scaled to screen).
+bool spriteIntersectsViewport({
+  required Rect viewport,
+  required Offset screenCenter,
+  required double scale,
+  required double radius,
+}) {
+  final halfExtent = scale * radius * EnemyOverlayLayout.spriteExtentFactor;
+  return Rect.fromCenter(
+    center: screenCenter,
+    width: halfExtent * 2,
+    height: halfExtent * 2,
+  ).overlaps(viewport);
+}
 
 /// Pure viewport placement for a boss overlay's name plate and combat stack.
 ///

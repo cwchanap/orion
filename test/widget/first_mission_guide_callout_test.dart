@@ -522,6 +522,50 @@ void main() {
     },
   );
 
+  testWidgets('moving a measured targetPoint keeps the bubble visible', (
+    tester,
+  ) async {
+    // A camera pan/zoom rebuilds the callout with a new board point on
+    // every tick: the measured bubble must slide, never flash through the
+    // invisible first-measure (opacity-zero) frame.
+    _setSize(tester);
+    await tester.pumpWidget(
+      _host(
+        FirstMissionGuideStep.buildCell,
+        targetPoint: const Offset(120, 316),
+      ),
+    );
+    await _settle(tester);
+    expect(find.byKey(_bubbleKey), findsOneWidget);
+    Finder invisibleBubble() => find.byWidgetPredicate(
+      (widget) => widget is Opacity && widget.opacity == 0,
+    );
+    expect(invisibleBubble(), findsNothing);
+
+    await tester.pumpWidget(
+      _host(
+        FirstMissionGuideStep.buildCell,
+        targetPoint: const Offset(220, 380),
+      ),
+    );
+    // Check before pumping again: pumpWidget already drew this frame,
+    // so a dropped measured size would show the opacity-zero bubble
+    // here — a later pump would let the remeasure hide the regression.
+    expect(invisibleBubble(), findsNothing);
+    await tester.pump();
+    expect(find.byKey(_bubbleKey), findsOneWidget);
+    expect(invisibleBubble(), findsNothing);
+    expect(
+      find.text(_copyByStep[FirstMissionGuideStep.buildCell]!),
+      findsOneWidget,
+    );
+
+    await _settle(tester);
+    expect(find.byKey(_bubbleKey), findsOneWidget);
+    expect(invisibleBubble(), findsNothing);
+    _expectBubbleInsideSafeArea(tester);
+  });
+
   testWidgets('empty overlay space passes taps through to content beneath', (
     tester,
   ) async {

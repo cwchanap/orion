@@ -46,6 +46,7 @@ Chinese medal names already end in 章 (銀章), so "{medal} medal" is just "{me
 | Level | レベル / Lv | 等級 / Lv |
 | Routes | ルート | 路線 |
 | Patrol Map | 巡回マップ | 巡邏地圖 |
+| Fit (board camera, resets the zoomed board to fit) | 全体表示 | 顯示全部 |
 | Mission | 任務 | 任務 |
 | Stage | ステージ | 關卡 |
 | Main (stage) | メイン | 主線 |

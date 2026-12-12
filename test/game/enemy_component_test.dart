@@ -1179,7 +1179,7 @@ void main() {
             baseDamage: 1,
             goldReward: 1,
           );
-          EnemyComponent bossAt(double? minTopScreenY) => EnemyComponent(
+          EnemyComponent bossAt(Rect? viewport) => EnemyComponent(
             enemyId: 1,
             stats: stats,
             logic: EnemyLogic(
@@ -1191,7 +1191,7 @@ void main() {
             onReachedBase: (_) {},
             bossName: 'Gatebreaker',
             radius: 20,
-          )..minTopScreenY = minTopScreenY;
+          )..screenViewport = viewport;
 
           // Enemy center at screen (60, 60), board scale 1: without the
           // floor the label paints with its top ~4px above this canvas —
@@ -1214,7 +1214,12 @@ void main() {
           bool isLabelPixel(int a, int r, int g, int b) =>
               a > 200 && r > 245 && g > 245 && b > 245;
 
-          final clamped = await renderBoss(bossAt(30));
+          // Viewport top 30 is the binding edge; the sprite (center
+          // (60,60), half-extent 35) still intersects it, and the far
+          // bottom edge is nonbinding.
+          final clamped = await renderBoss(
+            bossAt(const Rect.fromLTWH(0, 30, 220, 10000)),
+          );
           final clampedData = await clamped.toByteData(
             format: ui.ImageByteFormat.rawRgba,
           );
@@ -1397,9 +1402,7 @@ void main() {
               bossName: 'Gatebreaker',
               radius: 20, // production boss radius (OrionDefenseGame)
             );
-            return boss
-              ..minTopScreenY = viewport.top
-              ..maxBottomScreenY = viewport.bottom;
+            return boss..screenViewport = viewport;
           }
 
           Future<ui.Image> renderBoss(
@@ -1741,11 +1744,12 @@ void main() {
       );
 
       test(
-        'the bottom bound shifts the stack up even when the top is clear',
+        'the bottom bound caps a floor-driven downward shift at the ceiling',
         () async {
           await loadRealFonts(withMaterialIcons: false);
           const radius = 20.0;
-          const ceiling = 100.0;
+          const floor = 100.0;
+          const ceiling = 210.0;
           final state = EnemyOverlayState(
             shouldRender: true,
             isExpanded: false,
@@ -1758,10 +1762,16 @@ void main() {
             badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
           );
 
-          Future<ui.Image> render({required double? bottom}) async {
+          Future<ui.Image> render({required Rect viewport}) async {
             final recorder = ui.PictureRecorder();
-            // Unit-scale control from the review scenario: the boss center is
-            // at screen Y=150 and the unshifted combat stack ends at Y=105.
+            // Unit scale: the boss center is at screen (80, 150) and the
+            // unshifted combat stack ends at Y=105, above the sprite top
+            // (Y=115). A bottom bound alone can therefore never bind for a
+            // visible sprite — the sprite must intersect the viewport, and
+            // its top is below the natural stack bottom. The bound binds by
+            // capping the downward shift the top floor (100) forces below
+            // the sprite. The sprite (Y 115..185) lies fully inside the
+            // band, so the bounded overlay must paint, not be hidden.
             final canvas = ui.Canvas(recorder)
               ..translate(80 - radius, 150 - radius)
               ..scale(1);
@@ -1770,7 +1780,7 @@ void main() {
               state: state,
               radius: radius,
               name: 'Probe Boss',
-              maxBottomScreenY: bottom,
+              screenViewport: viewport,
             );
             final picture = recorder.endRecording();
             final image = await picture.toImage(160, 240);
@@ -1792,22 +1802,33 @@ void main() {
             return count;
           }
 
-          final unbounded = await render(bottom: null);
+          // Nonbinding far bottom edge: only the top floor binds, and its
+          // below-sprite placement pushes the stack past the ceiling.
+          final unbounded = await render(
+            viewport: const Rect.fromLTWH(0, floor, 160, 10000),
+          );
           expect(
             await pixelsAtOrBelow(unbounded, ceiling),
             greaterThan(0),
             reason:
-                'control: the unshifted stack really crosses the bottom '
+                'control: the floor-driven stack really crosses the bottom '
                 'bound in this scenario',
           );
 
-          final bounded = await render(bottom: ceiling);
+          final bounded = await render(
+            viewport: const Rect.fromLTWH(0, floor, 160, ceiling - floor),
+          );
+          expect(
+            await pixelsAtOrBelow(bounded, 0),
+            greaterThan(0),
+            reason: 'the visible boss overlay must still paint',
+          );
           expect(
             await pixelsAtOrBelow(bounded, ceiling),
             0,
             reason:
-                'the bottom bound must apply even when no top-floor deficit '
-                'exists: the stack needs an upward correction here',
+                'the bottom bound must cap the downward shift: no overlay '
+                'pixels at or below the viewport bottom',
           );
         },
       );
@@ -1850,8 +1871,15 @@ void main() {
             state: state,
             radius: radius,
             name: 'Probe Boss',
-            minTopScreenY: floor,
-            maxBottomScreenY: capped ? ceiling : null,
+            // The sprite (center screen (80, ~276), half-extent ~15px at
+            // this scale) intersects the band; the uncapped control uses a
+            // nonbinding far bottom edge.
+            screenViewport: Rect.fromLTWH(
+              0,
+              floor,
+              160,
+              capped ? ceiling - floor : 10000,
+            ),
           );
           final picture = recorder.endRecording();
           final image = await picture.toImage(160, 320);
@@ -1948,8 +1976,7 @@ void main() {
           state: state,
           radius: radius,
           name: 'Probe Boss',
-          minTopScreenY: floor,
-          maxBottomScreenY: ceiling,
+          screenViewport: const Rect.fromLTWH(0, floor, 160, ceiling - floor),
         );
         final picture = recorder.endRecording();
         final image = await picture.toImage(160, 320);
@@ -1979,6 +2006,115 @@ void main() {
           reason: 'feasible band: the stack stays above the bottom',
         );
       });
+
+      test(
+        'a boss fully outside the viewport draws no pinned overlay',
+        () async {
+          await loadRealFonts(withMaterialIcons: false);
+          const radius = 20.0;
+          // Sprite half-extent 35px at scale 1.
+          const viewport = Rect.fromLTWH(0, 100, 160, 100); // y 100..200
+          final state = EnemyOverlayState(
+            shouldRender: true,
+            isExpanded: false,
+            isSlowed: false,
+            isCorroded: false,
+            healthRatio: 1,
+            shieldRatio: 1,
+            showHealthBar: true,
+            showShieldBar: true,
+            badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
+          );
+
+          Future<int> paintedPixels({
+            required Offset center,
+            required Rect? viewport,
+            String? name = 'Probe Boss',
+          }) async {
+            final recorder = ui.PictureRecorder();
+            final canvas = ui.Canvas(recorder)
+              ..translate(center.dx - radius, center.dy - radius)
+              ..scale(1);
+            EnemyOverlayRenderer().render(
+              canvas,
+              state: state,
+              radius: radius,
+              name: name,
+              screenViewport: viewport,
+            );
+            final picture = recorder.endRecording();
+            final image = await picture.toImage(160, 240);
+            picture.dispose();
+            final data = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            image.dispose();
+            var count = 0;
+            for (var i = 3; i < data!.lengthInBytes; i += 4) {
+              if (data.getUint8(i) > 0) count++;
+            }
+            return count;
+          }
+
+          // Fully above (sprite y 25..95 vs the viewport top at 100):
+          // without the off-view rule the clamp would pin the plate
+          // into the viewport. It must paint nothing at all.
+          expect(
+            await paintedPixels(
+              center: const Offset(80, 60),
+              viewport: viewport,
+            ),
+            0,
+            reason: 'fully above: no pinned or detached boss overlay',
+          );
+          // Fully left of an inset viewport while the sprite itself is
+          // well inside the raster (sprite x 1..71 in a 160-wide image):
+          // only the off-view rule can suppress the overlay here.
+          const sideViewport = Rect.fromLTWH(80, 100, 80, 100);
+          expect(
+            await paintedPixels(
+              center: const Offset(36, 150),
+              viewport: sideViewport,
+            ),
+            0,
+            reason: 'fully left of inset viewport: no boss overlay',
+          );
+          // Same sprite position without a viewport paints, proving the
+          // sprite was inside the image all along.
+          expect(
+            await paintedPixels(center: const Offset(36, 150), viewport: null),
+            greaterThan(0),
+            reason: 'no viewport: left-inside-image boss overlay paints',
+          );
+          // Partially visible at the bottom (sprite y 195..265 vs the
+          // viewport bottom at 200) still paints.
+          expect(
+            await paintedPixels(
+              center: const Offset(80, 230),
+              viewport: viewport,
+            ),
+            greaterThan(0),
+            reason: 'partially visible boss keeps its overlay',
+          );
+          // Control: the same off-view placement without a viewport keeps
+          // the legacy unbounded overlay.
+          expect(
+            await paintedPixels(center: const Offset(80, 60), viewport: null),
+            greaterThan(0),
+            reason: 'no viewport: boss overlay unchanged',
+          );
+          // Ordinary (unnamed) overlays are not gated by the boss rule.
+          expect(
+            await paintedPixels(
+              center: const Offset(80, 60),
+              viewport: viewport,
+              name: null,
+            ),
+            greaterThan(0),
+            reason: 'ordinary enemy overlay keeps rendering off-view',
+          );
+        },
+      );
     });
   });
 }

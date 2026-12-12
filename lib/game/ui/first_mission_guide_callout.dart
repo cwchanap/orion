@@ -191,9 +191,11 @@ class _GuideCalloutState extends State<_GuideCallout> {
   void didUpdateWidget(covariant _GuideCallout oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.copy != widget.copy ||
-        oldWidget.anchorKey != widget.anchorKey ||
-        oldWidget.targetPoint != widget.targetPoint) {
-      // Drop stale geometry; the post-frame measure re-derives both.
+        oldWidget.anchorKey != widget.anchorKey) {
+      // Drop stale geometry; the post-frame measure re-derives both. A
+      // targetPoint-only move (camera pan/zoom) keeps the measured bubble
+      // size and anchor rect, so the bubble slides instead of flashing
+      // through the invisible first-measure frame.
       _anchorRect = null;
       _bubbleSize = null;
     }
@@ -463,43 +465,60 @@ class _GuideCalloutState extends State<_GuideCallout> {
             ),
           ],
         );
-        return Stack(
-          children: [
-            // Connector + ring are pure decoration and never join a gesture
-            // arena: taps over empty overlay space reach the game beneath.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _GuideConnectorPainter(
-                    target: target,
-                    // The spoke starts on the bubble's measured edge; with
-                    // only the first-frame estimate it would draw from a
-                    // spot the bubble never occupied.
-                    bubbleRect: measured ? bubbleRect : Rect.zero,
-                    color: uiTheme.systemCyan,
-                  ),
-                ),
+        // Connector + ring are pure decoration and never join a gesture
+        // arena: taps over empty overlay space reach the game beneath.
+        Widget connector(Rect rect) => Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _GuideConnectorPainter(
+                target: target,
+                // The spoke starts on the bubble's displayed edge; with
+                // only the first-frame estimate it would draw from a
+                // spot the bubble never occupied.
+                bubbleRect: measured ? rect : Rect.zero,
+                color: uiTheme.systemCyan,
               ),
             ),
-            if (measured)
-              AnimatedPositioned(
-                duration: orionMotionDuration(context, orionSheetDuration),
-                curve: Curves.easeOutCubic,
-                left: bubbleRect.left,
-                top: bubbleRect.top,
-                child: bubble,
-              )
-            else
-              // First frame only: the bubble is being measured at its
-              // intrinsic size. Placing it at the estimate and sliding to
-              // the measured rect reads as a pop — keep it laid out (the
-              // measure needs it) but invisible and untouchable.
+          ),
+        );
+        if (!measured) {
+          // First frame only: the bubble is being measured at its
+          // intrinsic size. Placing it at the estimate and sliding to
+          // the measured rect reads as a pop — keep it laid out (the
+          // measure needs it) but invisible and untouchable.
+          return Stack(
+            children: [
+              connector(bubbleRect),
               Positioned(
                 left: 0,
                 top: 0,
                 child: IgnorePointer(child: Opacity(opacity: 0, child: bubble)),
               ),
-          ],
+            ],
+          );
+        }
+        // Bubble and connector animate from the SAME interpolated rect,
+        // so a camera-driven move keeps the spoke anchored to the
+        // displayed bubble for the whole slide instead of jumping to
+        // the destination rect while the bubble is still travelling.
+        return TweenAnimationBuilder<Rect?>(
+          tween: RectTween(end: bubbleRect),
+          duration: orionMotionDuration(context, orionSheetDuration),
+          curve: Curves.easeOutCubic,
+          child: bubble,
+          builder: (context, rect, child) {
+            final animated = rect ?? bubbleRect;
+            return Stack(
+              children: [
+                connector(animated),
+                Positioned(
+                  left: animated.left,
+                  top: animated.top,
+                  child: child ?? bubble,
+                ),
+              ],
+            );
+          },
         );
       },
     );

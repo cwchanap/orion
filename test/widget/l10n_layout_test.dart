@@ -306,6 +306,23 @@ void main() {
           settle: false,
         );
 
+        // Zoomed battle: the Fit chip mounts, so the Latin-leak/overflow
+        // scan below sees its localized tooltip/semantics in this language.
+        game!.zoomBoardCameraAt(
+          oldFocalPoint: game!.boardViewportRect!.center,
+          newFocalPoint: game!.boardViewportRect!.center,
+          scaleFactor: 2,
+        );
+        await screens.check(
+          tester,
+          'battle, zoomed with Fit',
+          find.byKey(const ValueKey('mission-board-fit')),
+          settle: false,
+        );
+        expect(find.byTooltip(screens.l10n.missionBoardFit), findsOneWidget);
+        game!.resetBoardCamera();
+        await tester.pump();
+
         await fixtures.tapBoardCell(tester, game!, cells.first);
         await tester.tap(find.byTooltip(screens.l10n.chromeInspectMember));
         await screens.check(
