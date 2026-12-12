@@ -1199,6 +1199,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // is retained until every pointer lifts; a fresh down re-decides.
     if (!_cameraInteractionAllowed(game)) {
       _cameraGestureAdmitted = false;
+      // Revoke drifted-tap candidacy with admission: if the blocker
+      // clears before release, the end handler must not synthesize a
+      // tap from this revoked sequence.
+      _cameraScaleTapCandidate = false;
       return;
     }
     final scale = details.scale;
@@ -1520,6 +1524,11 @@ class _OrionGamePageState extends State<OrionGamePage> {
                                       _cameraGestureAdmitted != true))) {
                             return;
                           }
+                          // An active dock drag owns board input at both
+                          // zoom levels (onTapUp is gated the same way):
+                          // a fitted hold must not select or clear under
+                          // it and unmount the rail the drag came from.
+                          if (game.hasTowerPlacementDrag) return;
                           _boardHoldFired = true;
                           game.handleBoardTap(local);
                           setState(
