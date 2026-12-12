@@ -5,6 +5,15 @@ description: >-
   the fallback step (GDRIVE_CREDENTIALS_DATA, required in both the Actions and
   Dependabot secret stores). A cold run without the secret (e.g. a fork PR)
   fails explicitly rather than skipping.
+inputs:
+  gdrive-credentials:
+    description: >-
+      Viewer service-account JSON (the workflow's GDRIVE_CREDENTIALS_DATA
+      secret). Consumed only as env in the fallback pull step, so warm
+      cache runs stay credential-free. The `secrets` context is unavailable
+      inside composite actions, so callers pass it in explicitly.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -45,13 +54,13 @@ runs:
       if: steps.dvc-checkout.outputs.ok != 'true'
       shell: bash
       env:
-        GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
+        GDRIVE_CREDENTIALS_DATA: ${{ inputs.gdrive-credentials }}
       run: |
         if [ -z "$GDRIVE_CREDENTIALS_DATA" ]; then
           echo "::error::GDRIVE_CREDENTIALS_DATA secret is missing, so DVC assets cannot be pulled on a cache miss. Fork PRs without the Actions secret fail here by design." >&2
           exit 1
         fi
-        dvc remote modify --local gdrive_storage gdrive_use_service_account "$GDRIVE_CREDENTIALS_DATA"
+        dvc remote modify --local gdrive_storage gdrive_use_service_account true
         dvc pull -j 4
         if [ "$(dvc status --json)" != '{}' ]; then
           echo "::error::dvc status is not {} after pull; refusing to cache an incomplete workspace." >&2
