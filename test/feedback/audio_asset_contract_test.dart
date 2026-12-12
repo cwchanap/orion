@@ -36,7 +36,8 @@ final List<String> _allAdvertisedWavs = [
   ..._uiTransactionWavs,
 ];
 
-/// The four music files owned by the separate HPA-168 asset PR.
+/// The four music tracks (one per MusicTrack): the map, build, wave and
+/// boss background-music WAVs.
 final List<String> _musicWavs = [
   for (final track in MusicTrack.values) track.filename,
 ];
