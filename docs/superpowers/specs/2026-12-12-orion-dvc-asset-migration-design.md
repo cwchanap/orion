@@ -39,7 +39,7 @@ Main also contains 221 validation PNG/JPEG files (28,097,960 bytes) and two smal
 
 ## 4. CI — shared cache-first restoration
 
-Three existing workflows, five asset-consuming jobs. Add one local composite action (.github/actions/restore-dvc-assets/action.yml) invoked after checkout, before any asset-dependent command. Retain job IDs, Flutter/Java versions, schedules, manual triggers, build commands, Codecov coverage/OIDC and emulator setup. Main push and PR triggers already exist. Change cancel-in-progress to cancel non-default refs only (main must finish seeding). Do not upgrade unrelated dependencies.
+Three existing workflows, six asset-consuming jobs. Add one local composite action (.github/actions/restore-dvc-assets/action.yml) invoked after checkout, before any asset-dependent command. Retain job IDs, Flutter/Java versions, schedules, manual triggers, build commands, Codecov coverage/OIDC and emulator setup. Main push and PR triggers already exist. Change cancel-in-progress to cancel non-default refs only (main must finish seeding). Do not upgrade unrelated dependencies.
 
 | Existing workflow / job | Why assets are required |
 |---|---|
@@ -50,7 +50,7 @@ Three existing workflows, five asset-consuming jobs. Add one local composite act
 | build-android.yml / build-android | debug APK |
 | build-ios.yml / build-ios | debug no-codesign iOS build, macOS cache |
 
-There are six invocations (four in CI, one each in Android/iOS). The five non-lint asset-dependent categories include web build; in total **six jobs** consume assets. Do not pretend full Flutter tests are code-only or relax checks; run formatting before restoration where feasible. Keep combined Build & lint job to preserve existing checks; run analyze after restoration unless a clean assetless proof shows safe otherwise. Future genuinely code-only jobs must not use DVC; no artificial test split now.
+There are six invocations (four in CI, one each in Android/iOS). Do not pretend full Flutter tests are code-only or relax checks; run formatting before restoration where feasible. Keep combined Build & lint job to preserve existing checks; run analyze after restoration unless a clean assetless proof shows safe otherwise. Future genuinely code-only jobs must not use DVC; no artificial test split now.
 
 Composite flow (Linux/macOS bash; cache only .dvc/cache):
 1. Install pinned dependencies with uv. Restore via actions/cache/restore (same pinned release as save). Key `dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '.dvc/config') }}` with matching OS/arch prefix. Fail if metadata missing; never key on commit. Separate OS/arch for archive compatibility; Ubuntu 22.04 and latest may share Linux/x64 cache where cache version matches. Do not cache venv/credentials.
