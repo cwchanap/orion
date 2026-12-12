@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart'
     show
         GestureBinding,
         GestureDisposition,
+        kPanSlop,
         kTouchSlop,
         LongPressDownDetails,
         LongPressEndDetails,
@@ -1163,14 +1164,16 @@ class _OrionGamePageState extends State<OrionGamePage> {
     _cameraLastScale = 1;
     // Snapshot the drifted-tap candidacy for this segment (see the field
     // comment): one admitted pointer, not a multi-pointer sequence.
-    _cameraScaleStartFocalPoint =
-        _cameraPointerDownFocalPoint ?? details.focalPoint;
+    final startFocalPoint = _cameraPointerDownFocalPoint ?? details.focalPoint;
+    _cameraScaleStartFocalPoint = startFocalPoint;
     _cameraScaleLastFocalPoint = details.focalPoint;
     _cameraScaleTapCandidate =
         details.pointerCount == 1 &&
         !_cameraPanZoomSequence &&
         _cameraGestureAdmitted == true &&
-        !game.isBoardTapUpSuppressed;
+        !game.isBoardTapUpSuppressed &&
+        // A jump straight past the excursion bound is a drag, not a drift.
+        (details.focalPoint - startFocalPoint).distance <= kPanSlop;
   }
 
   void _handleCameraScaleUpdate(
@@ -1179,6 +1182,16 @@ class _OrionGamePageState extends State<OrionGamePage> {
   ) {
     if (!identical(_game, game)) return;
     _cameraScaleLastFocalPoint = details.focalPoint;
+    // Bound the drifted-tap fallback by the maximum excursion from the
+    // down, not just the net displacement at release: at fit a scale-1
+    // drag keeps candidacy, so an out-and-back drag ending near its
+    // start would otherwise select. kPanSlop preserves the intentional
+    // small rolling-tap drift while rejecting a genuine drag.
+    final startFocalPoint = _cameraScaleStartFocalPoint;
+    if (startFocalPoint != null &&
+        (details.focalPoint - startFocalPoint).distance > kPanSlop) {
+      _cameraScaleTapCandidate = false;
+    }
     if (_cameraGestureAdmitted != true) return;
     // A blocking state (module draft, inspector, ended battle, dock drag)
     // may have taken over since the initial down: revoke admission so the
