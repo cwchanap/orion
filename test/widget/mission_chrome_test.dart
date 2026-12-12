@@ -3162,7 +3162,8 @@ void main() {
     });
 
     testWidgets(
-      'radial wins taps over Fit at the clamped bottom-right corner',
+      'radial clears the Fit band at the clamped bottom-right corner; '
+      'both actions stay tappable at 2x text scale',
       (tester) async {
         tester.view.physicalSize = _productViewport;
         tester.view.devicePixelRatio = 1;
@@ -3206,13 +3207,26 @@ void main() {
         final overlap = fitRect.intersect(targetingRect);
         expect(
           overlap.isEmpty,
-          isFalse,
-          reason: 'precondition: Targeting must reach into the Fit band',
+          isTrue,
+          reason:
+              'the radial must clear the Fit band so neither control '
+              'covers the other at any text scale',
         );
-        await tester.tapAt(overlap.center);
+        expect(
+          targetingRect.bottom,
+          lessThanOrEqualTo(fitRect.top + 0.01),
+          reason: 'Targeting ends where the Fit chip begins',
+        );
+        await tester.tapAt(targetingRect.center);
         await tester.pump();
         expect(targeting, [TowerTargetingMode.strongest]);
         expect(resets, 0, reason: 'Fit must not steal the radial tap');
+
+        // Fit remains tappable with the radial open in the same corner.
+        await tester.tapAt(fitRect.center);
+        await tester.pump();
+        expect(resets, 1, reason: 'the radial must not cover Fit');
+        expect(targeting, [TowerTargetingMode.strongest]);
       },
     );
 

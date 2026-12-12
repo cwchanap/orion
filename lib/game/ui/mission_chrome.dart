@@ -18,6 +18,11 @@ import 'hold_to_salvage.dart';
 /// Horizontal padding for the top mission overlay band.
 const double _commandDeckPadding = 12;
 
+/// Vertical band the Fit chip occupies at the viewport's bottom-right:
+/// the 48dp chip plus its 12dp inset. The radial clamps above this band
+/// while Fit is visible, so the two never share hit area.
+const double _boardFitBand = 48 + 12;
+
 /// The mission's full-screen chrome: the status band, next-wave scanner,
 /// toast, and command dock composed over the board. Presentation only — it
 /// owns no game reference; every interaction is forwarded through the
@@ -237,6 +242,17 @@ class _MissionChromeState extends State<MissionChrome> {
     Offset? liveTowerAnchor() => widget.selectedTowerAnchor != null
         ? widget.selectedTowerAnchor!()
         : widget.towerAnchor;
+    // Fit visibility gates both the chip and the radial's bottom reserve
+    // below, so the two readouts can never drift apart.
+    bool fitVisible() =>
+        widget.isBoardZoomed?.call() == true &&
+        widget.onResetBoardCamera != null &&
+        _lastViewport != null &&
+        !_lastViewport!.isEmpty &&
+        !widget.snapshot.isEnded &&
+        widget.snapshot.pendingRunModuleOffer == null &&
+        // hideToast is the inspector-modal gate for Fit (sole caller passes inspectorOpen).
+        !widget.hideToast;
     Widget buildRadialLayer() {
       Widget layer(Offset? anchor) {
         if (anchor == null || _lastViewport == null) {
@@ -246,7 +262,14 @@ class _MissionChromeState extends State<MissionChrome> {
         }
         return Positioned.fill(
           child: CustomSingleChildLayout(
-            delegate: _TowerRadialLayout(anchor, _lastViewport!),
+            delegate: _TowerRadialLayout(
+              anchor,
+              _lastViewport!,
+              // While Fit shows, the radial clamps above its band so
+              // neither control can cover the other's hit area, at any
+              // text scale or locale.
+              bottomReserve: fitVisible() ? _boardFitBand : 0,
+            ),
             // The automatic desktop scrollbar intercepts the empty gaps.
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(
@@ -284,25 +307,16 @@ class _MissionChromeState extends State<MissionChrome> {
     // the modal/terminal states plus a valid measured viewport. It adds
     // no viewport reserve and never forwards its tap to the board.
     Widget buildFitLayer() {
-      bool showFit() =>
-          widget.isBoardZoomed?.call() == true &&
-          widget.onResetBoardCamera != null &&
-          _lastViewport != null &&
-          !_lastViewport!.isEmpty &&
-          !widget.snapshot.isEnded &&
-          widget.snapshot.pendingRunModuleOffer == null &&
-          // hideToast is the inspector-modal gate for Fit (sole caller passes inspectorOpen).
-          !widget.hideToast;
       Widget layer() {
         // Positioned even when hidden: a non-positioned child sizes the
         // Stack, collapsing a loose-constraint chrome to 0x0.
-        if (!showFit()) {
+        if (!fitVisible()) {
           return const Positioned.fill(child: SizedBox.shrink());
         }
         final viewport = _lastViewport!;
         return Positioned(
           left: viewport.right - 48 - 12,
-          top: viewport.bottom - 48 - 12,
+          top: viewport.bottom - _boardFitBand,
           child: _BoardFitAction(onReset: widget.onResetBoardCamera!),
         );
       }
@@ -358,11 +372,10 @@ class _MissionChromeState extends State<MissionChrome> {
               ],
             ),
           ),
-          // Fit paints below the radial: when the radial clamps into the
-          // bottom-right corner its controls (Targeting last) would
-          // otherwise sit under the Fit chip and lose taps in the
-          // overlap. Stack order makes the hit areas disjoint — the
-          // radial wins where they overlap, Fit keeps the rest.
+          // Fit paints below the radial. The radial's layout reserves
+          // Fit's band while Fit is visible (see _TowerRadialLayout), so
+          // their hit areas are disjoint by construction; the stack
+          // order is only a backstop.
           buildFitLayer(),
           if (widget.snapshot.selectedTower != null &&
               (widget.selectedTowerAnchor != null ||
@@ -540,26 +553,38 @@ class _FloatingIconChip extends StatelessWidget {
 }
 
 class _TowerRadialLayout extends SingleChildLayoutDelegate {
-  _TowerRadialLayout(this.anchor, this.viewport);
+  _TowerRadialLayout(this.anchor, this.viewport, {this.bottomReserve = 0});
   final Offset anchor;
   final Rect viewport;
+
+  /// Extra inset above the viewport's bottom edge (the Fit band while
+  /// the Fit chip shows), keeping the radial clear of the chip.
+  final double bottomReserve;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       BoxConstraints(maxWidth: viewport.width, maxHeight: viewport.height);
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) => Offset(
-    (anchor.dx - childSize.width / 2).clamp(
-      viewport.left,
-      viewport.right - childSize.width,
-    ),
-    (anchor.dy - 88).clamp(viewport.top, viewport.bottom - childSize.height),
-  );
+  Offset getPositionForChild(Size size, Size childSize) {
+    final maxY = viewport.bottom - bottomReserve - childSize.height;
+    return Offset(
+      (anchor.dx - childSize.width / 2).clamp(
+        viewport.left,
+        viewport.right - childSize.width,
+      ),
+      (anchor.dy - 88).clamp(
+        viewport.top,
+        maxY < viewport.top ? viewport.top : maxY,
+      ),
+    );
+  }
 
   @override
   bool shouldRelayout(_TowerRadialLayout oldDelegate) =>
-      anchor != oldDelegate.anchor || viewport != oldDelegate.viewport;
+      anchor != oldDelegate.anchor ||
+      viewport != oldDelegate.viewport ||
+      bottomReserve != oldDelegate.bottomReserve;
 }
 
 class TowerRadialActions extends StatelessWidget {
