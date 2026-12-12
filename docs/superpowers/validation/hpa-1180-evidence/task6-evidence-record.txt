@@ -127,3 +127,65 @@ Task 5 widget tests (board_camera_gestures_test, green). HUD module
 expand/collapse geometry: covered by viewport-measure unit tests; MCP resize
 evidence above. Scratch screenshots/scripts remain under
 /tmp/opencode/hpa1180-task6/ (not committed).
+
+FINAL-IMPLEMENTATION ADDENDUM — 2026-12-12 (PR #65 discussion_r4899802962)
+
+The run above predates b635d83, 645f1cb, 4601e49 and a42f7bb, so it does not
+evidence the final rendering/gesture implementation. This addendum re-runs a
+minimal retained set at the final runtime revision; the original record above
+is kept unchanged as the interaction history.
+
+Tested runtime revision: b6f0ec817711b876724fc8f95b7ee4d850af0caa
+("reject out-and-back drags at fit from the tap fallback" on top of a42f7bb).
+This evidence commit changes only this record and the retained PNGs, so the
+runtime under test is b6f0ec8. Local Flutter 3.50.0 (CI pins 3.47.9),
+release web build `flutter build web --release --no-web-resources-cdn`:
+main.dart.js sha256 bbd2aafadebb0b07edd415f9d89ec6917288384141b3dec8289c6a2988587e17,
+index.html sha256 1582a3d47997b37318377da0c5518846d9d0cee1f495c85edad449a8dd042e40
+(identical to the Task 0 baseline). Served no-store on 127.0.0.1:8124, driven
+by Playwright-core + Chromium 1255 CDP (`Input.dispatchTouchEvent`, real
+simultaneous two-touch pinch; no game-method calls, no wheel substitution)
+at 390x844 with the same localStorage presets as the original run (first
+mission guide completed, all contextual tips seen). Automated checks at the
+same revision: `flutter analyze` 0 errors/warnings (73 pre-existing
+deprecated_member_use infos, unchanged set); `flutter test` (full) 2391
+passed, 0 failed.
+
+Retained screenshots (committed under final-390x844/ in this directory;
+every frame 390x844, sha256[:16] shown):
+- baseline-10-dock-build.png (7f5b764c134e9dec) — Task 0 same-state baseline
+  from main (f597327 runtime = 34bd636), copied in for direct comparison.
+- final-01-fit-build.png (d9aee1a6af717b3b) — exact fit at b6f0ec8, same
+  state (Ember Road build 1/8, 150g, idle dock). Pixel-diff vs baseline-10:
+  0 differing pixels of 329160 (RGB).
+- final-02-max-zoom.png (a2dba7324631c33c) — two-stage pinch past the clamp
+  (2.5x): board clipped to the viewport, Fit chip bottom-right of the
+  viewport only, HUD/dock/pacing row fixed, ground registered, vignette
+  unchanged.
+- final-03-edge-pan.png (01f24cd66c467871) — two rightward drags at max
+  zoom to the pan clamp: backdrop ground covers the whole canvas, no
+  gaps/seams, HUD/dock/vignette fixed.
+- final-06-radial-zoom-fit.png (5bb3f228d2819e8a) — Haruto deployed, pinch
+  zoom on the member, radial re-opened at zoom (70 / LV+ 100 / +35 / FIRST):
+  radial follows the member and the Fit chip sits clear of it in the
+  viewport corner (final radial/Fit layout after a42f7bb).
+- final-07-zoomed-deploy-preview.png (70b22b0394f02ff4) — dock drag of Mio
+  at zoom: green target cell, ghost, "-80 -> 20", DROP TO DEPLOY.
+- final-08-zoomed-deploy-landed.png (3e685e29043dfce7) — release lands the
+  deploy at zoom: gold 100 -> 20, Mio on field, dock shows both members.
+- final-09-wave-member-tap.png (97392cfed7c0ae78) — member tap captured
+  during the live wave (WAVE ACTIVE, 7 hostiles left, gold 108): radial
+  open on Haruto. This supersedes waived item (2) above with a pass.
+
+Fit exactness after motion: the after-Fit frame in this run (not retained,
+byte-identical to final-01, sha256 d9aee1a6...) restored the exact fitted
+pixels after max-zoom pinch + edge pan + Fit tap.
+
+Boss boundary screenshots: still WAIVED, not passed (waiver above). Waiver
+provenance: recorded 2026-12-12 by cwchanap in PR discussion_r4897184318;
+CodeRabbit confirmed it addressed and resolved that thread
+(discussion_r4897046404). Coverage remains the deterministic Task 4
+enemy-overlay placement/visibility fixture suites. If that waiver is not
+accepted, the plan (Task 6, Interaction end-to-end) permits the existing
+deterministic boss fixture for the boundary captures instead of repeating
+an eight-wave run; no fixture capture is claimed here.
