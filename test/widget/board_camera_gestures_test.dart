@@ -181,6 +181,51 @@ void main() {
     await _flushTapCountdown(tester);
   });
 
+  testWidgets('mouse tap drifting a few px still selects on lift', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(2, 3);
+    // Flame's tap recognizer cancels a mouse tap after ~1px of drift and
+    // the scale recognizer claims the gesture at 2px, doing nothing at
+    // fit: the release must still select.
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      kind: PointerDeviceKind.mouse,
+      pointer: 12,
+    );
+    await gesture.moveBy(const Offset(3, 1));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, cell);
+    await _flushTapCountdown(tester);
+  });
+
+  testWidgets('touch tap rolling past slop still selects on lift', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(3, 4);
+    final start = _globalFor(game, cell, _gameRect(tester));
+    // A tap that rolls past the tap slop (cancelling Flame's tap and
+    // handing the release to the scale recognizer) but settles back
+    // near where it started: ending near the start still counts as a tap.
+    final gesture = await tester.startGesture(start, pointer: 13);
+    await gesture.moveBy(const Offset(25, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    final endCell = game.boardCellAt(
+      start + const Offset(5, 0) - _gameRect(tester).topLeft,
+    );
+    expect(game.snapshot.selectedCell, endCell);
+    expect(endCell, isNotNull);
+    await _flushTapCountdown(tester);
+  });
+
   testWidgets('one-finger drag at fit is a no-op and selects nothing', (
     tester,
   ) async {
@@ -296,6 +341,53 @@ void main() {
     await second.up();
     await tester.pump();
   });
+
+  testWidgets(
+    'slow pinch after first-finger drag does not fire hold-to-inspect',
+    (tester) async {
+      final game = await _mountStage(tester);
+      const cell = GridPosition(4, 5);
+      game.handleBoardTap(game.boardCellCenter(cell));
+      game.placeTower(Character.haruto);
+      game.update(0);
+      game.processLifecycleEvents();
+      expect(game.snapshot.selectedTower, isNull);
+      final memberGlobal = _globalFor(game, cell, _gameRect(tester));
+
+      // First finger drags past the long-press slop: the hold recognizer
+      // stops tracking it, so the second finger would get a fresh
+      // long-press timer of its own.
+      final first = await tester.startGesture(memberGlobal, pointer: 18);
+      await first.moveBy(const Offset(30, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+      final second = await tester.startGesture(
+        memberGlobal + const Offset(90, 0),
+        pointer: 19,
+      );
+      // Cross the second finger's whole long-press deadline while the
+      // pinch is still at its initial span: no inspector, no selection.
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(TowerInspector), findsNothing);
+      expect(game.snapshot.selectedTower, isNull);
+      expect(game.snapshot.selectedCell, isNull);
+
+      // The slow spread still zooms: the hold yielded the arena.
+      await first.moveTo(memberGlobal - const Offset(30, 0));
+      await second.moveTo(memberGlobal + const Offset(150, 0));
+      await tester.pump();
+      await first.moveTo(memberGlobal - const Offset(70, 0));
+      await second.moveTo(memberGlobal + const Offset(190, 0));
+      await tester.pump();
+      expect(game.boardZoom, greaterThan(1.3));
+      expect(find.byType(TowerInspector), findsNothing);
+      expect(game.snapshot.selectedTower, isNull);
+
+      await first.up();
+      await second.up();
+      await tester.pump();
+      await _flushTapCountdown(tester);
+    },
+  );
 
   testWidgets('second finger before slop suppresses the board tap on release', (
     tester,
@@ -1094,6 +1186,54 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mission-board-fit')));
     await tester.pump();
     expect(game.boardZoom, 1);
+  });
+
+  testWidgets('wave starting mid-drag does not lock the camera', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    // Select an empty cell so the dock shows placement cards, then hold
+    // a card to begin the drag preview (pointer stays down throughout).
+    game.handleBoardTap(game.boardCellCenter(const GridPosition(3, 3)));
+    await tester.pump();
+    final cardStart = tester.getCenter(
+      find.byKey(const ValueKey('tower-card-haruto')),
+    );
+    final drag = await tester.startGesture(cardStart, pointer: 86);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    expect(game.hasTowerPlacementPreview, isTrue);
+
+    // The auto-start countdown reaches zero mid-drag: the wave starts,
+    // the rail's cards lose their drag recognizers, and no commit/cancel
+    // ever reaches the page. The game cancels its own preview, so the
+    // camera must not stay locked for the rest of the battle.
+    game.startWave();
+    await tester.pump();
+    expect(game.hasTowerPlacementPreview, isFalse);
+    await drag.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final rect = _gameRect(tester);
+    final center = rect.topLeft + game.boardViewportRect!.center;
+    final first = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 87,
+    );
+    await tester.pump();
+    final second = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 88,
+    );
+    await tester.pump();
+    await first.moveTo(center - const Offset(100, 0));
+    await second.moveTo(center + const Offset(100, 0));
+    await tester.pump();
+    expect(game.boardZoom, greaterThan(1.5));
+    await first.up();
+    await second.up();
+    await tester.pump();
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('radial survives a camera tick and Fit tap, re-anchored', (
