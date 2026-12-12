@@ -1,0 +1,5 @@
+outs:
+- md5: 2eb6e96b92901f45014b98257987213d
+  size: 44144
+  hash: md5
+  path: tower_sold.wav

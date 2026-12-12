@@ -1,0 +1,6 @@
+outs:
+- md5: 4a18daeec931df237382a70b1e05443c.dir
+  size: 1832921
+  nfiles: 3
+  hash: md5
+  path: mio

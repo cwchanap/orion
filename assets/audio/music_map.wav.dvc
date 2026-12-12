@@ -1,0 +1,5 @@
+outs:
+- md5: 9dfee2e8d65b61ef27a408f8b747b4fd
+  size: 882044
+  hash: md5
+  path: music_map.wav

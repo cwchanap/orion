@@ -1,0 +1,5 @@
+outs:
+- md5: 137e7e89b3671a8903b7a952e4e1b62d
+  size: 21740
+  hash: md5
+  path: clear.wav

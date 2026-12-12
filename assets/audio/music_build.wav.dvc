@@ -1,0 +1,5 @@
+outs:
+- md5: 83b5c7faf12219be70c9bb075e50f300
+  size: 882044
+  hash: md5
+  path: music_build.wav
