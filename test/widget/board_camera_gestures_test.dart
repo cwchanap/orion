@@ -355,6 +355,29 @@ void main() {
     await _flushTapCountdown(tester);
   });
 
+  testWidgets('touch drag out-and-back at fit selects nothing', (tester) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(4, 5);
+    // The fitted equivalent of the zoomed out-and-back pan: a genuine
+    // 60px drag that returns to within drift slop of its start must not
+    // select on release (the rolling-tap case above only excursions
+    // 25px and still selects).
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 11,
+    );
+    await gesture.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-55, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(game.boardZoom, 1);
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+    await _flushTapCountdown(tester);
+  });
+
   testWidgets('one-finger drag at fit is a no-op and selects nothing', (
     tester,
   ) async {
