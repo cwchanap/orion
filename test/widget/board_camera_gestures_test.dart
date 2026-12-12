@@ -1305,6 +1305,51 @@ void main() {
     await _flushTapCountdown(tester);
   });
 
+  testWidgets('blocked drift at fit does not select after the blocker clears', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    const cell = GridPosition(3, 4);
+    final gesture = await tester.startGesture(
+      _globalFor(game, cell, _gameRect(tester)),
+      pointer: 86,
+    );
+    // A rolling tap: past tap slop (Flame's tap cancels) but settling
+    // near the start, so the drifted-tap fallback keeps candidacy.
+    await gesture.moveBy(const Offset(25, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+
+    // A blocking state takes over and the next update revokes admission;
+    // clearing it must not resurrect the revoked sequence as a tap.
+    game.stateNotifier.value = commandDeckSnapshot(
+      pendingRunModuleOffer: RunModuleOffer(
+        offerId: 1,
+        draftNumber: 1,
+        draftTotal: GameBalance.moduleDraftWaves.length,
+        moduleIds: const [
+          RunModuleId.heavyCaliber,
+          RunModuleId.emergencySalvage,
+          RunModuleId.cryoReservoir,
+        ],
+      ),
+    );
+    await tester.pump();
+    await gesture.moveBy(const Offset(5, 0));
+    await tester.pump();
+    game.stateNotifier.value = commandDeckSnapshot();
+    await tester.pump();
+    await gesture.moveBy(const Offset(2, 0));
+    await tester.pump();
+
+    await gesture.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.snapshot.selectedTower, isNull);
+    await _flushTapCountdown(tester);
+  });
+
   testWidgets('separate board release cannot cancel an active dock drag', (
     tester,
   ) async {
@@ -1367,6 +1412,69 @@ void main() {
     await drag.moveTo(_globalFor(game, drop, _gameRect(tester)));
     await tester.pump();
     expect(game.placementPreview.cell, drop);
+    expect(game.placementPreview.allowed, isTrue);
+    await drag.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.children.whereType<TowerComponent>(), hasLength(1));
+    expect(
+      game.snapshot.gold,
+      goldBefore - GameBalance.towerStats(TowerType.laser, level: 1).cost,
+    );
+  });
+
+  testWidgets('second-finger hold during a dock drag at fit selects nothing', (
+    tester,
+  ) async {
+    final game = await _mountStage(tester);
+    expect(find.byKey(const ValueKey('command-dock-idle')), findsOneWidget);
+    final cells = <GridPosition>[];
+    for (var row = 0; row < BoardLayout.rows && cells.length < 2; row++) {
+      for (var column = 0; column < BoardLayout.columns; column++) {
+        final candidate = GridPosition(column, row);
+        if (BoardLayout.isBuildableCell(
+          candidate,
+          pathCells: game.stage.pathCells,
+        )) {
+          cells.add(candidate);
+          if (cells.length == 2) break;
+        }
+      }
+    }
+    expect(cells, hasLength(2));
+    final holdCell = cells[0];
+    final dropCell = cells[1];
+    final goldBefore = game.snapshot.gold;
+
+    // Drag from the idle persistent rail and keep that finger held.
+    final cardStart = tester.getCenter(
+      find.byKey(const ValueKey('tower-card-haruto')),
+    );
+    final drag = await tester.startGesture(cardStart, pointer: 23);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    expect(game.hasTowerPlacementPreview, isTrue);
+    expect(game.hasTowerPlacementDrag, isTrue);
+
+    // A second finger holds a different open cell at fit: the hold must
+    // not select it (which would swap the dock branch and unmount the
+    // rail the live drag came from).
+    final boardFinger = await tester.startGesture(
+      _globalFor(game, holdCell, _gameRect(tester)),
+      pointer: 24,
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.hasTowerPlacementPreview, isTrue);
+    expect(find.byKey(const ValueKey('command-dock-idle')), findsOneWidget);
+    await boardFinger.up();
+    await tester.pump();
+    expect(game.snapshot.selectedCell, isNull);
+    expect(game.hasTowerPlacementDrag, isTrue);
+
+    // The held drag still deploys on a valid cell.
+    await drag.moveTo(_globalFor(game, dropCell, _gameRect(tester)));
+    await tester.pump();
+    expect(game.placementPreview.cell, dropCell);
     expect(game.placementPreview.allowed, isTrue);
     await drag.up();
     await tester.pump();
