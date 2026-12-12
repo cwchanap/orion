@@ -109,6 +109,14 @@ Rect _gameRect(WidgetTester tester) =>
 Offset _globalFor(OrionDefenseGame game, GridPosition cell, Rect rect) =>
     rect.topLeft + game.boardCellCenter(cell);
 
+/// The multitap recognizer behind Flame's TapCallbacks arms a 40ms
+/// double-tap countdown on every pointer down; advancing the fake clock
+/// past it after the gesture lifts keeps the pinned CI stack from
+/// reporting a still-pending timer when the widget tree is disposed.
+Future<void> _flushTapCountdown(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
 Future<void> _tapAtCell(
   WidgetTester tester,
   OrionDefenseGame game,
@@ -122,6 +130,7 @@ Future<void> _tapAtCell(
   await tester.pump();
   await gesture.up();
   await tester.pump();
+  await _flushTapCountdown(tester);
 }
 
 Future<void> _zoomViaPinch(WidgetTester tester, OrionDefenseGame game) async {
@@ -148,6 +157,7 @@ Future<void> _zoomViaPinch(WidgetTester tester, OrionDefenseGame game) async {
   await second.up();
   await tester.pump();
   expect(game.boardZoom, greaterThan(1.5));
+  await _flushTapCountdown(tester);
 }
 
 void main() {
@@ -168,6 +178,7 @@ void main() {
     await gesture.up();
     await tester.pump();
     expect(game.snapshot.selectedCell, cell);
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('one-finger drag at fit is a no-op and selects nothing', (
@@ -192,6 +203,7 @@ void main() {
     expect(game.boardZoom, 1);
     expect(game.snapshot.selectedCell, isNull);
     expect(game.snapshot.selectedTower, isNull);
+    await _flushTapCountdown(tester);
   });
 
   testWidgets(
@@ -241,6 +253,7 @@ void main() {
       await tester.pump();
       expect(game.snapshot.selectedCell, isNull);
       expect(game.snapshot.selectedTower, isNull);
+      await _flushTapCountdown(tester);
     },
   );
 
@@ -389,6 +402,7 @@ void main() {
     final after = game.boardCellCenter(cell);
     expect(after.dx, closeTo(before.dx + 35, 0.5));
     expect(after.dy, closeTo(before.dy + 15, 0.5));
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('hold inspects the member once, at fit and at zoom', (
@@ -449,6 +463,7 @@ void main() {
 
     await _tapAtCell(tester, game, cell, pointer: 12);
     expect(game.snapshot.selectedCell, cell);
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('wheel over chrome is ignored; wheel over board anchors', (
@@ -512,6 +527,7 @@ void main() {
     await tester.pump();
     expect(game.boardZoom, greaterThan(1.1));
     expect(game.snapshot.selectedTower, isNull);
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('dock drag at zoom previews and deploys without panning; '
@@ -623,6 +639,7 @@ void main() {
     expect(afterEdge.dx, lessThan(centerBefore.dx));
     await edgeGesture.up();
     await tester.pump();
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('final cancel clears ownership; fresh gestures re-decide', (
@@ -670,6 +687,7 @@ void main() {
     expect(game.boardCellCenter(probeCell).dx, closeTo(afterDrag.dx - 60, 0.5));
     await fresh.up();
     await tester.pump();
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('HUD long-press at zoom opens no inspector and keeps selection; '
@@ -726,6 +744,7 @@ void main() {
     await first.up();
     await second.up();
     await tester.pump();
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('resize during layout keeps zoom, coalesces notifications, '
@@ -860,6 +879,7 @@ void main() {
     await pan.up();
     await tester.pump();
     expect(tester.takeException(), isNull);
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('Fit is inert while a dock drag preview owns input', (
@@ -939,6 +959,7 @@ void main() {
       (radialAfter.top - (fittedCenter.dy - 88)).abs(),
       lessThanOrEqualTo(1.0),
     );
+    await _flushTapCountdown(tester);
   });
 
   testWidgets('cell guide callout follows zoom, unmounts off-view without '
@@ -1220,5 +1241,6 @@ void main() {
     expect(game.boardCellCenter(fittedCell), fittedCenter);
     expect(game.snapshot.placedTowers.single.position, target);
     expect(find.byKey(const ValueKey('mission-board-fit')), findsNothing);
+    await _flushTapCountdown(tester);
   });
 }
