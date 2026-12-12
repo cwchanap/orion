@@ -1,0 +1,5 @@
+outs:
+- md5: 9cff2f197f386809ac972e4577acd68e
+  size: 44144
+  hash: md5
+  path: victory.wav

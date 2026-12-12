@@ -1,0 +1,6 @@
+outs:
+- md5: 2fe7029a1f84b91e7853be57bfed28a2.dir
+  size: 2001613
+  nfiles: 3
+  hash: md5
+  path: rin

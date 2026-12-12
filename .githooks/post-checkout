@@ -1,0 +1,43 @@
+#!/usr/bin/env sh
+set -eu
+
+# Restore DVC assets only on an initial checkout (git worktree add / clone):
+# $1 is the previous HEAD (all zeros on initial checkout), $3 is 1 for a
+# branch checkout. Ordinary branch switches and file checkouts are no-ops.
+prev_head=${1:-}
+checkout_flag=${3:-}
+
+zeros=0000000000000000000000000000000000000000
+if [ "$checkout_flag" != "1" ] || [ "$prev_head" != "$zeros" ]; then
+  exit 0
+fi
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+# Non-DVC checkouts are no-ops.
+[ -f .dvc/config ] || exit 0
+
+shared_cache="$HOME/.cache/dvc/orion"
+
+fail() {
+  echo "post-checkout: DVC assets were not restored in this worktree." >&2
+  echo "Manual recovery:" >&2
+  echo "  uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc" >&2
+  echo "  mkdir -p \"$shared_cache\"" >&2
+  echo "  dvc cache dir --local \"$shared_cache\"" >&2
+  echo "  dvc pull -j 4   # first time only; needs trusted OAuth configured with --local" >&2
+  echo "  dvc checkout    # in already-seeded worktrees" >&2
+  exit 1
+}
+
+command -v dvc >/dev/null 2>&1 || fail
+[ -d "$shared_cache" ] || fail
+
+# Git exposes GIT_DIR (and friends) to hooks, which leaks into child git/dvc
+# processes. Drop them so dvc sees this worktree (same reason as pre-commit).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_QUARANTINE_PATH \
+  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+
+dvc cache dir --local "$shared_cache" >/dev/null 2>&1 || fail
+dvc checkout || fail

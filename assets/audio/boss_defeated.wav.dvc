@@ -1,0 +1,5 @@
+outs:
+- md5: 0a1f03be17e1efa504dc601031f8e8d8
+  size: 44144
+  hash: md5
+  path: boss_defeated.wav
