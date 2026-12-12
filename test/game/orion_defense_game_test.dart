@@ -453,6 +453,40 @@ void main() {
         // live-wave inspection either.
         game.handleBoardTap(const Offset(2, 2));
         expect(game.inspectedEnemyId, enemy.enemyId);
+
+        // At 1.1x the radius-derived distance is ~14.5px, below the 24px
+        // minimum, so a 20px tap lands only through that minimum.
+        game.resetBoardCamera();
+        game.zoomBoardCameraAt(
+          oldFocalPoint: viewportCenter,
+          newFocalPoint: viewportCenter,
+          scaleFactor: 1.1,
+        );
+        game.panBoardCamera(const Offset(60, 120));
+        final scale11 =
+            (game.boardCellCenter(const GridPosition(1, 0)).dx -
+                game.boardCellCenter(const GridPosition(0, 0)).dx) /
+            45;
+        final translation11 =
+            game.boardCellCenter(const GridPosition(0, 0)) -
+            boardCenter00 * scale11;
+        final display11 = enemy.position.toOffset() * scale11 + translation11;
+        game.handleBoardTap(display11 + const Offset(20, 0));
+        expect(game.inspectedEnemyId, enemy.enemyId);
+      });
+
+      test('fully clipped enemy does not steal zoomed taps', () {
+        final game = zoomedGame(2);
+        game.startWave();
+        game.update(.01);
+        game.processLifecycleEvents();
+        // Pan the entry path so the first enemy's sprite ends just
+        // outside the viewport's left edge (x=20) while its touch
+        // radius still reaches in: the tap at x=20.2 must fall through
+        // to board-cell handling instead of inspecting the enemy.
+        game.panBoardCamera(const Offset(24, 120));
+        game.handleBoardTap(const Offset(20.2, 110));
+        expect(game.inspectedEnemyId, isNull);
       });
 
       test('placement preview and commit map to visible cells only', () {
@@ -646,6 +680,56 @@ void main() {
               'expansion/collapse moves the top edge mid-wave)',
         );
       }
+
+      // A live-wave canvas resize re-derives the effective viewport from
+      // the last reported rect (intersected with the new canvas) and
+      // pushes it to live enemies before the next frame renders.
+      game.onGameResize(Vector2(360, 400));
+      for (final enemy in enemies) {
+        expect(
+          enemy.screenViewport,
+          const Rect.fromLTWH(20, 110, 320, 290),
+          reason:
+              'live enemies must follow resize-derived effective '
+              'viewport changes, not only chrome reports',
+        );
+      }
+    });
+
+    test('canvas regrowth restores the reported viewport', () {
+      final game = OrionDefenseGame(squad: testGameSquad);
+      game.onGameResize(Vector2(360, 640));
+      game.setBoardViewport(const Rect.fromLTWH(20, 80, 320, 360));
+      game.zoomBoardCameraAt(
+        oldFocalPoint: const Offset(180, 260),
+        newFocalPoint: const Offset(180, 260),
+        scaleFactor: 2,
+      );
+      expect(game.boardZoom, 2);
+
+      // The effective viewport clamps to the shrunken canvas...
+      game.onGameResize(Vector2(360, 400));
+      expect(game.boardViewportRect, const Rect.fromLTWH(20, 80, 320, 320));
+
+      // ...and regrowth restores the full reported rect (the clamp is
+      // derived, never destructive), keeping the zoom.
+      game.onGameResize(Vector2(360, 640));
+      expect(game.boardViewportRect, const Rect.fromLTWH(20, 80, 320, 360));
+      expect(game.boardZoom, 2);
+    });
+
+    test('viewport outside the canvas falls back without admitting input', () {
+      final game = OrionDefenseGame(squad: testGameSquad);
+      game.onGameResize(Vector2(360, 640));
+      // Chrome forced a viewport entirely below a shrunken canvas: the
+      // game renders against the canvas fallback (ground coverage stays
+      // contained) but admits no camera input against it.
+      game.setBoardViewport(const Rect.fromLTWH(8, 700, 344, 100));
+      expect(game.boardViewportRect, const Rect.fromLTWH(0, 0, 360, 640));
+      expect(game.boardViewportContains(const Offset(180, 320)), isFalse);
+
+      game.setBoardViewport(const Rect.fromLTWH(20, 80, 320, 360));
+      expect(game.boardViewportContains(const Offset(180, 260)), isTrue);
     });
 
     test('adjacent members keep their own cells at the compact transform', () {
@@ -5861,15 +5945,22 @@ void main() {
         expect(game.placementPreview.range, 0);
       });
 
-      test('miss-tap selection cleanup clears preview', () {
+      test('miss-tap during preview is ignored; direct tap still clears', () {
         final game = OrionDefenseGame(squad: testGameSquad);
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
         game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
 
-        // A tap that misses the board routes through _clearSelection.
+        // A board miss-tap while a preview is live is a separate
+        // finger's release (the drag finger holds the preview): it must
+        // not clear the selection or cancel the preview.
         _tapPoint(game, Vector2(850, 1100));
+        expect(game.placementPreview.character, isNotNull);
 
+        // The direct board-tap entry point (scanner forwarding,
+        // long-press) still routes a miss through _clearSelection,
+        // which cancels the preview.
+        game.handleBoardTap(const Offset(850, 1100));
         expect(game.placementPreview.character, isNull);
         expect(game.snapshot.selectedCell, isNull);
       });
@@ -5888,8 +5979,11 @@ void main() {
           game.restart();
           expect(game.placementPreview.character, isNull);
 
-          game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
+          // Select before beginning the preview (a tap during preview
+          // is a separate finger's release and is ignored); placing
+          // then cleans the preview up.
           _tapCell(game, const GridPosition(2, 0));
+          game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
           game.placeTower(testCharacterFor(TowerType.laser));
           game.processLifecycleEvents();
           expect(game.placementPreview.character, isNull); // place cleans up

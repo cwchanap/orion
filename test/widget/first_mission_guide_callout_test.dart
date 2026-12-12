@@ -548,8 +548,10 @@ void main() {
         targetPoint: const Offset(220, 380),
       ),
     );
-    // One frame only: the pre-fix invalidation dropped the measured size
-    // here, re-rendering the bubble invisible while it re-measured.
+    // Check before pumping again: pumpWidget already drew this frame,
+    // so a dropped measured size would show the opacity-zero bubble
+    // here — a later pump would let the remeasure hide the regression.
+    expect(invisibleBubble(), findsNothing);
     await tester.pump();
     expect(find.byKey(_bubbleKey), findsOneWidget);
     expect(invisibleBubble(), findsNothing);
