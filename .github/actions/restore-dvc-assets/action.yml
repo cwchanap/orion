@@ -42,7 +42,16 @@ runs:
       id: dvc-checkout
       shell: bash
       run: |
-        if dvc checkout && [ "$(dvc status --json)" = '{}' ]; then
+        # Gate on cache completeness first: on a cache miss, bare
+        # `dvc checkout` tries to fetch missing objects from the remote
+        # and, with no credentials configured, hangs on an interactive
+        # OAuth browser flow instead of failing (observed in CI logs).
+        # `dvc status` is purely local, so use its "not in cache"
+        # entries to skip straight to the credentialed pull step.
+        if dvc status --json | grep -q "not in cache"; then
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::DVC cache incomplete (objects not in cache); falling back to dvc pull."
+        elif dvc checkout && [ "$(dvc status --json)" = '{}' ]; then
           echo "ok=true" >> "$GITHUB_OUTPUT"
           echo "DVC assets restored from cache (dvc status: {})."
         else
