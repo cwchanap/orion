@@ -41,29 +41,6 @@ final List<String> _musicWavs = [
   for (final track in MusicTrack.values) track.filename,
 ];
 
-/// HPA-385 cross-PR gate: skips with an explicit reason until the asset PR
-/// lands all 17 combat WAVs under `assets/audio/`, then enforces the full
-/// contract.
-final String? _hpa385SkipReason = () {
-  final missing = _combatWavs
-      .where((name) => !File('assets/audio/$name').existsSync())
-      .toList();
-  if (missing.isEmpty) return null;
-  return 'HPA-385 asset pack not merged yet: missing assets/audio/'
-      '${missing.join(', assets/audio/')}';
-}();
-
-/// HPA-168 cross-PR gate: enforce the music contract once all four asset-only
-/// PR files are present; until then, skip with the missing filenames listed.
-final String? _hpa168SkipReason = () {
-  final missing = _musicWavs
-      .where((name) => !File('assets/audio/$name').existsSync())
-      .toList();
-  if (missing.isEmpty) return null;
-  return 'HPA-168 music asset pack not merged yet: missing assets/audio/'
-      '${missing.join(', assets/audio/')}';
-}();
-
 /// Returns WAV encoding details and duration from the RIFF/WAV chunk headers.
 ({int audioFormat, int channels, int durationMs}) _wavInfo(List<int> bytes) {
   if (bytes.length < 12 ||
@@ -156,7 +133,7 @@ void main() {
         reason: 'assets/audio/$name must be explicitly listed in pubspec.yaml',
       );
     }
-  }, skip: _hpa385SkipReason);
+  });
 
   test('all 17 combat WAVs satisfy the ≤ 500 ms duration contract', () {
     for (final name in _combatWavs) {
@@ -169,7 +146,7 @@ void main() {
             '${_wavInfo(bytes).durationMs} ms)',
       );
     }
-  }, skip: _hpa385SkipReason);
+  });
 
   test('all 5 HPA-926 transaction UI WAVs satisfy the ≤ 1.5 s duration '
       'contract', () {
@@ -226,6 +203,5 @@ void main() {
         reason: 'the four HPA-168 music WAVs must total no more than 5 MB',
       );
     },
-    skip: _hpa168SkipReason,
   );
 }

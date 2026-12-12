@@ -1,0 +1,71 @@
+name: Restore DVC assets
+description: >-
+  Restore tracked runtime assets from the DVC cache credential-free; only on a
+  cache miss, pull from Drive using the Viewer service-account secret scoped to
+  the fallback step (GDRIVE_CREDENTIALS_DATA, required in both the Actions and
+  Dependabot secret stores). A cold run without the secret (e.g. a fork PR)
+  fails explicitly rather than skipping.
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+    - name: Install DVC
+      shell: bash
+      run: |
+        uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc
+        uv_tool_bin="$(uv tool dir --bin)"
+        echo "$uv_tool_bin" >> "$GITHUB_PATH"
+        export PATH="$uv_tool_bin:$PATH"
+        dvc --version
+
+    - name: Restore DVC cache
+      id: dvc-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .dvc/cache
+        key: dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '.dvc/config') }}
+        restore-keys: |
+          dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Check out DVC assets from cache
+      id: dvc-checkout
+      shell: bash
+      run: |
+        if dvc checkout && [ "$(dvc status --json)" = '{}' ]; then
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          echo "DVC assets restored from cache (dvc status: {})."
+        else
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::Cache did not restore a clean workspace; falling back to dvc pull."
+        fi
+
+    - name: Pull DVC assets
+      if: steps.dvc-checkout.outputs.ok != 'true'
+      shell: bash
+      env:
+        GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
+      run: |
+        if [ -z "$GDRIVE_CREDENTIALS_DATA" ]; then
+          echo "::error::GDRIVE_CREDENTIALS_DATA secret is missing, so DVC assets cannot be pulled on a cache miss. Fork PRs without the Actions secret fail here by design." >&2
+          exit 1
+        fi
+        dvc remote modify --local gdrive_storage gdrive_use_service_account "$GDRIVE_CREDENTIALS_DATA"
+        dvc pull -j 4
+        if [ "$(dvc status --json)" != '{}' ]; then
+          echo "::error::dvc status is not {} after pull; refusing to cache an incomplete workspace." >&2
+          exit 1
+        fi
+
+    - name: Prune DVC cache to workspace
+      if: steps.dvc-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: dvc gc -w -f
+
+    - name: Save DVC cache
+      if: steps.dvc-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .dvc/cache
+        key: dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '.dvc/config') }}

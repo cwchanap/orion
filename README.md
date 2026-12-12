@@ -114,6 +114,18 @@ All art is project-owned sprite-sheet PNGs in `assets/images/`, declared in `pub
 
 If a sheet's grid layout changes, update the matching loader constants in `lib/game/assets/` and its corresponding `*_test.dart`. Adding a character requires the per-directory Flutter manifest registration plus the three art files (portrait, face, chibi).
 
+Heavy runtime binaries (the character art, standalone PNGs, and WAVs) are tracked with [DVC](https://dvc.org/): Git holds only small sibling `*.dvc` pointers. To restore them:
+
+```bash
+uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc
+scripts/install-git-hooks.sh   # post-checkout hook restores new worktrees from the shared cache
+dvc pull -j 4                  # first time only (OAuth configured --local), then:
+dvc checkout                   # before flutter pub get / test / build and the pre-commit analyzer
+dvc status --json              # must print {}
+```
+
+New worktrees restore offline from the shared cache (`$HOME/.cache/dvc/orion`) via the hook — no per-worktree install. After editing a tracked binary, run `dvc add <path>` and `dvc push` its objects **before** pushing the pointer commit. Never run `dvc gc` against the shared cache or the remote. CI restores from a cache credential-free and only falls back to the Viewer-only `GDRIVE_CREDENTIALS_DATA` secret (required in both the Actions and Dependabot secret stores) on a cache miss, so fork PRs without the secret fail explicitly rather than skipping. After the planned history rewrite, take a fresh clone instead of merging old history back; pre-rewrite history is recoverable from operator-held backup mirrors, and an R2 remote is documentation-only so far. Audio tracks have their own restore note in [`assets/audio/README.md`](assets/audio/README.md).
+
 ## Roadmap & planning
 
 **Shipped**
