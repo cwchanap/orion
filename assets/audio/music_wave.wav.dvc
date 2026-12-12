@@ -1,0 +1,5 @@
+outs:
+- md5: ed8c16ab08fb59e36c03455158d71f7e
+  size: 882044
+  hash: md5
+  path: music_wave.wav

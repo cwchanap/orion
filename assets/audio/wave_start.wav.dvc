@@ -1,0 +1,5 @@
+outs:
+- md5: f7ef05c5142c8c9bf48658f9bae1ee36
+  size: 44144
+  hash: md5
+  path: wave_start.wav

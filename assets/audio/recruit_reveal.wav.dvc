@@ -1,0 +1,5 @@
+outs:
+- md5: e9fa5fa1498fb7330b320300a6668051
+  size: 45026
+  hash: md5
+  path: recruit_reveal.wav

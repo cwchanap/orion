@@ -1,0 +1,6 @@
+outs:
+- md5: c3bd464d092711b3ca1bc8022961c6c1.dir
+  size: 2001904
+  nfiles: 3
+  hash: md5
+  path: tetsuo

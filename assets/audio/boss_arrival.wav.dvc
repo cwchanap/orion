@@ -1,0 +1,5 @@
+outs:
+- md5: c8dfdc7c3c56a6fd83fb9ebd8b39972b
+  size: 44144
+  hash: md5
+  path: boss_arrival.wav

@@ -1,0 +1,5 @@
+outs:
+- md5: 1d2932e3b381a0e346e35daabdacdadf
+  size: 1452591
+  hash: md5
+  path: orion_sprite_sheet.png

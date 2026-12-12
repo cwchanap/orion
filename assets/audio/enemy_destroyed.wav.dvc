@@ -1,0 +1,5 @@
+outs:
+- md5: 1922e3ed02208f9ccc5f8dcccb11f45a
+  size: 22094
+  hash: md5
+  path: enemy_destroyed.wav

@@ -1,0 +1,6 @@
+outs:
+- md5: b13c79e51dc8a008d8424bc73e5480f0.dir
+  size: 3066846
+  nfiles: 3
+  hash: md5
+  path: hikari

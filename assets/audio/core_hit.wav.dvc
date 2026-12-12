@@ -1,0 +1,5 @@
+outs:
+- md5: 72812ba3db770ad18928bbcf09d6fce3
+  size: 36206
+  hash: md5
+  path: core_hit.wav
