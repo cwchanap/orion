@@ -21,9 +21,9 @@ cd "$repo_root"
 shared_cache="$HOME/.cache/dvc/orion"
 
 fail() {
-  echo "post-checkout: DVC assets were not restored in this worktree." >&2
+  echo "post-checkout: ${1:-DVC assets were not restored in this worktree.}" >&2
   echo "Manual recovery:" >&2
-  echo "  uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc" >&2
+  echo "  uv tool install --reinstall --python 3.12 --with-requirements requirements-dvc.txt dvc" >&2
   echo "  mkdir -p \"$shared_cache\"" >&2
   echo "  dvc cache dir --local \"$shared_cache\"" >&2
   echo "  dvc pull -j 4   # configure OAuth with --local first if objects are missing from the shared cache (see README Assets)" >&2
@@ -31,22 +31,23 @@ fail() {
   exit 1
 }
 
-command -v dvc >/dev/null 2>&1 || fail
-[ -d "$shared_cache" ] || fail
+command -v dvc >/dev/null 2>&1 || fail "dvc is not on PATH in this worktree hook."
+[ -d "$shared_cache" ] || fail "shared cache $shared_cache is missing or not seeded."
 
 # Git exposes GIT_DIR (and friends) to hooks, which leaks into child git/dvc
 # processes. Drop them so dvc sees this worktree (same reason as pre-commit).
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_QUARANTINE_PATH \
   GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 
-dvc cache dir --local "$shared_cache" >/dev/null 2>&1 || fail
+dvc cache dir --local "$shared_cache" >/dev/null || fail "could not set the local DVC cache dir to $shared_cache."
 
 # Gate on cache completeness before checkout: with a partial cache, bare
 # `dvc checkout` falls back to the gdrive remote (interactive OAuth hang
 # with no TTY), violating the offline-only hook. `dvc status` is local.
-status=$(dvc status --json) || fail
+status=$(dvc status --json) || fail "dvc status failed before checkout."
 case "$status" in
-  *"not in cache"*) fail ;;
+  *"not in cache"*) fail "required objects missing from $shared_cache." ;;
 esac
 
-dvc checkout || fail
+dvc checkout || fail "dvc checkout failed."
+[ "$(dvc status --json)" = '{}' ] || fail "dvc checkout left the workspace incomplete (dvc status is not {})."
