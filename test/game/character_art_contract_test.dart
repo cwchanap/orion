@@ -572,9 +572,15 @@ void main() {
 /// them.
 const _artFiles = ['portrait.png', 'face.png', 'chibi.png'];
 
-/// Members whose HPA-1166 attack grid has landed. The pilot ships Haruto and
-/// Akane; HPA-1166 grows this to every member before it closes.
-const _attackGridMembers = {Character.haruto, Character.akane};
+/// Members whose HPA-1166 attack grid has landed; HPA-1166 grows this to every
+/// member before it closes.
+const _attackGridMembers = {
+  Character.hikari,
+  Character.jin,
+  Character.akane,
+  Character.elena,
+  Character.haruto,
+};
 
 /// Side of the square chibi canvas.
 const _chibiSide = 512;
