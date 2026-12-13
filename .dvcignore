@@ -1,3 +1,8 @@
 # Add patterns of files dvc should ignore, which could improve
 # the performance. Learn more at
 # https://dvc.org/doc/user-guide/dvcignore
+# DVC does not read .gitignore, so repeat the OS-junk patterns Git ignores:
+# a stray .DS_Store inside a tracked art folder would otherwise become part
+# of that asset and break character_art_contract_test's exact-file contract.
+.DS_Store
+Thumbs.db
