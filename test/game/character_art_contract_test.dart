@@ -13,8 +13,8 @@ import '../support/image_contract_helpers.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
 
-/// HPA-922 Task 5 asset contract, extended for HPA-924: every Last Hearth
-/// roster member ships exactly three images under
+/// HPA-922 Task 5 asset contract, extended for HPA-924 and HPA-1166: every
+/// Last Hearth roster member ships exactly four images under
 /// `assets/images/characters/{id}/`. Portrait and chibi are addressable through
 /// the shared `OrionArtDescriptor` registry — never through mockup screenshot
 /// crops, a parallel path table, or a second image cache.
@@ -24,9 +24,6 @@ import 'package:orion/game/l10n/l10n.dart';
 ///   the square-identity descriptor (HPA-926).
 /// * `chibi.png`: 512x512 RGBA full-body battle sprite with a fully
 ///   transparent 1px frame.
-///
-/// HPA-1166 adds a fourth file for the members in [_attackGridMembers]:
-///
 /// * `attack.png`: 1024x1024 RGBA grid of 16 attack frames in 4x4 cells of
 ///   256 px, read left to right, then top to bottom (1-4 anticipation,
 ///   5 wind-up, 6 whip, 7 strike, 8-9 impact and recoil, 10-11
@@ -105,12 +102,12 @@ void main() {
       }
     });
 
-    test('each per-ID directory holds exactly portrait, face and chibi PNGs, '
-        'plus the attack grid once it has landed', () {
+    test('each per-ID directory holds exactly portrait, face, chibi and '
+        'attack PNGs', () {
       for (final character in Character.values) {
         final dir = Directory('$_artRoot/${character.name}');
         expect(dir.existsSync(), isTrue, reason: '${dir.path} is missing');
-        final files = _artFilesFor(character);
+        const files = _artFiles;
         // Flutter bundles the whole folder, so any extra entry would ship.
         expect(
           [
@@ -169,7 +166,7 @@ void main() {
     });
 
     test('every attack grid is a 1024x1024 RGBA PNG of 16 cells of 256px', () {
-      for (final character in _attackGridMembers) {
+      for (final character in Character.values) {
         final key = '${character.name}/attack.png';
         final grid = pngInfo(_artBytes(key), name: '$_artRoot/$key');
         expect(
@@ -189,7 +186,7 @@ void main() {
 
     test('every attack frame has a transparent 1px border, visible art and '
         "the chibi's feet line", () async {
-      for (final character in _attackGridMembers) {
+      for (final character in Character.values) {
         final name = character.name;
         late final double chibiFeet;
         await _decodeFrame(
@@ -309,7 +306,7 @@ void main() {
           ('portrait.png', 'card'),
           ('face.png', 'face'),
           ('chibi.png', 'chibi'),
-          if (_attackGridMembers.contains(character)) ('attack.png', 'attack'),
+          ('attack.png', 'attack'),
         ]) {
           final key = '${character.name}/$fileName';
           final entry = map[key];
@@ -378,7 +375,7 @@ void main() {
       final decoded =
           jsonDecode(File('$_artRoot/provenance.json').readAsStringSync())
               as Map<String, dynamic>;
-      for (final character in _attackGridMembers) {
+      for (final character in Character.values) {
         final key = '${character.name}/attack.png';
         final record = decoded[key] as Map<String, dynamic>;
         expect(
@@ -568,22 +565,9 @@ void main() {
   });
 }
 
-/// The three files every roster member ships, in the order the contract names
+/// The four files every roster member ships, in the order the contract names
 /// them.
-const _artFiles = ['portrait.png', 'face.png', 'chibi.png'];
-
-/// Members whose HPA-1166 attack grid has landed; HPA-1166 grows this to every
-/// member before it closes.
-const _attackGridMembers = {
-  Character.hikari,
-  Character.jin,
-  Character.akane,
-  Character.ren,
-  Character.elena,
-  Character.kaito,
-  Character.haruto,
-  Character.mio,
-};
+const _artFiles = ['portrait.png', 'face.png', 'chibi.png', 'attack.png'];
 
 /// Side of the square chibi canvas.
 const _chibiSide = 512;
@@ -605,13 +589,6 @@ const _attackGridSide = _attackCell * _attackColumns;
 /// 56 px battle size.
 const _feetTolerance = 2;
 
-/// The files [character]'s directory ships, attack grid included once it has
-/// landed.
-List<String> _artFilesFor(Character character) => [
-  ..._artFiles,
-  if (_attackGridMembers.contains(character)) 'attack.png',
-];
-
 /// The five provenance methods allowed by the HPA-924 design spec.
 const _allowedProvenanceMethods = {
   'reused',
@@ -626,7 +603,7 @@ const _artRoot = 'assets/images/characters';
 /// Every `{id}/{file}` key: exactly the entries provenance.json must record.
 Set<String> _artKeys() => {
   for (final character in Character.values)
-    for (final file in _artFilesFor(character)) '${character.name}/$file',
+    for (final file in _artFiles) '${character.name}/$file',
 };
 
 /// The lowest row, counted from [top], of the [side]-px square cell of [rgba]
