@@ -37,7 +37,7 @@
   "haruto/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "haruto/chibi.png",
     "reference": "e1-haruto-sakaki",
     "model": "gpt-image-2.6-sunburst",
@@ -82,7 +82,7 @@
   "mio/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "mio/chibi.png",
     "reference": "e2-mio-tachibana",
     "model": "gpt-image-2.6-sunburst",
@@ -128,7 +128,7 @@
   "sayo/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "sayo/chibi.png",
     "reference": "d1-sayo-kitami",
     "model": "gpt-image-2.6-sunburst",
@@ -173,7 +173,7 @@
   "tetsuo/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "tetsuo/chibi.png",
     "reference": "d2-tetsuo-kanda",
     "model": "gpt-image-2.6-sunburst",
@@ -219,7 +219,7 @@
   "rin/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "rin/chibi.png",
     "reference": "c1-rin-fuyutsuki",
     "model": "gpt-image-2.6-sunburst",
@@ -264,7 +264,7 @@
   "kaito/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "kaito/chibi.png",
     "reference": "c2-kaito-narumi",
     "model": "gpt-image-2.6-sunburst",
@@ -310,7 +310,7 @@
   "elena/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "elena/chibi.png",
     "reference": "b1-elena-volkova",
     "model": "gpt-image-2.6-sunburst",
@@ -356,7 +356,7 @@
   "shiori/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "shiori/chibi.png",
     "reference": "b2-shiori-kusanagi",
     "model": "gpt-image-2.6-sunburst",
@@ -402,7 +402,7 @@
   "akane/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "akane/chibi.png",
     "reference": "a1-akane-hinomori",
     "model": "gpt-image-2.6-sunburst",
@@ -448,7 +448,7 @@
   "ren/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "ren/chibi.png",
     "reference": "a2-ren-kurosawa",
     "model": "gpt-image-2.6-sunburst",
@@ -494,7 +494,7 @@
   "hikari/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "hikari/chibi.png",
     "reference": "s1-hikari-amatsu",
     "model": "gpt-image-2.6-sunburst",
@@ -540,7 +540,7 @@
   "jin/attack.png": {
     "role": "attack",
     "method": "generated",
-    "approval": "HPA-1166 16-frame grid (owner chose 16 frames at 35 ms, 2026-12-13), pending final review",
+    "approval": "HPA-1166 16-frame grid (16 frames at 35 ms), approved by the owner 2026-12-13",
     "source": "jin/chibi.png",
     "reference": "s2-jin-kamishiro",
     "model": "gpt-image-2.6-sunburst",
