@@ -34,7 +34,7 @@ Default remote gdrive_storage points to supplied dedicated Personal Drive folder
 ```sh
 uv tool install --python 3.12 --with-requirements requirements-dvc.txt dvc
 ```
-Verify dvc version and both pinned packages; rerun this when requirements change. Ensure uv tool bin on PATH. No per-worktree venv. On the initial clone, install hooks using `scripts/install-git-hooks.sh`, configure the cache and seed it using developer OAuth. Manual recovery/bootstrap commands:
+Verify dvc version and both pinned packages; when requirements change, rerun with `--reinstall` (`uv tool install --reinstall --python 3.12 --with-requirements requirements-dvc.txt dvc`) — a plain rerun can keep the existing tool environment unchanged because the `dvc` argument itself is unpinned. Ensure uv tool bin on PATH. No per-worktree venv. On the initial clone, install hooks using `scripts/install-git-hooks.sh`, configure the cache and seed it using developer OAuth. Manual recovery/bootstrap commands:
 ```sh
 mkdir -p "$HOME/.cache/dvc/orion"
 dvc cache dir --local "$HOME/.cache/dvc/orion"
@@ -59,9 +59,9 @@ One local composite action `.github/actions/restore-dvc-assets/action.yml`, call
 Retain job IDs, Flutter/Java versions, build/test commands, coverage/OIDC, schedules and main/PR/manual triggers. Full Flutter tests and Python audio tests require assets; no artificial code-only split. Keep standalone formatting inside current job. No unrelated workflow upgrades.
 
 Use the shared plan's simple cache-first sequence:
-1. Setup uv; install pins. actions/cache/restore with path .dvc/cache, key `dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '.dvc/config') }}`, same OS/arch prefix.
+1. Setup uv; install pins. actions/cache/restore with path .dvc/cache, key `dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '!.dvc/**', '.dvc/config') }}` (`!.dvc/**` keeps the populated `.dvc/cache/**` out of the hash), same OS/arch prefix.
 2. Credential-free `dvc checkout` AND `dvc status --json` equal to {}; record success/failure (one small assertion). Only on failure, pass GDRIVE_CREDENTIALS_DATA directly in fallback env, set `gdrive_use_service_account` with --local, and `dvc pull -j 4` (require nonempty secret and successful exit). Backend supports JSON env directly; no key file, second redundant status parser or credential cleanup step on ephemeral runner. The subsequent asset contracts and parity proof verify restored payloads. Keep fallback secret scoped to that step to prove no-credential warm behavior.
-3. On non-exact hit, local-only dvc gc -w -f on isolated runner and actions/cache/save immediately, before downstream builds/tests. Same-key parallel save collision is harmless if the winner saved a valid cache. If exact cache incomplete, report stale immutable key, invalidate it via standard controls before warm proof. Main runs seed reusable caches; cancel stale non-default runs only. No custom cleanup workflow or artifacts fan-out.
+3. On non-exact hit, local-only dvc gc -w -f on isolated runner and actions/cache/save immediately, before downstream builds/tests, reusing the restore step's evaluated key (`steps.dvc-cache.outputs.cache-primary-key`) rather than re-running hashFiles after the pull populated `.dvc/cache`. Same-key parallel save collision is harmless if the winner saved a valid cache. If exact cache incomplete, report stale immutable key, invalidate it via standard controls before warm proof. Main runs seed reusable caches; cancel stale non-default runs only. No custom cleanup workflow or artifacts fan-out.
 
 These steps intentionally preserve the shared plan's separate restore/save, status check, bounded cache and no-secret warm proof. They are small and keep repeated failures from wasting Drive transfers. No new cache framework.
 
