@@ -124,10 +124,13 @@ scripts/install-git-hooks.sh   # post-checkout hook restores new worktrees from 
 mkdir -p "$HOME/.cache/dvc/orion"
 dvc cache dir --local "$HOME/.cache/dvc/orion"
 # First time only: configure OAuth locally (values from your own Google OAuth
-# credentials and existing token file; .dvc/config.local is gitignored):
+# credentials and existing token file; .dvc/config.local is gitignored). Keep
+# the token file OUTSIDE the repo (e.g. ~/.config/orion/gdrive-token.json) —
+# only /.dvc-gdrive-token.json at the repo root is gitignored, so a token
+# saved under another name in the worktree could be committed by `git add .`:
 # dvc remote modify --local gdrive_storage gdrive_client_id <your-client-id>
 # dvc remote modify --local gdrive_storage gdrive_client_secret <your-client-secret>
-# dvc remote modify --local gdrive_storage gdrive_user_credentials_file <path-to-token-json>
+# dvc remote modify --local gdrive_storage gdrive_user_credentials_file ~/.config/orion/gdrive-token.json
 dvc pull -j 4                  # first time, and again when a later revision's objects are missing from the shared cache (configure OAuth --local in that worktree first), then:
 dvc checkout                   # before flutter pub get / test / build and the pre-commit analyzer
 dvc status --json              # must print {}
