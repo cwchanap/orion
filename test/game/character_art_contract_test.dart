@@ -25,8 +25,15 @@ import 'package:orion/game/l10n/l10n.dart';
 /// * `chibi.png`: 512x512 RGBA full-body battle sprite with a fully
 ///   transparent 1px frame.
 ///
+/// HPA-1166 adds a fourth file for the members in [_attackStripMembers]:
+///
+/// * `attack.png`: 2048x512 RGBA strip of four 512x512 attack frames (F1
+///   wind-up, F2 strike, F3 follow-through, F4 recover), drawn on the chibi's
+///   canvas: every cell has a fully transparent 1px frame and stands on the
+///   chibi's feet line, so a frame swaps in for the chibi without jitter.
+///
 /// Flutter bundles each per-ID directory whole, so that directory may hold
-/// nothing beyond these three files.
+/// nothing beyond these files.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -96,26 +103,25 @@ void main() {
       }
     });
 
-    test(
-      'each per-ID directory holds exactly portrait, face and chibi PNGs',
-      () {
-        for (final character in Character.values) {
-          final dir = Directory('$_artRoot/${character.name}');
-          expect(dir.existsSync(), isTrue, reason: '${dir.path} is missing');
-          // Flutter bundles the whole folder, so any extra entry would ship.
-          expect(
-            [
-              for (final entity in dir.listSync())
-                entity.uri.pathSegments.lastWhere(
-                  (segment) => segment.isNotEmpty,
-                ),
-            ],
-            unorderedEquals(_artFiles),
-            reason: '${character.name}/ must contain exactly $_artFiles',
-          );
-        }
-      },
-    );
+    test('each per-ID directory holds exactly portrait, face and chibi PNGs, '
+        'plus the attack strip once it has landed', () {
+      for (final character in Character.values) {
+        final dir = Directory('$_artRoot/${character.name}');
+        expect(dir.existsSync(), isTrue, reason: '${dir.path} is missing');
+        final files = _artFilesFor(character);
+        // Flutter bundles the whole folder, so any extra entry would ship.
+        expect(
+          [
+            for (final entity in dir.listSync())
+              entity.uri.pathSegments.lastWhere(
+                (segment) => segment.isNotEmpty,
+              ),
+          ],
+          unorderedEquals(files),
+          reason: '${character.name}/ must contain exactly $files',
+        );
+      }
+    });
 
     test('every per-ID PNG has the approved size and color type', () {
       for (final character in Character.values) {
@@ -156,6 +162,70 @@ void main() {
           6,
           reason:
               '$name/chibi.png must keep its alpha channel (RGBA color type 6)',
+        );
+      }
+    });
+
+    test('every attack strip is a 2048x512 RGBA PNG of four 512px cells', () {
+      for (final character in _attackStripMembers) {
+        final key = '${character.name}/attack.png';
+        final strip = pngInfo(_artBytes(key), name: '$_artRoot/$key');
+        expect(
+          (strip.width, strip.height),
+          (_cell * _attackFrames, _cell),
+          reason: '$key must hold $_attackFrames frames of ${_cell}px',
+        );
+        expect(
+          strip.colorType,
+          6,
+          reason: '$key must keep its alpha channel (RGBA color type 6)',
+        );
+      }
+    });
+
+    test('every attack frame has a transparent 1px border, visible art and '
+        "the chibi's feet line", () async {
+      for (final character in _attackStripMembers) {
+        final name = character.name;
+        late final int chibiFeet;
+        await _decodeFrame(
+          '$name/chibi.png',
+          width: _cell,
+          height: _cell,
+          checkPixels: (rgba) =>
+              chibiFeet = _lowestVisibleRow(rgba, _cell, 0, _cell)!,
+        );
+        final key = '$name/attack.png';
+        await _decodeFrame(
+          key,
+          width: _cell * _attackFrames,
+          height: _cell,
+          checkPixels: (rgba) {
+            const stripWidth = _cell * _attackFrames;
+            for (var frame = 0; frame < _attackFrames; frame++) {
+              final label = '$key F${frame + 1}';
+              final left = frame * _cell;
+              expect(
+                _firstVisibleCellBorderPixel(rgba, stripWidth, left),
+                isNull,
+                reason: '$label must have a fully transparent 1px border',
+              );
+              final feet = _lowestVisibleRow(
+                rgba,
+                stripWidth,
+                left,
+                left + _cell,
+              );
+              expect(feet, isNotNull, reason: '$label must not be empty');
+              expect(
+                (feet! - chibiFeet).abs(),
+                lessThanOrEqualTo(_feetTolerance),
+                reason:
+                    '$label must stand on the chibi feet line (row '
+                    '$chibiFeet, found $feet) so it swaps in without jitter',
+              );
+            }
+          },
         );
       }
     });
@@ -231,6 +301,7 @@ void main() {
           ('portrait.png', 'card'),
           ('face.png', 'face'),
           ('chibi.png', 'chibi'),
+          if (_attackStripMembers.contains(character)) ('attack.png', 'attack'),
         ]) {
           final key = '${character.name}/$fileName';
           final entry = map[key];
@@ -295,6 +366,26 @@ void main() {
       }
     });
 
+    test('every attack strip entry is generated from its own chibi', () {
+      final decoded =
+          jsonDecode(File('$_artRoot/provenance.json').readAsStringSync())
+              as Map<String, dynamic>;
+      for (final character in _attackStripMembers) {
+        final key = '${character.name}/attack.png';
+        final record = decoded[key] as Map<String, dynamic>;
+        expect(
+          record['method'],
+          'generated',
+          reason: '$key is new art generated for HPA-1166',
+        );
+        expect(
+          record['source'],
+          '${character.name}/chibi.png',
+          reason: '$key must name the approved chibi used as its reference',
+        );
+      }
+    });
+
     test('every face entry names its source portrait and crop rectangle', () {
       final decoded =
           jsonDecode(File('$_artRoot/provenance.json').readAsStringSync())
@@ -343,7 +434,7 @@ void main() {
     });
 
     test(
-      'the asset bundle ships all 36 art files but not provenance.json',
+      'the asset bundle ships every art file but not provenance.json',
       () async {
         final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
         final bundled = manifest.listAssets().toSet();
@@ -473,6 +564,27 @@ void main() {
 /// them.
 const _artFiles = ['portrait.png', 'face.png', 'chibi.png'];
 
+/// Members whose HPA-1166 attack strip has landed. The pilot ships Haruto and
+/// Akane; HPA-1166 grows this to every member before it closes.
+const _attackStripMembers = {Character.haruto, Character.akane};
+
+/// Side of one square cell: the chibi canvas and each attack frame.
+const _cell = 512;
+
+/// F1 wind-up, F2 strike, F3 follow-through, F4 recover.
+const _attackFrames = 4;
+
+/// How far, in source pixels, a frame's lowest visible row may sit from the
+/// chibi's. 4 px of 512 is under half a pixel at the 56 px battle size.
+const _feetTolerance = 4;
+
+/// The files [character]'s directory ships, attack strip included once it has
+/// landed.
+List<String> _artFilesFor(Character character) => [
+  ..._artFiles,
+  if (_attackStripMembers.contains(character)) 'attack.png',
+];
+
 /// The five provenance methods allowed by the HPA-924 design spec.
 const _allowedProvenanceMethods = {
   'reused',
@@ -484,12 +596,42 @@ const _allowedProvenanceMethods = {
 
 const _artRoot = 'assets/images/characters';
 
-/// Every `{id}/{file}` key, 36 in all: exactly the entries provenance.json
-/// must record.
+/// Every `{id}/{file}` key: exactly the entries provenance.json must record.
 Set<String> _artKeys() => {
   for (final character in Character.values)
-    for (final file in _artFiles) '${character.name}/$file',
+    for (final file in _artFilesFor(character)) '${character.name}/$file',
 };
+
+/// The lowest row of [rgba] (RGBA8, [width] pixels per row) holding a visible
+/// pixel between columns [left] (inclusive) and [right] (exclusive), or null
+/// when that band is fully transparent.
+int? _lowestVisibleRow(ByteData rgba, int width, int left, int right) {
+  final height = rgba.lengthInBytes ~/ (width * 4);
+  for (var y = height - 1; y >= 0; y--) {
+    for (var x = left; x < right; x++) {
+      if (rgba.getUint8((y * width + x) * 4 + 3) != 0) return y;
+    }
+  }
+  return null;
+}
+
+/// Describes the first pixel on the 1px frame of the [_cell]-wide cell that
+/// starts at column [left] of [rgba] ([width] pixels per row) whose alpha is
+/// not 0, or returns null when that frame is fully transparent.
+String? _firstVisibleCellBorderPixel(ByteData rgba, int width, int left) {
+  final right = left + _cell - 1;
+  final border = [
+    for (var x = left; x <= right; x++) ('top row', x, 0),
+    for (var x = left; x <= right; x++) ('bottom row', x, _cell - 1),
+    for (var y = 0; y < _cell; y++) ('left column', left, y),
+    for (var y = 0; y < _cell; y++) ('right column', right, y),
+  ];
+  for (final (side, x, y) in border) {
+    final alpha = rgba.getUint8((y * width + x) * 4 + 3);
+    if (alpha != 0) return '$side pixel ($x, $y) has alpha $alpha';
+  }
+  return null;
+}
 
 /// The art bytes for [key] (`{id}/{file}`); the file must exist on disk.
 ByteData _artBytes(String key) {
