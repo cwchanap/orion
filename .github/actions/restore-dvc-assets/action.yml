@@ -34,7 +34,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .dvc/cache
-        key: dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '.dvc/config') }}
+        key: dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '!.dvc/**', '.dvc/config') }}
         restore-keys: |
           dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-
 
@@ -96,4 +96,6 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .dvc/cache
-        key: dvc-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.dvc', '.dvc/config') }}
+        # Reuse the restore step's evaluated key: re-running hashFiles here
+        # would hash the .dvc/cache the pull just populated and never match.
+        key: ${{ steps.dvc-cache.outputs.cache-primary-key }}
