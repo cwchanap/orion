@@ -193,10 +193,17 @@ void main() {
           '$name/chibi.png',
           width: _chibiSide,
           height: _chibiSide,
-          checkPixels: (rgba) => chibiFeet =
-              _lowestVisibleRow(rgba, _chibiSide, 0, 0, _chibiSide)! *
-              _attackCell /
-              _chibiSide,
+          checkPixels: (rgba) {
+            final row = _lowestVisibleRow(rgba, _chibiSide, 0, 0, _chibiSide);
+            expect(
+              row,
+              isNotNull,
+              reason:
+                  '$name/chibi.png must have a pixel above alpha '
+                  '$_feetAlphaFloor to set the feet line',
+            );
+            chibiFeet = row! * _attackCell / _chibiSide;
+          },
         );
         final key = '$name/attack.png';
         await _decodeFrame(
@@ -636,15 +643,22 @@ String? _firstVisibleCellBorderPixel(
 ) {
   final right = left + _attackCell - 1;
   final bottom = top + _attackCell - 1;
-  final border = [
-    for (var x = left; x <= right; x++) ('top row', x, top),
-    for (var x = left; x <= right; x++) ('bottom row', x, bottom),
-    for (var y = top; y <= bottom; y++) ('left column', left, y),
-    for (var y = top; y <= bottom; y++) ('right column', right, y),
-  ];
-  for (final (side, x, y) in border) {
+  String? check(String side, int x, int y) {
     final alpha = rgba.getUint8((y * width + x) * 4 + 3);
-    if (alpha != 0) return '$side pixel ($x, $y) has alpha $alpha';
+    if (alpha == 0) return null;
+    return '$side pixel (${x - left}, ${y - top}) in the cell, '
+        '($x, $y) in the grid, has alpha $alpha';
+  }
+
+  for (var x = left; x <= right; x++) {
+    final hit = check('top row', x, top) ?? check('bottom row', x, bottom);
+    if (hit != null) return hit;
+  }
+  // The corners were checked with the rows above.
+  for (var y = top + 1; y < bottom; y++) {
+    final hit =
+        check('left column', left, y) ?? check('right column', right, y);
+    if (hit != null) return hit;
   }
   return null;
 }

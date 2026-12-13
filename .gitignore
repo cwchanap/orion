@@ -53,7 +53,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Keep raw verification output under verification-output/; publish only selected evidence.
+# Keep raw verification output under verification-output/ (never committed).
 /verification-output/
 # Evidence images are never committed (not to Git, not to DVC): share them in
 # the PR's review thread or the Linear ticket instead.

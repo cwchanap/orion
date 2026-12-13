@@ -112,7 +112,7 @@ All art is project-owned sprite-sheet PNGs in `assets/images/`, declared in `pub
 | `orion_terrain_background.png` | Terrain and background |
 | `orion_path_tiles.png` | Path tiles |
 | `orion_boss_sheet.png` | Named bosses |
-| `assets/images/characters/<character>/` | Per-character portrait, face, and chibi art |
+| `assets/images/characters/<character>/` | Per-character portrait, face, chibi and 16-frame attack grid (`attack.png`) art |
 
 If a sheet's grid layout changes, update the matching loader constants in `lib/game/assets/` and its corresponding `*_test.dart`. Adding a character requires the per-directory Flutter manifest registration plus the four art files (portrait, face, chibi and the 16-frame attack grid).
 
