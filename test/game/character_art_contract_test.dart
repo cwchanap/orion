@@ -606,13 +606,20 @@ Set<String> _artKeys() => {
     for (final file in _artFiles) '${character.name}/$file',
 };
 
+/// Highest alpha that still counts as empty when finding the feet line.
+/// Downscaling a frame to its 256 px cell leaves alpha 1-4 ringing a row or
+/// two below the boots: invisible on screen, but it is not where the feet are.
+const _feetAlphaFloor = 4;
+
 /// The lowest row, counted from [top], of the [side]-px square cell of [rgba]
 /// (RGBA8, [width] pixels per row) whose top-left corner is ([left], [top])
-/// that holds a visible pixel, or null when that cell is fully transparent.
+/// that holds a pixel with alpha above [_feetAlphaFloor], or null when there
+/// is none.
 int? _lowestVisibleRow(ByteData rgba, int width, int left, int top, int side) {
   for (var y = side - 1; y >= 0; y--) {
     for (var x = left; x < left + side; x++) {
-      if (rgba.getUint8(((top + y) * width + x) * 4 + 3) != 0) return y;
+      final alpha = rgba.getUint8(((top + y) * width + x) * 4 + 3);
+      if (alpha > _feetAlphaFloor) return y;
     }
   }
   return null;
