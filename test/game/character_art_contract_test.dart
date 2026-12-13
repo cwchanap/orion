@@ -578,8 +578,11 @@ const _attackGridMembers = {
   Character.hikari,
   Character.jin,
   Character.akane,
+  Character.ren,
   Character.elena,
+  Character.kaito,
   Character.haruto,
+  Character.mio,
 };
 
 /// Side of the square chibi canvas.
