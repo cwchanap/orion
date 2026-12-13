@@ -55,31 +55,13 @@ app.*.map.json
 
 # Keep raw verification output under verification-output/; publish only selected evidence.
 /verification-output/
-# Also cover capture files in ticket evidence folders, including future tickets.
+# Evidence images are never committed (not to Git, not to DVC): share them in
+# the PR's review thread or the Linear ticket instead.
 /docs/superpowers/validation/hpa-*-evidence/**/*.png
 /docs/superpowers/validation/hpa-*-evidence/**/*.jpg
 /docs/superpowers/validation/hpa-*-evidence/**/*.jpeg
 /docs/superpowers/validation/hpa-*-evidence/**/*.webp
-!/docs/superpowers/validation/hpa-*-evidence/retained/**/*.png
-!/docs/superpowers/validation/hpa-*-evidence/retained/**/*.jpg
-!/docs/superpowers/validation/hpa-*-evidence/retained/**/*.jpeg
-!/docs/superpowers/validation/hpa-*-evidence/retained/**/*.webp
-!/docs/superpowers/validation/hpa-922-evidence/10-camp-fixed.jpg
-!/docs/superpowers/validation/hpa-922-evidence/15-battle-final.jpg
-!/docs/superpowers/validation/hpa-923-evidence/briefing-nebula-scrip-320-postfix.jpg
-!/docs/superpowers/validation/hpa-923-evidence/fixture-1b.png
-!/docs/superpowers/validation/hpa-923-evidence/flare-underfunded-fresh-390.jpg
-!/docs/superpowers/validation/hpa-924-evidence/codex-grid-320x568.png
-!/docs/superpowers/validation/hpa-924-evidence/codex-grid-390x844.png
-!/docs/superpowers/validation/hpa-924-evidence/contact-sheet.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/baseline-10-dock-build.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-01-fit-build.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-02-max-zoom.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-03-edge-pan.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-06-radial-zoom-fit.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-07-zoomed-deploy-preview.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-08-zoomed-deploy-landed.png
-!/docs/superpowers/validation/hpa-1180-evidence/final-390x844/final-09-wave-member-tap.png
+/docs/superpowers/validation/hpa-*-evidence/**/*.gif
 
 # DVC local credentials — never commit (auth lives in .dvc/config.local, ignored by .dvc/.gitignore)
 /.dvc-gdrive-token.json
