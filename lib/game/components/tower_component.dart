@@ -174,10 +174,12 @@ class TowerComponent extends CircleComponent {
       // Near expiry, sample the speculative wind-up against the CURRENT
       // interval; eligibility (live target + capacity) is re-checked every
       // tick. The crossing tick clamps the remaining cooldown to 0 so the
-      // last wind-up frame holds instead of blinking to rest.
+      // last wind-up frame holds instead of blinking to rest — but a
+      // strike-only timeline (W == 0) is never an eligible wind-up: it
+      // displays nothing here and simply rests until the launch tick.
       final timeline = AttackTimeline.resolve(stats.fireInterval);
       final remaining = math.max(0.0, _cooldownRemaining);
-      final inWindow = timeline != null && remaining <= timeline.windUpSeconds;
+      final inWindow = timeline?.sampleWindUp(remaining) != null;
       final target = inWindow ? acquireTarget(this) : null;
       final eligible =
           target != null && target.isAlive && hasLaunchCapacity(this);
@@ -216,6 +218,10 @@ class TowerComponent extends CircleComponent {
     final timeline = AttackTimeline.resolve(stats.fireInterval);
     if (timeline != null) {
       _playback.launch(timeline); // F7 at elapsed 0 — not advanced by dt
+    } else {
+      // The interval turned invalid during anticipation: a successful
+      // launch means no animation at all — clear the stale wind-up pose.
+      _playback.cancel();
     }
   }
 

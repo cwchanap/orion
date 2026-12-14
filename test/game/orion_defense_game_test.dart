@@ -7697,6 +7697,90 @@ void main() {
         expect(tower.facing, AttackFacing.right);
       });
 
+      test('a session cap alone blocks wind-up: no frame, no turn, no '
+          'launch, no sound', () {
+        final feedback = _RecordingGameFeedback();
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _droneBayUnlockStage(),
+          gameFeedback: feedback,
+        );
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        for (var wave = 0; wave < 5; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        _tapCell(game, const GridPosition(1, 1));
+        game.placeTower(testCharacterFor(TowerType.droneBay)); // tetsuo: RIGHT
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 6: a slow enemy parks LEFT of the bay
+        game.update(0.01);
+        game.processLifecycleEvents();
+
+        final tower = game.children.whereType<TowerComponent>().single;
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        expect(tower.facing, AttackFacing.right); // native
+        expect(enemy.position.x, lessThan(tower.position.x)); // opposite side
+
+        // A synthetic drone bay (task 3a technique) spends the SESSION cap
+        // through the real launcher while the placed bay's own per-tower
+        // limit still has full room — so only the session cap can block.
+        final synthetic = TowerComponent(
+          tower: PlacedTower(
+            id: 99,
+            character: testCharacterFor(TowerType.droneBay),
+            position: const GridPosition(7, 11),
+          ),
+          center: Vector2(12, 34),
+          resolveStats: (placed) => const TowerStats(
+            type: TowerType.droneBay,
+            level: 1,
+            cost: 0,
+            upgradeCost: 0,
+            specializationCost: 0,
+            range: 150,
+            damage: 0,
+            fireInterval: 2.5,
+            projectileSpeed: 0,
+            splashRadius: 0,
+            slowMultiplier: 1,
+            slowDuration: 0,
+            droneCount: 4,
+            droneLifetime: 4,
+            droneDamage: 8,
+            droneAttackInterval: 0.65,
+            maxActiveDrones: 12,
+          ),
+          acquireTarget: (_) => null,
+          launchProjectile: tower.launchProjectile,
+        );
+        expect(game.allowedDroneLaunchesFor(synthetic), 4);
+        expect(synthetic.launchProjectile(synthetic, enemy), isTrue);
+        game.processLifecycleEvents();
+        expect(game.children.whereType<DroneComponent>(), hasLength(4));
+        expect(feedback.firedTowerTypes, hasLength(1)); // the fill itself
+
+        // Tick past two full cooldown windows (2.6 s < the 4 s drone
+        // lifetime, so the session stays full): the placed bay always has
+        // a live target but never a wind-up frame, turn, launch or sound.
+        for (var i = 0; i < 260; i += 1) {
+          game.update(0.01);
+          game.processLifecycleEvents();
+          expect(tower.currentAttackFrame, isNull);
+          expect(feedback.firedTowerTypes, hasLength(1));
+        }
+        expect(enemy.position.x, lessThan(tower.position.x));
+        expect(tower.facing, AttackFacing.right); // facing never changed
+        expect(game.children.whereType<DroneComponent>(), hasLength(4));
+        expect(tower.launchProjectile(tower, enemy), isFalse);
+        expect(feedback.firedTowerTypes, hasLength(1));
+      });
+
       test(
         'a wave clears and the member settles to rest in its last facing',
         () {
