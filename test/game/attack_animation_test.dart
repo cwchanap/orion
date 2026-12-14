@@ -41,6 +41,35 @@ void main() {
     });
   });
 
+  group('attackWeaponAnchor', () {
+    test('right-facing anchor sits at the weapon side and muzzle height', () {
+      final anchor = attackWeaponAnchor(
+        facing: AttackFacing.right,
+        drawSize: 63,
+      );
+      expect(anchor.dx, 0.24 * 63);
+      expect(anchor.dy, -0.45 * 63);
+    });
+
+    test('left-facing anchor mirrors the dx sign only', () {
+      final anchor = attackWeaponAnchor(
+        facing: AttackFacing.left,
+        drawSize: 63,
+      );
+      expect(anchor.dx, -0.24 * 63);
+      expect(anchor.dy, -0.45 * 63);
+    });
+
+    test('scales with the drawn art size', () {
+      final anchor = attackWeaponAnchor(
+        facing: AttackFacing.right,
+        drawSize: 40,
+      );
+      expect(anchor.dx, closeTo(0.24 * 40, 1e-9));
+      expect(anchor.dy, closeTo(-0.45 * 40, 1e-9));
+    });
+  });
+
   group('AttackTimeline.resolve', () {
     test('returns no animation for invalid or nonfinite intervals', () {
       expect(AttackTimeline.resolve(0), isNull);
