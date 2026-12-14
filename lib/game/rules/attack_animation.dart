@@ -106,9 +106,14 @@ class AttackTimeline {
       return null;
     }
     final slots = 6 ~/ stride;
-    final slot = ((windUpSeconds - remainingCooldown) / attackFrameSeconds)
-        .floor()
-        .clamp(0, slots - 1);
+    // The boundary correction keeps exact slot boundaries (their quotient
+    // can land just below the integer in binary floating point) on their
+    // own frame instead of the preceding one; it is precision-sized, far
+    // below any mid-slot sample.
+    final slot =
+        ((windUpSeconds - remainingCooldown + _epsilon) / attackFrameSeconds)
+            .floor()
+            .clamp(0, slots - 1);
     return stride * slot;
   }
 
@@ -118,10 +123,13 @@ class AttackTimeline {
   int? sampleRecovery(double elapsedSeconds) {
     if (elapsedSeconds.isNaN ||
         elapsedSeconds < 0 ||
-        elapsedSeconds >= recoverySeconds - _epsilon) {
+        _atOrPastEnd(elapsedSeconds, recoverySeconds)) {
       return null;
     }
-    final slot = (elapsedSeconds / attackFrameSeconds).floor();
+    var slot = ((elapsedSeconds + _epsilon) / attackFrameSeconds).floor();
+    final maxSlot = (recoverySeconds / attackFrameSeconds).round() - 1;
+    if (slot > maxSlot) slot = maxSlot;
+    if (slot < 0) slot = 0;
     return attackLaunchFrameIndex + stride * slot;
   }
 
@@ -132,9 +140,95 @@ class AttackTimeline {
     final displayed = strikeOnly ? recoverySeconds : attackFrameSeconds;
     if (elapsedSeconds.isNaN ||
         elapsedSeconds < 0 ||
-        elapsedSeconds >= displayed - _epsilon) {
+        _atOrPastEnd(elapsedSeconds, displayed)) {
       return 0;
     }
     return (1.0 - elapsedSeconds / displayed).clamp(0.0, 1.0);
+  }
+}
+
+/// Whether [t] has reached or passed the window end [end]. Durations at or
+/// below [_epsilon] — a positive interval smaller than the tolerance, e.g.
+/// `I = 5e-10 s` — compare directly, so elapsed zero still plays F7 with a
+/// full flash and the tolerance never swallows the launch frame (design §3).
+bool _atOrPastEnd(double t, double end) =>
+    end <= _epsilon ? t >= end : t >= end - _epsilon;
+
+enum _PlaybackPhase { rest, windUp, recovery }
+
+/// Pure playback state for one member's attack animation. A successful
+/// launch always overwrites the active playback — nothing queues — the
+/// [AttackTimeline] is captured at that launch, anticipation never replaces
+/// an in-flight recovery (design §3: wind-up requires no active recovery),
+/// and cancelling snaps straight to rest. The rendering layer drives
+/// [update] and reads [currentFrame] and [flashStrength]; every decision
+/// here stays pure Dart.
+class AttackPlayback {
+  _PlaybackPhase _phase = _PlaybackPhase.rest;
+  AttackTimeline? _timeline;
+
+  /// Wind-up: remaining cooldown counting down; recovery: elapsed since
+  /// launch counting up; rest: unused.
+  double _clock = 0;
+
+  /// Whether no animation is playing.
+  bool get isRest => _phase == _PlaybackPhase.rest;
+
+  /// Zero-based frame currently displayed, or null (rest) when nothing
+  /// plays, the wind-up window has been left, or recovery has ended.
+  int? get currentFrame {
+    final timeline = _timeline;
+    if (timeline == null) return null;
+    return switch (_phase) {
+      _PlaybackPhase.windUp => timeline.sampleWindUp(_clock),
+      _PlaybackPhase.recovery => timeline.sampleRecovery(_clock),
+      _PlaybackPhase.rest => null,
+    };
+  }
+
+  /// Muzzle-flash strength of an in-flight recovery; 0 during wind-up
+  /// and at rest.
+  double get flashStrength => _phase == _PlaybackPhase.recovery
+      ? (_timeline?.flashStrength(_clock) ?? 0)
+      : 0;
+
+  /// Begins anticipation with [remainingCooldown] seconds left on the
+  /// cooldown ([timeline] resolved for the current interval). Ignored while
+  /// a recovery is in flight — only the caller's successful launch may end
+  /// one — and for strike-only timelines, which have no anticipation
+  /// window. The guards of [AttackTimeline.sampleWindUp] decide rest
+  /// outside `[0, W]`.
+  void beginWindUp(AttackTimeline timeline, double remainingCooldown) {
+    if (_phase == _PlaybackPhase.recovery || timeline.strikeOnly) return;
+    _phase = _PlaybackPhase.windUp;
+    _timeline = timeline;
+    _clock = remainingCooldown;
+  }
+
+  /// Successful launch: overwrites any active playback (never queues) and
+  /// captures [timeline] as resolved at this launch, elapsed zero.
+  void launch(AttackTimeline timeline) {
+    _phase = _PlaybackPhase.recovery;
+    _timeline = timeline;
+    _clock = 0;
+  }
+
+  /// Cancels immediately: rest.
+  void cancel() {
+    _phase = _PlaybackPhase.rest;
+    _timeline = null;
+    _clock = 0;
+  }
+
+  /// Advances the active playback by [dt] seconds; nonpositive or nonfinite
+  /// steps change nothing. Large steps simply end the playback (rest).
+  void update(double dt) {
+    if (_phase == _PlaybackPhase.rest || dt.isNaN || dt <= 0) return;
+    if (_phase == _PlaybackPhase.windUp) {
+      _clock -= dt;
+      if (_clock < 0) _clock = 0;
+    } else {
+      _clock += dt;
+    }
   }
 }
