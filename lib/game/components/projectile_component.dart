@@ -25,7 +25,10 @@ class ProjectileComponent extends CircleComponent {
     this.onCombatFeedback,
     double radius = 5,
     super.priority,
+    Vector2? initialRenderOffset,
+    this._renderOffsetSeconds = 0,
   }) : _origin = startPosition.clone(),
+       _initialRenderOffset = initialRenderOffset?.clone() ?? Vector2.zero(),
        super(
          radius: radius,
          anchor: Anchor.center,
@@ -41,8 +44,35 @@ class ProjectileComponent extends CircleComponent {
   final CombatFeedbackCallback? onCombatFeedback;
   final Vector2 _origin;
 
+  /// Render-only weapon-side offset drawn at launch, gliding linearly back
+  /// onto the simulation position over [renderOffsetSeconds] (HPA-1172
+  /// task 4). Never touches position, _origin or any combat behavior.
+  final Vector2 _initialRenderOffset;
+  final double _renderOffsetSeconds;
+  double _renderElapsed = 0;
+
+  /// The weapon-side offset this projectile was launched with (cloned).
+  Vector2 get initialRenderOffset => _initialRenderOffset.clone();
+
+  /// The decay budget T the game computed at launch (0 = no offset).
+  double get renderOffsetSeconds => _renderOffsetSeconds;
+
   @override
   void render(Canvas canvas) {
+    final k = _renderOffsetSeconds > 0
+        ? math.max(0.0, 1 - _renderElapsed / _renderOffsetSeconds)
+        : 0.0;
+    if (k <= 0) {
+      _renderProjectile(canvas);
+      return;
+    }
+    canvas.save();
+    canvas.translate(_initialRenderOffset.x * k, _initialRenderOffset.y * k);
+    _renderProjectile(canvas);
+    canvas.restore();
+  }
+
+  void _renderProjectile(Canvas canvas) {
     final sprite = _projectileSprite();
     if (sprite == null) {
       super.render(canvas);
@@ -78,6 +108,7 @@ class ProjectileComponent extends CircleComponent {
   @override
   void update(double dt) {
     super.update(dt);
+    _renderElapsed += dt; // cosmetic decay runs even on non-moving ticks
     if (!target.isAlive || !target.isMounted) {
       removeFromParent();
       return;

@@ -27,6 +27,7 @@ import 'feedback/game_feedback.dart';
 import 'l10n/enemy_text.dart';
 import 'l10n/l10n.dart';
 import 'models/game_models.dart';
+import 'rules/attack_animation.dart';
 import 'rules/board_camera.dart';
 import 'rules/board_layout.dart';
 import 'rules/combat_effects.dart';
@@ -1304,8 +1305,30 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       return true;
     }
 
+    // Render-only launch offset (HPA-1172 task 4): derived from the same
+    // candidate facing the tower commits on success and the shared weapon
+    // anchor — read-only here, never assigned. Physics ignores it.
+    final candidate = resolveAttackFacing(
+      targetX: target.position.x,
+      memberX: tower.position.x,
+      current: tower.facing,
+    );
+    final anchor = attackWeaponAnchor(
+      facing: candidate,
+      drawSize: tower.radius * 4.2,
+    );
+    final initialRenderOffset = Vector2(anchor.dx, anchor.dy);
+    final launchDistance = tower.position.distanceTo(target.position);
+
     if (tower.stats.droneCount > 0) {
-      return _launchDrones(tower);
+      return _launchDrones(
+        tower,
+        initialRenderOffset: initialRenderOffset,
+        renderOffsetSeconds: _renderOffsetSeconds(
+          launchDistance,
+          DroneComponent.speed, // the bay's fixed board-units-per-second cruise
+        ),
+      );
     }
 
     _trackCombatEntity(
@@ -1318,10 +1341,25 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
         towerVarietySheet: _towerVarietySheet,
         onCombatFeedback: _addCombatFeedback,
         priority: 30,
+        initialRenderOffset: initialRenderOffset,
+        renderOffsetSeconds: _renderOffsetSeconds(
+          launchDistance,
+          tower.stats.projectileSpeed,
+        ),
       ),
     );
     gameFeedback.towerFired(tower.stats.type);
     return true;
+  }
+
+  /// Decay budget T for the cosmetic launch glide: min(0.12 s, launch
+  /// distance / speed). A nonpositive speed or a zero distance gives 0 —
+  /// no drawn offset at all.
+  double _renderOffsetSeconds(double distance, double speed) {
+    if (distance <= 0 || speed <= 0) {
+      return 0;
+    }
+    return math.min(0.12, distance / speed);
   }
 
   /// Adds a transient combat entity (projectile, drone, gravity field),
@@ -1351,7 +1389,11 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     );
   }
 
-  bool _launchDrones(TowerComponent tower) {
+  bool _launchDrones(
+    TowerComponent tower, {
+    required Vector2 initialRenderOffset,
+    required double renderOffsetSeconds,
+  }) {
     final allowed = allowedDroneLaunchesFor(tower);
     if (allowed <= 0) {
       return false;
@@ -1368,6 +1410,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
           acquireTarget: _selectNearestEnemyForDrone,
           onExpired: _handleDroneExpired,
           priority: 35,
+          initialRenderOffset: initialRenderOffset,
+          renderOffsetSeconds: renderOffsetSeconds,
         ),
       );
     }
