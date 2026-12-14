@@ -36,6 +36,7 @@ import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
+import 'package:orion/game/rules/attack_animation.dart';
 import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
@@ -7468,6 +7469,344 @@ void main() {
           ),
           hasLength(1),
         );
+        expect(game.children.whereType<TowerComponent>(), isEmpty);
+      });
+    });
+
+    group('attack playback end to end (HPA-1172 task 3b)', () {
+      /// One durable, motionless enemy whose path START sits to the RIGHT
+      /// of a tower deployed at cell (0,1): reversed path cells put the
+      /// spawn at (150, 50) while the tower stands at (50, 150) — 141.4
+      /// board units away, inside every level-1 range used here.
+      StageDefinition facingStage() => StageDefinition(
+        id: 'attack-facing-stage',
+        pathCells: const [GridPosition(1, 0), GridPosition(0, 0)],
+        waves: [
+          WaveDefinition(
+            groups: [
+              WaveGroup(
+                enemyCount: 1,
+                enemyStats: EnemyStats(
+                  health: 10000,
+                  speed: 0,
+                  baseDamage: 1,
+                  goldReward: 0,
+                ),
+              ),
+            ],
+            clearBonus: 0,
+          ),
+          const WaveDefinition(groups: [], clearBonus: 0),
+        ],
+        unlockDependencies: const [],
+        isMainPath: true,
+        mainPathOrder: 1,
+        mapColumn: 0,
+        mapRow: 0,
+      );
+
+      /// Five empty unlock waves, then an enemy walking the top row at
+      /// speed 30 past a bay deployed at (1,1), then an empty wave so the
+      /// stage returns to build phase.
+      StageDefinition droneSweepStage() => StageDefinition(
+        id: 'drone-sweep-stage',
+        pathCells: const [
+          GridPosition(0, 0),
+          GridPosition(1, 0),
+          GridPosition(2, 0),
+          GridPosition(3, 0),
+        ],
+        waves: [
+          for (var wave = 0; wave < 5; wave += 1)
+            const WaveDefinition(groups: [], clearBonus: 0),
+          const WaveDefinition(
+            groups: [
+              WaveGroup(
+                enemyCount: 1,
+                enemyStats: EnemyStats(
+                  health: 10000,
+                  speed: 30,
+                  baseDamage: 1,
+                  goldReward: 0,
+                ),
+              ),
+            ],
+            clearBonus: 0,
+          ),
+          const WaveDefinition(groups: [], clearBonus: 0),
+        ],
+        unlockDependencies: const [],
+        isMainPath: true,
+        mainPathOrder: 1,
+        mapColumn: 0,
+        mapRow: 0,
+      );
+
+      /// Resizes, deploys [member] at cell (0,1), starts wave 1, spawns
+      /// the enemy, and fires the first ready-tick shot. Returns (game,
+      /// tower, enemy).
+      (OrionDefenseGame, TowerComponent, EnemyComponent) firedAtRightSideTarget(
+        StageDefinition stage,
+        Character member,
+      ) {
+        final game = OrionDefenseGame(squad: testGameSquad, stage: stage);
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted(); // mid-update launches enqueue, then flush
+        _tapCell(game, const GridPosition(0, 1));
+        game.placeTower(member);
+        game.processLifecycleEvents();
+        game.startWave();
+        game.update(0.01); // spawns the enemy after super.update
+        game.processLifecycleEvents();
+        final tower = game.children.whereType<TowerComponent>().single;
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        game.update(0); // ready tick: the first shot
+        game.processLifecycleEvents(); // flush the enqueued projectile mount
+        return (game, tower, enemy);
+      }
+
+      test('a successful projectile launch commits facing, starts playback and '
+          'keeps the launch coordinates', () {
+        final (game, tower, enemy) = firedAtRightSideTarget(
+          facingStage(),
+          testCharacterFor(TowerType.laser), // hikari: natively LEFT
+        );
+
+        expect(enemy.position.x, greaterThan(tower.position.x));
+        expect(tower.facing, AttackFacing.right); // committed at launch
+        expect(tower.currentAttackFrame, attackLaunchFrameIndex);
+        expect(tower.attackFlashStrength, greaterThan(0));
+
+        final projectile = game.children
+            .whereType<ProjectileComponent>()
+            .single;
+        expect(projectile.position, tower.position); // launch point intact
+      });
+
+      test('a gravity field launch commits facing the same way', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _gravityWellUnlockStage(),
+        );
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        for (var wave = 0; wave < 4; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        _tapCell(game, const GridPosition(0, 1));
+        game.placeTower(testCharacterFor(TowerType.gravityWell)); // ren: LEFT
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 5: one durable enemy
+        game.update(0.01);
+        game.processLifecycleEvents();
+        final tower = game.children.whereType<TowerComponent>().single;
+        expect(tower.facing, AttackFacing.left);
+
+        // The enemy spawns exactly above the tower (tie retains facing);
+        // nudge it right so the launch commits the opposite facing.
+        game.children.whereType<EnemyComponent>().single.position = Vector2(
+          51,
+          50,
+        );
+        game.update(0); // ready tick: field launch toward the right side
+        game.processLifecycleEvents(); // flush the enqueued field mount
+        expect(tower.facing, AttackFacing.right);
+        expect(tower.currentAttackFrame, attackLaunchFrameIndex);
+        expect(game.children.whereType<GravityFieldComponent>(), hasLength(1));
+      });
+
+      test('a capped drone bay never turns while its target passes it', () {
+        final feedback = _RecordingGameFeedback();
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: droneSweepStage(),
+          gameFeedback: feedback,
+        );
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        for (var wave = 0; wave < 5; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        _tapCell(game, const GridPosition(1, 1));
+        game.placeTower(testCharacterFor(TowerType.droneBay)); // tetsuo: RIGHT
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 6: the walking enemy
+        game.update(0.01);
+        game.processLifecycleEvents();
+
+        final tower = game.children.whereType<TowerComponent>().single;
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        expect(tower.facing, AttackFacing.right); // native
+
+        // Fire until the bay reaches its four-drone cap (level 1: two
+        // batches of two). Batch 1 commits facing LEFT toward the enemy
+        // approaching from the left.
+        var ticks = 0;
+        while (game.children.whereType<DroneComponent>().length < 4 &&
+            ticks < 4000) {
+          game.update(0.01);
+          game.processLifecycleEvents();
+          ticks += 1;
+        }
+        expect(game.children.whereType<DroneComponent>(), hasLength(4));
+        expect(feedback.firedTowerTypes, hasLength(2));
+        expect(tower.facing, AttackFacing.left);
+
+        // Tick until the enemy crosses to the tower's RIGHT side — still
+        // inside the capped window (batch-2 drones live ~4 s, the next
+        // ready tick only comes at ~5 s).
+        while (enemy.position.x <= tower.position.x && ticks < 4000) {
+          game.update(0.01);
+          game.processLifecycleEvents();
+          ticks += 1;
+        }
+        expect(enemy.position.x, greaterThan(tower.position.x));
+
+        // Keep ticking at the cap: an opposite-side target must never
+        // snap-turn the bay.
+        for (var i = 0; i < 30; i += 1) {
+          game.update(0.01);
+          game.processLifecycleEvents();
+        }
+        expect(enemy.position.x, greaterThan(tower.position.x));
+        expect(game.children.whereType<DroneComponent>(), hasLength(4));
+        expect(feedback.firedTowerTypes, hasLength(2)); // no launch at cap
+        expect(tower.facing, AttackFacing.left); // wind-up stayed blocked
+
+        // Once batch-1 drones expire and free capacity, the next ready
+        // tick launches again — proving the capacity predicate was the
+        // only blocker — and commits the new (right) facing.
+        ticks = 0;
+        while (feedback.firedTowerTypes.length < 3 && ticks < 4000) {
+          game.update(0.01);
+          game.processLifecycleEvents();
+          ticks += 1;
+        }
+        expect(feedback.firedTowerTypes, hasLength(3));
+        expect(tower.facing, AttackFacing.right);
+      });
+
+      test(
+        'a wave clears and the member settles to rest in its last facing',
+        () {
+          final (game, tower, enemy) = firedAtRightSideTarget(
+            facingStage(),
+            testCharacterFor(TowerType.laser),
+          );
+          expect(tower.currentAttackFrame, attackLaunchFrameIndex);
+
+          enemy.applyDamage(99999); // clear the wave mid-recovery
+          game.update(0);
+          game.processLifecycleEvents();
+          expect(game.snapshot.phase, GamePhase.build);
+
+          // The recovery (stride 2: 0.175 s) finishes naturally in build.
+          for (var i = 0; i < 60; i += 1) {
+            game.update(0.01);
+          }
+          expect(tower.currentAttackFrame, isNull);
+          expect(tower.attackFlashStrength, 0);
+          expect(tower.facing, AttackFacing.right);
+
+          // And stays settled through the rest of build.
+          for (var i = 0; i < 100; i += 1) {
+            game.update(0.01);
+          }
+          expect(tower.currentAttackFrame, isNull);
+          expect(tower.facing, AttackFacing.right);
+        },
+      );
+
+      test('pause freezes the pose and resume continues it', () {
+        final (game, tower, _) = firedAtRightSideTarget(
+          facingStage(),
+          testCharacterFor(TowerType.laser),
+        );
+        expect(tower.currentAttackFrame, attackLaunchFrameIndex);
+
+        game.togglePause();
+        game.update(0.1);
+        expect(tower.currentAttackFrame, attackLaunchFrameIndex); // frozen
+        expect(tower.attackFlashStrength, 1.0);
+
+        game.togglePause();
+        game.update(0.035); // stride 2: the next recovery frame
+        expect(tower.currentAttackFrame, 8);
+      });
+
+      test('2x and 3x speeds advance the pose proportionally with no '
+          'double-scaled dt', () {
+        // Laser (stride 2): after one 35 ms update at n× the recovery
+        // elapsed is exactly n slots, so the frame index is 6 + 2n.
+        final expectations = {1: 8, 2: 10, 3: 12};
+        for (final entry in expectations.entries) {
+          final game = OrionDefenseGame(
+            squad: testGameSquad,
+            stage: facingStage(),
+          );
+          game.setSpeedMultiplier(entry.key.toDouble());
+          game.onGameResize(Vector2(800, 1200));
+          // ignore: invalid_use_of_internal_member
+          game.setMounted();
+          _tapCell(game, const GridPosition(0, 1));
+          game.placeTower(testCharacterFor(TowerType.laser));
+          game.processLifecycleEvents();
+          game.startWave();
+          game.update(0.01);
+          game.processLifecycleEvents();
+          final tower = game.children.whereType<TowerComponent>().single;
+          game.update(0); // first shot
+          expect(tower.currentAttackFrame, attackLaunchFrameIndex);
+
+          game.update(0.035);
+          expect(
+            tower.currentAttackFrame,
+            entry.value,
+            reason:
+                '${entry.key}x must advance exactly ${entry.key} frame '
+                'slots for one 35 ms update',
+          );
+        }
+      });
+
+      test('recall and restart leave no stale pose or flash behind', () {
+        // Recall (sell) during build after a settled shot.
+        var (game, tower, enemy) = firedAtRightSideTarget(
+          facingStage(),
+          testCharacterFor(TowerType.laser),
+        );
+        enemy.applyDamage(99999);
+        game.update(0);
+        game.processLifecycleEvents();
+        for (var i = 0; i < 60; i += 1) {
+          game.update(0.01);
+        }
+        _tapCell(game, const GridPosition(0, 1));
+        game.sellSelectedTower();
+        game.processLifecycleEvents();
+        expect(game.children.whereType<TowerComponent>(), isEmpty);
+
+        // Restart during an active pose.
+        (game, tower, _) = firedAtRightSideTarget(
+          facingStage(),
+          testCharacterFor(TowerType.laser),
+        );
+        expect(tower.currentAttackFrame, attackLaunchFrameIndex);
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        game.restart();
+        game.processLifecycleEvents();
         expect(game.children.whereType<TowerComponent>(), isEmpty);
       });
     });
