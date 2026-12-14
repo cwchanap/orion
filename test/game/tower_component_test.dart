@@ -720,6 +720,71 @@ void main() {
       },
     );
 
+    test('strike-only timelines never turn on the crossing tick before a '
+        'rejected launch', () {
+      var attempts = 0;
+      final tower = playbackTower(
+        target: enemyAt(50, 0), // opposite side of Mio's native left
+        launch: (_, _) {
+          attempts += 1;
+          return false;
+        },
+        fireInterval: 0.05, // < 0.105: strike-only, W == 0
+      );
+      tower.update(0); // rejected launch: native facing, no animation
+      expect(attempts, 1);
+      expect(tower.facing, AttackFacing.left);
+      expect(tower.currentAttackFrame, isNull);
+      expect(tower.attackFlashStrength, 0);
+
+      // The crossing tick clamps the remaining cooldown to 0; a strike-only
+      // timeline is NEVER an eligible wind-up, so the live opposite-side
+      // target must not turn the member here.
+      tower.update(0.05);
+      expect(tower.facing, AttackFacing.left);
+      expect(tower.currentAttackFrame, isNull);
+      expect(tower.attackFlashStrength, 0);
+
+      // The next ready tick launches (rejected again) and still cannot turn.
+      tower.update(0);
+      expect(attempts, 2);
+      expect(tower.facing, AttackFacing.left);
+      expect(tower.currentAttackFrame, isNull);
+    });
+
+    test('an interval turned invalid mid-anticipation clears the stale '
+        'wind-up when the launch succeeds', () {
+      var launches = 0;
+      final tower = playbackTower(
+        target: enemyAt(50, 0),
+        launch: (_, _) {
+          launches += 1;
+          return true;
+        },
+      );
+      tower.update(0); // first shot
+      expect(launches, 1);
+      tower.update(1.30); // wind-up F4 toward the right-side enemy
+      expect(tower.currentAttackFrame, 3);
+      tower.update(0.10); // crossing tick holds F6 (interval still valid)
+      expect(tower.currentAttackFrame, 5);
+
+      // The interval turns invalid before the ready tick (stats re-resolve
+      // with upgrades/modules): the successful launch must produce NO
+      // animation, not the stale wind-up pose.
+      tower.stats = controlledStats(Character.mio, fireInterval: 0);
+      tower.update(0);
+      expect(launches, 2);
+      expect(tower.currentAttackFrame, isNull);
+      expect(tower.attackFlashStrength, 0);
+
+      // And it stays at rest — a null timeline never animates.
+      tower.update(0.01);
+      expect(launches, 3);
+      expect(tower.currentAttackFrame, isNull);
+      expect(tower.attackFlashStrength, 0);
+    });
+
     test('strike-only timelines rest through the window', () {
       var launches = 0;
       final tower = playbackTower(
@@ -786,11 +851,15 @@ void main() {
       expect(launches, 1);
       expect(tower.facing, AttackFacing.right);
 
+      // The anticipation pose is actually live before eligibility is lost.
+      tower.update(1.30); // remaining 0.10 inside the window: eligible
+      expect(tower.currentAttackFrame, 3);
+
       target = null; // the acquireTarget closure reads this same variable
-      tower.update(1.30); // remaining 0.10 inside the window: ineligible
+      tower.update(0.01); // next tick: ineligible → rest on the same tick
       expect(tower.currentAttackFrame, isNull);
       expect(tower.attackFlashStrength, 0);
-      expect(tower.facing, AttackFacing.right); // last commit retained
+      expect(tower.facing, AttackFacing.right); // wind-up commit retained
       tower.update(0); // ready tick with no target: no launch, no reset
       expect(launches, 1);
       expect(tower.currentAttackFrame, isNull);
@@ -848,13 +917,18 @@ void main() {
       tower.update(0); // batch 1 commits facing toward the left-side enemy
       expect(tower.facing, AttackFacing.left);
 
-      capacity = false;
       tower.update(1.20); // remaining 1.3 > W: nothing yet
       expect(tower.currentAttackFrame, isNull);
-      tower.update(1.19); // remaining 0.11 inside the window: ineligible
+
+      // The anticipation pose is actually live before eligibility is lost.
+      tower.update(1.19); // remaining 0.11 inside the window: eligible
+      expect(tower.currentAttackFrame, 2);
+
+      capacity = false;
+      tower.update(0.01); // next tick: ineligible → rest on the same tick
       expect(tower.currentAttackFrame, isNull);
       expect(tower.attackFlashStrength, 0);
-      expect(tower.facing, AttackFacing.left);
+      expect(tower.facing, AttackFacing.left); // wind-up commit retained
     });
 
     test('successful opposite-side launch commits facing, flashes that side, '
