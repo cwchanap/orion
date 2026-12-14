@@ -7893,6 +7893,200 @@ void main() {
         game.processLifecycleEvents();
         expect(game.children.whereType<TowerComponent>(), isEmpty);
       });
+
+      group('launch render offset (HPA-1172 task 4)', () {
+        /// The weapon-side anchor for the committed facing: the exact offset
+        /// the game derives for a launch against that target side.
+        Vector2 expectedAnchor(TowerComponent tower) {
+          final anchor = attackWeaponAnchor(
+            facing: tower.facing,
+            drawSize: tower.radius * 4.2,
+          );
+          return Vector2(anchor.dx, anchor.dy);
+        }
+
+        /// Resizes, deploys a drone bay at (1,1), clears five unlock waves
+        /// and starts wave 6 with its one enemy parked [offsetFromTower]
+        /// from the bay. Returns (game, tower, enemy).
+        (OrionDefenseGame, TowerComponent, EnemyComponent) droneBayWithEnemy(
+          Vector2 offsetFromTower,
+        ) {
+          final game = OrionDefenseGame(
+            squad: testGameSquad,
+            stage: droneSweepStage(),
+          );
+          game.onGameResize(Vector2(800, 1200));
+          // ignore: invalid_use_of_internal_member
+          game.setMounted();
+          for (var wave = 0; wave < 5; wave += 1) {
+            game.startWave();
+            game.update(0);
+            game.processLifecycleEvents();
+            _selectPendingModuleIfNeeded(game);
+          }
+          _tapCell(game, const GridPosition(1, 1));
+          game.placeTower(testCharacterFor(TowerType.droneBay));
+          game.processLifecycleEvents();
+          game.startWave(); // wave 6: one enemy approaching on the top row
+          game.update(0.01);
+          game.processLifecycleEvents();
+          final tower = game.children.whereType<TowerComponent>().single;
+          final enemy = game.children.whereType<EnemyComponent>().single;
+          enemy.position = tower.position + offsetFromTower;
+          return (game, tower, enemy);
+        }
+
+        test('the drawn projectile starts on the weapon side of the '
+            'candidate facing and the committed facing agrees', () {
+          final (game, tower, enemy) = firedAtRightSideTarget(
+            facingStage(),
+            testCharacterFor(TowerType.laser), // hikari: natively LEFT
+          );
+
+          final projectile = game.children
+              .whereType<ProjectileComponent>()
+              .single;
+          expect(enemy.position.x, greaterThan(tower.position.x));
+          expect(tower.facing, AttackFacing.right); // candidate committed
+          expect(projectile.initialRenderOffset, expectedAnchor(tower));
+          expect(projectile.initialRenderOffset.x, greaterThan(0)); // right
+          expect(
+            projectile.renderOffsetSeconds,
+            closeTo(
+              math.min(
+                0.12,
+                tower.position.distanceTo(enemy.position) /
+                    tower.stats.projectileSpeed,
+              ),
+              1e-9,
+            ),
+          );
+        });
+
+        test('an opposite-side target flips the drawn offset sign', () {
+          final (game, tower, enemy) = firedAtRightSideTarget(
+            facingStage(),
+            testCharacterFor(TowerType.laser),
+          );
+          final first = game.children.whereType<ProjectileComponent>().single;
+          expect(first.initialRenderOffset.x, greaterThan(0)); // right
+
+          // The next shot's target sits LEFT of the member; the launcher
+          // itself has no cooldown, so fire it directly.
+          enemy.position = Vector2(tower.position.x - 60, tower.position.y);
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          game.processLifecycleEvents();
+
+          final second = game.children.whereType<ProjectileComponent>().last;
+          expect(second.initialRenderOffset.x, lessThan(0)); // left
+          final anchor = attackWeaponAnchor(
+            facing: AttackFacing.left,
+            drawSize: tower.radius * 4.2,
+          );
+          expect(second.initialRenderOffset, Vector2(anchor.dx, anchor.dy));
+        });
+
+        test(
+          'a zero-distance launch gets a zero budget and no drawn glide',
+          () {
+            final (game, tower, enemy) = firedAtRightSideTarget(
+              facingStage(),
+              testCharacterFor(TowerType.laser),
+            );
+
+            // The next shot's target sits exactly on the member's feet point:
+            // equal x retains the committed facing, so the anchor stays
+            // nonzero while the budget must collapse to zero.
+            enemy.position = tower.position.clone();
+            expect(tower.launchProjectile(tower, enemy), isTrue);
+            game.processLifecycleEvents();
+
+            final second = game.children.whereType<ProjectileComponent>().last;
+            expect(second.renderOffsetSeconds, 0);
+            expect(second.initialRenderOffset, expectedAnchor(tower));
+          },
+        );
+
+        test('a gravity field launch gets no offset and stays centered on '
+            'its target', () {
+          final game = OrionDefenseGame(
+            squad: testGameSquad,
+            stage: _gravityWellUnlockStage(),
+          );
+          game.onGameResize(Vector2(800, 1200));
+          // ignore: invalid_use_of_internal_member
+          game.setMounted();
+          for (var wave = 0; wave < 4; wave += 1) {
+            game.startWave();
+            game.update(0);
+            game.processLifecycleEvents();
+            _selectPendingModuleIfNeeded(game);
+          }
+          _tapCell(game, const GridPosition(0, 1));
+          game.placeTower(testCharacterFor(TowerType.gravityWell)); // ren: LEFT
+          game.processLifecycleEvents();
+          game.startWave(); // wave 5: one durable enemy
+          game.update(0.01);
+          game.processLifecycleEvents();
+          final enemy = game.children.whereType<EnemyComponent>().single;
+          enemy.position = Vector2(51, 50); // fires toward the right side
+          game.update(0);
+          game.processLifecycleEvents();
+
+          final field = game.children.whereType<GravityFieldComponent>().single;
+          expect(field.position, enemy.position); // target center, no offset
+          expect(game.children.whereType<ProjectileComponent>(), isEmpty);
+        });
+
+        test('every drone of a batch carries the launch offset and budget, '
+            'while acquisition stays its own', () {
+          final (game, tower, enemy) = droneBayWithEnemy(
+            Vector2(-18, 0), // 18 board units LEFT: budget 18 / 180 = 0.1 s
+          );
+
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          game.processLifecycleEvents();
+
+          final drones = game.children.whereType<DroneComponent>().toList();
+          expect(drones, hasLength(2)); // a level-1 bay launches two drones
+          final anchor = attackWeaponAnchor(
+            facing: AttackFacing.left,
+            drawSize: tower.radius * 4.2,
+          );
+          for (final drone in drones) {
+            expect(drone.initialRenderOffset.x, lessThan(0)); // left side
+            expect(drone.initialRenderOffset, Vector2(anchor.dx, anchor.dy));
+            expect(drone.renderOffsetSeconds, closeTo(0.1, 1e-9));
+          }
+
+          // The budget came from the LAUNCH target's 18-unit distance: move
+          // the enemy right next to the bay before the drones' first update;
+          // acquisition chases the moved target while the budget stays.
+          enemy.position = tower.position + Vector2(5, 0);
+          game.update(0.01);
+          game.processLifecycleEvents();
+          for (final drone in drones) {
+            expect(drone.renderOffsetSeconds, closeTo(0.1, 1e-9));
+            expect(drone.position.x, greaterThan(tower.position.x));
+          }
+        });
+
+        test('a capped launch creates no entity', () {
+          final (game, tower, enemy) = droneBayWithEnemy(Vector2(-18, 0));
+
+          expect(tower.launchProjectile(tower, enemy), isTrue); // batch 1
+          game.processLifecycleEvents();
+          expect(tower.launchProjectile(tower, enemy), isTrue); // batch 2
+          game.processLifecycleEvents();
+          expect(game.children.whereType<DroneComponent>(), hasLength(4));
+          expect(game.allowedDroneLaunchesFor(tower), 0);
+
+          expect(tower.launchProjectile(tower, enemy), isFalse); // capped
+          game.processLifecycleEvents();
+          expect(game.children.whereType<DroneComponent>(), hasLength(4));
+          expect(game.children.whereType<ProjectileComponent>(), isEmpty);
+        });
+      });
     });
   });
 }
