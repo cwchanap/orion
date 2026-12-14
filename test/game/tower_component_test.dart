@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
+import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/components/tower_component.dart';
 import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 
 Future<ui.Image> _solidImage(
@@ -60,7 +62,7 @@ TowerComponent _deployedChibi(
     resolveStats: (tower) =>
         GameBalance.towerStats(tower.type, level: tower.level),
     acquireTarget: (_) => null,
-    launchProjectile: (_, _) {},
+    launchProjectile: (_, _) => true,
     chibiSprite: chibi,
     radius: radius,
   );
@@ -99,7 +101,7 @@ void main() {
           resolveStats: (tower) =>
               GameBalance.towerStats(tower.type, level: tower.level),
           acquireTarget: (_) => null,
-          launchProjectile: (_, _) {},
+          launchProjectile: (_, _) => true,
           spriteSheet: spriteSheet,
           radius: radius,
         );
@@ -194,7 +196,7 @@ void main() {
           resolveStats: (tower) =>
               GameBalance.towerStats(tower.type, level: tower.level),
           acquireTarget: (_) => null,
-          launchProjectile: (_, _) {},
+          launchProjectile: (_, _) => true,
           spriteSheet: spriteSheet,
           radius: radius,
         );
@@ -330,5 +332,93 @@ void main() {
         );
       },
     );
+  });
+
+  group('TowerComponent launch contract (HPA-1172 task 3a)', () {
+    EnemyComponent liveEnemy() {
+      const stats = EnemyStats(
+        health: 10000,
+        speed: 0,
+        baseDamage: 1,
+        goldReward: 0,
+      );
+      return EnemyComponent(
+        enemyId: 1,
+        stats: stats,
+        logic: EnemyLogic(
+          enemyId: 1,
+          stats: stats,
+          waypoints: const [ui.Offset(0, 0), ui.Offset(1000, 0)],
+        ),
+        onKilled: (_) {},
+        onReachedBase: (_) {},
+      );
+    }
+
+    TowerComponent towerWithLauncher(
+      EnemyComponent enemy,
+      ProjectileLauncher launch,
+    ) {
+      return TowerComponent(
+        tower: const PlacedTower(
+          id: 1,
+          character: Character.haruto,
+          position: GridPosition(1, 1),
+        ),
+        center: Vector2.zero(),
+        resolveStats: (tower) =>
+            GameBalance.towerStats(tower.type, level: tower.level),
+        acquireTarget: (_) => enemy,
+        launchProjectile: launch,
+      );
+    }
+
+    test('a launcher returning false still pays the full cooldown', () {
+      var attempts = 0;
+      final tower = towerWithLauncher(liveEnemy(), (_, _) {
+        attempts += 1;
+        return false;
+      });
+      final fireInterval = tower.stats.fireInterval;
+
+      // Ready tick: the launch is rejected...
+      tower.update(0);
+      expect(attempts, 1);
+
+      // ...but the cooldown still resets to the full interval: no second
+      // attempt until it elapses, crossing zero on the consuming tick.
+      tower.update(fireInterval / 2);
+      tower.update(fireInterval / 2);
+      expect(attempts, 1);
+
+      tower.update(0); // the next ready tick after the elapse
+      expect(attempts, 2);
+    });
+
+    test('cooldown timing is unchanged by the bool contract', () {
+      var launches = 0;
+      final tower = towerWithLauncher(liveEnemy(), (_, _) {
+        launches += 1;
+        return true;
+      });
+      final fireInterval = tower.stats.fireInterval;
+
+      // Ready tick launches and resets the cooldown.
+      tower.update(0);
+      expect(launches, 1);
+
+      // Zero-dt settles on a cooling tower launch and change nothing.
+      tower.update(0);
+      tower.update(0);
+      expect(launches, 1);
+
+      // The tick that consumes the interval crosses zero and returns.
+      tower.update(fireInterval);
+      expect(launches, 1);
+
+      // The launch happens on the next ready tick.
+      tower.update(0);
+      expect(launches, 2);
+    });
   });
 }
