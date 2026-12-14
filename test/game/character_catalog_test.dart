@@ -230,5 +230,35 @@ void main() {
         CharacterRank.s,
       ]);
     });
+
+    test('native strike facing matches the approved art record', () {
+      const expectedFacing = <Character, AttackFacing>{
+        Character.haruto: AttackFacing.right,
+        Character.elena: AttackFacing.right,
+        Character.rin: AttackFacing.right,
+        Character.sayo: AttackFacing.right,
+        Character.tetsuo: AttackFacing.right,
+        Character.hikari: AttackFacing.left,
+        Character.jin: AttackFacing.left,
+        Character.akane: AttackFacing.left,
+        Character.ren: AttackFacing.left,
+        Character.kaito: AttackFacing.left,
+        Character.mio: AttackFacing.left,
+        Character.shiori: AttackFacing.left,
+      };
+      expect(expectedFacing.keys.toSet(), Character.values.toSet());
+      for (final character in Character.values) {
+        expect(
+          character.facing,
+          expectedFacing[character],
+          reason: character.name,
+        );
+        expect(
+          character.facesRight,
+          character.facing == AttackFacing.right,
+          reason: '${character.name} mirror flag must follow its facing',
+        );
+      }
+    });
   });
 }
