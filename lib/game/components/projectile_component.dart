@@ -8,6 +8,7 @@ import '../assets/game_tower_variety_sheet.dart';
 import '../models/game_models.dart';
 import '../rules/combat_effects.dart';
 import '../rules/tower_targeting.dart';
+import 'combat_colors.dart';
 import 'combat_feedback_component.dart';
 import 'enemy_component.dart';
 
@@ -29,7 +30,7 @@ class ProjectileComponent extends CircleComponent {
          radius: radius,
          anchor: Anchor.center,
          position: startPosition.clone(),
-         paint: Paint()..color = _projectileColor(stats.type),
+         paint: Paint()..color = CombatColors.projectile(stats.type),
        );
 
   final TowerStats stats;
@@ -303,18 +304,5 @@ class ProjectileComponent extends CircleComponent {
         duration: stats.slowDuration,
       );
     }
-  }
-
-  static Color _projectileColor(TowerType type) {
-    return switch (type) {
-      TowerType.laser => const Color(0xFFB7F7D4),
-      TowerType.rocket => const Color(0xFFFFB84D),
-      TowerType.cryo => const Color(0xFF8AD8FF),
-      TowerType.railgun => const Color(0xFFE8F1FF),
-      TowerType.ionChain => const Color(0xFFD7B2FF),
-      TowerType.nanite => const Color(0xFF9EF59A),
-      TowerType.gravityWell => const Color(0xFFA9B0FF),
-      TowerType.droneBay => const Color(0xFFFFE08A),
-    };
   }
 }

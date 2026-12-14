@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -5,13 +6,23 @@ import 'package:flame/components.dart';
 import '../assets/game_sprite_sheet.dart';
 import '../assets/game_tower_variety_sheet.dart';
 import '../models/game_models.dart';
+import '../rules/attack_animation.dart';
 import '../ui/orion_ui_theme.dart';
+import 'combat_colors.dart';
 import 'enemy_component.dart';
 
 typedef TargetAcquirer = EnemyComponent? Function(TowerComponent tower);
 typedef ProjectileLauncher =
     bool Function(TowerComponent tower, EnemyComponent target);
 typedef TowerStatsProvider = TowerStats Function(PlacedTower tower);
+
+/// Read-only wind-up capacity: whether the member's next launch could
+/// succeed right now (HPA-1172 task 3b). Only a capped drone bay can say
+/// no; the game builds the predicate on `allowedDroneLaunchesFor` and it
+/// is re-evaluated every tick, never cached.
+typedef LaunchCapacityPredicate = bool Function(TowerComponent tower);
+
+bool _capacityAlwaysAvailable(TowerComponent _) => true;
 
 class TowerComponent extends CircleComponent {
   TowerComponent({
@@ -20,6 +31,7 @@ class TowerComponent extends CircleComponent {
     required this.resolveStats,
     required this.acquireTarget,
     required this.launchProjectile,
+    this.hasLaunchCapacity = _capacityAlwaysAvailable,
     this.spriteSheet,
     this.towerVarietySheet,
     this.chibiSprite,
@@ -28,6 +40,7 @@ class TowerComponent extends CircleComponent {
     super.priority,
   }) : placedTower = tower,
        stats = resolveStats(tower),
+       _facing = tower.character.facing,
        super(
          radius: radius,
          anchor: Anchor.center,
@@ -42,6 +55,10 @@ class TowerComponent extends CircleComponent {
   final TowerStatsProvider resolveStats;
   final TargetAcquirer acquireTarget;
   final ProjectileLauncher launchProjectile;
+
+  /// Whether the next launch could succeed right now — re-queried every
+  /// tick for wind-up eligibility (a capped drone bay must never wind up).
+  final LaunchCapacityPredicate hasLaunchCapacity;
   final GameSpriteSheet? spriteSheet;
   final GameTowerVarietySheet? towerVarietySheet;
 
@@ -54,8 +71,9 @@ class TowerComponent extends CircleComponent {
   /// The member's 16-frame HPA-1172 attack grid, preloaded and sliced at
   /// game onLoad alongside the chibi. `null` (failed load or wrong-size
   /// grid) keeps the static chibi; mutable so a placement committed while
-  /// the grid was still in flight is backfilled like the chibi. Storage
-  /// only — playback and rendering arrive with the animation task.
+  /// the grid was still in flight is backfilled like the chibi. Played
+  /// back by this component during wind-up and recovery; the rest pose is
+  /// always the chibi.
   List<Sprite>? attackFrames;
 
   final Paint _strokePaint = Paint()
@@ -73,6 +91,8 @@ class TowerComponent extends CircleComponent {
   /// The chibi ships 512px; it renders at `radius * 4.2`, so keep a filtered
   /// downsample rather than aliasing the approved art.
   final Paint _chibiPaint = Paint()..filterQuality = FilterQuality.medium;
+
+  final Paint _flashPaint = Paint();
 
   /// Draw size for the member art, in board units: the approved reference
   /// sheet pins the in-game chibi at 1.0-1.4 board cells (56/48/40px on the
@@ -104,7 +124,28 @@ class TowerComponent extends CircleComponent {
     );
   }
 
+  /// Muzzle-flash radius as a share of the drawn art square (design §4
+  /// pins only "small"; this is the tunable).
+  static const double _flashRadiusFactor = 0.09;
+
   double _cooldownRemaining = 0;
+
+  /// Committed strike facing (design §2): starts at the character's
+  /// native facing and changes only on an eligible speculative wind-up or
+  /// a successful launch; held through recovery, between shots and
+  /// through build after a wave.
+  AttackFacing get facing => _facing;
+  AttackFacing _facing;
+
+  /// Pure playback state for the attack animation — frame index, flash
+  /// strength, wind-up/recovery clocks.
+  final AttackPlayback _playback = AttackPlayback();
+
+  /// Zero-based attack-grid frame currently displayed, or null at rest.
+  int? get currentAttackFrame => _playback.currentFrame;
+
+  /// Current muzzle-flash strength (1.0 at launch decaying to 0).
+  double get attackFlashStrength => _playback.flashStrength;
 
   void updateTower(PlacedTower tower) {
     placedTower = tower;
@@ -113,21 +154,69 @@ class TowerComponent extends CircleComponent {
     _ringPaint.color = tower.character.rank.orionColor(OrionUiTheme.dark);
   }
 
+  /// Cancels a speculative wind-up without touching an in-flight recovery
+  /// — a lost target or rejected launch must never cut a strike short.
+  void _cancelAnticipation() {
+    if (!_playback.isRecovering) {
+      _playback.cancel();
+    }
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
     if (_cooldownRemaining > 0) {
       _cooldownRemaining -= dt;
+      _playback.update(dt);
+      if (_playback.isRecovering) {
+        return;
+      }
+      // Near expiry, sample the speculative wind-up against the CURRENT
+      // interval; eligibility (live target + capacity) is re-checked every
+      // tick. The crossing tick clamps the remaining cooldown to 0 so the
+      // last wind-up frame holds instead of blinking to rest.
+      final timeline = AttackTimeline.resolve(stats.fireInterval);
+      final remaining = math.max(0.0, _cooldownRemaining);
+      final inWindow = timeline != null && remaining <= timeline.windUpSeconds;
+      final target = inWindow ? acquireTarget(this) : null;
+      final eligible =
+          target != null && target.isAlive && hasLaunchCapacity(this);
+      if (eligible) {
+        _facing = resolveAttackFacing(
+          targetX: target.position.x,
+          memberX: position.x,
+          current: _facing,
+        );
+        _playback.beginWindUp(timeline!, remaining);
+      } else {
+        _playback.cancel();
+      }
       return;
     }
 
     final target = acquireTarget(this);
     if (target == null || !target.isAlive) {
+      _cancelAnticipation();
       return;
     }
 
-    launchProjectile(this, target);
+    final candidate = resolveAttackFacing(
+      targetX: target.position.x,
+      memberX: position.x,
+      current: _facing,
+    );
+    final launched = launchProjectile(this, target);
     _cooldownRemaining = stats.fireInterval;
+    if (!launched) {
+      // Rejected: no strike, no flash, no turn.
+      _cancelAnticipation();
+      return;
+    }
+    _facing = candidate;
+    final timeline = AttackTimeline.resolve(stats.fireInterval);
+    if (timeline != null) {
+      _playback.launch(timeline); // F7 at elapsed 0 — not advanced by dt
+    }
   }
 
   @override
@@ -144,14 +233,34 @@ class TowerComponent extends CircleComponent {
       _ringGlowPaint.color = _ringPaint.color.withValues(alpha: 0.22);
       canvas.drawOval(ring, _ringGlowPaint);
       canvas.drawOval(ring, _ringPaint);
-      chibi.render(
-        canvas,
-        position: Vector2(radius, radius),
-        // Art can overhang the socket; targeting and placement keep their original geometry.
-        size: Vector2.all(radius * _memberDrawSizeFactor),
-        anchor: Anchor.bottomCenter,
-        overridePaint: _chibiPaint,
-      );
+      final frameIndex = _playback.currentFrame;
+      final frames = attackFrames;
+      final art = frames != null && frameIndex != null
+          ? frames[frameIndex]
+          : chibi;
+      void drawArt() {
+        art.render(
+          canvas,
+          position: Vector2(radius, radius),
+          // Art can overhang the socket; targeting and placement keep their original geometry.
+          size: Vector2.all(radius * _memberDrawSizeFactor),
+          anchor: Anchor.bottomCenter,
+          overridePaint: _chibiPaint,
+        );
+      }
+
+      // Mirror only the art about the vertical line through the feet
+      // (local x = radius); the ring, hit bounds and flash stay put.
+      if (_facing != placedTower.character.facing) {
+        canvas.save();
+        canvas.translate(radius * 2, 0);
+        canvas.scale(-1, 1);
+        drawArt();
+        canvas.restore();
+      } else {
+        drawArt();
+      }
+      _renderFlash(canvas);
       return;
     }
 
@@ -170,6 +279,27 @@ class TowerComponent extends CircleComponent {
     if (sprite == null) {
       canvas.drawCircle(Offset(radius, radius), radius - 1, _strokePaint);
     }
+  }
+
+  /// The muzzle flash: a small filled circle in the tower's projectile
+  /// color at the shared weapon-side anchor, computed from the COMMITTED
+  /// facing — drawn after the (possibly mirrored) art, outside its
+  /// transform. Only during the strike frame's display window.
+  void _renderFlash(Canvas canvas) {
+    final strength = _playback.flashStrength;
+    if (strength <= 0) {
+      return;
+    }
+    final drawSize = radius * _memberDrawSizeFactor;
+    final anchor = attackWeaponAnchor(facing: _facing, drawSize: drawSize);
+    _flashPaint.color = CombatColors.projectile(
+      stats.type,
+    ).withValues(alpha: strength);
+    canvas.drawCircle(
+      Offset(radius + anchor.dx, radius + anchor.dy),
+      _flashRadiusFactor * drawSize,
+      _flashPaint,
+    );
   }
 
   Sprite? _towerSprite() {

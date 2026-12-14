@@ -1254,6 +1254,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       resolveStats: _session.resolveTowerStats,
       acquireTarget: _selectTargetForTower,
       launchProjectile: _launchProjectile,
+      hasLaunchCapacity: _memberHasLaunchCapacity,
       spriteSheet: _spriteSheet,
       towerVarietySheet: _towerVarietySheet,
       chibiSprite: _chibiSprites[tower.character],
@@ -1262,6 +1263,14 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     );
     _towerComponents[tower.id] = component;
     add(component);
+  }
+
+  /// Wind-up capacity predicate for the attack animation (HPA-1172 task
+  /// 3b): non-drone styles can never be rejected, while a drone bay is
+  /// eligible only while its launch capacity (per-tower and session cap,
+  /// recomputed per call) is non-zero.
+  bool _memberHasLaunchCapacity(TowerComponent tower) {
+    return tower.stats.droneCount <= 0 || allowedDroneLaunchesFor(tower) > 0;
   }
 
   EnemyComponent? _selectTargetForTower(TowerComponent tower) {
