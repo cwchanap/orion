@@ -84,6 +84,28 @@ void main() {
       });
     });
 
+    test(
+      'positive intervals below the tolerance still launch F7 with a full flash',
+      () {
+        for (final interval in [1e-9, 5e-10, 1e-12]) {
+          final timeline = AttackTimeline.resolve(interval)!;
+          expect(timeline.strikeOnly, isTrue, reason: 'I=$interval');
+          expect(
+            timeline.sampleRecovery(0),
+            attackLaunchFrameIndex,
+            reason: 'I=$interval launches F7 at elapsed zero',
+          );
+          expect(timeline.flashStrength(0), 1.0, reason: 'I=$interval');
+          expect(
+            timeline.sampleRecovery(interval),
+            isNull,
+            reason: 'I=$interval',
+          );
+          expect(timeline.flashStrength(interval), 0.0, reason: 'I=$interval');
+        }
+      },
+    );
+
     test('drops one stride just below each fit threshold', () {
       final cases = <double, int>{0.5599: 2, 0.2799: 3, 0.2099: 6};
       cases.forEach((interval, stride) {
@@ -196,6 +218,44 @@ void main() {
         expect(timeline.flashStrength(0), 1.0, reason: 'I=$interval');
       }
     });
+
+    test(
+      'literal slot boundaries land on the next frame, not the preceding one',
+      () {
+        // Their quotient can land just below the integer in binary floating
+        // point (e.g. .105 / .035 just below 3); the boundary correction must
+        // still select the boundary's own frame on both windows.
+        final stride1 = AttackTimeline.resolve(1.0)!;
+        expect(
+          stride1.sampleRecovery(0.105),
+          9,
+          reason: 'recovery 105 ms → F10',
+        );
+        expect(stride1.sampleRecovery(0.035), 7, reason: 'recovery 35 ms → F8');
+        expect(
+          stride1.sampleRecovery(0.245),
+          13,
+          reason: 'recovery 245 ms → F14',
+        );
+        expect(
+          stride1.sampleWindUp(0.105),
+          3,
+          reason: 'wind-up 105 ms left → F4',
+        );
+        expect(
+          stride1.sampleWindUp(0.175),
+          1,
+          reason: 'wind-up 175 ms left → F2',
+        );
+        final stride2 = AttackTimeline.resolve(0.42)!;
+        expect(
+          stride2.sampleRecovery(0.105),
+          12,
+          reason: 'stride 2 slot 3 → F13',
+        );
+        expect(stride2.sampleWindUp(0.07), 2, reason: 'stride 2 wind-up → F3');
+      },
+    );
 
     test('walks every post-launch slot, then returns to rest', () {
       final cases = <double, List<int>>{
@@ -313,6 +373,131 @@ void main() {
           reason: 'I=$interval playback must fit inside the interval',
         );
       }
+    });
+
+    group('AttackPlayback behavior', () {
+      test('a fresh playback is at rest', () {
+        final playback = AttackPlayback();
+        expect(playback.isRest, isTrue);
+        expect(playback.currentFrame, isNull);
+        expect(playback.flashStrength, 0.0);
+        playback.update(3600);
+        expect(playback.currentFrame, isNull, reason: 'rest ignores updates');
+      });
+
+      test(
+        'first ready shot skips anticipation and lands on F7 immediately',
+        () {
+          for (final interval in [1.0, 0.240, 0.105, 0.08]) {
+            final timeline = AttackTimeline.resolve(interval)!;
+            final playback = AttackPlayback()..launch(timeline);
+            expect(
+              playback.currentFrame,
+              attackLaunchFrameIndex,
+              reason: 'I=$interval launches without ever sampling wind-up',
+            );
+            expect(playback.flashStrength, 1.0, reason: 'I=$interval');
+            playback.update(3600);
+            expect(playback.currentFrame, isNull, reason: 'I=$interval rests');
+            expect(playback.flashStrength, 0.0, reason: 'I=$interval');
+          }
+        },
+      );
+
+      test(
+        'wind-up advances through anticipation frames until launch overwrites',
+        () {
+          final timeline = AttackTimeline.resolve(1.0)!;
+          final playback = AttackPlayback()
+            ..beginWindUp(timeline, timeline.windUpSeconds);
+          expect(playback.currentFrame, 0, reason: 'remaining = W shows F1');
+          playback.update(0.1);
+          expect(
+            playback.currentFrame,
+            2,
+            reason: 'remaining ≈ .11 → slot 2 = F3',
+          );
+          playback.launch(timeline);
+          expect(
+            playback.currentFrame,
+            attackLaunchFrameIndex,
+            reason: 'F7 at once',
+          );
+          expect(playback.flashStrength, 1.0);
+        },
+      );
+
+      test('re-launch under a changed interval overwrites without queuing', () {
+        final slow = AttackTimeline.resolve(1.0)!;
+        final fast = AttackTimeline.resolve(0.105)!;
+        final playback = AttackPlayback()..launch(slow);
+        playback.update(0.035);
+        expect(playback.currentFrame, 7, reason: 'slow stride 1: F8');
+        // The next shot fires under a shortened interval: the in-flight slow
+        // playback is discarded, never queued behind the new one.
+        playback.launch(fast);
+        expect(
+          playback.currentFrame,
+          attackLaunchFrameIndex,
+          reason: 'restarts on F7',
+        );
+        expect(playback.flashStrength, 1.0);
+        playback.update(0.035);
+        expect(playback.currentFrame, 12, reason: 'fast stride 6: F13');
+        playback.update(0.070);
+        expect(
+          playback.currentFrame,
+          isNull,
+          reason: 'fast ends at P; no queued slow frames follow',
+        );
+        expect(playback.flashStrength, 0.0);
+      });
+
+      test('cancel snaps to rest from wind-up and mid-recovery', () {
+        final timeline = AttackTimeline.resolve(1.0)!;
+        final playback = AttackPlayback()
+          ..beginWindUp(timeline, timeline.windUpSeconds);
+        playback.update(0.1);
+        expect(playback.currentFrame, 2, reason: 'wind-up slot 2 = F3');
+        playback.cancel();
+        expect(playback.isRest, isTrue);
+        expect(playback.currentFrame, isNull);
+        expect(playback.flashStrength, 0.0);
+        playback.launch(timeline);
+        playback.update(0.1);
+        expect(playback.currentFrame, 8, reason: 'recovery slot 2 = F9');
+        playback.cancel();
+        expect(playback.isRest, isTrue);
+        expect(playback.currentFrame, isNull);
+        expect(playback.flashStrength, 0.0);
+        playback.launch(timeline);
+        expect(
+          playback.currentFrame,
+          attackLaunchFrameIndex,
+          reason: 'rest launches again',
+        );
+      });
+
+      test('wind-up never replaces an active recovery', () {
+        final timeline = AttackTimeline.resolve(1.0)!;
+        final playback = AttackPlayback()..launch(timeline);
+        playback.update(0.05);
+        expect(playback.currentFrame, 7, reason: 'recovery slot 1 = F8');
+        playback.beginWindUp(timeline, timeline.windUpSeconds);
+        expect(
+          playback.currentFrame,
+          7,
+          reason: 'recovery continues untouched',
+        );
+        playback.update(0.29);
+        expect(playback.currentFrame, 15, reason: 'elapsed ≈ .34 → F16');
+        playback.update(0.01);
+        expect(
+          playback.currentFrame,
+          isNull,
+          reason: 'elapsed reaches P → rest',
+        );
+      });
     });
 
     test('fastest stacked pulse laser (.1651584 s) resolves to stride 6', () {
