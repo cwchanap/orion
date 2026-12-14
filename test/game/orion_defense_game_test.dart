@@ -6805,6 +6805,215 @@ void main() {
       );
 
       test(
+        'session cap exhausts a launch whose own per-tower limit has room',
+        () {
+          final feedback = _RecordingGameFeedback();
+          final game = OrionDefenseGame(
+            squad: testGameSquad,
+            stage: _droneBayUnlockStage(),
+            gameFeedback: feedback,
+          );
+          game.onGameResize(Vector2(800, 1200));
+
+          for (var wave = 0; wave < 5; wave += 1) {
+            game.startWave();
+            game.update(0);
+            game.processLifecycleEvents();
+            _selectPendingModuleIfNeeded(game);
+          }
+          _tapCell(game, const GridPosition(0, 1));
+          game.placeTower(testCharacterFor(TowerType.droneBay));
+          game.processLifecycleEvents();
+
+          game.startWave(); // wave 6: one durable enemy
+          game.update(0.01);
+          game.processLifecycleEvents();
+
+          final tower = game.children.whereType<TowerComponent>().single;
+          final enemy = game.children.whereType<EnemyComponent>().single;
+
+          // Off-board bay that is never registered with the game, so it
+          // cannot raise the session cap: it requests 4 with its own cap at
+          // 12, so its own limit always has room. The real launcher is read
+          // off the placed tower's public field.
+          final offBoard = TowerComponent(
+            tower: PlacedTower(
+              id: 99,
+              character: testCharacterFor(TowerType.droneBay),
+              position: const GridPosition(7, 11),
+            ),
+            center: Vector2(12, 34),
+            resolveStats: (placed) => const TowerStats(
+              type: TowerType.droneBay,
+              level: 1,
+              cost: 0,
+              upgradeCost: 0,
+              specializationCost: 0,
+              range: 150,
+              damage: 0,
+              fireInterval: 2.5,
+              projectileSpeed: 0,
+              splashRadius: 0,
+              slowMultiplier: 1,
+              slowDuration: 0,
+              droneCount: 4,
+              droneLifetime: 4,
+              droneDamage: 8,
+              droneAttackInterval: 0.65,
+              maxActiveDrones: 12,
+            ),
+            acquireTarget: (_) => null,
+            launchProjectile: tower.launchProjectile,
+          );
+
+          // The session cap is the placed bay's own cap (4), so the
+          // off-board bay may spend all of it — its own 12-drone limit is
+          // not what binds here.
+          expect(game.allowedDroneLaunchesFor(offBoard), 4);
+
+          // The placed bay spends the session cap: two batches of two.
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(game.children.whereType<DroneComponent>(), hasLength(4));
+
+          // Session exhausted while the off-board bay's own limit still has
+          // room: the helper reports zero and the launcher refuses — no new
+          // drones and no firing sound.
+          expect(game.allowedDroneLaunchesFor(offBoard), 0);
+          expect(offBoard.launchProjectile(offBoard, enemy), isFalse);
+          expect(game.children.whereType<DroneComponent>(), hasLength(4));
+          expect(feedback.firedTowerTypes, [
+            TowerType.droneBay,
+            TowerType.droneBay,
+          ]);
+        },
+      );
+
+      test('launched entities keep priorities, starts and launch order', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _droneBayUnlockStage(),
+        );
+        game.onGameResize(Vector2(800, 1200));
+
+        for (var wave = 0; wave < 5; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        _tapCell(game, const GridPosition(0, 1));
+        game.placeTower(testCharacterFor(TowerType.droneBay));
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 6: one durable enemy
+        game.update(0.01);
+        game.processLifecycleEvents();
+
+        final tower = game.children.whereType<TowerComponent>().single;
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        final launcher = tower.launchProjectile;
+
+        // Off-board projectile and field towers driven through the same
+        // real launcher, plus an off-board bay so two distinguishable
+        // drone batches (different owner ids) can be launched in order.
+        final shooter = TowerComponent(
+          tower: PlacedTower(
+            id: 97,
+            character: testCharacterFor(TowerType.laser),
+            position: const GridPosition(7, 9),
+          ),
+          center: Vector2(10, 20),
+          resolveStats: (placed) =>
+              GameBalance.towerStats(TowerType.laser, level: 1),
+          acquireTarget: (_) => null,
+          launchProjectile: launcher,
+        );
+        final well = TowerComponent(
+          tower: PlacedTower(
+            id: 98,
+            character: testCharacterFor(TowerType.gravityWell),
+            position: const GridPosition(7, 10),
+          ),
+          center: Vector2(30, 40),
+          resolveStats: (placed) =>
+              GameBalance.towerStats(TowerType.gravityWell, level: 1),
+          acquireTarget: (_) => null,
+          launchProjectile: launcher,
+        );
+        final offBoardBay = TowerComponent(
+          tower: PlacedTower(
+            id: 99,
+            character: testCharacterFor(TowerType.droneBay),
+            position: const GridPosition(7, 11),
+          ),
+          center: Vector2(50, 60),
+          resolveStats: (placed) => const TowerStats(
+            type: TowerType.droneBay,
+            level: 1,
+            cost: 0,
+            upgradeCost: 0,
+            specializationCost: 0,
+            range: 150,
+            damage: 0,
+            fireInterval: 2.5,
+            projectileSpeed: 0,
+            splashRadius: 0,
+            slowMultiplier: 1,
+            slowDuration: 0,
+            droneCount: 4,
+            droneLifetime: 4,
+            droneDamage: 8,
+            droneAttackInterval: 0.65,
+            maxActiveDrones: 12,
+          ),
+          acquireTarget: (_) => null,
+          launchProjectile: launcher,
+        );
+
+        expect(shooter.launchProjectile(shooter, enemy), isTrue);
+        expect(well.launchProjectile(well, enemy), isTrue);
+        expect(tower.launchProjectile(tower, enemy), isTrue);
+        expect(offBoardBay.launchProjectile(offBoardBay, enemy), isTrue);
+        game.processLifecycleEvents();
+
+        // The historical priorities are untouched.
+        final field = game.children.whereType<GravityFieldComponent>().single;
+        final projectile = game.children
+            .whereType<ProjectileComponent>()
+            .single;
+        final drones = game.children.whereType<DroneComponent>().toList();
+        expect(field.priority, 25);
+        expect(projectile.priority, 30);
+        expect(drones.map((drone) => drone.priority), everyElement(35));
+
+        // Physical starts are unchanged: the projectile leaves the
+        // shooter, the field anchors on the target, and every drone
+        // lifts off from its own tower.
+        expect(projectile.position, shooter.position);
+        expect(field.position, enemy.position);
+        expect(
+          drones.take(2).map((drone) => drone.position),
+          everyElement(tower.position),
+        );
+        expect(
+          drones.skip(2).map((drone) => drone.position),
+          everyElement(offBoardBay.position),
+        );
+
+        // Same-priority entities keep launch order: the placed bay's
+        // batch precedes the off-board bay's. Drones inside one batch
+        // are identical, so their relative order carries no observable
+        // property.
+        expect(drones.map((drone) => drone.ownerTowerId), [
+          tower.placedTower.id,
+          tower.placedTower.id,
+          offBoardBay.placedTower.id,
+          offBoardBay.placedTower.id,
+        ]);
+      });
+
+      test(
         'one splash sound per resolved splash component with two targets',
         () {
           final feedback = _RecordingGameFeedback();
