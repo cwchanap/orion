@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flame/components.dart';
+import 'package:flame/sprite.dart' show SpriteSheet;
 import 'package:flame/flame.dart';
 import 'package:flame/widgets.dart';
 import 'package:flutter/material.dart';
@@ -196,6 +197,30 @@ abstract final class OrionArt {
           ),
       });
 
+  /// Per-member HPA-1172 attack grids: canonical whole-image 1024x1024
+  /// descriptors under `characters/{character.name}/attack.png`. The
+  /// descriptor reuses the chibi's label and fallback because each grid cell
+  /// is the chibi's own canvas at half scale, and the frames are consumed by
+  /// board components through [OrionArt.sliceAttackFrames] — never through
+  /// [OrionAtlasSprite].
+  static final Map<Character, OrionArtDescriptor> _characterAttacks =
+      Map.unmodifiable({
+        for (final character in Character.values)
+          character: OrionArtDescriptor(
+            fileName: 'characters/${character.name}/attack.png',
+            sourceRectFor: _fullRectFor,
+            semanticLabel: (l10n) => l10n.artChibi(character.displayName(l10n)),
+            fallbackIcon: Icons.person_outline,
+            filterQuality: FilterQuality.medium,
+          ),
+      });
+
+  /// Attack grid geometry (HPA-1172 design §2): 4x4 cells of 256 px on a
+  /// 1024 px image, read row-major.
+  static const int _attackGridSide = 1024;
+  static const int _attackGridColumns = 4;
+  static const int _attackGridRows = 4;
+
   /// 512x512 opaque square face thumbnails under
   /// `characters/{character.name}/face.png` — the square-identity art for
   /// dock cards, squad tokens, inspector avatar, scanner and Codex tiles.
@@ -350,6 +375,34 @@ abstract final class OrionArt {
 
   static OrionArtDescriptor characterChibi(Character character) =>
       _characterChibis[character]!;
+
+  static OrionArtDescriptor characterAttack(Character character) =>
+      _characterAttacks[character]!;
+
+  /// Slices a decoded attack grid into its 16 row-major frames of 256x256:
+  /// one-based frame n occupies `(((n-1)%4)*256, ((n-1)~/4)*256)`, so the
+  /// strike frame F7 is zero-based index 6 at (512, 256). Throws
+  /// [StateError] for any other image size — the game preload catches that
+  /// like a load failure and leaves the member on its static chibi.
+  static List<Sprite> sliceAttackFrames(Sprite grid) {
+    final image = grid.image;
+    if (image.width != _attackGridSide || image.height != _attackGridSide) {
+      throw StateError(
+        'Attack grid must be $_attackGridSide x $_attackGridSide, got '
+        '${image.width} x ${image.height}',
+      );
+    }
+    return List.unmodifiable(
+      List<Sprite>.generate(
+        _attackGridColumns * _attackGridRows,
+        SpriteSheet.fromColumnsAndRows(
+          image: image,
+          columns: _attackGridColumns,
+          rows: _attackGridRows,
+        ).getSpriteById,
+      ),
+    );
+  }
 
   static OrionArtDescriptor characterFace(Character character) =>
       _characterFaces[character]!;

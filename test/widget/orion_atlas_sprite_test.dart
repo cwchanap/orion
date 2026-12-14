@@ -259,6 +259,45 @@ void main() {
     // error snapshot without coupling this regression to that package bug.
     expect(find.byIcon(Icons.broken_image), findsOneWidget);
   });
+
+  testWidgets('sliceAttackFrames slices a 1024x1024 grid row-major into 16 '
+      'frames', (tester) async {
+    final image = await _blankImage(1024, 1024);
+    addTearDown(image.dispose);
+
+    final frames = OrionArt.sliceAttackFrames(Sprite(image));
+
+    expect(frames, hasLength(16));
+    // Exact row-major coordinates: one-based frame n occupies
+    // (((n-1)%4)*256, ((n-1)~/4)*256) — F7 is zero-based index 6.
+    for (var i = 0; i < frames.length; i++) {
+      expect(frames[i].srcPosition.x, (i % 4) * 256, reason: 'F${i + 1} x');
+      expect(frames[i].srcPosition.y, (i ~/ 4) * 256, reason: 'F${i + 1} y');
+      expect(frames[i].srcSize.x, 256, reason: 'F${i + 1} width');
+      expect(frames[i].srcSize.y, 256, reason: 'F${i + 1} height');
+    }
+    // F1 opens the grid, F4/F5 straddle the first row boundary, F7 is the
+    // strike frame, F16 closes it.
+    expect(frames[3].srcPosition.x, 768);
+    expect(frames[4].srcPosition.x, 0);
+    expect(frames[4].srcPosition.y, 256);
+    expect(frames[6].srcPosition.x, 512);
+    expect(frames[6].srcPosition.y, 256);
+    expect(frames[15].srcPosition.x, 768);
+    expect(frames[15].srcPosition.y, 768);
+    expect(
+      () => frames.add(frames.first),
+      throwsUnsupportedError,
+      reason: 'the slice is immutable so callers cannot reshare frames',
+    );
+  });
+
+  testWidgets('sliceAttackFrames rejects a wrong-size grid', (tester) async {
+    final image = await _blankImage(512, 512);
+    addTearDown(image.dispose);
+
+    expect(() => OrionArt.sliceAttackFrames(Sprite(image)), throwsStateError);
+  });
 }
 
 Future<ui.Image> _blankImage(int width, int height) async {

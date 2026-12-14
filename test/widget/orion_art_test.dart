@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
+import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
 import 'package:orion/game/l10n/l10n.dart';
@@ -99,6 +101,33 @@ void main() {
     final clear = StageResult(medal: StageMedal.clear, bestBaseHealth: 4);
     expect(gold.medal, isNot(clear.medal));
     expect(identical(OrionArt.result(gold), OrionArt.result(clear)), isTrue);
+  });
+
+  test('every member resolves one singleton attack-grid descriptor at its '
+      'canonical per-ID path', () {
+    for (final character in Character.values) {
+      final attack = OrionArt.characterAttack(character);
+      expect(
+        attack.fileName,
+        'characters/${character.name}/attack.png',
+        reason: character.name,
+      );
+      expect(
+        identical(attack, OrionArt.characterAttack(character)),
+        isTrue,
+        reason: '${character.name} must reuse one process-lifetime descriptor',
+      );
+      expect(
+        attack.sourceRectFor(imageWidth: 1024, imageHeight: 1024),
+        const ui.Rect.fromLTWH(0, 0, 1024, 1024),
+        reason: '${character.name}/attack.png is a whole-image descriptor',
+      );
+    }
+    // The map registers one descriptor per member — never one shared one.
+    expect(<OrionArtDescriptor>{
+      for (final character in Character.values)
+        OrionArt.characterAttack(character),
+    }, hasLength(Character.values.length));
   });
 
   test('scene backdrops resolve through OrionArt', () {

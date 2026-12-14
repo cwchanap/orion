@@ -662,7 +662,8 @@ void main() {
 }
 
 /// The sheets the mounted game's onLoad resolves from Flame's image cache,
-/// plus the chibis of the squad [_Screens.richStore] launches with.
+/// plus the chibis and attack grids of the squad [_Screens.richStore]
+/// launches with.
 const _gameImages = [
   'reactor_rim_ui/boards/nebula.png',
   'orion_path_tiles.png',
@@ -670,9 +671,13 @@ const _gameImages = [
   'orion_tower_variety_sheet.png',
   'orion_boss_sheet.png',
   'characters/haruto/chibi.png',
+  'characters/haruto/attack.png',
   'characters/mio/chibi.png',
+  'characters/mio/attack.png',
   'characters/hikari/chibi.png',
+  'characters/hikari/attack.png',
   'characters/jin/chibi.png',
+  'characters/jin/attack.png',
 ];
 
 /// Open deploy cells of the running stage, nearest the top of the board first.

@@ -77,10 +77,12 @@ void main() {
         GameSpriteSheet.fileName,
         GameTowerVarietySheet.fileName,
         GameBossSheet.fileName,
-        // onLoad also preloads the active squad's chibis — this game runs
-        // the default starter squad.
-        for (final member in [Character.haruto, Character.mio])
+        // onLoad also preloads the active squad's chibis and attack grids —
+        // this game runs the default starter squad.
+        for (final member in [Character.haruto, Character.mio]) ...[
           OrionArt.characterChibi(member).fileName,
+          OrionArt.characterAttack(member).fileName,
+        ],
       ]) {
         await game.images.load(name);
       }
