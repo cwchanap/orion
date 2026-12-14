@@ -4169,7 +4169,7 @@ void main() {
           center: Vector2.zero(),
           resolveStats: resolve,
           acquireTarget: (_) => null,
-          launchProjectile: (_, _) {},
+          launchProjectile: (_, _) => true,
         );
         expect(resolveCalls, 1);
         expect(component.stats.level, 1);
@@ -6623,6 +6623,184 @@ void main() {
           game.processLifecycleEvents();
           expect(game.children.whereType<DroneComponent>(), hasLength(4));
           expect(feedback.firedTowerTypes, hasLength(2));
+        },
+      );
+
+      test('_launchProjectile returns true for a queued projectile', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _oneEnemyStage(),
+        );
+        game.onGameResize(Vector2(800, 1200));
+        _tapCell(game, const GridPosition(0, 1));
+        game.placeTower(testCharacterFor(TowerType.laser));
+        game.processLifecycleEvents();
+
+        game.startWave();
+        game.update(0.01); // spawn the enemy after super.update
+        game.processLifecycleEvents();
+
+        final tower = game.children.whereType<TowerComponent>().single;
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        expect(game.children.whereType<ProjectileComponent>(), isEmpty);
+
+        expect(tower.launchProjectile(tower, enemy), isTrue);
+        final projectile = game.children
+            .whereType<ProjectileComponent>()
+            .single;
+        expect(projectile.position, tower.position);
+      });
+
+      test('_launchProjectile returns true for a tracked gravity field', () {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _gravityWellUnlockStage(),
+        );
+        game.onGameResize(Vector2(800, 1200));
+
+        for (var wave = 0; wave < 4; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        _tapCell(game, const GridPosition(0, 1));
+        game.placeTower(testCharacterFor(TowerType.gravityWell));
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 5: one durable enemy
+        game.update(0.01);
+        game.processLifecycleEvents();
+
+        final tower = game.children.whereType<TowerComponent>().single;
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        expect(game.children.whereType<GravityFieldComponent>(), isEmpty);
+
+        expect(tower.launchProjectile(tower, enemy), isTrue);
+        final field = game.children.whereType<GravityFieldComponent>().single;
+        expect(field.position, enemy.position);
+      });
+
+      test(
+        '_launchDrones returns true for a partial batch and false at capacity',
+        () {
+          final feedback = _RecordingGameFeedback();
+          final game = OrionDefenseGame(
+            squad: testGameSquad,
+            stage: _droneBayUnlockStage(),
+            gameFeedback: feedback,
+          );
+          game.onGameResize(Vector2(800, 1200));
+
+          for (var wave = 0; wave < 5; wave += 1) {
+            game.startWave();
+            game.update(0);
+            game.processLifecycleEvents();
+            _selectPendingModuleIfNeeded(game);
+          }
+          _tapCell(game, const GridPosition(0, 1));
+          game.placeTower(testCharacterFor(TowerType.droneBay));
+          game.processLifecycleEvents();
+
+          game.startWave(); // wave 6: one durable enemy
+          game.update(0.01);
+          game.processLifecycleEvents();
+
+          final tower = game.children.whereType<TowerComponent>().single;
+          final enemy = game.children.whereType<EnemyComponent>().single;
+
+          // Batch 1: a full batch of two, one sound.
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(game.children.whereType<DroneComponent>(), hasLength(2));
+          expect(feedback.firedTowerTypes, [TowerType.droneBay]);
+
+          // Raise the bay to level 2 (requested 3, cap 6) without touching
+          // session gold, so a partial batch becomes reachable: batches of
+          // two can never land mid-cap at level 1.
+          tower.updateTower(tower.placedTower.upgraded());
+
+          // Batch 2: three more drones, five active of the six cap.
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(game.children.whereType<DroneComponent>(), hasLength(5));
+
+          // Batch 3: partially capped — one drone instead of the requested
+          // three still counts as a successful (true, one-sound) launch.
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(game.children.whereType<DroneComponent>(), hasLength(6));
+          expect(feedback.firedTowerTypes, [
+            TowerType.droneBay,
+            TowerType.droneBay,
+            TowerType.droneBay,
+          ]);
+
+          // Cap reached — per-tower and session caps coincide with a single
+          // bay — returns false with zero new drones and zero towerFired.
+          expect(tower.launchProjectile(tower, enemy), isFalse);
+          expect(game.children.whereType<DroneComponent>(), hasLength(6));
+          expect(feedback.firedTowerTypes, hasLength(3));
+        },
+      );
+
+      test(
+        'allowedDroneLaunchesFor mirrors the launch cap without mutating',
+        () {
+          final game = OrionDefenseGame(
+            squad: testGameSquad,
+            stage: _droneBayUnlockStage(),
+          );
+          game.onGameResize(Vector2(800, 1200));
+
+          for (var wave = 0; wave < 5; wave += 1) {
+            game.startWave();
+            game.update(0);
+            game.processLifecycleEvents();
+            _selectPendingModuleIfNeeded(game);
+          }
+          _tapCell(game, const GridPosition(0, 1));
+          game.placeTower(testCharacterFor(TowerType.droneBay));
+          game.processLifecycleEvents();
+
+          game.startWave(); // wave 6: one durable enemy
+          game.update(0.01);
+          game.processLifecycleEvents();
+
+          final tower = game.children.whereType<TowerComponent>().single;
+          final enemy = game.children.whereType<EnemyComponent>().single;
+          // A non-drone member off-board: the helper must report zero for it.
+          final laser = TowerComponent(
+            tower: PlacedTower(
+              id: 99,
+              character: testCharacterFor(TowerType.laser),
+              position: const GridPosition(7, 11),
+            ),
+            center: Vector2.zero(),
+            resolveStats: (tower) =>
+                GameBalance.towerStats(tower.type, level: tower.level),
+            acquireTarget: (_) => null,
+            launchProjectile: (_, _) => true,
+          );
+
+          // Non-drone style: always zero.
+          expect(game.allowedDroneLaunchesFor(laser), 0);
+
+          // No active drones: the full requested batch, stable across calls.
+          expect(game.allowedDroneLaunchesFor(tower), tower.stats.droneCount);
+          expect(game.allowedDroneLaunchesFor(tower), tower.stats.droneCount);
+
+          // One batch halves the remaining per-tower and session capacity;
+          // the helper call itself left nothing mutated.
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(game.children.whereType<DroneComponent>(), hasLength(2));
+          expect(game.allowedDroneLaunchesFor(tower), 2);
+          expect(game.allowedDroneLaunchesFor(tower), 2);
+
+          // Second batch reaches the per-tower cap — with a single bay that is
+          // also the session cap — and the helper and the launcher agree it is
+          // empty.
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(game.children.whereType<DroneComponent>(), hasLength(4));
+          expect(game.allowedDroneLaunchesFor(tower), 0);
+          expect(tower.launchProjectile(tower, enemy), isFalse);
         },
       );
 

@@ -1280,7 +1280,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     return _activeEnemyComponents[selected.id];
   }
 
-  void _launchProjectile(TowerComponent tower, EnemyComponent target) {
+  bool _launchProjectile(TowerComponent tower, EnemyComponent target) {
     if (tower.stats.fieldRadius > 0 && tower.stats.fieldDuration > 0) {
       _trackCombatEntity(
         GravityFieldComponent(
@@ -1292,12 +1292,11 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
         ),
       );
       gameFeedback.towerFired(tower.stats.type);
-      return;
+      return true;
     }
 
     if (tower.stats.droneCount > 0) {
-      _launchDrones(tower);
-      return;
+      return _launchDrones(tower);
     }
 
     _trackCombatEntity(
@@ -1313,6 +1312,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       ),
     );
     gameFeedback.towerFired(tower.stats.type);
+    return true;
   }
 
   /// Adds a transient combat entity (projectile, drone, gravity field),
@@ -1328,20 +1328,28 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     add(entity);
   }
 
-  void _launchDrones(TowerComponent tower) {
-    final active = _activeDronesByTower[tower.placedTower.id] ?? 0;
-    final allowed = CombatEffects.allowedDroneLaunches(
+  /// Read-only launch capacity for [tower]: the drone batch the bay may
+  /// launch right now (0 for non-drone styles), honoring both the per-tower
+  /// and the session cap. Side-effect free and recomputed on every call —
+  /// the wind-up eligibility check (HPA-1172 task 3b) reuses this.
+  int allowedDroneLaunchesFor(TowerComponent tower) {
+    return CombatEffects.allowedDroneLaunches(
       requested: tower.stats.droneCount,
-      active: active,
+      active: _activeDronesByTower[tower.placedTower.id] ?? 0,
       maxActive: tower.stats.maxActiveDrones,
       sessionActive: _activeDroneCount,
       maxSessionActive: _maxActiveDronesInSession,
     );
+  }
+
+  bool _launchDrones(TowerComponent tower) {
+    final allowed = allowedDroneLaunchesFor(tower);
     if (allowed <= 0) {
-      return;
+      return false;
     }
 
-    _activeDronesByTower[tower.placedTower.id] = active + allowed;
+    _activeDronesByTower[tower.placedTower.id] =
+        (_activeDronesByTower[tower.placedTower.id] ?? 0) + allowed;
     for (var index = 0; index < allowed; index += 1) {
       _trackCombatEntity(
         DroneComponent(
@@ -1356,6 +1364,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     }
     // One firing sound per successful launch batch, never at capacity.
     gameFeedback.towerFired(tower.stats.type);
+    return true;
   }
 
   int get _activeDroneCount =>

@@ -10,7 +10,7 @@ import 'enemy_component.dart';
 
 typedef TargetAcquirer = EnemyComponent? Function(TowerComponent tower);
 typedef ProjectileLauncher =
-    void Function(TowerComponent tower, EnemyComponent target);
+    bool Function(TowerComponent tower, EnemyComponent target);
 typedef TowerStatsProvider = TowerStats Function(PlacedTower tower);
 
 class TowerComponent extends CircleComponent {
