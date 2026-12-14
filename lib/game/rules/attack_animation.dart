@@ -45,6 +45,26 @@ AttackFacing resolveAttackFacing({
   return targetX > memberX ? AttackFacing.right : AttackFacing.left;
 }
 
+/// Weapon-side anchor offset, in board units, relative to the member's feet
+/// point (the tower component position): the muzzle height and the weapon
+/// side of the facing used to compute it (design §4). The ONE anchor both
+/// the tower's muzzle flash (task 3b) and the projectile/drone launch
+/// offset (task 4) derive from.
+typedef AttackAnchor = ({double dx, double dy});
+
+/// Side-effect-free weapon anchor for [facing] over a drawn art square of
+/// [drawSize] board units: `dx = ±0.24 * drawSize` at muzzle height
+/// `dy = -0.45 * drawSize`.
+AttackAnchor attackWeaponAnchor({
+  required AttackFacing facing,
+  required double drawSize,
+}) {
+  return (
+    dx: (facing == AttackFacing.right ? 1 : -1) * 0.24 * drawSize,
+    dy: -0.45 * drawSize,
+  );
+}
+
 /// Pure playback timeline for one character attack, resolved from the
 /// member's resolved `fireInterval` `I` (signature and run modules included,
 /// never a per-character rule). The stride is the smallest `s` in
@@ -183,6 +203,11 @@ class AttackPlayback {
 
   /// Whether no animation is playing.
   bool get isRest => _phase == _PlaybackPhase.rest;
+
+  /// Whether a post-launch recovery is in flight (design §3: only a new
+  /// successful launch may end one — never a lost target or a wind-up
+  /// sample).
+  bool get isRecovering => _phase == _PlaybackPhase.recovery;
 
   /// Zero-based frame currently displayed, or null (rest) when nothing
   /// plays, the wind-up window has been left, or recovery has ended.
