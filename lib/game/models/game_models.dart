@@ -44,6 +44,11 @@ enum TowerSpecialization {
   final TowerType type;
 }
 
+/// The strike direction a member's drawn attack grid natively faces (HPA-1166
+/// art record). Renderers mirror the rest chibi and the attack frames with
+/// this one flag; there is no separate direction table.
+enum AttackFacing { left, right }
+
 /// Persistent roster rank, ordered weakest to strongest. The damage-channel
 /// multiplier for each rank lives in [GameBalance.characterRankMultipliers].
 ///
@@ -67,28 +72,86 @@ enum CharacterRank {
 /// stable lowercase save key and per-character art folder. Names, roles,
 /// bios and signature names are text, not data: see `l10n/character_text.dart`.
 enum Character {
-  hikari(rank: CharacterRank.s, signature: TowerSpecialization.prismLaser),
-  jin(rank: CharacterRank.s, signature: TowerSpecialization.deepFreeze),
-  akane(rank: CharacterRank.a, signature: TowerSpecialization.siegeRocket),
-  ren(rank: CharacterRank.a, signature: TowerSpecialization.singularityWell),
-  elena(rank: CharacterRank.b, signature: TowerSpecialization.magneticRailgun),
+  hikari(
+    rank: CharacterRank.s,
+    signature: TowerSpecialization.prismLaser,
+    facing: AttackFacing.left,
+  ),
+  jin(
+    rank: CharacterRank.s,
+    signature: TowerSpecialization.deepFreeze,
+    facing: AttackFacing.left,
+  ),
+  akane(
+    rank: CharacterRank.a,
+    signature: TowerSpecialization.siegeRocket,
+    facing: AttackFacing.left,
+  ),
+  ren(
+    rank: CharacterRank.a,
+    signature: TowerSpecialization.singularityWell,
+    facing: AttackFacing.left,
+  ),
+  elena(
+    rank: CharacterRank.b,
+    signature: TowerSpecialization.magneticRailgun,
+    facing: AttackFacing.right,
+  ),
   shiori(
     rank: CharacterRank.b,
     signature: TowerSpecialization.dissolverNanites,
+    facing: AttackFacing.left,
   ),
-  rin(rank: CharacterRank.c, signature: TowerSpecialization.frostbite),
-  kaito(rank: CharacterRank.c, signature: TowerSpecialization.stormRelay),
-  sayo(rank: CharacterRank.d, signature: TowerSpecialization.lanceRailgun),
-  tetsuo(rank: CharacterRank.d, signature: TowerSpecialization.interceptorBay),
-  haruto(rank: CharacterRank.e, signature: TowerSpecialization.pulseLaser),
-  mio(rank: CharacterRank.e, signature: TowerSpecialization.clusterRocket);
+  rin(
+    rank: CharacterRank.c,
+    signature: TowerSpecialization.frostbite,
+    facing: AttackFacing.right,
+  ),
+  kaito(
+    rank: CharacterRank.c,
+    signature: TowerSpecialization.stormRelay,
+    facing: AttackFacing.left,
+  ),
+  sayo(
+    rank: CharacterRank.d,
+    signature: TowerSpecialization.lanceRailgun,
+    facing: AttackFacing.right,
+  ),
+  tetsuo(
+    rank: CharacterRank.d,
+    signature: TowerSpecialization.interceptorBay,
+    facing: AttackFacing.right,
+  ),
+  haruto(
+    rank: CharacterRank.e,
+    signature: TowerSpecialization.pulseLaser,
+    facing: AttackFacing.right,
+  ),
+  mio(
+    rank: CharacterRank.e,
+    signature: TowerSpecialization.clusterRocket,
+    facing: AttackFacing.left,
+  );
 
-  const Character({required this.rank, required this.signature});
+  const Character({
+    required this.rank,
+    required this.signature,
+    required this.facing,
+  });
 
   final CharacterRank rank;
 
   /// The fixed tier-3 specialization this character always deploys.
   final TowerSpecialization signature;
+
+  /// The native strike direction of this member's art. Shiori's rest chibi
+  /// turns slightly right, but her grid strikes left: facing is the grid's
+  /// strike direction, and this one flag mirrors both sprites.
+  final AttackFacing facing;
+
+  /// The mirror flag for the rest and attack sprites: true draws the art
+  /// unmirrored (facing right), false mirrors it around the feet.
+  bool get facesRight => facing == AttackFacing.right;
 
   /// The internal combat style backing this character's stats, modules and
   /// effects — derived from the signature so it can never drift.
