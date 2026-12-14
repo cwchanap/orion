@@ -204,6 +204,9 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   // OrionArtDescriptor path; a member absent here falls back to the legacy
   // socket rendering on the board.
   final Map<Character, Sprite> _chibiSprites = {};
+  // Active-squad attack grids sliced at onLoad beside the chibis; a member
+  // absent here keeps the static chibi once animation rendering lands.
+  final Map<Character, List<Sprite>> _attackFrames = {};
   final Map<int, TowerComponent> _towerComponents = {};
   final Map<int, EnemyComponent> _activeEnemyComponents = {};
   int? _inspectedEnemyId;
@@ -370,10 +373,11 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _spriteSheet = await GameSpriteSheet.load(images);
     _towerVarietySheet = await GameTowerVarietySheet.load(images);
     _bossSheet = await GameBossSheet.load(images);
-    // Only the active squad's chibis are battle art; portraits stay lazy for
-    // the Camp/roster UI and off-squad members are never touched.
+    // Only the active squad's chibis and attack grids are battle art;
+    // portraits stay lazy for the Camp/roster UI and off-squad members are
+    // never touched.
     await Future.wait([
-      for (final member in _session.squad)
+      for (final member in _session.squad) ...[
         OrionArt.characterChibi(member).sprite.then<void>(
           (sprite) {
             _chibiSprites[member] = sprite;
@@ -384,12 +388,26 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
             debugPrint('chibi preload failed for ${member.name}');
           },
         ),
+        OrionArt.characterAttack(member).sprite
+            .then<List<Sprite>>(OrionArt.sliceAttackFrames)
+            .then<void>(
+              (frames) {
+                _attackFrames[member] = frames;
+              },
+              onError: (Object _, StackTrace _) {
+                // A failed grid (load or wrong-size slice) must not stall
+                // the battle either: the member stays on its static chibi.
+                debugPrint('attack preload failed for ${member.name}');
+              },
+            ),
+      ],
     ]);
     // The dock allows placements while the awaits above are in flight; any
     // component built in that window captured a null chibi, so hand it the
     // resolved sprite. Members whose load failed keep the socket render.
     for (final component in _towerComponents.values) {
       component.chibiSprite ??= _chibiSprites[component.placedTower.character];
+      component.attackFrames ??= _attackFrames[component.placedTower.character];
     }
     _layoutBoard(size);
     _publishSnapshot();
@@ -1239,6 +1257,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       spriteSheet: _spriteSheet,
       towerVarietySheet: _towerVarietySheet,
       chibiSprite: _chibiSprites[tower.character],
+      attackFrames: _attackFrames[tower.character],
       priority: 10,
     );
     _towerComponents[tower.id] = component;

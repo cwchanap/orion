@@ -23,6 +23,7 @@ class TowerComponent extends CircleComponent {
     this.spriteSheet,
     this.towerVarietySheet,
     this.chibiSprite,
+    this.attackFrames,
     double radius = 15,
     super.priority,
   }) : placedTower = tower,
@@ -49,6 +50,13 @@ class TowerComponent extends CircleComponent {
   /// Mutable: a placement committed while the chibi was still in flight is
   /// backfilled by the game once the sprite resolves.
   Sprite? chibiSprite;
+
+  /// The member's 16-frame HPA-1172 attack grid, preloaded and sliced at
+  /// game onLoad alongside the chibi. `null` (failed load or wrong-size
+  /// grid) keeps the static chibi; mutable so a placement committed while
+  /// the grid was still in flight is backfilled like the chibi. Storage
+  /// only — playback and rendering arrive with the animation task.
+  List<Sprite>? attackFrames;
 
   final Paint _strokePaint = Paint()
     ..color = const Color(0xCCFFFFFF)

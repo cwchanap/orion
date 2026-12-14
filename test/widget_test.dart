@@ -333,10 +333,12 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
-          // onLoad also preloads the active squad's chibis — the default
-          // page mounts the starter squad.
+          // onLoad also preloads the active squad's chibis and attack
+          // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
           'characters/mio/chibi.png',
+          'characters/haruto/attack.png',
+          'characters/mio/attack.png',
         ]) {
           await Flame.images.load(name);
         }
@@ -392,10 +394,12 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
-          // onLoad also preloads the active squad's chibis — the default
-          // page mounts the starter squad.
+          // onLoad also preloads the active squad's chibis and attack
+          // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
           'characters/mio/chibi.png',
+          'characters/haruto/attack.png',
+          'characters/mio/attack.png',
         ]) {
           await Flame.images.load(name);
         }
@@ -501,10 +505,12 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
-          // onLoad also preloads the active squad's chibis — the default
-          // page mounts the starter squad.
+          // onLoad also preloads the active squad's chibis and attack
+          // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
           'characters/mio/chibi.png',
+          'characters/haruto/attack.png',
+          'characters/mio/attack.png',
         ]) {
           await Flame.images.load(name);
         }
@@ -13608,8 +13614,8 @@ const _gameImageNames = [
 /// the fake-async boundary.
 final Set<String> _warmedGameImages = {};
 
-/// Warms the sheets plus the chibis for exactly [squad] — the same set
-/// onLoad preloads for the mounted game.
+/// Warms the sheets plus the chibis and attack grids for exactly [squad] —
+/// the same set onLoad preloads for the mounted game.
 ///
 /// A name only counts as warm when this helper warmed it AND it is still in
 /// Flame's cache: `containsKey` alone also reports the dead pending entries
@@ -13621,7 +13627,10 @@ Future<void> _warmGameImages(
 }) async {
   final names = {
     ..._gameImageNames,
-    for (final member in squad) OrionArt.characterChibi(member).fileName,
+    for (final member in squad) ...[
+      OrionArt.characterChibi(member).fileName,
+      OrionArt.characterAttack(member).fileName,
+    ],
   };
   // The descriptor memo can hold a pending future from an earlier cold-mount
   // test in this process; drop it so this fixture's warmed cache is the one

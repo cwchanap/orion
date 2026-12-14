@@ -71,6 +71,8 @@ Future<OrionDefenseGame> _mountStage(
       'orion_boss_sheet.png',
       'characters/haruto/chibi.png',
       'characters/mio/chibi.png',
+      'characters/haruto/attack.png',
+      'characters/mio/attack.png',
     ]) {
       await Flame.images.load(name);
     }

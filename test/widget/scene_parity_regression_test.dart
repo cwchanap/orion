@@ -45,10 +45,12 @@ Future<OrionDefenseGame> _startRadialMission(
       'orion_sprite_sheet.png',
       'orion_tower_variety_sheet.png',
       'orion_boss_sheet.png',
-      // onLoad also preloads the active squad's chibis — the default page
-      // mounts the starter squad.
+      // onLoad also preloads the active squad's chibis and attack grids —
+      // the default page mounts the starter squad.
       'characters/haruto/chibi.png',
       'characters/mio/chibi.png',
+      'characters/haruto/attack.png',
+      'characters/mio/attack.png',
     ]) {
       await Flame.images.load(name);
     }
@@ -155,10 +157,12 @@ void main() {
         'orion_sprite_sheet.png',
         'orion_tower_variety_sheet.png',
         'orion_boss_sheet.png',
-        // onLoad also preloads the active squad's chibis — the default page
-        // mounts the starter squad.
+        // onLoad also preloads the active squad's chibis and attack grids —
+        // the default page mounts the starter squad.
         'characters/haruto/chibi.png',
         'characters/mio/chibi.png',
+        'characters/haruto/attack.png',
+        'characters/mio/attack.png',
       ]) {
         await Flame.images.load(name);
       }

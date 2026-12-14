@@ -173,6 +173,25 @@ class _GatedImages extends Images {
   }
 }
 
+/// Fails [load] for exactly the named files — a real failure on the shared
+/// `Flame.images` seam, unlike [_GatedImages]'s delay. Because the subclass
+/// answers the failure itself, this regression covers the game's handled
+/// error path without Flame's engine-level uncaught-future behaviour for a
+/// genuinely missing bundled file.
+class _FailingImages extends Images {
+  _FailingImages(this.failing);
+
+  final Set<String> failing;
+
+  @override
+  Future<Image> load(String fileName, {String? key, String? package}) {
+    if (failing.contains(fileName)) {
+      return Future.error(StateError('simulated load failure: $fileName'));
+    }
+    return super.load(fileName, key: key, package: package);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -2281,8 +2300,8 @@ void main() {
       expect(game.hasLayout, isTrue);
     });
 
-    test('onLoad preloads chibi sprites for the active squad only — not '
-        'portraits or off-squad members', () async {
+    test('onLoad preloads chibi sprites and attack grids for the active squad '
+        'only — not portraits or off-squad members', () async {
       Flame.images.clearCache();
       OrionArtDescriptor.resetSpriteCache();
       addTearDown(Flame.images.clearCache);
@@ -2307,6 +2326,18 @@ void main() {
           512,
           reason: '${member.name} chibi is the approved 512px PNG',
         );
+        expect(
+          Flame.images.containsKey(OrionArt.characterAttack(member).fileName),
+          isTrue,
+          reason: '${member.name} attack grid must preload at battle onLoad',
+        );
+        expect(
+          Flame.images
+              .fromCache(OrionArt.characterAttack(member).fileName)
+              .width,
+          1024,
+          reason: '${member.name} attack grid is the approved 1024px PNG',
+        );
       }
       for (final member in Character.values.where(
         (member) => member != Character.haruto && member != Character.mio,
@@ -2317,6 +2348,13 @@ void main() {
           reason:
               '${member.name} is off-squad; preloading all twelve chibis '
               'is what this test guards against',
+        );
+        expect(
+          Flame.images.containsKey(OrionArt.characterAttack(member).fileName),
+          isFalse,
+          reason:
+              '${member.name} is off-squad; preloading all twelve attack '
+              'grids is what this test guards against',
         );
       }
       expect(
@@ -2331,7 +2369,8 @@ void main() {
     });
 
     test(
-      'a deployed squad member carries the preloaded chibi onto the board',
+      'a deployed squad member carries the preloaded chibi and sliced attack '
+      'grid onto the board',
       () async {
         Flame.images.clearCache();
         OrionArtDescriptor.resetSpriteCache();
@@ -2358,6 +2397,22 @@ void main() {
         );
         expect(chibi!.srcSize.x, 512);
         expect(chibi.srcSize.y, 512);
+        final frames = component.attackFrames;
+        expect(
+          frames,
+          hasLength(16),
+          reason: 'the onLoad preload must slice 16 row-major attack frames',
+        );
+        // Exact coordinates against the shipped 1024x1024 grid: F7 is
+        // zero-based index 6 at (512, 256) of 256x256 (design §2).
+        expect(frames![0].srcPosition.x, 0);
+        expect(frames[0].srcPosition.y, 0);
+        expect(frames[6].srcPosition.x, 512);
+        expect(frames[6].srcPosition.y, 256);
+        expect(frames[6].srcSize.x, 256);
+        expect(frames[6].srcSize.y, 256);
+        expect(frames[15].srcPosition.x, 768);
+        expect(frames[15].srcPosition.y, 768);
       },
     );
 
@@ -2407,6 +2462,186 @@ void main() {
       );
       expect(chibi!.srcSize.x, 512);
       expect(chibi.srcSize.y, 512);
+    });
+
+    test('a placement committed while its attack grid is still loading '
+        'upgrades to the sliced frames', () async {
+      final gate = Completer<void>();
+      final realImages = Flame.images;
+      Flame.images = _GatedImages(
+        gate: gate.future,
+        delayed: {OrionArt.characterAttack(Character.mio).fileName},
+      );
+      OrionArtDescriptor.resetSpriteCache();
+      addTearDown(() => Flame.images = realImages);
+      addTearDown(OrionArtDescriptor.resetSpriteCache);
+
+      final game = OrionDefenseGame(squad: testStarterSquad);
+      game.onGameResize(Vector2(800, 1200));
+      // ignore: invalid_use_of_internal_member
+      game.setMounted();
+      final onLoadDone = game.onLoad();
+
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(4, 5)));
+      game.placeTower(Character.mio);
+      game.processLifecycleEvents();
+
+      final component = game.children.whereType<TowerComponent>().single;
+      expect(component.placedTower.character, Character.mio);
+      expect(
+        component.attackFrames,
+        isNull,
+        reason: 'the grid is still gated, so the member stays on her chibi',
+      );
+
+      gate.complete();
+      await onLoadDone;
+      game.processLifecycleEvents();
+
+      expect(
+        component.attackFrames,
+        hasLength(16),
+        reason:
+            'a mid-load placement must pick up the sliced frames once the '
+            'grid resolves, like the chibi backfill does',
+      );
+    });
+
+    test('a failing attack load falls back to the chibi without blocking '
+        'onLoad', () async {
+      final realImages = Flame.images;
+      Flame.images = _FailingImages({
+        OrionArt.characterAttack(Character.mio).fileName,
+      });
+      OrionArtDescriptor.resetSpriteCache();
+      addTearDown(() => Flame.images = realImages);
+      addTearDown(OrionArtDescriptor.resetSpriteCache);
+
+      final game = OrionDefenseGame(squad: testStarterSquad);
+      game.onGameResize(Vector2(800, 1200));
+      // ignore: invalid_use_of_internal_member
+      game.setMounted();
+      await game.onLoad();
+      game.processLifecycleEvents();
+
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(4, 5)));
+      game.placeTower(Character.mio);
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(2, 2)));
+      game.placeTower(Character.haruto);
+      game.processLifecycleEvents();
+
+      final mio = game.children.whereType<TowerComponent>().firstWhere(
+        (component) => component.placedTower.character == Character.mio,
+      );
+      final haruto = game.children.whereType<TowerComponent>().firstWhere(
+        (component) => component.placedTower.character == Character.haruto,
+      );
+      expect(
+        mio.attackFrames,
+        isNull,
+        reason: 'the failed grid must leave mio on her static chibi',
+      );
+      expect(
+        mio.chibiSprite,
+        isNotNull,
+        reason: 'a failed attack load must not take the chibi down with it',
+      );
+      expect(
+        haruto.attackFrames,
+        hasLength(16),
+        reason: 'the other member still receives its own valid grid',
+      );
+    });
+
+    test(
+      'a wrong-size attack grid is rejected to the chibi fallback',
+      () async {
+        Flame.images.add(
+          OrionArt.characterAttack(Character.mio).fileName,
+          await _solidImage(512, 512),
+        );
+        OrionArtDescriptor.resetSpriteCache();
+        addTearDown(Flame.images.clearCache);
+        addTearDown(OrionArtDescriptor.resetSpriteCache);
+
+        final game = OrionDefenseGame(squad: testStarterSquad);
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        await game.onLoad();
+        game.processLifecycleEvents();
+
+        game.handleBoardTap(game.boardCellCenter(const GridPosition(4, 5)));
+        game.placeTower(Character.mio);
+        game.handleBoardTap(game.boardCellCenter(const GridPosition(2, 2)));
+        game.placeTower(Character.haruto);
+        game.processLifecycleEvents();
+
+        final mio = game.children.whereType<TowerComponent>().firstWhere(
+          (component) => component.placedTower.character == Character.mio,
+        );
+        final haruto = game.children.whereType<TowerComponent>().firstWhere(
+          (component) => component.placedTower.character == Character.haruto,
+        );
+        expect(
+          mio.attackFrames,
+          isNull,
+          reason: 'slicing must reject a grid that is not 1024x1024',
+        );
+        expect(
+          mio.chibiSprite,
+          isNotNull,
+          reason: 'the rejected grid must leave mio on her static chibi',
+        );
+        expect(
+          haruto.attackFrames,
+          hasLength(16),
+          reason: 'the other member still receives its own valid grid',
+        );
+      },
+    );
+
+    test('a failing chibi load keeps the socket while the rest of the squad '
+        'still loads', () async {
+      final realImages = Flame.images;
+      Flame.images = _FailingImages({
+        OrionArt.characterChibi(Character.mio).fileName,
+      });
+      OrionArtDescriptor.resetSpriteCache();
+      addTearDown(() => Flame.images = realImages);
+      addTearDown(OrionArtDescriptor.resetSpriteCache);
+
+      final game = OrionDefenseGame(squad: testStarterSquad);
+      game.onGameResize(Vector2(800, 1200));
+      // ignore: invalid_use_of_internal_member
+      game.setMounted();
+      await game.onLoad();
+      game.processLifecycleEvents();
+
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(4, 5)));
+      game.placeTower(Character.mio);
+      game.handleBoardTap(game.boardCellCenter(const GridPosition(2, 2)));
+      game.placeTower(Character.haruto);
+      game.processLifecycleEvents();
+
+      final mio = game.children.whereType<TowerComponent>().firstWhere(
+        (component) => component.placedTower.character == Character.mio,
+      );
+      final haruto = game.children.whereType<TowerComponent>().firstWhere(
+        (component) => component.placedTower.character == Character.haruto,
+      );
+      expect(
+        mio.chibiSprite,
+        isNull,
+        reason: 'a failed chibi must keep the legacy socket rendering',
+      );
+      expect(
+        mio.attackFrames,
+        hasLength(16),
+        reason: 'the chibi and attack loads are independent',
+      );
+      expect(haruto.chibiSprite, isNotNull);
+      expect(haruto.attackFrames, hasLength(16));
     });
 
     test('can be constructed for another stage', () {
@@ -7422,6 +7657,19 @@ StageDefinition _lethalGravityFieldStage() {
     mapColumn: 0,
     mapRow: 0,
   );
+}
+
+/// Builds a blank real [Image] of the given size for cache injection.
+Future<Image> _solidImage(int width, int height) async {
+  final recorder = PictureRecorder();
+  Canvas(recorder).drawRect(
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()..color = const Color(0xFFFFFFFF),
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  picture.dispose();
+  return image;
 }
 
 void _renderCues(OrionDefenseGame game) {

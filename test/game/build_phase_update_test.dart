@@ -74,8 +74,10 @@ void main() {
         GameSpriteSheet.fileName,
         GameTowerVarietySheet.fileName,
         GameBossSheet.fileName,
-        for (final member in [Character.haruto, Character.mio])
+        for (final member in [Character.haruto, Character.mio]) ...[
           OrionArt.characterChibi(member).fileName,
+          OrionArt.characterAttack(member).fileName,
+        ],
       ]) {
         await game.images.load(name);
       }
