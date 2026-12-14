@@ -7,9 +7,30 @@ const int attackLaunchFrameIndex = 6;
 /// Fixed 35 ms display step of the attack grids (design §3).
 const double attackFrameSeconds = 0.035;
 
-/// Numeric tolerance used only to absorb floating-point error at exact
-/// duration boundaries — never a visible extra animation window (design §3).
-const double _epsilon = 1e-9;
+/// Relative IEEE-754 precision tolerance used only to absorb floating-point
+/// error at exact duration/slot boundaries — never a visible extra animation
+/// window (design §3). One ulp is ~2.2e-16 relative, so 1e-12 sits far above
+/// rounding noise yet ~4000× below any real sample offset (e.g. 0.5 ns before
+/// a 105 ms boundary is a 4.8e-9 relative deviation and stays outside).
+const double _precision = 1e-12;
+
+/// Floors a slot quotient with the [_precision] correction: exact slot
+/// boundaries can land one ulp below the integer in binary floating point
+/// (`0.105 / 0.035 = 2.9999999999999996`) and must select their own slot,
+/// while any real pre-boundary sample (a 4.8e-9 relative gap at worst here)
+/// stays on the preceding one.
+int _precisionFloor(double quotient) {
+  final nearest = quotient.roundToDouble();
+  if ((quotient - nearest).abs() <= _precision * quotient.abs()) {
+    return nearest.toInt();
+  }
+  return quotient.floor();
+}
+
+/// Whether [t] has reached or passed the window end [end], compared with the
+/// relative [_precision] tolerance so tiny intervals (e.g. `I = 1.5e-9 s`)
+/// keep their full playback while `t == end` still ends exactly on time.
+bool _atOrPastEnd(double t, double end) => t >= end * (1 - _precision);
 
 /// Chooses the strike facing for an attack without side effects: the target
 /// to the member's right faces right, to the left faces left, and equal x
@@ -54,7 +75,8 @@ class AttackTimeline {
     }
     for (final stride in const [1, 2, 3, 6]) {
       final frames = (15 ~/ stride) + 1;
-      if (frames * attackFrameSeconds <= fireIntervalSeconds + _epsilon) {
+      if (frames * attackFrameSeconds <=
+          fireIntervalSeconds * (1 + _precision)) {
         final slots = 6 ~/ stride;
         return AttackTimeline._(
           intervalSeconds: fireIntervalSeconds,
@@ -102,18 +124,13 @@ class AttackTimeline {
     if (strikeOnly ||
         remainingCooldown.isNaN ||
         remainingCooldown < 0 ||
-        remainingCooldown > windUpSeconds + _epsilon) {
+        remainingCooldown > windUpSeconds * (1 + _precision)) {
       return null;
     }
     final slots = 6 ~/ stride;
-    // The boundary correction keeps exact slot boundaries (their quotient
-    // can land just below the integer in binary floating point) on their
-    // own frame instead of the preceding one; it is precision-sized, far
-    // below any mid-slot sample.
-    final slot =
-        ((windUpSeconds - remainingCooldown + _epsilon) / attackFrameSeconds)
-            .floor()
-            .clamp(0, slots - 1);
+    final slot = _precisionFloor(
+      (windUpSeconds - remainingCooldown) / attackFrameSeconds,
+    ).clamp(0, slots - 1);
     return stride * slot;
   }
 
@@ -126,8 +143,8 @@ class AttackTimeline {
         _atOrPastEnd(elapsedSeconds, recoverySeconds)) {
       return null;
     }
-    var slot = ((elapsedSeconds + _epsilon) / attackFrameSeconds).floor();
     final maxSlot = (recoverySeconds / attackFrameSeconds).round() - 1;
+    var slot = _precisionFloor(elapsedSeconds / attackFrameSeconds);
     if (slot > maxSlot) slot = maxSlot;
     if (slot < 0) slot = 0;
     return attackLaunchFrameIndex + stride * slot;
@@ -146,13 +163,6 @@ class AttackTimeline {
     return (1.0 - elapsedSeconds / displayed).clamp(0.0, 1.0);
   }
 }
-
-/// Whether [t] has reached or passed the window end [end]. Durations at or
-/// below [_epsilon] — a positive interval smaller than the tolerance, e.g.
-/// `I = 5e-10 s` — compare directly, so elapsed zero still plays F7 with a
-/// full flash and the tolerance never swallows the launch frame (design §3).
-bool _atOrPastEnd(double t, double end) =>
-    end <= _epsilon ? t >= end : t >= end - _epsilon;
 
 enum _PlaybackPhase { rest, windUp, recovery }
 
@@ -195,11 +205,17 @@ class AttackPlayback {
   /// Begins anticipation with [remainingCooldown] seconds left on the
   /// cooldown ([timeline] resolved for the current interval). Ignored while
   /// a recovery is in flight — only the caller's successful launch may end
-  /// one — and for strike-only timelines, which have no anticipation
-  /// window. The guards of [AttackTimeline.sampleWindUp] decide rest
-  /// outside `[0, W]`.
+  /// one. When the new timeline is ineligible for anticipation (strike-only,
+  /// or the remaining cooldown outside `[0, W]`), any stale wind-up pose
+  /// clears to rest instead of lingering on screen.
   void beginWindUp(AttackTimeline timeline, double remainingCooldown) {
-    if (_phase == _PlaybackPhase.recovery || timeline.strikeOnly) return;
+    if (_phase == _PlaybackPhase.recovery) return;
+    if (timeline.sampleWindUp(remainingCooldown) == null) {
+      _phase = _PlaybackPhase.rest;
+      _timeline = null;
+      _clock = 0;
+      return;
+    }
     _phase = _PlaybackPhase.windUp;
     _timeline = timeline;
     _clock = remainingCooldown;
@@ -221,14 +237,22 @@ class AttackPlayback {
   }
 
   /// Advances the active playback by [dt] seconds; nonpositive or nonfinite
-  /// steps change nothing. Large steps simply end the playback (rest).
+  /// steps change nothing. A recovery that reaches [AttackTimeline.recoverySeconds]
+  /// — however large [dt] was — ends into rest, so later anticipations can
+  /// begin again.
   void update(double dt) {
     if (_phase == _PlaybackPhase.rest || dt.isNaN || dt <= 0) return;
     if (_phase == _PlaybackPhase.windUp) {
       _clock -= dt;
       if (_clock < 0) _clock = 0;
-    } else {
-      _clock += dt;
+      return;
+    }
+    _clock += dt;
+    final timeline = _timeline;
+    if (timeline != null && _atOrPastEnd(_clock, timeline.recoverySeconds)) {
+      _phase = _PlaybackPhase.rest;
+      _timeline = null;
+      _clock = 0;
     }
   }
 }

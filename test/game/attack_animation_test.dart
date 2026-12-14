@@ -106,6 +106,26 @@ void main() {
       },
     );
 
+    test('tiny strike-only intervals play their full proportional window', () {
+      // An absolute tolerance would swallow most of a 1.5 ns interval; a
+      // relative precision tolerance plays it in full (design §3).
+      final timeline = AttackTimeline.resolve(1.5e-9)!;
+      expect(timeline.strikeOnly, isTrue);
+      expect(timeline.recoverySeconds, 1.5e-9);
+      expect(
+        timeline.sampleRecovery(0.75e-9),
+        attackLaunchFrameIndex,
+        reason: 'halfway through I still shows F7',
+      );
+      expect(timeline.flashStrength(0.75e-9), closeTo(0.5, 1e-9));
+      expect(
+        timeline.sampleRecovery(1.5e-9),
+        isNull,
+        reason: 'elapsed == I rests',
+      );
+      expect(timeline.flashStrength(1.5e-9), 0.0);
+    });
+
     test('drops one stride just below each fit threshold', () {
       final cases = <double, int>{0.5599: 2, 0.2799: 3, 0.2099: 6};
       cases.forEach((interval, stride) {
@@ -254,6 +274,32 @@ void main() {
           reason: 'stride 2 slot 3 → F13',
         );
         expect(stride2.sampleWindUp(0.07), 2, reason: 'stride 2 wind-up → F3');
+      },
+    );
+
+    test(
+      'half a nanosecond before a slot boundary stays on the preceding frame',
+      () {
+        // 5e-10 s is ~4300 ulps at .105 — a real sample, not float noise:
+        // only an IEEE-754 precision tolerance may snap exact boundaries
+        // (0.105/0.035 lands one ulp below 3 and must still reach F10).
+        final stride1 = AttackTimeline.resolve(1.0)!;
+        expect(
+          stride1.sampleRecovery(0.105 - 5e-10),
+          8,
+          reason: 'recovery 0.5 ns before 105 ms stays on F9',
+        );
+        expect(stride1.sampleRecovery(0.105), 9, reason: 'exact 105 ms is F10');
+        expect(
+          stride1.sampleWindUp(stride1.windUpSeconds - 0.105 + 5e-10),
+          2,
+          reason: 'wind-up 0.5 ns before the slot 3 boundary stays on F3',
+        );
+        expect(
+          stride1.sampleWindUp(stride1.windUpSeconds - 0.105),
+          3,
+          reason: 'exact wind-up slot boundary is F4',
+        );
       },
     );
 
@@ -477,6 +523,60 @@ void main() {
           reason: 'rest launches again',
         );
       });
+
+      test('recovery completion transitions to rest and frees wind-up', () {
+        final timeline = AttackTimeline.resolve(1.0)!;
+        final playback = AttackPlayback()..launch(timeline);
+        expect(playback.isRest, isFalse);
+        playback.update(timeline.recoverySeconds + 0.01);
+        expect(
+          playback.isRest,
+          isTrue,
+          reason: 'past P the playback must rest',
+        );
+        expect(playback.currentFrame, isNull);
+        expect(playback.flashStrength, 0.0);
+        playback.beginWindUp(timeline, timeline.windUpSeconds);
+        expect(
+          playback.currentFrame,
+          0,
+          reason: 'a later anticipation starts on F1',
+        );
+        playback.update(0.035);
+        expect(playback.currentFrame, 1, reason: 'wind-up advances again: F2');
+      });
+
+      test(
+        'beginWindUp clears a stale wind-up once the interval turns strike-only',
+        () {
+          final normal = AttackTimeline.resolve(1.0)!;
+          final strikeOnly = AttackTimeline.resolve(0.08)!;
+          final playback = AttackPlayback()
+            ..beginWindUp(normal, normal.windUpSeconds);
+          expect(playback.currentFrame, 0, reason: 'winding up on F1');
+          playback.beginWindUp(strikeOnly, 0);
+          expect(
+            playback.isRest,
+            isTrue,
+            reason: 'strike-only has no anticipation',
+          );
+          expect(playback.currentFrame, isNull);
+          expect(playback.flashStrength, 0.0);
+        },
+      );
+
+      test(
+        'beginWindUp clears a stale wind-up once the cooldown leaves [0, W]',
+        () {
+          final timeline = AttackTimeline.resolve(1.0)!;
+          final playback = AttackPlayback()
+            ..beginWindUp(timeline, timeline.windUpSeconds);
+          expect(playback.currentFrame, 0);
+          playback.beginWindUp(timeline, timeline.windUpSeconds + 0.001);
+          expect(playback.isRest, isTrue, reason: 'stale pose must not linger');
+          expect(playback.currentFrame, isNull);
+        },
+      );
 
       test('wind-up never replaces an active recovery', () {
         final timeline = AttackTimeline.resolve(1.0)!;
