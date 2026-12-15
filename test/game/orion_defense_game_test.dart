@@ -7505,10 +7505,11 @@ void main() {
         mapRow: 0,
       );
 
-      /// Five empty unlock waves, then an enemy walking the top row at
-      /// speed 30 past a bay deployed at (1,1), then an empty wave so the
-      /// stage returns to build phase.
-      StageDefinition droneSweepStage() => StageDefinition(
+      /// Five empty unlock waves, then [enemyCount] enemies walking the
+      /// top row at speed 30 past a bay deployed at (1,1) (spawned in the
+      /// same tick when [enemyCount] > 1), then an empty wave so the stage
+      /// returns to build phase.
+      StageDefinition droneSweepStage({int enemyCount = 1}) => StageDefinition(
         id: 'drone-sweep-stage',
         pathCells: const [
           GridPosition(0, 0),
@@ -7519,16 +7520,17 @@ void main() {
         waves: [
           for (var wave = 0; wave < 5; wave += 1)
             const WaveDefinition(groups: [], clearBonus: 0),
-          const WaveDefinition(
+          WaveDefinition(
             groups: [
               WaveGroup(
-                enemyCount: 1,
-                enemyStats: EnemyStats(
+                enemyCount: enemyCount,
+                enemyStats: const EnemyStats(
                   health: 10000,
                   speed: 30,
                   baseDamage: 1,
                   goldReward: 0,
                 ),
+                spawnInterval: enemyCount > 1 ? 0 : 0.85,
               ),
             ],
             clearBonus: 0,
@@ -7906,14 +7908,13 @@ void main() {
         }
 
         /// Resizes, deploys a drone bay at (1,1), clears five unlock waves
-        /// and starts wave 6 with its one enemy parked [offsetFromTower]
-        /// from the bay. Returns (game, tower, enemy).
-        (OrionDefenseGame, TowerComponent, EnemyComponent) droneBayWithEnemy(
-          Vector2 offsetFromTower,
-        ) {
+        /// and starts wave 6 with [enemyCount] enemies, the first parked
+        /// [offsetFromTower] from the bay. Returns (game, tower, enemies).
+        (OrionDefenseGame, TowerComponent, List<EnemyComponent>)
+        droneBayWithEnemy(Vector2 offsetFromTower, {int enemyCount = 1}) {
           final game = OrionDefenseGame(
             squad: testGameSquad,
-            stage: droneSweepStage(),
+            stage: droneSweepStage(enemyCount: enemyCount),
           );
           game.onGameResize(Vector2(800, 1200));
           // ignore: invalid_use_of_internal_member
@@ -7927,13 +7928,14 @@ void main() {
           _tapCell(game, const GridPosition(1, 1));
           game.placeTower(testCharacterFor(TowerType.droneBay));
           game.processLifecycleEvents();
-          game.startWave(); // wave 6: one enemy approaching on the top row
-          game.update(0.01);
+          game.startWave(); // wave 6: enemies approaching on the top row
+          game.update(0.01); // spawns them after super.update (same tick)
           game.processLifecycleEvents();
           final tower = game.children.whereType<TowerComponent>().single;
-          final enemy = game.children.whereType<EnemyComponent>().single;
-          enemy.position = tower.position + offsetFromTower;
-          return (game, tower, enemy);
+          final enemies = game.children.whereType<EnemyComponent>().toList();
+          expect(enemies, hasLength(enemyCount));
+          enemies.first.position = tower.position + offsetFromTower;
+          return (game, tower, enemies);
         }
 
         test('the drawn projectile starts on the weapon side of the '
@@ -8040,11 +8042,15 @@ void main() {
 
         test('every drone of a batch carries the launch offset and budget, '
             'while acquisition stays its own', () {
-          final (game, tower, enemy) = droneBayWithEnemy(
+          final (game, tower, enemies) = droneBayWithEnemy(
             Vector2(-18, 0), // 18 board units LEFT: budget 18 / 180 = 0.1 s
+            enemyCount: 2,
           );
+          final launchTarget = enemies.first; // parked LEFT by the fixture
+          final nearer = enemies.last;
+          nearer.position = tower.position + Vector2(60, 0); // right side
 
-          expect(tower.launchProjectile(tower, enemy), isTrue);
+          expect(tower.launchProjectile(tower, launchTarget), isTrue);
           game.processLifecycleEvents();
 
           final drones = game.children.whereType<DroneComponent>().toList();
@@ -8059,20 +8065,31 @@ void main() {
             expect(drone.renderOffsetSeconds, closeTo(0.1, 1e-9));
           }
 
-          // The budget came from the LAUNCH target's 18-unit distance: move
-          // the enemy right next to the bay before the drones' first update;
-          // acquisition chases the moved target while the budget stays.
-          enemy.position = tower.position + Vector2(5, 0);
+          // The budget came from the LAUNCH target's 18-unit distance.
+          // Park a DIFFERENT enemy nearer than the launch target's new
+          // spot, so the drones' own nearest-target acquisition must
+          // switch to it, while the visual budget stays frozen at the
+          // launch-target derivation.
+          launchTarget.position = tower.position + Vector2(-150, 0);
           game.update(0.01);
           game.processLifecycleEvents();
           for (final drone in drones) {
-            expect(drone.renderOffsetSeconds, closeTo(0.1, 1e-9));
-            expect(drone.position.x, greaterThan(tower.position.x));
+            expect(drone.renderOffsetSeconds, closeTo(0.1, 1e-9)); // budget
+            expect(drone.initialRenderOffset, Vector2(anchor.dx, anchor.dy));
+            // Pursued the NEARER second enemy: the drones' first tick
+            // reads the parked component positions (enemy render positions
+            // only re-sync from their path logic after the tick), and the
+            // first-tick travel — 180 * 0.01 = 1.8 board units — went due
+            // +x, the exact direction of the parked second enemy and away
+            // from the relocated launch target on the far left.
+            expect(drone.position.x, closeTo(tower.position.x + 1.8, 0.001));
+            expect(drone.position.y, tower.position.y);
           }
         });
 
         test('a capped launch creates no entity', () {
-          final (game, tower, enemy) = droneBayWithEnemy(Vector2(-18, 0));
+          final (game, tower, enemies) = droneBayWithEnemy(Vector2(-18, 0));
+          final enemy = enemies.single;
 
           expect(tower.launchProjectile(tower, enemy), isTrue); // batch 1
           game.processLifecycleEvents();
