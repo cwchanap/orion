@@ -149,13 +149,6 @@ enum Character {
   /// strike direction, and this one flag mirrors both sprites.
   final AttackFacing facing;
 
-  /// Convenience reading of this member's native strike direction. This is
-  /// NOT the mirror flag (HPA-1172 design §2): the art is drawn unmirrored
-  /// only while the member's committed facing equals this native facing, so
-  /// for a natively left-facing member unmirrored art faces LEFT. The
-  /// rendering layer mirrors when the desired facing differs from [facing].
-  bool get facesRight => facing == AttackFacing.right;
-
   /// The internal combat style backing this character's stats, modules and
   /// effects — derived from the signature so it can never drift.
   TowerType get style => signature.type;

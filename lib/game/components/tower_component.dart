@@ -103,6 +103,11 @@ class TowerComponent extends CircleComponent {
   /// taps to the cells above them.
   static const double _memberDrawSizeFactor = 4.2;
 
+  /// Board-unit draw size of the member art — the single owner of the 4.2
+  /// factor, used by the chibi/attack-frame rendering, the weapon flash and
+  /// the launch offset.
+  double get drawSize => radius * _memberDrawSizeFactor;
+
   /// Share of the drawn square's width that counts as the member's body for
   /// taps. The chibi is narrower than its square art, and a tighter box keeps
   /// the empty cell beside a member's head tappable for placement.
@@ -114,7 +119,6 @@ class TowerComponent extends CircleComponent {
   /// spills the head over the cell above. The feet cell's own taps are
   /// resolved by the board grid, not by this box.
   Rect get artHitBounds {
-    final drawSize = radius * _memberDrawSizeFactor;
     final halfWidth = drawSize * _memberBodyWidthFactor / 2;
     return Rect.fromLTRB(
       position.x - halfWidth,
@@ -249,7 +253,7 @@ class TowerComponent extends CircleComponent {
           canvas,
           position: Vector2(radius, radius),
           // Art can overhang the socket; targeting and placement keep their original geometry.
-          size: Vector2.all(radius * _memberDrawSizeFactor),
+          size: Vector2.all(drawSize),
           anchor: Anchor.bottomCenter,
           overridePaint: _chibiPaint,
         );
@@ -278,7 +282,7 @@ class TowerComponent extends CircleComponent {
         canvas,
         position: Vector2(radius, radius),
         // Art can overhang the socket; targeting and placement keep their original geometry.
-        size: Vector2.all(radius * _memberDrawSizeFactor),
+        size: Vector2.all(drawSize),
         anchor: Anchor.center,
       );
     }
@@ -296,7 +300,6 @@ class TowerComponent extends CircleComponent {
     if (strength <= 0) {
       return;
     }
-    final drawSize = radius * _memberDrawSizeFactor;
     final anchor = attackWeaponAnchor(facing: _facing, drawSize: drawSize);
     _flashPaint.color = CombatColors.projectile(
       stats.type,
