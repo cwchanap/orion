@@ -567,8 +567,30 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     }
     canvas.translate(_boardTranslation.dx, _boardTranslation.dy);
     canvas.scale(_boardScale);
+    // Row depth (HPA-1172 task 5): the mounted-member band renders in
+    // ascending board row so a lower row paints in front of an upper row
+    // when art overlaps. Only render order changes — priorities, update
+    // order, tap selection and every other child band stay exactly as
+    // today. Dart's List.sort is not stable, so ties break by child index
+    // explicitly; each mounted tower is substituted for exactly one loop
+    // visit, so it renders exactly once.
+    final towersByRow =
+        <(int, TowerComponent)>[
+          for (final (index, component) in children.indexed)
+            if (component is TowerComponent) (index, component),
+        ]..sort((a, b) {
+          final byRow = a.$2.position.y.compareTo(b.$2.position.y);
+          return byRow != 0 ? byRow : a.$1.compareTo(b.$1);
+        });
+    var nextTower = 0;
     for (final component in children) {
-      if (component is! BoardBackdropComponent) component.renderTree(canvas);
+      if (component is! BoardBackdropComponent) {
+        if (component is TowerComponent) {
+          towersByRow[nextTower++].$2.renderTree(canvas);
+        } else {
+          component.renderTree(canvas);
+        }
+      }
     }
     canvas.restore();
   }

@@ -38,6 +38,7 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/attack_animation.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
 import 'package:orion/game/rules/run_module_unlocks.dart';
@@ -8106,6 +8107,580 @@ void main() {
       });
     });
   });
+
+  group('mounted member row depth (HPA-1172 task 5)', () {
+    const fixtureWidth = 320;
+    const fixtureHeight = 568;
+    const upperCell = GridPosition(1, 5);
+    const lowerCell = GridPosition(1, 6);
+
+    /// Board-unit cell center at the fixed fixture viewport (cell pitch
+    /// 320/8 = 40, clamped by 568/12; origin (0,0)) — the same mapping the
+    /// game's own _cellCenter uses for the mounted members.
+    Vector2 boardCenter(GridPosition cell) =>
+        Vector2((cell.column + 0.5) * 40, (cell.row + 0.5) * 40);
+
+    TowerStats fixtureStats(TowerType type) => TowerStats(
+      type: type,
+      level: 1,
+      cost: 10,
+      upgradeCost: 20,
+      specializationCost: 30,
+      range: 120,
+      damage: 10,
+      fireInterval: 1.4,
+      projectileSpeed: 100,
+      splashRadius: 0,
+      slowMultiplier: 1,
+      slowDuration: 0,
+    );
+
+    /// Fixture enemy standing at (x, y) board units: sprite-less, so it
+    /// renders the production body circle plus its own health overlay —
+    /// one opaque paint attributed cleanly in pixel comparisons.
+    EnemyComponent fixtureEnemyAt(double x, double y) {
+      const stats = EnemyStats(
+        health: 10000,
+        speed: 0,
+        baseDamage: 1,
+        goldReward: 0,
+      );
+      return EnemyComponent(
+        enemyId: 900,
+        stats: stats,
+        logic: EnemyLogic(
+          enemyId: 900,
+          stats: stats,
+          waypoints: [Offset(x, y), Offset(x + 1, y)],
+        ),
+        onKilled: (_) {},
+        onReachedBase: (_) {},
+        priority: 20,
+      );
+    }
+
+    /// Loaded game at the fixture viewport with the given deploys; the
+    /// board settles (update, marker shadows) so every captured frame is
+    /// fully deterministic.
+    Future<OrionDefenseGame> loadedGameWith(
+      List<(GridPosition, Character)> deploys, {
+      List<EnemyComponent> enemies = const [],
+    }) async {
+      final game = OrionDefenseGame(
+        squad: testSquadOf([Character.haruto, Character.mio]),
+      );
+      final fixtureBoards = <BoardComponent>[];
+      addTearDown(() {
+        for (final child in game.children.toList()) {
+          child.removeFromParent();
+        }
+        game.processLifecycleEvents();
+        for (final board in fixtureBoards) {
+          expect(
+            board.isRemoved,
+            isTrue,
+            reason: 'fixture board cleanup must run through onRemove',
+          );
+        }
+        game.stateNotifier.dispose();
+      });
+      game.onGameResize(
+        Vector2(fixtureWidth.toDouble(), fixtureHeight.toDouble()),
+      );
+      // ignore: invalid_use_of_internal_member
+      game.setMounted();
+      await game.onLoad();
+      game.processLifecycleEvents();
+      game.setBoardViewport(
+        Rect.fromLTWH(0, 0, fixtureWidth.toDouble(), fixtureHeight.toDouble()),
+      );
+      for (final (cell, member) in deploys) {
+        game.handleBoardTap(game.boardCellCenter(cell));
+        game.placeTower(member);
+      }
+      for (final enemy in enemies) {
+        game.add(enemy);
+      }
+      game.update(0);
+      game.processLifecycleEvents();
+      // Deselect so no selection ring lands in any frame.
+      game.handleBoardTap(const Offset(4, 560));
+      // The marker-shadow bake is asynchronous; force it to complete so
+      // every frame renders the fully settled board.
+      final boards = game.children.whereType<BoardComponent>().toList();
+      for (final board in boards) {
+        await board.ensureMarkerShadows();
+      }
+      fixtureBoards.addAll(boards);
+      return game;
+    }
+
+    Future<ByteData> captureFrame(OrionDefenseGame game) async {
+      final recorder = PictureRecorder();
+      game.renderTree(Canvas(recorder));
+      final picture = recorder.endRecording();
+      Image? image;
+      try {
+        image = await picture.toImage(fixtureWidth, fixtureHeight);
+        final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+        return data!;
+      } finally {
+        image?.dispose();
+        picture.dispose();
+      }
+    }
+
+    bool pixelClose(ByteData a, ByteData b, int i) {
+      for (var c = 0; c < 3; c++) {
+        if ((a.getUint8(i * 4 + c) - b.getUint8(i * 4 + c)).abs() > 2) {
+          return false;
+        }
+      }
+      return a.getUint8(i * 4 + 3) == b.getUint8(i * 4 + 3);
+    }
+
+    /// Pixels where [frame] differs from [base] (the empty board).
+    Set<int> paintedPixels(ByteData base, ByteData frame) {
+      final pixels = <int>{};
+      for (var i = 0; i < fixtureWidth * fixtureHeight; i++) {
+        if (!pixelClose(base, frame, i)) pixels.add(i);
+      }
+      return pixels;
+    }
+
+    /// The overlap pixels must be painted by whoever is IN FRONT: they
+    /// match the front member's solo frame, not the back member's.
+    void expectFrontIs(
+      ByteData bothData,
+      ByteData frontSoloData,
+      ByteData backSoloData,
+      Set<int> overlap,
+      String label,
+    ) {
+      final frontWins = overlap
+          .where((p) => pixelClose(bothData, frontSoloData, p))
+          .length;
+      final backWins = overlap
+          .where((p) => pixelClose(bothData, backSoloData, p))
+          .length;
+      expect(
+        frontWins / overlap.length,
+        greaterThan(0.5),
+        reason:
+            '$label: the front member must paint over the back member in '
+            'the overlap (front match $frontWins/${overlap.length}, '
+            'back match $backWins; the remainder is AA blend pixels that '
+            'match neither solo frame)',
+      );
+      expect(
+        backWins / overlap.length,
+        lessThan(0.3),
+        reason:
+            '$label: the back member must not paint over the front member '
+            'in the overlap (back match $backWins/${overlap.length})',
+      );
+    }
+
+    testWidgets('a member in a lower row renders in front of an upper-row '
+        'member in BOTH deploy orders', (tester) async {
+      await loadRealFonts(withMaterialIcons: false);
+      late final ByteData emptyData, upperSoloData, lowerSoloData;
+      late final ByteData upperFirstData, lowerFirstData;
+      await tester.runAsync(() async {
+        final empty = await loadedGameWith(const []);
+        final upperSolo = await loadedGameWith(const [
+          (upperCell, Character.haruto),
+        ]);
+        final lowerSolo = await loadedGameWith(const [
+          (lowerCell, Character.mio),
+        ]);
+        final upperFirst = await loadedGameWith(const [
+          (upperCell, Character.haruto),
+          (lowerCell, Character.mio),
+        ]);
+        final lowerFirst = await loadedGameWith(const [
+          (lowerCell, Character.mio),
+          (upperCell, Character.haruto),
+        ]);
+
+        // Loaded-art precondition: both members render the shipped chibis.
+        for (final game in [upperFirst, lowerFirst]) {
+          final towers = game.children.whereType<TowerComponent>().toList();
+          expect(towers, hasLength(2));
+          for (final tower in towers) {
+            expect(
+              tower.chibiSprite,
+              isNotNull,
+              reason: 'row-depth attribution needs the shipped chibi art',
+            );
+          }
+        }
+
+        Future<ByteData> frame(OrionDefenseGame game) => captureFrame(game);
+        emptyData = await frame(empty);
+        upperSoloData = await frame(upperSolo);
+        lowerSoloData = await frame(lowerSolo);
+        upperFirstData = await frame(upperFirst);
+        lowerFirstData = await frame(lowerFirst);
+      });
+
+      final upperPainted = paintedPixels(emptyData, upperSoloData);
+      final lowerPainted = paintedPixels(emptyData, lowerSoloData);
+      final overlap = upperPainted.intersection(lowerPainted);
+      expect(
+        overlap.length,
+        greaterThan(20),
+        reason:
+            'the members\' art must actually overlap at the real layout '
+            '(${overlap.length} shared pixels)',
+      );
+      // Attribution only means something if the members paint DIFFERENT
+      // pixels in the overlap — identical art would make the winner check
+      // vacuous.
+      final divergent = overlap
+          .where((p) => !pixelClose(upperSoloData, lowerSoloData, p))
+          .length;
+      expect(
+        divergent / overlap.length,
+        greaterThan(0.3),
+        reason:
+            'the two members must paint differently in the overlap '
+            '($divergent/${overlap.length} diverge)',
+      );
+
+      expectFrontIs(
+        upperFirstData,
+        lowerSoloData,
+        upperSoloData,
+        overlap,
+        'upper deployed first',
+      );
+      expectFrontIs(
+        lowerFirstData,
+        lowerSoloData,
+        upperSoloData,
+        overlap,
+        'lower deployed first',
+      );
+    });
+
+    testWidgets('same-row members render deterministically: the composed '
+        'frame never depends on insertion order, and when same-row art '
+        'overlaps the child-order tie-break decides', (tester) async {
+      await loadRealFonts(withMaterialIcons: false);
+      const leftCell = GridPosition(0, 6);
+      const rightCell = GridPosition(1, 6);
+      late final ByteData realLeftFirstData, realRightFirstData;
+      late final ByteData emptyData, leftSoloData, rightSoloData;
+      late final ByteData leftFirstData, rightFirstData;
+      await tester.runAsync(() async {
+        // Real members at the real layout: adjacent same-row chibis do not
+        // overlap (0 shared pixels), so both insertion orders must compose
+        // the IDENTICAL frame — the tie-break never changes what players see.
+        final realLeftFirst = await loadedGameWith(const [
+          (leftCell, Character.haruto),
+          (rightCell, Character.mio),
+        ]);
+        final realRightFirst = await loadedGameWith(const [
+          (rightCell, Character.mio),
+          (leftCell, Character.haruto),
+        ]);
+        realLeftFirstData = await captureFrame(realLeftFirst);
+        realRightFirstData = await captureFrame(realRightFirst);
+
+        // Same-row art CAN overlap: fixture members with production
+        // priority 10 and a socket radius wide enough to cross cells make
+        // the equal-row tie-break observable. Laser fills green, rocket
+        // fills orange — opaque paints attributed cleanly.
+        Future<OrionDefenseGame> plainGameWith(
+          List<TowerComponent> towers,
+        ) async {
+          final game = OrionDefenseGame(
+            squad: testSquadOf([Character.haruto, Character.mio]),
+          );
+          addTearDown(game.stateNotifier.dispose);
+          game.onGameResize(
+            Vector2(fixtureWidth.toDouble(), fixtureHeight.toDouble()),
+          );
+          // ignore: invalid_use_of_internal_member
+          game.setMounted();
+          game.processLifecycleEvents();
+          for (final tower in towers) {
+            game.add(tower);
+          }
+          game.processLifecycleEvents();
+          return game;
+        }
+
+        TowerComponent socketMember(
+          int id,
+          TowerType type,
+          GridPosition cell,
+        ) => TowerComponent(
+          tower: testTower(id: id, character: Character.haruto, position: cell),
+          center: boardCenter(cell),
+          radius: 24,
+          resolveStats: (_) => fixtureStats(type),
+          acquireTarget: (_) => null,
+          launchProjectile: (_, _) => true,
+          priority: 10,
+        );
+
+        final empty = await plainGameWith(const []);
+        final leftSolo = await plainGameWith([
+          socketMember(400, TowerType.laser, leftCell),
+        ]);
+        final rightSolo = await plainGameWith([
+          socketMember(401, TowerType.rocket, rightCell),
+        ]);
+        final leftFirst = await plainGameWith([
+          socketMember(402, TowerType.laser, leftCell),
+          socketMember(403, TowerType.rocket, rightCell),
+        ]);
+        final rightFirst = await plainGameWith([
+          socketMember(404, TowerType.rocket, rightCell),
+          socketMember(405, TowerType.laser, leftCell),
+        ]);
+
+        Future<ByteData> frame(OrionDefenseGame game) => captureFrame(game);
+        emptyData = await frame(empty);
+        leftSoloData = await frame(leftSolo);
+        rightSoloData = await frame(rightSolo);
+        leftFirstData = await frame(leftFirst);
+        rightFirstData = await frame(rightFirst);
+      });
+
+      int differingPixels(ByteData a, ByteData b) {
+        var differing = 0;
+        for (var i = 0; i < fixtureWidth * fixtureHeight; i++) {
+          if (!pixelClose(a, b, i)) differing++;
+        }
+        return differing;
+      }
+
+      expect(
+        differingPixels(realLeftFirstData, realRightFirstData),
+        0,
+        reason:
+            'same-row members\' chibis do not overlap at the real layout, '
+            'so both insertion orders must compose the identical frame',
+      );
+
+      final leftPainted = paintedPixels(emptyData, leftSoloData);
+      final rightPainted = paintedPixels(emptyData, rightSoloData);
+      final overlap = leftPainted.intersection(rightPainted);
+      expect(
+        overlap.length,
+        greaterThan(20),
+        reason:
+            'the wide same-row sockets must overlap for the tie to be '
+            'observable (${overlap.length} shared pixels)',
+      );
+      // Equal rows tie-break to CHILD order: the second-inserted member
+      // is in front, in both insertion orders.
+      expectFrontIs(
+        leftFirstData,
+        rightSoloData,
+        leftSoloData,
+        overlap,
+        'left inserted first',
+      );
+      expectFrontIs(
+        rightFirstData,
+        leftSoloData,
+        rightSoloData,
+        overlap,
+        'right inserted first',
+      );
+    });
+
+    testWidgets('a fixture enemy overlapping a member draws in front of it', (
+      tester,
+    ) async {
+      await loadRealFonts(withMaterialIcons: false);
+      late final ByteData emptyData, memberSoloData, enemySoloData, bothData;
+      await tester.runAsync(() async {
+        // The member stands at (1,6) → board feet (60, 260); the enemy
+        // sits right on the member's feet cell so their paints overlap.
+        final empty = await loadedGameWith(const []);
+        final memberSolo = await loadedGameWith(const [
+          (lowerCell, Character.mio),
+        ]);
+        final enemySolo = await loadedGameWith(
+          const [],
+          enemies: [fixtureEnemyAt(60, 260)],
+        );
+        final both = await loadedGameWith(
+          const [(lowerCell, Character.mio)],
+          enemies: [fixtureEnemyAt(60, 260)],
+        );
+
+        Future<ByteData> frame(OrionDefenseGame game) => captureFrame(game);
+        emptyData = await frame(empty);
+        memberSoloData = await frame(memberSolo);
+        enemySoloData = await frame(enemySolo);
+        bothData = await frame(both);
+      });
+
+      final memberPainted = paintedPixels(emptyData, memberSoloData);
+      final enemyPainted = paintedPixels(emptyData, enemySoloData);
+      final overlap = memberPainted.intersection(enemyPainted);
+      expect(
+        overlap.length,
+        greaterThan(10),
+        reason:
+            'the enemy must overlap the member\'s art '
+            '(${overlap.length} shared pixels)',
+      );
+      expectFrontIs(
+        bothData,
+        enemySoloData,
+        memberSoloData,
+        overlap,
+        'enemy over member',
+      );
+    });
+
+    test('mounted members acquire and launch in child (insertion) order '
+        'regardless of row', () async {
+      Future<List<String>> launchOrder(List<GridPosition> cells) async {
+        final game = OrionDefenseGame(
+          squad: testSquadOf([Character.haruto, Character.mio]),
+        );
+        addTearDown(game.stateNotifier.dispose);
+        game.onGameResize(
+          Vector2(fixtureWidth.toDouble(), fixtureHeight.toDouble()),
+        );
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        game.processLifecycleEvents();
+        final launched = <String>[];
+        final boundsBefore = <TowerComponent, Rect>{};
+        final towers = <TowerComponent>[];
+        var id = 200;
+        for (final (index, cell) in cells.indexed) {
+          final tower = TowerComponent(
+            tower: testTower(
+              id: id++,
+              character: Character.haruto,
+              position: cell,
+            ),
+            center: boardCenter(cell),
+            resolveStats: (_) => fixtureStats(TowerType.laser),
+            acquireTarget: (_) => fixtureEnemyAt(90, 90),
+            launchProjectile: (tower, target) {
+              launched.add('tower-$index');
+              return true;
+            },
+            priority: 10,
+          );
+          boundsBefore[tower] = tower.artHitBounds;
+          towers.add(tower);
+          game.add(tower);
+        }
+        game.processLifecycleEvents();
+        game.update(0.016);
+        expect(
+          launched,
+          ['tower-0', 'tower-1'],
+          reason:
+              'launches must follow child (insertion) order, '
+              'never the render row order',
+        );
+        // Mid-animation: the strike frame is displayed and the hit bounds
+        // are byte-identical to rest — the render sort must not move the
+        // art box.
+        for (final tower in towers) {
+          expect(
+            tower.currentAttackFrame,
+            isNotNull,
+            reason: 'a successful launch must display a strike frame',
+          );
+          expect(
+            tower.artHitBounds,
+            boundsBefore[tower],
+            reason: 'artHitBounds must be unchanged mid-animation',
+          );
+        }
+        return launched;
+      }
+
+      // Different rows: row order would REVERSE the first pair — child
+      // order must win.
+      expect(
+        await launchOrder(const [GridPosition(1, 2), GridPosition(1, 6)]),
+        ['tower-0', 'tower-1'],
+      );
+      expect(
+        await launchOrder(const [GridPosition(1, 6), GridPosition(1, 2)]),
+        ['tower-0', 'tower-1'],
+      );
+    });
+
+    test('each mounted tower renders exactly once per frame', () async {
+      final game = OrionDefenseGame(
+        squad: testSquadOf([Character.haruto, Character.mio]),
+      );
+      addTearDown(game.stateNotifier.dispose);
+      game.onGameResize(
+        Vector2(fixtureWidth.toDouble(), fixtureHeight.toDouble()),
+      );
+      // ignore: invalid_use_of_internal_member
+      game.setMounted();
+      game.processLifecycleEvents();
+      var id = 300;
+      final towers = [GridPosition(1, 2), GridPosition(1, 6)].map((cell) {
+        final tower = _CountingTower(
+          tower: testTower(
+            id: id++,
+            character: Character.haruto,
+            position: cell,
+          ),
+          center: boardCenter(cell),
+          resolveStats: (_) => fixtureStats(TowerType.laser),
+          acquireTarget: (_) => null,
+          launchProjectile: (_, _) => true,
+        );
+        game.add(tower);
+        return tower;
+      }).toList();
+      game.processLifecycleEvents();
+      for (var frameIndex = 1; frameIndex <= 2; frameIndex++) {
+        final recorder = PictureRecorder();
+        game.renderTree(Canvas(recorder));
+        recorder.endRecording().dispose();
+        for (final tower in towers) {
+          expect(
+            tower.renderTreeCalls,
+            frameIndex,
+            reason:
+                'each mounted tower must render exactly once per frame '
+                '(frame $frameIndex)',
+          );
+        }
+      }
+    });
+  });
+}
+
+/// TowerComponent double that counts its own renderTree calls so a test
+/// can assert the game renders each mounted tower exactly once per frame.
+class _CountingTower extends TowerComponent {
+  _CountingTower({
+    required super.tower,
+    required super.center,
+    required super.resolveStats,
+    required super.acquireTarget,
+    required super.launchProjectile,
+  }) : super(priority: 10);
+
+  int renderTreeCalls = 0;
+
+  @override
+  void renderTree(Canvas canvas) {
+    renderTreeCalls++;
+    super.renderTree(canvas);
+  }
 }
 
 StageDefinition _modifierStage({
