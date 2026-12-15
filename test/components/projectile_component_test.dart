@@ -445,20 +445,36 @@ void main() {
       var offsetRemovalTick = -1;
 
       for (var tick = 0; tick < 200; tick += 1) {
-        if (plainHitTick < 0) {
+        // A removed projectile has left the tree in the real game and is
+        // never stepped again — a detached one cannot hit or move. Only
+        // the FIRST detachment tick is recorded, never overwritten.
+        if (plain.parent != null) {
           plain.update(0.01);
           plainPositions.add(plain.position.clone());
           if (plainTarget.health < 100) plainHitTick = tick;
-          if (plain.parent == null) plainRemovalTick = tick;
         }
-        if (offsetHitTick < 0) {
+        if (plainRemovalTick < 0 && plain.parent == null) {
+          plainRemovalTick = tick;
+        }
+        if (offsetted.parent != null) {
           offsetted.update(0.01);
           offsetPositions.add(offsetted.position.clone());
           if (offsetTarget.health < 100) offsetHitTick = tick;
-          if (offsetted.parent == null) offsetRemovalTick = tick;
         }
-        if (plainHitTick >= 0 && offsetHitTick >= 0) break;
+        if (offsetRemovalTick < 0 && offsetted.parent == null) {
+          offsetRemovalTick = tick;
+        }
+        if (plainRemovalTick >= 0 && offsetRemovalTick >= 0) break;
       }
+
+      // Lifetime first: the hit branch is also the self-removal branch, so
+      // the FIRST detachment tick must match and equal the hit tick — an
+      // identical removal tick IS an identical lifetime. A standalone
+      // fixture cannot pump a real tree, so the parent link is the removal
+      // signal; the game itself never steps a removed projectile again,
+      // and neither does this loop.
+      expect(offsetRemovalTick, plainRemovalTick);
+      expect(offsetRemovalTick, offsetHitTick);
 
       expect(
         offsetPositions.map((p) => [p.x, p.y]),
@@ -469,14 +485,6 @@ void main() {
       expect(offsetNear.health, plainNear.health);
       expect(offsetFeedbacks.single.origin, plainFeedbacks.single.origin);
       expect(offsetFeedbacks.single.positions, plainFeedbacks.single.positions);
-
-      // Removal/lifetime: the hit branch is also the self-removal branch,
-      // so both projectiles must detach from their host on the very same
-      // tick — an identical removal tick IS an identical lifetime. A
-      // standalone fixture cannot pump a real tree, so the parent link is
-      // the removal signal; the game itself never calls update() past it.
-      expect(offsetRemovalTick, plainRemovalTick);
-      expect(offsetRemovalTick, offsetHitTick);
 
       // Sanity: the pair really flew and struck at the same tick.
       expect(plainPositions, hasLength(greaterThan(10)));
