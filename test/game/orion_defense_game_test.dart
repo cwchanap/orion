@@ -8542,8 +8542,30 @@ void main() {
     });
 
     test('mounted members acquire and launch in child (insertion) order '
-        'regardless of row', () async {
-      Future<List<String>> launchOrder(List<GridPosition> cells) async {
+        'after a rendered frame; the displayed strike frame keeps '
+        'artHitBounds at its rest box', () async {
+      // A solid 512x512 sheet sliced into a rest chibi and the 16-frame
+      // attack grid: the fixture towers display real F7 art, so the launch
+      // renders exercise the animated band — not playback state alone.
+      final sheetRecorder = PictureRecorder();
+      Canvas(sheetRecorder).drawRect(
+        const Rect.fromLTWH(0, 0, 512, 512),
+        Paint()..color = const Color(0xFF38536D),
+      );
+      final sheet = await sheetRecorder.endRecording().toImage(512, 512);
+      addTearDown(sheet.dispose);
+      final chibi = Sprite(sheet);
+      final attackFrames = [
+        for (var row = 0; row < 4; row += 1)
+          for (var col = 0; col < 4; col += 1)
+            Sprite(
+              sheet,
+              srcPosition: Vector2(col * 128.0, row * 128.0),
+              srcSize: Vector2(128, 128),
+            ),
+      ];
+
+      Future<void> launchOrder(List<GridPosition> cells) async {
         final game = OrionDefenseGame(
           squad: testSquadOf([Character.haruto, Character.mio]),
         );
@@ -8554,9 +8576,11 @@ void main() {
         // ignore: invalid_use_of_internal_member
         game.setMounted();
         game.processLifecycleEvents();
+        final acquired = <String>[];
         final launched = <String>[];
         final boundsBefore = <TowerComponent, Rect>{};
         final towers = <TowerComponent>[];
+        final enemy = fixtureEnemyAt(90, 90);
         var id = 200;
         for (final (index, cell) in cells.indexed) {
           final tower = TowerComponent(
@@ -8567,11 +8591,16 @@ void main() {
             ),
             center: boardCenter(cell),
             resolveStats: (_) => fixtureStats(TowerType.laser),
-            acquireTarget: (_) => fixtureEnemyAt(90, 90),
-            launchProjectile: (tower, target) {
+            acquireTarget: (_) {
+              acquired.add('tower-$index');
+              return enemy;
+            },
+            launchProjectile: (_, _) {
               launched.add('tower-$index');
               return true;
             },
+            chibiSprite: chibi,
+            attackFrames: attackFrames,
             priority: 10,
           );
           boundsBefore[tower] = tower.artHitBounds;
@@ -8579,7 +8608,19 @@ void main() {
           game.add(tower);
         }
         game.processLifecycleEvents();
+        // Exercise the row sort FIRST: a render that reordered children
+        // must not change what the next update decides.
+        final restRecorder = PictureRecorder();
+        game.renderTree(Canvas(restRecorder));
+        restRecorder.endRecording().dispose();
         game.update(0.016);
+        expect(
+          acquired,
+          ['tower-0', 'tower-1'],
+          reason:
+              'acquisitions must follow child (insertion) order, '
+              'never the render row order',
+        );
         expect(
           launched,
           ['tower-0', 'tower-1'],
@@ -8587,34 +8628,194 @@ void main() {
               'launches must follow child (insertion) order, '
               'never the render row order',
         );
-        // Mid-animation: the strike frame is displayed and the hit bounds
-        // are byte-identical to rest — the render sort must not move the
-        // art box.
+        // Render the DISPLAYED strike frame through the row-sorted band:
+        // F7 is on screen, playback stays put and the hit box is the
+        // rest box mid-animation.
+        final strikeRecorder = PictureRecorder();
+        game.renderTree(Canvas(strikeRecorder));
+        strikeRecorder.endRecording().dispose();
         for (final tower in towers) {
           expect(
             tower.currentAttackFrame,
-            isNotNull,
-            reason: 'a successful launch must display a strike frame',
+            attackLaunchFrameIndex,
+            reason: 'a successful launch must display the strike frame F7',
           );
           expect(
             tower.artHitBounds,
             boundsBefore[tower],
-            reason: 'artHitBounds must be unchanged mid-animation',
+            reason:
+                'artHitBounds on the displayed F7 frame must equal the '
+                'rest box — the render sort must not move the art box',
           );
         }
-        return launched;
       }
 
       // Different rows: row order would REVERSE the first pair — child
       // order must win.
+      await launchOrder(const [GridPosition(1, 2), GridPosition(1, 6)]);
+      await launchOrder(const [GridPosition(1, 6), GridPosition(1, 2)]);
+    });
+
+    test('drone-cap contention decided after a rendered frame has the '
+        'same outcome as without one', () async {
+      // The existing session-cap scenario (a launch whose own per-tower
+      // limit still has room): the placed bay supplies the session cap
+      // (its own level-1 4-drone max). Two synthetic bays at rows 6 and 2
+      // — inserted in child order 6-then-2, so a render that reordered
+      // children would flip the winner — contend through the real tick
+      // loop; each requests 4 against an own cap of 12, so only the
+      // session cap can refuse.
+      Future<
+        ({
+          List<int> allowedAfter,
+          List<String> attempts,
+          int firstDrones,
+          int placedDrones,
+          int secondDrones,
+          int sessionDrones,
+        })
+      >
+      contend({required bool renderFirst}) async {
+        final game = OrionDefenseGame(
+          squad: testGameSquad,
+          stage: _droneBayUnlockStage(),
+        );
+        addTearDown(game.stateNotifier.dispose);
+        game.onGameResize(Vector2(800, 1200));
+        // ignore: invalid_use_of_internal_member
+        game.setMounted();
+        for (var wave = 0; wave < 5; wave += 1) {
+          game.startWave();
+          game.update(0);
+          game.processLifecycleEvents();
+          _selectPendingModuleIfNeeded(game);
+        }
+        _tapCell(game, const GridPosition(1, 1));
+        game.placeTower(testCharacterFor(TowerType.droneBay));
+        game.processLifecycleEvents();
+
+        game.startWave(); // wave 6: one durable enemy
+        game.update(0.01);
+        game.processLifecycleEvents();
+        final enemy = game.children.whereType<EnemyComponent>().single;
+        final placed = game.children.whereType<TowerComponent>().single;
+        final sessionLauncher = placed.launchProjectile;
+
+        TowerStats sessionBayStats(PlacedTower _) => const TowerStats(
+          type: TowerType.droneBay,
+          level: 1,
+          cost: 0,
+          upgradeCost: 0,
+          specializationCost: 0,
+          range: 150,
+          damage: 0,
+          fireInterval: 2.5,
+          projectileSpeed: 0,
+          splashRadius: 0,
+          slowMultiplier: 1,
+          slowDuration: 0,
+          droneCount: 4,
+          droneLifetime: 4,
+          droneDamage: 8,
+          droneAttackInterval: 0.65,
+          maxActiveDrones: 12,
+        );
+
+        final attempts = <String>[];
+        final bays = <TowerComponent>[];
+        var id = 900;
+        for (final (index, cell) in [
+          const GridPosition(1, 6),
+          const GridPosition(1, 2),
+        ].indexed) {
+          final bay = TowerComponent(
+            tower: PlacedTower(
+              id: id++,
+              character: testCharacterFor(TowerType.droneBay),
+              position: cell,
+            ),
+            center: Vector2((cell.column + 0.5) * 100, (cell.row + 0.5) * 100),
+            resolveStats: sessionBayStats,
+            acquireTarget: (_) => enemy,
+            launchProjectile: (tower, target) {
+              attempts.add('bay-$index');
+              return sessionLauncher(tower, target);
+            },
+            priority: 10,
+          );
+          bays.add(bay);
+          game.add(bay);
+        }
+        game.processLifecycleEvents();
+
+        if (renderFirst) {
+          final recorder = PictureRecorder();
+          game.renderTree(Canvas(recorder));
+          recorder.endRecording().dispose();
+        }
+        game.update(0.01);
+        game.processLifecycleEvents();
+
+        int dronesOf(TowerComponent bay) => game.children
+            .whereType<DroneComponent>()
+            .where((drone) => drone.ownerTowerId == bay.placedTower.id)
+            .length;
+        return (
+          attempts: attempts,
+          placedDrones: dronesOf(placed),
+          firstDrones: dronesOf(bays[0]),
+          secondDrones: dronesOf(bays[1]),
+          sessionDrones: game.children.whereType<DroneComponent>().length,
+          allowedAfter: [
+            for (final bay in bays) game.allowedDroneLaunchesFor(bay),
+          ],
+        );
+      }
+
+      final withoutFrame = await contend(renderFirst: false);
+      final withFrame = await contend(renderFirst: true);
+
+      // Identical contention outcome, decided after a rendered frame or not.
+      expect(withFrame.attempts, withoutFrame.attempts);
+      expect(withFrame.placedDrones, withoutFrame.placedDrones);
+      expect(withFrame.firstDrones, withoutFrame.firstDrones);
+      expect(withFrame.secondDrones, withoutFrame.secondDrones);
+      expect(withFrame.sessionDrones, withoutFrame.sessionDrones);
+      expect(withFrame.allowedAfter, withoutFrame.allowedAfter);
+
+      // The session cap (the placed bay's own 4-drone max) is what decided:
+      // the child-order-first synthetic bay won, the other was refused
+      // although its own per-tower limit (12) still had room.
+      expect(withFrame.attempts, [
+        'bay-0',
+        'bay-1',
+      ], reason: 'contention is decided in child (insertion) tick order');
       expect(
-        await launchOrder(const [GridPosition(1, 2), GridPosition(1, 6)]),
-        ['tower-0', 'tower-1'],
+        withFrame.secondDrones,
+        0,
+        reason:
+            'the session cap exhausts the second bay\'s launch although '
+            'its own per-tower limit still has room',
       );
       expect(
-        await launchOrder(const [GridPosition(1, 6), GridPosition(1, 2)]),
-        ['tower-0', 'tower-1'],
+        withFrame.firstDrones,
+        greaterThan(0),
+        reason: 'the child-order-first bay wins the session cap',
       );
+      expect(
+        withFrame.placedDrones + withFrame.firstDrones + withFrame.secondDrones,
+        4,
+        reason: 'the session cap (4) bounds the whole contention',
+      );
+      expect(
+        withFrame.sessionDrones,
+        4,
+        reason: 'the session is left full in both orders',
+      );
+      expect(withFrame.allowedAfter, [
+        0,
+        0,
+      ], reason: 'neither bay may launch again after the session is full');
     });
 
     test('each mounted tower renders exactly once per frame', () async {

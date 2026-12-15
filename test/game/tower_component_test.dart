@@ -957,6 +957,10 @@ void main() {
       expect(tower.currentAttackFrame, attackLaunchFrameIndex);
       expect(tower.attackFlashStrength, 1.0);
 
+      // Mid-animation, with F7 actually displayed: the hit box is already
+      // the rest box (compared again at rest after the recovery below).
+      expect(tower.artHitBounds, boundsBefore);
+
       // Flash sits at the weapon-side anchor of the COMMITTED facing —
       // right of the feet at muzzle height — never inside the mirrored
       // art transform (which would flip it to the left side). Feet land
