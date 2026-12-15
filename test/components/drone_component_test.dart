@@ -160,27 +160,45 @@ void main() {
         renderOffsetSeconds: 0.12,
       );
 
-      for (var tick = 0; tick < 1000; tick += 1) {
-        plain.update(0.01);
-        offsetted.update(0.01);
-        plainPositions.add(plain.position.clone());
-        offsetPositions.add(offsetted.position.clone());
-        if (plainExpired.isNotEmpty) break;
+      final plainHealth = <double>[];
+      final offsetHealth = <double>[];
+      var plainExpiryTick = -1;
+      var offsetExpiryTick = -1;
+
+      // Each drone runs to its own expiry: per-tick health catches any
+      // attack-cadence difference, and both expiry ticks get recorded.
+      for (
+        var tick = 0;
+        tick < 1000 && (plainExpiryTick < 0 || offsetExpiryTick < 0);
+        tick += 1
+      ) {
+        if (plainExpiryTick < 0) {
+          plain.update(0.01);
+          plainPositions.add(plain.position.clone());
+          plainHealth.add(plainEnemy.health);
+          if (plainExpired.isNotEmpty) plainExpiryTick = tick;
+        }
+        if (offsetExpiryTick < 0) {
+          offsetted.update(0.01);
+          offsetPositions.add(offsetted.position.clone());
+          offsetHealth.add(offsetEnemy.health);
+          if (offsetExpired.isNotEmpty) offsetExpiryTick = tick;
+        }
       }
 
-      expect(plainExpired, hasLength(1));
-      expect(offsetExpired, hasLength(1));
-      expect(plainExpired.single, same(plain));
-      expect(offsetExpired.single, same(offsetted));
+      expect(plainExpiryTick, greaterThan(0)); // both really expired
+      expect(offsetExpiryTick, plainExpiryTick); // identical lifetime
+      expect(offsetHealth, plainHealth); // identical attack cadence
       expect(offsetPositions, hasLength(plainPositions.length));
       expect(
         offsetPositions.map((p) => [p.x, p.y]),
         plainPositions.map((p) => [p.x, p.y]),
       );
-      expect(offsetEnemy.health, plainEnemy.health);
+      expect(plainExpired.single, same(plain));
+      expect(offsetExpired.single, same(offsetted));
       // Sanity: the pair really flew and struck before expiring.
       expect(plainEnemy.health, lessThan(1000));
-      expect(plainPositions, hasLength(greaterThan(100)));
+      expect(plainExpiryTick, greaterThan(100));
     });
   });
 }

@@ -330,27 +330,31 @@ void main() {
       'at elapsed 0 the sprite path draws from the initial offset too',
       () async {
         final sheet = GameSpriteSheet.fromImage(await testImage(64, 48));
-        final target = makeEnemy(id: 1, position: const Offset(100, 100));
-        final projectile = ProjectileComponent(
-          stats: makeStats(type: TowerType.rocket),
-          target: target,
-          startPosition: Vector2(0, 100),
-          enemiesProvider: () => [target],
-          spriteSheet: sheet,
-          initialRenderOffset: Vector2(-14, -28),
-          renderOffsetSeconds: 0.12,
-        );
+        // Both weapon sides: a direction-specific rendering regression on
+        // the sprite path must fail.
+        for (final offset in [Vector2(14, -28), Vector2(-14, -28)]) {
+          final target = makeEnemy(id: 1, position: const Offset(100, 100));
+          final projectile = ProjectileComponent(
+            stats: makeStats(type: TowerType.rocket),
+            target: target,
+            startPosition: Vector2(0, 100),
+            enemiesProvider: () => [target],
+            spriteSheet: sheet,
+            initialRenderOffset: offset.clone(),
+            renderOffsetSeconds: 0.12,
+          );
 
-        final canvas = TestRecordingCanvas();
-        projectile.render(canvas);
+          final canvas = TestRecordingCanvas();
+          projectile.render(canvas);
 
-        expect(drawnCalls(canvas), [
-          #save,
-          #translate,
-          #drawImageRect,
-          #restore,
-        ]);
-        expectOffsetTranslate(canvas, Vector2(-14, -28), 1);
+          expect(drawnCalls(canvas), [
+            #save,
+            #translate,
+            #drawImageRect,
+            #restore,
+          ], reason: 'offset $offset');
+          expectOffsetTranslate(canvas, offset, 1);
+        }
       },
     );
 
@@ -408,7 +412,7 @@ void main() {
         ProjectileComponent,
         List<CombatFeedbackComponent>,
       )
-      build() {
+      build({Vector2? initialRenderOffset, double renderOffsetSeconds = 0}) {
         final target = makeEnemy(id: 1, position: const Offset(100, 100));
         final near = makeEnemy(id: 2, position: const Offset(120, 100));
         final feedbacks = <CombatFeedbackComponent>[];
@@ -418,27 +422,40 @@ void main() {
           startPosition: Vector2(0, 100),
           enemiesProvider: () => [target, near],
           onCombatFeedback: feedbacks.add,
+          initialRenderOffset: initialRenderOffset,
+          renderOffsetSeconds: renderOffsetSeconds,
         );
+        // Link to a bare host so the hit branch's removeFromParent()
+        // actually detaches: a parentless component cannot show removal.
+        final host = Component();
+        host.add(projectile);
         return (target, near, projectile, feedbacks);
       }
 
       final (plainTarget, plainNear, plain, plainFeedbacks) = build();
-      final (offsetTarget, offsetNear, offsetted, offsetFeedbacks) = build();
+      final (offsetTarget, offsetNear, offsetted, offsetFeedbacks) = build(
+        initialRenderOffset: Vector2(14, -28),
+        renderOffsetSeconds: 0.12,
+      );
       final plainPositions = <Vector2>[];
       final offsetPositions = <Vector2>[];
       var plainHitTick = -1;
       var offsetHitTick = -1;
+      var plainRemovalTick = -1;
+      var offsetRemovalTick = -1;
 
       for (var tick = 0; tick < 200; tick += 1) {
         if (plainHitTick < 0) {
           plain.update(0.01);
           plainPositions.add(plain.position.clone());
           if (plainTarget.health < 100) plainHitTick = tick;
+          if (plain.parent == null) plainRemovalTick = tick;
         }
         if (offsetHitTick < 0) {
           offsetted.update(0.01);
           offsetPositions.add(offsetted.position.clone());
           if (offsetTarget.health < 100) offsetHitTick = tick;
+          if (offsetted.parent == null) offsetRemovalTick = tick;
         }
         if (plainHitTick >= 0 && offsetHitTick >= 0) break;
       }
@@ -452,6 +469,15 @@ void main() {
       expect(offsetNear.health, plainNear.health);
       expect(offsetFeedbacks.single.origin, plainFeedbacks.single.origin);
       expect(offsetFeedbacks.single.positions, plainFeedbacks.single.positions);
+
+      // Removal/lifetime: the hit branch is also the self-removal branch,
+      // so both projectiles must detach from their host on the very same
+      // tick — an identical removal tick IS an identical lifetime. A
+      // standalone fixture cannot pump a real tree, so the parent link is
+      // the removal signal; the game itself never calls update() past it.
+      expect(offsetRemovalTick, plainRemovalTick);
+      expect(offsetRemovalTick, offsetHitTick);
+
       // Sanity: the pair really flew and struck at the same tick.
       expect(plainPositions, hasLength(greaterThan(10)));
       expect(offsetHitTick, greaterThan(10));
