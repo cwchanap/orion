@@ -123,9 +123,9 @@ void main() {
     test(
       'the drawn sprite keeps its footprint while board art changes',
       () async {
-        final spriteSheet = GameSpriteSheet.fromImage(
-          await _solidImage(1024, 768),
-        );
+        final sheetImage = await _solidImage(1024, 768);
+        addTearDown(sheetImage.dispose);
+        final spriteSheet = GameSpriteSheet.fromImage(sheetImage);
         const radius = 15.0;
         final tower = TowerComponent(
           tower: const PlacedTower(
@@ -218,9 +218,9 @@ void main() {
     test(
       'a member without a preloaded chibi keeps the legacy socket rendering',
       () async {
-        final spriteSheet = GameSpriteSheet.fromImage(
-          await _solidImage(1024, 768),
-        );
+        final sheetImage = await _solidImage(1024, 768);
+        addTearDown(sheetImage.dispose);
+        final spriteSheet = GameSpriteSheet.fromImage(sheetImage);
         const radius = 15.0;
         final tower = TowerComponent(
           tower: const PlacedTower(
@@ -860,7 +860,8 @@ void main() {
       expect(tower.currentAttackFrame, isNull);
       expect(tower.attackFlashStrength, 0);
       expect(tower.facing, AttackFacing.right); // wind-up commit retained
-      tower.update(0); // ready tick with no target: no launch, no reset
+      // ~0.09 s of cooldown left: not a ready tick — no launch, rest holds.
+      tower.update(0);
       expect(launches, 1);
       expect(tower.currentAttackFrame, isNull);
     });
@@ -1084,7 +1085,9 @@ void main() {
     );
 
     test('legacy socket rendering is untouched by playback state', () async {
-      final sheet = GameSpriteSheet.fromImage(await _solidImage(1024, 768));
+      final sheetImage = await _solidImage(1024, 768);
+      addTearDown(sheetImage.dispose);
+      final sheet = GameSpriteSheet.fromImage(sheetImage);
       final tower = TowerComponent(
         tower: const PlacedTower(
           id: 1,

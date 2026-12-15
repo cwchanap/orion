@@ -78,7 +78,6 @@ AttackAnchor attackWeaponAnchor({
 /// for future wind-ups, and nothing queues overlapping animations.
 class AttackTimeline {
   const AttackTimeline._({
-    required this.intervalSeconds,
     required this.stride,
     required this.strikeOnly,
     required this.windUpSeconds,
@@ -99,7 +98,6 @@ class AttackTimeline {
           fireIntervalSeconds * (1 + _precision)) {
         final slots = 6 ~/ stride;
         return AttackTimeline._(
-          intervalSeconds: fireIntervalSeconds,
           stride: stride,
           strikeOnly: false,
           windUpSeconds: slots * attackFrameSeconds,
@@ -109,7 +107,6 @@ class AttackTimeline {
     }
     // 0 < I < .105: strike-only — F7 alone, its duration capped by I.
     return AttackTimeline._(
-      intervalSeconds: fireIntervalSeconds,
       stride: 6,
       strikeOnly: true,
       windUpSeconds: 0,
@@ -118,9 +115,6 @@ class AttackTimeline {
           : attackFrameSeconds,
     );
   }
-
-  /// The resolved interval this timeline was built from.
-  final double intervalSeconds;
 
   /// The chosen stride (1, 2, 3 or 6; 6 for strike-only, where sampling
   /// never advances past the single strike frame).

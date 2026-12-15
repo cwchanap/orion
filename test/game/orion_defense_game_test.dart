@@ -7768,9 +7768,10 @@ void main() {
         expect(game.children.whereType<DroneComponent>(), hasLength(4));
         expect(feedback.firedTowerTypes, hasLength(1)); // the fill itself
 
-        // Tick past two full cooldown windows (2.6 s < the 4 s drone
-        // lifetime, so the session stays full): the placed bay always has
-        // a live target but never a wind-up frame, turn, launch or sound.
+        // Tick past one full cooldown window (2.6 s covers the 2.5 s
+        // interval and stays under the 4 s drone lifetime, so the session
+        // stays full): the placed bay always has a live target but never a
+        // wind-up frame, turn, launch or sound.
         for (var i = 0; i < 260; i += 1) {
           game.update(0.01);
           game.processLifecycleEvents();
@@ -7867,7 +7868,7 @@ void main() {
         }
       });
 
-      test('recall and restart leave no stale pose or flash behind', () {
+      test('recall and restart remove the deployed member component', () {
         // Recall (sell) during build after a settled shot.
         var (game, tower, enemy) = firedAtRightSideTarget(
           facingStage(),
@@ -8552,7 +8553,9 @@ void main() {
         const Rect.fromLTWH(0, 0, 512, 512),
         Paint()..color = const Color(0xFF38536D),
       );
-      final sheet = await sheetRecorder.endRecording().toImage(512, 512);
+      final sheetPicture = sheetRecorder.endRecording();
+      final sheet = await sheetPicture.toImage(512, 512);
+      sheetPicture.dispose();
       addTearDown(sheet.dispose);
       final chibi = Sprite(sheet);
       final attackFrames = [

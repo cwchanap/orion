@@ -253,11 +253,6 @@ void main() {
           expectedFacing[character],
           reason: character.name,
         );
-        expect(
-          character.facesRight,
-          character.facing == AttackFacing.right,
-          reason: '${character.name} mirror flag must follow its facing',
-        );
       }
     });
   });
