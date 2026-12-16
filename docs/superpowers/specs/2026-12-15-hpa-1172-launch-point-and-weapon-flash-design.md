@@ -22,7 +22,8 @@ It also closes one test comment that overstates what its loop covers.
 
 - A shot, a drone and the flash appear where the member's strike frame releases them.
 - The flash reads as a soft glow, sized against the mockup.
-- A re-posed strike frame is caught by a test that says what to re-measure.
+- A strike frame re-posed so the stored point lands over empty art is caught by a test that
+  says what to re-measure.
 - Nothing else changes.
 
 **Non-goals**
@@ -109,19 +110,20 @@ measured; the final reviewers check the marked-up sheet.
 | haruto | right | (212, 88) | 0.330 | 0.656 | muzzle tip | high |
 | hikari | left | (29, 115) | 0.385 | 0.551 | sun-mirror staff head centre | high |
 | jin | left | (10, 243) | 0.459 | 0.051 | ice-blade tip | medium |
-| kaito | left | (54, 53) | 0.287 | 0.793 | where the top lightning spark leaves the rod collar | medium |
+| kaito | left | (64, 53) | 0.248 | 0.793 | where the top lightning spark attaches to the rod collar | medium |
 | mio | left | (25, 72) | 0.400 | 0.719 | mouth of the thrown bottle | high |
-| ren | left | (56, 95) | 0.279 | 0.629 | centre of the extended palm | high |
+| ren | left | (61, 97) | 0.260 | 0.621 | centre of the extended palm | high |
 | rin | right | (225, 81) | 0.381 | 0.684 | centre of the frost swirl the frame draws leaving the hand | medium |
 | sayo | right | (198, 99) | 0.275 | 0.613 | arrow rest above the bow grip | medium |
 | shiori | left | (17, 72) | 0.432 | 0.719 | syringe needle tip | high |
-| tetsuo | right | (239, 65) | 0.436 | 0.746 | pointing-hand fingertip; no bay is drawn | medium |
+| tetsuo | right | (235, 65) | 0.420 | 0.746 | pointing-hand fingertip; no bay is drawn | medium |
 
 Measurement rule: the muzzle, needle or blade tip for weapons; the centre of the releasing
 palm for bare-hand shots; the point the art itself draws the shot leaving. Tetsuo's remote
 and pack are both behind his centre line, so his point is the hand he points with — the only
-candidate on his strike side. Every stored point is on an opaque pixel of its frame or within
-2 px of one.
+candidate on his strike side. Every stored point is on an opaque pixel of its frame. The
+reviewer's calibration of the sheet moved Kaito, Ren and Tetsuo a few pixels onto their
+landmarks.
 
 ### 3. Helper and call sites
 
@@ -145,7 +147,9 @@ draws shots and drones from their own point. The flash still needs a playback.
 
 New test in `test/game/character_art_contract_test.dart`: for every member, within 6 px (at
 the 256 px cell scale) of the stored point in F7 there is a pixel with alpha above 32. It
-fails naming the member and the two fields to re-measure.
+fails naming the member and the two fields to re-measure. It cannot catch a re-pose that
+leaves other art within that radius, so a changed frame 7 is always re-measured by eye; the
+test only catches a point left over empty art.
 
 ### 5. Flash paint (*my call* on the exact stops)
 
