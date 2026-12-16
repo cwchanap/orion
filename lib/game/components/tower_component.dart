@@ -128,9 +128,10 @@ class TowerComponent extends CircleComponent {
     );
   }
 
-  /// Muzzle-flash radius as a share of the drawn art square (design §4
-  /// pins only "small"; this is the tunable).
-  static const double _flashRadiusFactor = 0.09;
+  /// Outer radius of the muzzle-flash glow as a share of the drawn art
+  /// square — where the glow reaches zero; from the mockup's ~0.30 of the
+  /// visible character height.
+  static const double _flashRadiusFactor = 0.15;
 
   double _cooldownRemaining = 0;
 
@@ -291,10 +292,12 @@ class TowerComponent extends CircleComponent {
     }
   }
 
-  /// The muzzle flash: a small filled circle in the tower's projectile
-  /// color at the shared weapon-side anchor, computed from the COMMITTED
+  /// The muzzle flash: a soft radial glow in the tower's projectile color
+  /// at the shared weapon-side anchor, computed from the COMMITTED
   /// facing — drawn after the (possibly mirrored) art, outside its
-  /// transform. Only during the strike frame's display window.
+  /// transform. Solid at the centre, faded to 55 % at 87 % of the glow
+  /// radius, gone at its edge. Only during the strike frame's display
+  /// window.
   void _renderFlash(Canvas canvas) {
     final strength = _playback.flashStrength;
     if (strength <= 0) {
@@ -305,14 +308,20 @@ class TowerComponent extends CircleComponent {
       facing: _facing,
       drawSize: drawSize,
     );
-    _flashPaint.color = CombatColors.projectile(
-      stats.type,
-    ).withValues(alpha: strength);
-    canvas.drawCircle(
-      Offset(radius + anchor.dx, radius + anchor.dy),
-      _flashRadiusFactor * drawSize,
-      _flashPaint,
+    final flashRadius = _flashRadiusFactor * drawSize;
+    final centre = Offset(radius + anchor.dx, radius + anchor.dy);
+    final color = CombatColors.projectile(stats.type);
+    _flashPaint.shader = Gradient.radial(
+      centre,
+      flashRadius,
+      [
+        color.withValues(alpha: strength),
+        color.withValues(alpha: 0.55 * strength),
+        color.withValues(alpha: 0),
+      ],
+      [0, 0.87, 1.0],
     );
+    canvas.drawCircle(centre, flashRadius, _flashPaint);
   }
 
   Sprite? _towerSprite() {
