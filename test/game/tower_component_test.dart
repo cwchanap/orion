@@ -1069,15 +1069,11 @@ void main() {
         width: 140,
         height: 140,
       );
-      final centre = _pixelIn(
-        data,
-        140,
-        (55 + anchor.dx).floor(),
-        (75 + anchor.dy).floor(),
-      );
       // Blend is linear in alpha: the partial-strength centre sits between
       // the red art and the full-strength centre in proportion to the
-      // strength.
+      // strength. Sampled with the same closure so both measurements read
+      // the identical pixel.
+      final centre = at(0);
       expect(centre.r, closeTo(204 + strength * (full.r - 204), 2));
       expect(centre.g, closeTo(34 + strength * (full.g - 34), 2));
 
