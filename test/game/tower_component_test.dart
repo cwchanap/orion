@@ -967,7 +967,9 @@ void main() {
       // art transform (which would flip it to the left side). Feet land
       // at (55, 75) under the (40, 60) translate; the anchor is the
       // helper's measured point for Mio (the drawn member) at the
-      // committed RIGHT facing: (55 + anchor.dx, 75 + anchor.dy).
+      // committed RIGHT facing, so the flash sample sits at
+      // (55 + anchor.dx, 75 + anchor.dy); the opposite-side sample sits at
+      // (55 - anchor.dx, 75 + anchor.dy).
       data = await _renderTransformed(
         tower,
         dx: 40,
@@ -975,7 +977,6 @@ void main() {
         width: 140,
         height: 140,
       );
-      const rocketFlash = (r: 255, g: 184, b: 77, a: 255);
       final anchor = attackWeaponAnchor(
         character: Character.mio,
         facing: AttackFacing.right,
@@ -991,7 +992,12 @@ void main() {
       expect(flashSide.r, greaterThanOrEqualTo(250));
       expect(flashSide.g, greaterThanOrEqualTo(176));
       expect(flashSide.b, greaterThanOrEqualTo(70));
-      expect(_pixelIn(data, 140, 40, 47), isNot(rocketFlash));
+      // No flash on the opposite side: there the mirrored F7 art is the
+      // source right half (green).
+      expect(
+        _pixelIn(data, 140, (55 - anchor.dx).floor(), (75 + anchor.dy).floor()),
+        const (r: 0, g: 170, b: 51, a: 255),
+      );
 
       // After the recovery the member rests, mirrored: the chibi's source
       // right half (green) now renders left of the feet.

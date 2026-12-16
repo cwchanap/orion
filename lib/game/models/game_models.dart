@@ -97,8 +97,8 @@ enum Character {
     rank: CharacterRank.a,
     signature: TowerSpecialization.singularityWell,
     facing: AttackFacing.left,
-    attackAnchorForward: 0.279,
-    attackAnchorUp: 0.629,
+    attackAnchorForward: 0.260,
+    attackAnchorUp: 0.621,
   ),
   elena(
     rank: CharacterRank.b,
@@ -125,7 +125,7 @@ enum Character {
     rank: CharacterRank.c,
     signature: TowerSpecialization.stormRelay,
     facing: AttackFacing.left,
-    attackAnchorForward: 0.287,
+    attackAnchorForward: 0.248,
     attackAnchorUp: 0.793,
   ),
   sayo(
@@ -139,7 +139,7 @@ enum Character {
     rank: CharacterRank.d,
     signature: TowerSpecialization.interceptorBay,
     facing: AttackFacing.right,
-    attackAnchorForward: 0.436,
+    attackAnchorForward: 0.420,
     attackAnchorUp: 0.746,
   ),
   haruto(

@@ -78,7 +78,7 @@ void main() {
         facing: AttackFacing.right,
         drawSize: 256,
       );
-      expect(tetsuo.dx, closeTo(0.436 * 256, 1e-9));
+      expect(tetsuo.dx, closeTo(0.420 * 256, 1e-9));
       expect(tetsuo.dy, closeTo(-0.746 * 256, 1e-9));
       final akane = attackWeaponAnchor(
         character: Character.akane,
