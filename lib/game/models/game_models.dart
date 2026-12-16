@@ -177,8 +177,9 @@ enum Character {
 
   /// Share of the drawn art width from its centre toward the NATIVE strike
   /// side — where the member's frame 7 releases the shot. Measured on the
-  /// strike frame; re-measure when that frame is re-posed (the art contract
-  /// test fails with a hint until you do).
+  /// strike frame; a re-posed frame 7 is always re-measured by eye. The art
+  /// contract test only fails, with a re-measure hint, when the stored
+  /// point is left over empty art.
   final double attackAnchorForward;
 
   /// Share of the drawn art height above the art's bottom edge (the feet

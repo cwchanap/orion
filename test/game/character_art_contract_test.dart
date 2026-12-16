@@ -271,8 +271,21 @@ void main() {
                 dx <= _launchPointTolerance;
                 dx++
               ) {
+                // A true 6 px radius, not a square, and only pixels inside
+                // frame 7's cell count: a neighbouring frame's art can
+                // never satisfy the guard.
+                if (dx * dx + dy * dy >
+                    _launchPointTolerance * _launchPointTolerance) {
+                  continue;
+                }
                 final x = cx.round() + dx;
                 final y = cy.round() + dy;
+                if (x < 2 * _attackCell ||
+                    x >= 3 * _attackCell ||
+                    y < 1 * _attackCell ||
+                    y >= 2 * _attackCell) {
+                  continue;
+                }
                 final alpha = rgba.getUint8((y * _attackGridSide + x) * 4 + 3);
                 if (alpha > _launchAlphaFloor) found = true;
               }
