@@ -156,6 +156,27 @@ final class _FixedModuleOfferPicker implements ModuleOfferPicker {
   }
 }
 
+/// A seeded real picker whose offers never lead with [demoted]: the test
+/// helper takes the first offered module, so moving [demoted] to the end
+/// of each offer keeps it out of the test's picks.
+final class _DemotingModuleOfferPicker implements ModuleOfferPicker {
+  _DemotingModuleOfferPicker(this.demoted, math.Random random)
+    : _inner = RandomModuleOfferPicker(random);
+
+  final Set<RunModuleId> demoted;
+  final RandomModuleOfferPicker _inner;
+
+  @override
+  List<RunModuleId> pick(List<RunModuleId> candidates, {required int count}) {
+    final offered = _inner.pick(candidates, count: count);
+    return List.unmodifiable([
+      for (final id in offered)
+        if (!demoted.contains(id)) id,
+      ...offered.where(demoted.contains),
+    ]);
+  }
+}
+
 /// Delays [load] for the named files until [gate] completes — a real
 /// loader barrier on the shared `Flame.images` seam OrionArtDescriptor
 /// awaits, used to hold a member's chibi mid-flight while a placement
@@ -7707,6 +7728,13 @@ void main() {
           squad: testGameSquad,
           stage: _droneBayUnlockStage(),
           gameFeedback: feedback,
+          // Heavy Caliber is the one module that stretches a fire interval
+          // (x1.10 -> 2.75 s). The test helper takes the first offered
+          // module, so keeping Heavy Caliber off the front of every offer
+          // keeps it out of this test's picks.
+          moduleOfferPicker: _DemotingModuleOfferPicker(const {
+            RunModuleId.heavyCaliber,
+          }, math.Random(1172)),
         );
         game.onGameResize(Vector2(800, 1200));
         // ignore: invalid_use_of_internal_member
@@ -7726,6 +7754,9 @@ void main() {
         game.processLifecycleEvents();
 
         final tower = game.children.whereType<TowerComponent>().single;
+        // Any interval the 2.6 s loop below spans (the other modules only
+        // shorten it).
+        expect(tower.stats.fireInterval, lessThan(2.6));
         final enemy = game.children.whereType<EnemyComponent>().single;
         expect(tower.facing, AttackFacing.right); // native
         expect(enemy.position.x, lessThan(tower.position.x)); // opposite side
@@ -7768,10 +7799,11 @@ void main() {
         expect(game.children.whereType<DroneComponent>(), hasLength(4));
         expect(feedback.firedTowerTypes, hasLength(1)); // the fill itself
 
-        // Tick past one full cooldown window (2.6 s covers the 2.5 s
-        // interval and stays under the 4 s drone lifetime, so the session
-        // stays full): the placed bay always has a live target but never a
-        // wind-up frame, turn, launch or sound.
+        // Tick past one full cooldown window (2.6 s spans one full
+        // cooldown — Heavy Caliber, the only module that could stretch it
+        // past the loop, is never picked — and stays under the 4 s drone
+        // lifetime, so the session stays full): the placed bay always has
+        // a live target but never a wind-up frame, turn, launch or sound.
         for (var i = 0; i < 260; i += 1) {
           game.update(0.01);
           game.processLifecycleEvents();
