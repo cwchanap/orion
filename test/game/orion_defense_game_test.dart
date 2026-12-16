@@ -7903,8 +7903,9 @@ void main() {
         /// the game derives for a launch against that target side.
         Vector2 expectedAnchor(TowerComponent tower) {
           final anchor = attackWeaponAnchor(
+            character: tower.placedTower.character,
             facing: tower.facing,
-            drawSize: tower.radius * 4.2,
+            drawSize: tower.drawSize,
           );
           return Vector2(anchor.dx, anchor.dy);
         }
@@ -7952,6 +7953,11 @@ void main() {
               .single;
           expect(enemy.position.x, greaterThan(tower.position.x));
           expect(tower.facing, AttackFacing.right); // candidate committed
+          expect(
+            tower.attackFrames,
+            isNull,
+            reason: 'the launch point is character data, not frame data',
+          );
           expect(projectile.initialRenderOffset, expectedAnchor(tower));
           expect(projectile.initialRenderOffset.x, greaterThan(0)); // right
           expect(
@@ -7984,8 +7990,9 @@ void main() {
           final second = game.children.whereType<ProjectileComponent>().last;
           expect(second.initialRenderOffset.x, lessThan(0)); // left
           final anchor = attackWeaponAnchor(
+            character: tower.placedTower.character,
             facing: AttackFacing.left,
-            drawSize: tower.radius * 4.2,
+            drawSize: tower.drawSize,
           );
           expect(second.initialRenderOffset, Vector2(anchor.dx, anchor.dy));
         });
@@ -8058,8 +8065,9 @@ void main() {
           final drones = game.children.whereType<DroneComponent>().toList();
           expect(drones, hasLength(2)); // a level-1 bay launches two drones
           final anchor = attackWeaponAnchor(
+            character: tower.placedTower.character,
             facing: AttackFacing.left,
-            drawSize: tower.radius * 4.2,
+            drawSize: tower.drawSize,
           );
           for (final drone in drones) {
             expect(drone.initialRenderOffset.x, lessThan(0)); // left side

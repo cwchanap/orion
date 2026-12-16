@@ -965,8 +965,9 @@ void main() {
       // Flash sits at the weapon-side anchor of the COMMITTED facing —
       // right of the feet at muzzle height — never inside the mirrored
       // art transform (which would flip it to the left side). Feet land
-      // at (55, 75) under the (40, 60) translate; the anchor is
-      // (55 ± 0.24*63, 75 - 0.45*63).
+      // at (55, 75) under the (40, 60) translate; the anchor is the
+      // helper's measured point for Mio (the drawn member) at the
+      // committed RIGHT facing: (55 + anchor.dx, 75 + anchor.dy).
       data = await _renderTransformed(
         tower,
         dx: 40,
@@ -975,7 +976,21 @@ void main() {
         height: 140,
       );
       const rocketFlash = (r: 255, g: 184, b: 77, a: 255);
-      expect(_pixelIn(data, 140, 70, 47), rocketFlash);
+      final anchor = attackWeaponAnchor(
+        character: Character.mio,
+        facing: AttackFacing.right,
+        drawSize: 63,
+      );
+      final flashSide = _pixelIn(
+        data,
+        140,
+        (55 + anchor.dx).floor(),
+        (75 + anchor.dy).floor(),
+      );
+      // At least 97 % flash over the red art, now and after Task 2's glow.
+      expect(flashSide.r, greaterThanOrEqualTo(250));
+      expect(flashSide.g, greaterThanOrEqualTo(176));
+      expect(flashSide.b, greaterThanOrEqualTo(70));
       expect(_pixelIn(data, 140, 40, 47), isNot(rocketFlash));
 
       // After the recovery the member rests, mirrored: the chibi's source

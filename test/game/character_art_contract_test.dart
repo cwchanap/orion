@@ -242,6 +242,56 @@ void main() {
       }
     });
 
+    test('every member launch point touches its strike frame (F7) art', () async {
+      for (final character in Character.values) {
+        final key = '${character.name}/attack.png';
+        // forward is toward the NATIVE strike side; F7 is grid column 2, row 1.
+        final sign = character.facing == AttackFacing.right ? 1.0 : -1.0;
+        final cx =
+            2 * _attackCell +
+            _attackCell / 2 +
+            sign * character.attackAnchorForward * _attackCell;
+        final cy =
+            1 * _attackCell +
+            _attackCell -
+            character.attackAnchorUp * _attackCell;
+        var found = false;
+        await _decodeFrame(
+          key,
+          width: _attackGridSide,
+          height: _attackGridSide,
+          checkPixels: (rgba) {
+            for (
+              var dy = -_launchPointTolerance;
+              dy <= _launchPointTolerance;
+              dy++
+            ) {
+              for (
+                var dx = -_launchPointTolerance;
+                dx <= _launchPointTolerance;
+                dx++
+              ) {
+                final x = cx.round() + dx;
+                final y = cy.round() + dy;
+                final alpha = rgba.getUint8((y * _attackGridSide + x) * 4 + 3);
+                if (alpha > _launchAlphaFloor) found = true;
+              }
+            }
+          },
+        );
+        expect(
+          found,
+          isTrue,
+          reason:
+              '$key frame 7 has no art within $_launchPointTolerance px of the '
+              'stored launch point (${cx.toStringAsFixed(1)}, '
+              '${cy.toStringAsFixed(1)}); re-measure '
+              'Character.${character.name}.attackAnchorForward and '
+              'attackAnchorUp on the strike frame',
+        );
+      }
+    });
+
     test('every portrait fully decodes to a 1024x1536 frame', () async {
       for (final character in Character.values) {
         await _decodeFrame(
@@ -595,6 +645,9 @@ const _attackGridSide = _attackCell * _attackColumns;
 /// the chibi's (scaled to the cell). 2 px of 256 is under half a pixel at the
 /// 56 px battle size.
 const _feetTolerance = 2;
+
+const _launchPointTolerance = 6;
+const _launchAlphaFloor = 32;
 
 /// The five provenance methods allowed by the HPA-924 design spec.
 const _allowedProvenanceMethods = {

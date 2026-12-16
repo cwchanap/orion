@@ -300,7 +300,11 @@ class TowerComponent extends CircleComponent {
     if (strength <= 0) {
       return;
     }
-    final anchor = attackWeaponAnchor(facing: _facing, drawSize: drawSize);
+    final anchor = attackWeaponAnchor(
+      character: placedTower.character,
+      facing: _facing,
+      drawSize: drawSize,
+    );
     _flashPaint.color = CombatColors.projectile(
       stats.type,
     ).withValues(alpha: strength);

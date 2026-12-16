@@ -58,7 +58,7 @@ Tests mirror the layers: pure game logic in `test/game/` (`GameSession`, `BoardL
 
 ## Assets
 
-The sprite sheets in `assets/images/` are declared in `pubspec.yaml`; loaders in `lib/game/assets/` hard-code their grids and source-rect math. Final character art (portrait, face, chibi and a 16-frame `attack.png` grid per member) lives under `assets/images/characters/<character>/`; portrait, face and chibi resolve through the shared `OrionArt` descriptors. If a sheet layout or character asset mapping changes, update its matching tests. Image-generation scratch work lives under `tmp/` (gitignored).
+The sprite sheets in `assets/images/` are declared in `pubspec.yaml`; loaders in `lib/game/assets/` hard-code their grids and source-rect math. Final character art (portrait, face, chibi and a 16-frame `attack.png` grid per member) lives under `assets/images/characters/<character>/`; portrait, face and chibi resolve through the shared `OrionArt` descriptors. Each `Character` stores its frame-7 launch point (`attackAnchorForward`/`attackAnchorUp`); re-posing a frame 7 means re-measuring that member, and `character_art_contract_test.dart` fails with a re-measure hint until you do. If a sheet layout or character asset mapping changes, update its matching tests. Image-generation scratch work lives under `tmp/` (gitignored).
 
 Heavy runtime binaries (47 targets / 104 files: character art, standalone PNGs, WAVs) are tracked in DVC (`.dvc/config`, remote `gdrive_storage`); Git holds only sibling `*.dvc` pointers. See the README [Assets](README.md#assets) section for the human version. Developer workflow:
 
