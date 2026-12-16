@@ -1336,6 +1336,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       current: tower.facing,
     );
     final anchor = attackWeaponAnchor(
+      character: tower.placedTower.character,
       facing: candidate,
       drawSize: tower.drawSize,
     );

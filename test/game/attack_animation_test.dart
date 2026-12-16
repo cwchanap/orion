@@ -42,31 +42,66 @@ void main() {
   });
 
   group('attackWeaponAnchor', () {
-    test('right-facing anchor sits at the weapon side and muzzle height', () {
+    test("uses the member's own strike-frame point on the facing side", () {
       final anchor = attackWeaponAnchor(
+        character: Character.mio,
         facing: AttackFacing.right,
         drawSize: 63,
       );
-      expect(anchor.dx, 0.24 * 63);
-      expect(anchor.dy, -0.45 * 63);
+      expect(anchor.dx, closeTo(0.400 * 63, 1e-9));
+      expect(anchor.dy, closeTo(-0.719 * 63, 1e-9));
     });
 
-    test('left-facing anchor mirrors the dx sign only', () {
+    test('left-facing mirrors the dx sign only', () {
       final anchor = attackWeaponAnchor(
+        character: Character.mio,
         facing: AttackFacing.left,
         drawSize: 63,
       );
-      expect(anchor.dx, -0.24 * 63);
-      expect(anchor.dy, -0.45 * 63);
+      expect(anchor.dx, closeTo(-0.400 * 63, 1e-9));
+      expect(anchor.dy, closeTo(-0.719 * 63, 1e-9));
     });
 
     test('scales with the drawn art size', () {
       final anchor = attackWeaponAnchor(
+        character: Character.mio,
         facing: AttackFacing.right,
         drawSize: 40,
       );
-      expect(anchor.dx, closeTo(0.24 * 40, 1e-9));
-      expect(anchor.dy, closeTo(-0.45 * 40, 1e-9));
+      expect(anchor.dx, closeTo(16.0, 1e-9));
+      expect(anchor.dy, closeTo(-28.76, 1e-9));
+    });
+
+    test('members differ: measured points, not one shared constant', () {
+      final tetsuo = attackWeaponAnchor(
+        character: Character.tetsuo,
+        facing: AttackFacing.right,
+        drawSize: 256,
+      );
+      expect(tetsuo.dx, closeTo(0.436 * 256, 1e-9));
+      expect(tetsuo.dy, closeTo(-0.746 * 256, 1e-9));
+      final akane = attackWeaponAnchor(
+        character: Character.akane,
+        facing: AttackFacing.left,
+        drawSize: 256,
+      );
+      expect(akane.dx, closeTo(-0.268 * 256, 1e-9));
+      expect(akane.dy, closeTo(-0.219 * 256, 1e-9));
+    });
+
+    test('every stored launch point lies inside the drawn art square', () {
+      for (final character in Character.values) {
+        expect(
+          character.attackAnchorForward,
+          inInclusiveRange(-0.5, 0.5),
+          reason: character.name,
+        );
+        expect(
+          character.attackAnchorUp,
+          inInclusiveRange(0, 1),
+          reason: character.name,
+        );
+      }
     });
   });
 

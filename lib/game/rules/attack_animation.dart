@@ -52,16 +52,22 @@ AttackFacing resolveAttackFacing({
 /// offset (task 4) derive from.
 typedef AttackAnchor = ({double dx, double dy});
 
-/// Side-effect-free weapon anchor for [facing] over a drawn art square of
-/// [drawSize] board units: `dx = ±0.24 * drawSize` at muzzle height
-/// `dy = -0.45 * drawSize`.
+/// Side-effect-free weapon anchor for [character] attacking on [facing]
+/// over a drawn art square of [drawSize] board units: the member's own
+/// frame-7 launch point, stored on [Character] as shares of the art square
+/// (`attackAnchorForward` toward the native strike side, `attackAnchorUp`
+/// above the art's bottom edge), mirrored horizontally by [facing].
 AttackAnchor attackWeaponAnchor({
+  required Character character,
   required AttackFacing facing,
   required double drawSize,
 }) {
   return (
-    dx: (facing == AttackFacing.right ? 1 : -1) * 0.24 * drawSize,
-    dy: -0.45 * drawSize,
+    dx:
+        (facing == AttackFacing.right ? 1 : -1) *
+        character.attackAnchorForward *
+        drawSize,
+    dy: -character.attackAnchorUp * drawSize,
   );
 }
 

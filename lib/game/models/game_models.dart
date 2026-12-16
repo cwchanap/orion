@@ -76,67 +76,93 @@ enum Character {
     rank: CharacterRank.s,
     signature: TowerSpecialization.prismLaser,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.385,
+    attackAnchorUp: 0.551,
   ),
   jin(
     rank: CharacterRank.s,
     signature: TowerSpecialization.deepFreeze,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.459,
+    attackAnchorUp: 0.051,
   ),
   akane(
     rank: CharacterRank.a,
     signature: TowerSpecialization.siegeRocket,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.268,
+    attackAnchorUp: 0.219,
   ),
   ren(
     rank: CharacterRank.a,
     signature: TowerSpecialization.singularityWell,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.279,
+    attackAnchorUp: 0.629,
   ),
   elena(
     rank: CharacterRank.b,
     signature: TowerSpecialization.magneticRailgun,
     facing: AttackFacing.right,
+    attackAnchorForward: 0.432,
+    attackAnchorUp: 0.812,
   ),
   shiori(
     rank: CharacterRank.b,
     signature: TowerSpecialization.dissolverNanites,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.432,
+    attackAnchorUp: 0.719,
   ),
   rin(
     rank: CharacterRank.c,
     signature: TowerSpecialization.frostbite,
     facing: AttackFacing.right,
+    attackAnchorForward: 0.381,
+    attackAnchorUp: 0.684,
   ),
   kaito(
     rank: CharacterRank.c,
     signature: TowerSpecialization.stormRelay,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.287,
+    attackAnchorUp: 0.793,
   ),
   sayo(
     rank: CharacterRank.d,
     signature: TowerSpecialization.lanceRailgun,
     facing: AttackFacing.right,
+    attackAnchorForward: 0.275,
+    attackAnchorUp: 0.613,
   ),
   tetsuo(
     rank: CharacterRank.d,
     signature: TowerSpecialization.interceptorBay,
     facing: AttackFacing.right,
+    attackAnchorForward: 0.436,
+    attackAnchorUp: 0.746,
   ),
   haruto(
     rank: CharacterRank.e,
     signature: TowerSpecialization.pulseLaser,
     facing: AttackFacing.right,
+    attackAnchorForward: 0.330,
+    attackAnchorUp: 0.656,
   ),
   mio(
     rank: CharacterRank.e,
     signature: TowerSpecialization.clusterRocket,
     facing: AttackFacing.left,
+    attackAnchorForward: 0.400,
+    attackAnchorUp: 0.719,
   );
 
   const Character({
     required this.rank,
     required this.signature,
     required this.facing,
+    required this.attackAnchorForward,
+    required this.attackAnchorUp,
   });
 
   final CharacterRank rank;
@@ -148,6 +174,16 @@ enum Character {
   /// turns slightly right, but her grid strikes left: facing is the grid's
   /// strike direction, and this one flag mirrors both sprites.
   final AttackFacing facing;
+
+  /// Share of the drawn art width from its centre toward the NATIVE strike
+  /// side — where the member's frame 7 releases the shot. Measured on the
+  /// strike frame; re-measure when that frame is re-posed (the art contract
+  /// test fails with a hint until you do).
+  final double attackAnchorForward;
+
+  /// Share of the drawn art height above the art's bottom edge (the feet
+  /// point) for the same frame-7 launch point.
+  final double attackAnchorUp;
 
   /// The internal combat style backing this character's stats, modules and
   /// effects — derived from the signature so it can never drift.
