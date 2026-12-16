@@ -89,16 +89,27 @@ void main() {
       expect(akane.dy, closeTo(-0.219 * 256, 1e-9));
     });
 
-    test('every stored launch point lies inside the drawn art square', () {
+    test('every stored launch point lies on the strike side inside the '
+        'drawn art square', () {
       for (final character in Character.values) {
         expect(
           character.attackAnchorForward,
-          inInclusiveRange(-0.5, 0.5),
+          greaterThan(0),
+          reason: character.name,
+        );
+        expect(
+          character.attackAnchorForward,
+          lessThanOrEqualTo(0.5),
           reason: character.name,
         );
         expect(
           character.attackAnchorUp,
-          inInclusiveRange(0, 1),
+          greaterThan(0),
+          reason: character.name,
+        );
+        expect(
+          character.attackAnchorUp,
+          lessThanOrEqualTo(1),
           reason: character.name,
         );
       }

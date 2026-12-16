@@ -157,8 +157,9 @@ final class _FixedModuleOfferPicker implements ModuleOfferPicker {
 }
 
 /// A seeded real picker whose offers never lead with [demoted]: the test
-/// helper takes the first offered module, so moving [demoted] to the end
-/// of each offer keeps it out of the test's picks.
+/// helper picks the first offered module that is not Emergency Salvage, so
+/// as long as every offer also holds other non-Emergency-Salvage modules,
+/// moving [demoted] to the end of each offer keeps it out of the picks.
 final class _DemotingModuleOfferPicker implements ModuleOfferPicker {
   _DemotingModuleOfferPicker(this.demoted, math.Random random)
     : _inner = RandomModuleOfferPicker(random);
@@ -7729,9 +7730,11 @@ void main() {
           stage: _droneBayUnlockStage(),
           gameFeedback: feedback,
           // Heavy Caliber is the one module that stretches a fire interval
-          // (x1.10 -> 2.75 s). The test helper takes the first offered
-          // module, so keeping Heavy Caliber off the front of every offer
-          // keeps it out of this test's picks.
+          // (x1.10 -> 2.75 s). The test helper picks the first offered
+          // module that is not Emergency Salvage, and every offer also
+          // holds other non-Emergency-Salvage modules, so demoting Heavy
+          // Caliber to the end of each offer keeps it out of this test's
+          // picks.
           moduleOfferPicker: _DemotingModuleOfferPicker(const {
             RunModuleId.heavyCaliber,
           }, math.Random(1172)),
@@ -7801,9 +7804,12 @@ void main() {
 
         // Tick past one full cooldown window (2.6 s spans one full
         // cooldown — Heavy Caliber, the only module that could stretch it
-        // past the loop, is never picked — and stays under the 4 s drone
-        // lifetime, so the session stays full): the placed bay always has
-        // a live target but never a wind-up frame, turn, launch or sound.
+        // past the loop, is never picked because the helper takes the
+        // first offered module that is not Emergency Salvage and every
+        // offer also holds other non-Emergency-Salvage modules — and
+        // stays under the 4 s drone lifetime, so the session stays full):
+        // the placed bay always has a live target but never a wind-up
+        // frame, turn, launch or sound.
         for (var i = 0; i < 260; i += 1) {
           game.update(0.01);
           game.processLifecycleEvents();

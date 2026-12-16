@@ -1024,9 +1024,8 @@ void main() {
         chibi: Sprite(chibiSource),
         frames: sliceGrid(gridSource),
       );
-      tower.update(
-        0,
-      ); // F7, strength 1.0, committed facing RIGHT (Mio mirrored)
+      // F7, strength 1.0, committed facing RIGHT (Mio mirrored)
+      tower.update(0);
 
       final anchor = attackWeaponAnchor(
         character: Character.mio,
