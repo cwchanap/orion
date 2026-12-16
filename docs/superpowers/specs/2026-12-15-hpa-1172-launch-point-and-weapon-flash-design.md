@@ -165,10 +165,17 @@ test only catches a point left over empty art.
 
 ### 6. Session-cap test
 
-The game is built with a picker that offers what the real picker would minus Heavy Caliber
-(the one module that stretches the fire interval, × 1.10 to 2.75 s), seeded so the run is
-repeatable. The test also asserts the bay's resolved interval is 2.5 s, and the comment says
-why.
+The game is built with a seeded real picker whose offers never lead with Heavy Caliber (the
+one module that stretches the fire interval, × 1.10 to 2.75 s). The test helper takes the
+first offered module that is not Emergency Salvage, so moving Heavy Caliber to the end of
+each offer keeps it out of the test's picks. Candidates are never removed (the pool can equal
+the offer size), and every other module only shortens the interval, so the test asserts the
+bay's resolved interval is under the 2.6 s its loop spans, and the comment says why.
+
+*Changed during implementation:* the first plan removed the module from the candidates,
+which threw `Not enough eligible Field Modules.` when the pool equaled the offer size, and
+pinned exactly 2.5 s, which is unreachable because the seeded draws pick interval reducers
+(× 0.85, × 0.92, × 0.88).
 
 ## What is left to the builder
 
