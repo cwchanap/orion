@@ -1012,6 +1012,109 @@ void main() {
       expect(tower.artHitBounds, boundsBefore);
     });
 
+    test('the flash is a soft glow: solid core, faded at 60 % of its radius, '
+        'gone past its edge', () async {
+      final chibiSource = await halfSplitImage();
+      addTearDown(chibiSource.dispose);
+      final gridSource = await frameGridImage();
+      addTearDown(gridSource.dispose);
+      final tower = playbackTower(
+        target: enemyAt(50, 0),
+        launch: (_, _) => true,
+        chibi: Sprite(chibiSource),
+        frames: sliceGrid(gridSource),
+      );
+      tower.update(
+        0,
+      ); // F7, strength 1.0, committed facing RIGHT (Mio mirrored)
+
+      final anchor = attackWeaponAnchor(
+        character: Character.mio,
+        facing: AttackFacing.right,
+        drawSize: 63,
+      );
+      // Feet at (55, 75) under the (40, 60) translate, so the flash centre
+      // is (80.2, 29.7). Samples run LEFT along row 30, where the mirrored
+      // F7 art is opaque red (204, 34, 0): each sample reads as a blend of
+      // the rocket flash (255, 184, 77) over that red.
+      const radius = 0.15 * 63; // _flashRadiusFactor * drawSize
+      var data = await _renderTransformed(
+        tower,
+        dx: 40,
+        dy: 60,
+        width: 140,
+        height: 140,
+      );
+      ({int r, int g, int b, int a}) at(double t) =>
+          _pixelIn(data, 140, (55 + anchor.dx - t * radius).floor(), 30);
+
+      final full = at(0);
+      expect(full.r, inInclusiveRange(250, 255));
+      expect(full.g, inInclusiveRange(176, 184));
+      expect(at(0.6).r, inInclusiveRange(235, 243));
+      expect(at(0.6).g, inInclusiveRange(133, 141));
+      expect(at(0.95).r, inInclusiveRange(216, 224));
+      expect(at(0.95).g, inInclusiveRange(78, 86));
+      expect(at(1.1), const (r: 204, g: 34, b: 0, a: 255));
+
+      // Part-way through F7's window the whole glow scales with the
+      // remaining strength, still over the same red art.
+      tower.update(0.02);
+      final strength = tower.attackFlashStrength;
+      expect(strength, inExclusiveRange(0, 1));
+      data = await _renderTransformed(
+        tower,
+        dx: 40,
+        dy: 60,
+        width: 140,
+        height: 140,
+      );
+      final centre = _pixelIn(
+        data,
+        140,
+        (55 + anchor.dx).floor(),
+        (75 + anchor.dy).floor(),
+      );
+      // Blend is linear in alpha: the partial-strength centre sits between
+      // the red art and the full-strength centre in proportion to the
+      // strength.
+      expect(centre.r, closeTo(204 + strength * (full.r - 204), 2));
+      expect(centre.g, closeTo(34 + strength * (full.g - 34), 2));
+
+      // The fastest attackers (strike-only timeline) get the glow too.
+      final haruto = playbackTower(
+        character: Character.haruto,
+        target: enemyAt(50, 0),
+        launch: (_, _) => true,
+        chibi: Sprite(chibiSource),
+        frames: sliceGrid(gridSource),
+        fireInterval: 0.1,
+      );
+      haruto.update(0);
+      expect(haruto.attackFlashStrength, 1.0);
+      final harutoAnchor = attackWeaponAnchor(
+        character: Character.haruto,
+        facing: AttackFacing.right,
+        drawSize: 63,
+      );
+      data = await _renderTransformed(
+        haruto,
+        dx: 40,
+        dy: 60,
+        width: 140,
+        height: 140,
+      );
+      final harutoCentre = _pixelIn(
+        data,
+        140,
+        (55 + harutoAnchor.dx).floor(),
+        (75 + harutoAnchor.dy).floor(),
+      );
+      // Mostly the laser shot colour (183, 247, 212) over the green art half.
+      expect(harutoCentre.r, inInclusiveRange(168, 183));
+      expect(harutoCentre.b, inInclusiveRange(199, 212));
+    });
+
     test('equal x retains the committed facing through a shot', () async {
       final source = await halfSplitImage();
       addTearDown(source.dispose);
