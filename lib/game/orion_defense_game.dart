@@ -1329,7 +1329,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
     // Render-only launch offset (HPA-1172 task 4): derived from the same
     // candidate facing the tower commits on success and the shared weapon
-    // anchor — read-only here, never assigned. Physics ignores it.
+    // anchor — read-only here, never assigned. Physics ignores it. Without
+    // the bottom-anchored chibi the visible fallback is centered instead.
     final candidate = resolveAttackFacing(
       targetX: target.position.x,
       memberX: tower.position.x,
@@ -1340,7 +1341,9 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       facing: candidate,
       drawSize: tower.drawSize,
     );
-    final initialRenderOffset = Vector2(anchor.dx, anchor.dy);
+    final initialRenderOffset = tower.chibiSprite == null
+        ? Vector2.zero()
+        : Vector2(anchor.dx, anchor.dy);
     final launchDistance = tower.position.distanceTo(target.position);
 
     if (tower.stats.droneCount > 0) {
