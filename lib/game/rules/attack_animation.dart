@@ -163,6 +163,7 @@ class AttackTimeline {
         _atOrPastEnd(elapsedSeconds, recoverySeconds)) {
       return null;
     }
+    if (strikeOnly) return attackLaunchFrameIndex;
     final maxSlot = (recoverySeconds / attackFrameSeconds).round() - 1;
     var slot = _precisionFloor(elapsedSeconds / attackFrameSeconds);
     if (slot > maxSlot) slot = maxSlot;
