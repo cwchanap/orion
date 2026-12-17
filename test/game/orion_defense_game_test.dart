@@ -949,21 +949,7 @@ void main() {
           final game = OrionDefenseGame(
             squad: testSquadOf([Character.haruto, Character.mio]),
           );
-          final fixtureBoards = <BoardComponent>[];
-          addTearDown(() {
-            for (final child in game.children.toList()) {
-              child.removeFromParent();
-            }
-            game.processLifecycleEvents();
-            for (final board in fixtureBoards) {
-              expect(
-                board.isRemoved,
-                isTrue,
-                reason: 'fixture board cleanup must run through onRemove',
-              );
-            }
-            game.stateNotifier.dispose();
-          });
+          _addMountedGameTeardown(game);
           game.onGameResize(Vector2(320, 568));
           // Mounted roots enqueue component adds/removals like production;
           // unmounted fixture removal skips the board's onRemove cleanup.
@@ -990,7 +976,6 @@ void main() {
           for (final board in boards) {
             await board.ensureMarkerShadows();
           }
-          fixtureBoards.addAll(boards);
           return game;
         }
 
@@ -2402,6 +2387,7 @@ void main() {
         addTearDown(OrionArtDescriptor.resetSpriteCache);
 
         final game = OrionDefenseGame(squad: testStarterSquad);
+        _addMountedGameTeardown(game);
         game.onGameResize(Vector2(800, 1200));
         // ignore: invalid_use_of_internal_member
         game.setMounted();
@@ -2501,6 +2487,7 @@ void main() {
       addTearDown(OrionArtDescriptor.resetSpriteCache);
 
       final game = OrionDefenseGame(squad: testStarterSquad);
+      _addMountedGameTeardown(game);
       game.onGameResize(Vector2(800, 1200));
       // ignore: invalid_use_of_internal_member
       game.setMounted();
@@ -2542,6 +2529,7 @@ void main() {
       addTearDown(OrionArtDescriptor.resetSpriteCache);
 
       final game = OrionDefenseGame(squad: testStarterSquad);
+      _addMountedGameTeardown(game);
       game.onGameResize(Vector2(800, 1200));
       // ignore: invalid_use_of_internal_member
       game.setMounted();
@@ -2589,6 +2577,7 @@ void main() {
         addTearDown(OrionArtDescriptor.resetSpriteCache);
 
         final game = OrionDefenseGame(squad: testStarterSquad);
+        _addMountedGameTeardown(game);
         game.onGameResize(Vector2(800, 1200));
         // ignore: invalid_use_of_internal_member
         game.setMounted();
@@ -2636,6 +2625,7 @@ void main() {
       addTearDown(OrionArtDescriptor.resetSpriteCache);
 
       final game = OrionDefenseGame(squad: testStarterSquad);
+      _addMountedGameTeardown(game);
       game.onGameResize(Vector2(800, 1200));
       // ignore: invalid_use_of_internal_member
       game.setMounted();
@@ -7333,6 +7323,7 @@ void main() {
           stage: _bossSummonStage(),
           gameFeedback: feedback,
         );
+        _addMountedGameTeardown(game);
         game.onGameResize(Vector2(800, 1200));
         await game.onLoad();
         // ignore: invalid_use_of_internal_member
@@ -7362,6 +7353,7 @@ void main() {
           stage: _bossSummonStage(),
           gameFeedback: feedback,
         );
+        _addMountedGameTeardown(game);
         game.onGameResize(Vector2(800, 1200));
         await game.onLoad();
         // ignore: invalid_use_of_internal_member
@@ -7395,6 +7387,7 @@ void main() {
             stage: _multipleBossStage(),
             gameFeedback: feedback,
           );
+          _addMountedGameTeardown(game);
           game.onGameResize(Vector2(800, 1200));
           await game.onLoad();
           // ignore: invalid_use_of_internal_member
@@ -7432,6 +7425,7 @@ void main() {
             stage: _bossSummonStage(),
             gameFeedback: feedback,
           );
+          _addMountedGameTeardown(game);
           game.onGameResize(Vector2(800, 1200));
           await game.onLoad();
           // ignore: invalid_use_of_internal_member
@@ -8216,21 +8210,7 @@ void main() {
       final game = OrionDefenseGame(
         squad: testSquadOf([Character.haruto, Character.mio]),
       );
-      final fixtureBoards = <BoardComponent>[];
-      addTearDown(() {
-        for (final child in game.children.toList()) {
-          child.removeFromParent();
-        }
-        game.processLifecycleEvents();
-        for (final board in fixtureBoards) {
-          expect(
-            board.isRemoved,
-            isTrue,
-            reason: 'fixture board cleanup must run through onRemove',
-          );
-        }
-        game.stateNotifier.dispose();
-      });
+      _addMountedGameTeardown(game);
       game.onGameResize(
         Vector2(fixtureWidth.toDouble(), fixtureHeight.toDouble()),
       );
@@ -8258,7 +8238,6 @@ void main() {
       for (final board in boards) {
         await board.ensureMarkerShadows();
       }
-      fixtureBoards.addAll(boards);
       return game;
     }
 
@@ -9525,6 +9504,27 @@ void _renderCues(OrionDefenseGame game) {
     cue.render(canvas);
   }
   recorder.endRecording().dispose();
+}
+
+/// Manually mounted fixture games never receive a root teardown, so remove
+/// their children while the root is still mounted for BoardComponent.onRemove.
+void _addMountedGameTeardown(OrionDefenseGame game) {
+  addTearDown(() {
+    game.processLifecycleEvents();
+    final boards = game.children.whereType<BoardComponent>().toList();
+    for (final child in game.children.toList()) {
+      child.removeFromParent();
+    }
+    game.processLifecycleEvents();
+    for (final board in boards) {
+      expect(
+        board.isRemoved,
+        isTrue,
+        reason: 'fixture board cleanup must run through onRemove',
+      );
+    }
+    game.stateNotifier.dispose();
+  });
 }
 
 void _tapCell(OrionDefenseGame game, GridPosition position) {

@@ -13653,13 +13653,24 @@ Future<void> _warmGameImages(
   for (final name in names) {
     var loaded = false;
     for (var attempt = 0; attempt < 3 && !loaded; attempt++) {
-      try {
-        await tester.runAsync(
-          () => Flame.images.load(name).timeout(const Duration(seconds: 10)),
-        );
-        loaded = true;
-      } on TimeoutException {
-        // A dropped codec callback never recovers; re-issue the request.
+      // runAsync reports callback errors instead of throwing them, so the
+      // timeout result has to be produced inside the callback.
+      loaded =
+          await tester.runAsync(() async {
+            try {
+              await Flame.images
+                  .load(name)
+                  .timeout(const Duration(seconds: 10));
+              return true;
+            } on TimeoutException {
+              return false;
+            }
+          }) ??
+          false;
+      if (!loaded) {
+        // The first attempt's pending future stays cached after its timeout;
+        // drop it so the retry starts a fresh decode.
+        Flame.images.clear(name);
       }
     }
     if (!loaded) {
