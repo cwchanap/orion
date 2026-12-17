@@ -2563,6 +2563,19 @@ void main() {
         hasLength(16),
         reason: 'the other member still receives its own valid grid',
       );
+
+      final enemy = fixtureEnemyAt(mio.position.x + 50, mio.position.y);
+      expect(mio.launchProjectile(mio, enemy), isTrue);
+      game.processLifecycleEvents();
+      final projectile = game.children.whereType<ProjectileComponent>().single;
+      expect(projectile.initialRenderOffset.x, greaterThan(0));
+      expect(
+        projectile.initialRenderOffset.y,
+        lessThan(0),
+        reason:
+            'a missing attack grid keeps the weapon anchor because the '
+            'bottom-anchored chibi still renders',
+      );
     });
 
     test(
@@ -2614,8 +2627,8 @@ void main() {
       },
     );
 
-    test('a failing chibi load keeps the socket while the rest of the squad '
-        'still loads', () async {
+    test('a failing chibi load keeps shots centered on the socket while the '
+        'rest of the squad still loads', () async {
       final realImages = Flame.images;
       Flame.images = _FailingImages({
         OrionArt.characterChibi(Character.mio).fileName,
@@ -2656,6 +2669,18 @@ void main() {
       );
       expect(haruto.chibiSprite, isNotNull);
       expect(haruto.attackFrames, hasLength(16));
+
+      final enemy = fixtureEnemyAt(mio.position.x + 50, mio.position.y);
+      expect(mio.launchProjectile(mio, enemy), isTrue);
+      game.processLifecycleEvents();
+      final projectile = game.children.whereType<ProjectileComponent>().single;
+      expect(
+        projectile.initialRenderOffset,
+        Vector2.zero(),
+        reason:
+            'without the bottom-anchored chibi the visible fallback is the '
+            'centered legacy socket, so the cosmetic launch starts centered',
+      );
     });
 
     test('can be constructed for another stage', () {
@@ -7566,8 +7591,9 @@ void main() {
       /// tower, enemy).
       (OrionDefenseGame, TowerComponent, EnemyComponent) firedAtRightSideTarget(
         StageDefinition stage,
-        Character member,
-      ) {
+        Character member, {
+        Sprite? chibi,
+      }) {
         final game = OrionDefenseGame(squad: testGameSquad, stage: stage);
         game.onGameResize(Vector2(800, 1200));
         // ignore: invalid_use_of_internal_member
@@ -7580,6 +7606,7 @@ void main() {
         game.processLifecycleEvents();
         final tower = game.children.whereType<TowerComponent>().single;
         final enemy = game.children.whereType<EnemyComponent>().single;
+        tower.chibiSprite = chibi;
         game.update(0); // ready tick: the first shot
         game.processLifecycleEvents(); // flush the enqueued projectile mount
         return (game, tower, enemy);
@@ -7974,10 +8001,11 @@ void main() {
         }
 
         test('the drawn projectile starts on the weapon side of the '
-            'candidate facing and the committed facing agrees', () {
+            'candidate facing and the committed facing agrees', () async {
           final (game, tower, enemy) = firedAtRightSideTarget(
             facingStage(),
             testCharacterFor(TowerType.laser), // hikari: natively LEFT
+            chibi: await _solidSprite(),
           );
 
           final projectile = game.children
@@ -8005,10 +8033,11 @@ void main() {
           );
         });
 
-        test('an opposite-side target flips the drawn offset sign', () {
+        test('an opposite-side target flips the drawn offset sign', () async {
           final (game, tower, enemy) = firedAtRightSideTarget(
             facingStage(),
             testCharacterFor(TowerType.laser),
+            chibi: await _solidSprite(),
           );
           final first = game.children.whereType<ProjectileComponent>().single;
           expect(first.initialRenderOffset.x, greaterThan(0)); // right
@@ -8031,10 +8060,11 @@ void main() {
 
         test(
           'a zero-distance launch gets a zero budget and no drawn glide',
-          () {
+          () async {
             final (game, tower, enemy) = firedAtRightSideTarget(
               facingStage(),
               testCharacterFor(TowerType.laser),
+              chibi: await _solidSprite(),
             );
 
             // The next shot's target sits exactly on the member's feet point:
@@ -8082,11 +8112,12 @@ void main() {
         });
 
         test('every drone of a batch carries the launch offset and budget, '
-            'while acquisition stays its own', () {
+            'while acquisition stays its own', () async {
           final (game, tower, enemies) = droneBayWithEnemy(
             Vector2(-18, 0), // 18 board units LEFT: budget 18 / 180 = 0.1 s
             enemyCount: 2,
           );
+          tower.chibiSprite = await _solidSprite();
           final launchTarget = enemies.first; // parked LEFT by the fixture
           final nearer = enemies.last;
           nearer.position = tower.position + Vector2(60, 0); // right side
@@ -8175,30 +8206,6 @@ void main() {
       slowMultiplier: 1,
       slowDuration: 0,
     );
-
-    /// Fixture enemy standing at (x, y) board units: sprite-less, so it
-    /// renders the production body circle plus its own health overlay —
-    /// one opaque paint attributed cleanly in pixel comparisons.
-    EnemyComponent fixtureEnemyAt(double x, double y) {
-      const stats = EnemyStats(
-        health: 10000,
-        speed: 0,
-        baseDamage: 1,
-        goldReward: 0,
-      );
-      return EnemyComponent(
-        enemyId: 900,
-        stats: stats,
-        logic: EnemyLogic(
-          enemyId: 900,
-          stats: stats,
-          waypoints: [Offset(x, y), Offset(x + 1, y)],
-        ),
-        onKilled: (_) {},
-        onReachedBase: (_) {},
-        priority: 20,
-      );
-    }
 
     /// Loaded game at the fixture viewport with the given deploys; the
     /// board settles (update, marker shadows) so every captured frame is
@@ -9484,6 +9491,30 @@ StageDefinition _lethalGravityFieldStage() {
   );
 }
 
+/// Fixture enemy standing at (x, y) board units: sprite-less, so it
+/// renders the production body circle plus its own health overlay —
+/// one opaque paint attributed cleanly in pixel comparisons.
+EnemyComponent fixtureEnemyAt(double x, double y) {
+  const stats = EnemyStats(
+    health: 10000,
+    speed: 0,
+    baseDamage: 1,
+    goldReward: 0,
+  );
+  return EnemyComponent(
+    enemyId: 900,
+    stats: stats,
+    logic: EnemyLogic(
+      enemyId: 900,
+      stats: stats,
+      waypoints: [Offset(x, y), Offset(x + 1, y)],
+    ),
+    onKilled: (_) {},
+    onReachedBase: (_) {},
+    priority: 20,
+  );
+}
+
 /// Builds a blank real [Image] of the given size for cache injection.
 Future<Image> _solidImage(int width, int height) async {
   final recorder = PictureRecorder();
@@ -9495,6 +9526,13 @@ Future<Image> _solidImage(int width, int height) async {
   final image = await picture.toImage(width, height);
   picture.dispose();
   return image;
+}
+
+/// Builds a minimal real sprite for tests that need member art present.
+Future<Sprite> _solidSprite() async {
+  final image = await _solidImage(1, 1);
+  addTearDown(image.dispose);
+  return Sprite(image);
 }
 
 void _renderCues(OrionDefenseGame game) {
