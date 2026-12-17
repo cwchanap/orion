@@ -564,6 +564,7 @@ void main() {
       Sprite? chibi,
       List<Sprite>? frames,
       double fireInterval = 1.4,
+      TargetAcquirer? acquire,
     }) {
       return TowerComponent(
         tower: PlacedTower(
@@ -574,7 +575,7 @@ void main() {
         center: Vector2.zero(),
         resolveStats: (tower) =>
             controlledStats(tower.character, fireInterval: fireInterval),
-        acquireTarget: (_) => target,
+        acquireTarget: acquire ?? (_) => target,
         launchProjectile: launch,
         chibiSprite: chibi,
         attackFrames: frames,
@@ -652,6 +653,30 @@ void main() {
         expect(tower.currentAttackFrame, isNull);
         expect(tower.attackFlashStrength, 0);
         expect(tower.facing, Character.mio.facing); // no snap to the candidate
+      },
+    );
+
+    test(
+      'a capped bay does not scan for a target during the wind-up window',
+      () {
+        var targetScans = 0;
+        final tower = playbackTower(
+          character: Character.tetsuo,
+          capacity: false,
+          launch: (_, _) => false,
+          fireInterval: 2.5,
+          acquire: (_) {
+            targetScans += 1;
+            return enemyAt(-50, 0);
+          },
+        );
+
+        tower.update(0); // ready tick: the launch attempt still needs a target
+        expect(targetScans, 1);
+
+        tower.update(1.2); // remaining 1.3 > W: outside the wind-up window
+        tower.update(1.1); // remaining 0.2 inside W, but capacity is zero
+        expect(targetScans, 1);
       },
     );
 

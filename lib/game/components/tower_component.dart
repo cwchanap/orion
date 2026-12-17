@@ -185,9 +185,10 @@ class TowerComponent extends CircleComponent {
       final timeline = AttackTimeline.resolve(stats.fireInterval);
       final remaining = math.max(0.0, _cooldownRemaining);
       final inWindow = timeline?.sampleWindUp(remaining) != null;
-      final target = inWindow ? acquireTarget(this) : null;
-      final eligible =
-          target != null && target.isAlive && hasLaunchCapacity(this);
+      final target = inWindow && hasLaunchCapacity(this)
+          ? acquireTarget(this)
+          : null;
+      final eligible = target != null && target.isAlive;
       if (eligible) {
         _facing = resolveAttackFacing(
           targetX: target.position.x,

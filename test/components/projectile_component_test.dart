@@ -329,7 +329,9 @@ void main() {
     test(
       'at elapsed 0 the sprite path draws from the initial offset too',
       () async {
-        final sheet = GameSpriteSheet.fromImage(await testImage(64, 48));
+        final image = await testImage(64, 48);
+        addTearDown(image.dispose);
+        final sheet = GameSpriteSheet.fromImage(image);
         // Both weapon sides: a direction-specific rendering regression on
         // the sprite path must fail.
         for (final offset in [Vector2(14, -28), Vector2(-14, -28)]) {
