@@ -146,8 +146,8 @@ enum Character {
     rank: CharacterRank.e,
     signature: TowerSpecialization.pulseLaser,
     facing: AttackFacing.right,
-    attackAnchorForward: 0.296,
-    attackAnchorUp: 0.591,
+    attackAnchorForward: 0.355,
+    attackAnchorUp: 0.633,
   ),
   mio(
     rank: CharacterRank.e,
