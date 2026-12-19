@@ -21,7 +21,8 @@
     "crop": {
       "x": 350,
       "y": 0,
-      "side": 308
+      "side": 308,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "haruto/chibi.png": {
@@ -66,7 +67,8 @@
     "crop": {
       "x": 330,
       "y": 0,
-      "side": 380
+      "side": 380,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "mio/chibi.png": {
@@ -111,7 +113,8 @@
     "crop": {
       "x": 293,
       "y": 49,
-      "side": 380
+      "side": 380,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "sayo/chibi.png": {
@@ -156,7 +159,8 @@
     "crop": {
       "x": 368,
       "y": 0,
-      "side": 320
+      "side": 320,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "tetsuo/chibi.png": {
@@ -201,7 +205,8 @@
     "crop": {
       "x": 337,
       "y": 0,
-      "side": 380
+      "side": 380,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "rin/chibi.png": {
@@ -246,7 +251,8 @@
     "crop": {
       "x": 343,
       "y": 0,
-      "side": 307
+      "side": 307,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "kaito/chibi.png": {
@@ -291,7 +297,8 @@
     "crop": {
       "x": 384,
       "y": 0,
-      "side": 339
+      "side": 339,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "elena/chibi.png": {
@@ -336,7 +343,8 @@
     "crop": {
       "x": 351,
       "y": 0,
-      "side": 339
+      "side": 339,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "shiori/chibi.png": {
@@ -381,7 +389,8 @@
     "crop": {
       "x": 295,
       "y": 56,
-      "side": 355
+      "side": 355,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "akane/chibi.png": {
@@ -426,7 +435,8 @@
     "crop": {
       "x": 347,
       "y": 0,
-      "side": 315
+      "side": 315,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "ren/chibi.png": {
@@ -471,7 +481,8 @@
     "crop": {
       "x": 325,
       "y": 0,
-      "side": 395
+      "side": 395,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "hikari/chibi.png": {
@@ -516,7 +527,8 @@
     "crop": {
       "x": 324,
       "y": 0,
-      "side": 326
+      "side": 326,
+      "resize": "LANCZOS to 512x512"
     }
   },
   "jin/chibi.png": {
