@@ -32,7 +32,7 @@
     "reference": "e1-haruto-sakaki",
     "model": "Codex built-in image generation (model ID unavailable)",
     "prompt": "Redesign a single original adult anime game character. Character to draw is ONLY the one in ROW 2, COLUMN 5 in the first reference, with upgraded winter outfit. The second reference is ONLY style guidance: copy its line thickness, proportions, detailed hand-painted anime rendering and warm highlights. Haruto Sakaki, adult male rookie marksman with tousled chestnut brown hair, brown eyes and a cheerful grin. Vivid orange knitted scarf flying left, charcoal navy quilted winter patrol jacket and orange accents, white shoulder patch with orange star, leather belts and ammunition pouches, navy trousers and brown boots. Holds one compact brown and black pulse rifle in both gloved hands low across body with barrel pointing slightly down toward viewer RIGHT. Full body in a grounded ready pose facing slightly RIGHT. 2.6 heads tall chibi with oversized head and small sturdy body, richly rendered Japanese RPG, sharp clean bold dark contour lines, cel-shaded folds, expressive eyes. One single complete character including all accessories, boots, hair and weapon inside square with 6 percent clear margin. REAL transparent alpha background. No shadow, no ground, no scenery, no text or UI, no character sheet, no aura, no particles.",
-    "note": "Transparent resting art fitted to a 512 px canvas."
+    "note": "Resting art fitted to 460 px tall on a 512 px canvas to keep the spawn gate visible."
   },
   "haruto/attack.png": {
     "role": "attack",
@@ -42,7 +42,7 @@
     "reference": "e1-haruto-sakaki",
     "model": "Codex built-in image generation (model ID unavailable)",
     "prompt": "Produce a SQUARE 4 by 4 animation sprite sheet. Redraw the exact 16 poses in reference 2, replacing only the character design in EVERY frame with the NEW design in reference 1. Use reference 1 for all clothing, facial features, hair, equipment, chibi proportions, detailed colorful anime linework. Reference 2 is a guide to the EXACT LAYOUT, weapon orientation and body positions. EXACTLY 4 equally spaced columns × 4 equally spaced rows, 16 separate FULL BODIES, one in each equal square cell with consistent size and transparent padding around all sides so no adjacent poses touch. Frame order across then down. Raises pulse rifle aiming toward viewer RIGHT, fires and recoils, muzzle at x=83%, y=34% of cell on frame 7, then lowers rifle again. 1-4 anticipation, 5 wind-up, 6 swing, 7 strike (second row third column), 8-11 follow-through, 12-16 recover to reference 1. Feet firmly planted. Make each frame distinct. All sixteen figures must have complete boots, hair and weapon. No VFX, no detached particles, no projectile, no shadows or floor, no text, absolutely no lines or numbers or background. True transparent alpha.",
-    "note": "Generated using the full resolution chibi source with the previous haruto attack grid at dd669c4 as the pose guide. Fitted to 16 transparent 256 px cells in reading order with a common foot line. Frame 7 is the strike."
+    "note": "Generated using the full resolution chibi source with the previous haruto attack grid at dd669c4 as the pose guide. Fitted to 16 transparent 256 px cells in reading order with a common foot line. Scaled with the resting art using a 230 px reference height. Frame 7 is the strike."
   },
   "mio/portrait.png": {
     "role": "card",
