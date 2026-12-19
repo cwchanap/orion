@@ -1,0 +1,83 @@
+# HPA-1000 — Animated character preview in Camp and Codex: design
+
+**Linear:** [HPA-1000 · Orion: Animate the selected character in Camp and Codex](https://linear.app/cwchanap/issue/HPA-1000/orion-animate-the-selected-character-in-camp-and-codex). Tracker: [HPA-1110](https://linear.app/cwchanap/issue/HPA-1110/orion-last-hearth-menu-redesign-and-character-previews-tracker) (step 1 of 3; blocks HPA-998 Codex and HPA-999 Camp). Related: [HPA-1172](https://linear.app/cwchanap/issue/HPA-1172/orion-animate-character-attacks-with-hand-drawn-frames) battle animation (merged), [HPA-1166](https://linear.app/cwchanap/issue/HPA-1166/art-orion-frame-by-frame-attack-animation-for-all-12-characters) attack grids (merged), [HPA-1109](https://linear.app/cwchanap/issue/HPA-1109) restyle (in progress, not blocking).
+
+**Baseline:** main `dd669c4`. **References:** the ticket's mockup package (`Last-Hearth.html`, Camp and Codex detail screens), `Characters · 390 × 844`, `Compact · 320 × 568`, the `Attacks.webp` motion reference (860×880, 35 ms/frame) and the supplied `Winter-camp.png` (1254×1254).
+
+## 1. Goal and scope
+
+Both character detail views show the selected member standing on a winter clearing and playing their shipped 16-frame attack on a slow loop. The player can replay, pause and step to the previous or next member.
+
+**In scope**
+
+- One shared widget, `CharacterPreview`. It shows a winter clearing stage, an accent ring, the chibi rest pose and the 16-frame attack. Its controls are tap-to-replay, pause/play and previous/next.
+- Mount it in the Camp character sheet in place of the 220 px portrait hero, and in the Codex character detail in place of the 56 px chibi.
+- Ship the supplied winter clearing as one new DVC-tracked backdrop with an `OrionSceneArt` entry.
+- Add the new accessible labels to the English, Japanese and Traditional Chinese ARB files.
+
+**Non-goals**
+
+- The surrounding Camp and Codex layouts: stats grid, signature accordion, profile button, portrait modal and header. They belong to HPA-999 and HPA-998. Only the rank/name row moves, because the stage now occupies the hero slot.
+- Roster and Codex thumbnails stay still. Battle playback, timing and facing from HPA-1172 stay unchanged.
+- No audio, haptics or combat cues. No new artwork beyond the supplied backdrop. No per-member art offsets or mirroring: the preview shows each grid's native facing, as the mockup does.
+- No in-app motion setting. Only the OS reduced-motion preference is honoured. No app-lifecycle handling beyond widget disposal.
+- No memory budget for decoded grids (see §5). No save, rules, balance or navigation changes.
+
+## 2. Behaviour
+
+| Event | Result |
+| --- | --- |
+| Mount, or the selected member changes | Show the new member's rest pose (chibi) at once. Cancel any frame, ticker or timer from the previous member. If not paused, start the attack after **420 ms**. |
+| Attack | Frames F1–F16 at **35 ms** each (560 ms, HPA-1172 `attackFrameSeconds`), then the rest pose. If not paused, wait **2 900 ms** and attack again (about a 3.5 s cycle). |
+| Tap the sprite | Cancel the pending wait and play F1–F16 at once, even while paused. When it ends: if paused, stay at rest; otherwise continue the loop. |
+| Pause | Stop immediately on the rest pose and cancel the ticker and timer. The icon becomes Play. |
+| Play | Attack at once, then continue the loop. |
+| Reduced motion (`MediaQuery.disableAnimationsOf` when mounted) | Start paused. Tap-to-replay still plays one attack. |
+| Previous/next | Change the selected member in the host, which triggers the "selected member changes" row. The paused state is kept while the view stays mounted. |
+| Leave the view | Camp's Back, a shell tab change, or a Codex section change unmounts the widget. The shell swaps views through a `switch`, so `dispose` cancels the ticker and timer. Nothing outlives the view. |
+| Attack grid fails to load or is the wrong size | Stay on the chibi. The controls stay; replay does nothing. A chibi failure shows `OrionAtlasSprite`'s existing fallback icon. |
+
+The widget does not depend on `GameFeedback`, so it cannot emit combat audio.
+
+## 3. Layout (parity targets from the mockup)
+
+**Stage:** full width, rounded 14 px and clipped. Height comes from the viewport height `H`: `(0.54·H − 117).clamp(170, 340)`. That gives about 339 at 844 and about 190 at 568, which matches the mockup stage at each size. Tune it against the mockup and keep one formula. Layers, bottom to top:
+
+1. **Winter clearing**, cover-fitted, using the same `FittedBox(BoxFit.cover)` + `OrionAtlasSprite` pattern as `_CampBackdrop`. It is decorative, so its semantics are excluded. Mockup scrims sit over it: a top gradient `#061129` → transparent by 32 %, and a bottom gradient from transparent at 71 % → `#0a1831`.
+2. **Ring:** an ellipse at bottom 6 %, width `min(0.55·W, 0.69·H)`, height `0.10·H`. It has a 2 px `#fffadc` border with outer and inner glow in the accent colour, a radial fill and a 1 px outer accent ellipse. The host passes the accent: Camp uses `creditGold` and Codex uses `systemCyan`, as in the mockup.
+3. **Sprite square:** side `min(0.81·W, 0.85·H, 320)`, horizontally centred, bottom edge at 11 % of the stage height. The chibi and every frame draw into this same square at contain fit. Each attack cell is the chibi canvas at half scale with the same feet line (HPA-1172 art contract), so the feet stay anchored without per-member offsets. The side formula keeps the whole square inside the stage, so the widest weapon pose is never clipped. Any art that HPA-1109 places at the same paths works unchanged.
+4. **Controls:** 44 px circular translucent buttons (`#05142a` at 66 %, 1 px `#daedff` border at 59 %). Previous sits at left 3 % and next at right 3 %, both at 44 % from the top. Pause/play sits at bottom 4 %, right 3 %. Each previous/next button appears only when its callback is non-null; the host passes null when it has one candidate or fewer. The sprite itself is the replay button.
+
+**Hosts** (minimal reflow only):
+
+- **Camp `_CharacterSheet`:** replace the 220 px portrait `Stack` with `CharacterPreview(accent: creditGold)`. Move the existing rank badge + full name + role row, unchanged, to just below the stage. Previous/next cycle the owned members in roster order (`Character.values` filtered by `ownedLevels`) and wrap. `CampView` gives `_CharacterSheet` the two callbacks, which set `_sheet`.
+- **Codex `_characterDetail`:** make `CharacterPreview(accent: systemCyan)` the first child of the `codex-detail` surface, and remove the 56 px chibi from its header row. Previous/next cycle the currently filtered `characters` list through `_selectCharacter` and wrap.
+
+## 4. Module and data
+
+- **New `lib/game/ui/character_preview.dart`:** `CharacterPreview({required Character character, required Color accent, VoidCallback? onPrevious, VoidCallback? onNext})`, a `StatefulWidget` with `SingleTickerProviderStateMixin`. Its state is `_paused`, `_frame` (`int?`, null = rest), one `Ticker`, one `Timer?`, the loaded frames and a load generation counter. A frame load that finishes after the member changes is ignored. The ticker maps elapsed time to `elapsed ~/ 35 ms`; at 16 it returns to rest and stops. The 420 ms and 2 900 ms delays are private constants. Test keys: `ValueKey('character-preview')`, plus `ValueKey('preview-rest')` and `ValueKey('preview-frame-$n')` (one-based) on the drawn pose.
+- **Art reuse:** `OrionArt.characterChibi`, `OrionArt.characterAttack(c).sprite` and `OrionArt.sliceAttackFrames`. Draw poses with `SpriteWidget` at the descriptor's `FilterQuality.medium`. Add no loader, cache, manifest probe or descriptor.
+- **New asset:** `assets/images/reactor_rim_ui/backdrops/winter-clearing.png` is the supplied `Winter-camp.png`, byte-for-byte. It goes into the already DVC-tracked `reactor_rim_ui` directory, so `reactor_rim_ui.dvc` changes and `pubspec.yaml` already lists `backdrops/`. Add `OrionSceneArt.winterClearing` to `OrionArt._scenes`, with size constant `winterClearingSize = Size(1254, 1254)` for the cover box and label `artWinterClearingBackdrop`.
+- **ARB keys**, added to en, ja and zh (zh_Hant inherits), terms per `GLOSSARY.md`:
+  - `characterPreviewReplay`: "Replay {name} attack". `{name}` takes `character.displayName(l10n)`.
+  - `characterPreviewPause`: "Pause animation".
+  - `characterPreviewPlay`: "Play animation".
+  - `characterPreviewPrevious`: "Previous character".
+  - `characterPreviewNext`: "Next character".
+  - `artWinterClearingBackdrop`: "Winter clearing backdrop".
+
+  Pause/play swaps both its icon (`pause_rounded`/`play_arrow_rounded`) and its label. Previous/next use the chevron icons with tooltips.
+
+## 5. Trade-offs
+
+- **Timer and Ticker in the widget instead of a pure `rules/` sampler.** This is presentation timing, not combat. It reuses the shared 35 ms constant, and widget tests with `tester.pump(duration)` cover every boundary. A second pure timeline would duplicate HPA-1172's without sharing its rules (stride and launch do not apply here).
+- **Reuse `Flame.images` for grids.** The battle already caches the active squad's grids. The preview adds about 4 MiB per browsed member for the process lifetime, up to about 48 MiB after browsing all 12. That is accepted for now. If memory becomes a problem, decode grids through Flutter's bounded `ImageCache` (`ResizeImage`) and draw cells with `drawImageRect`. The code carries a `ponytail:` note saying this.
+- **One stage-height formula inside the widget** instead of per-host sizing. HPA-998 and HPA-999 can change it when they redesign the pages.
+- **Previous/next live in the preview** because the mockup places them in the stage. The hosts own selection order, so the widget never knows about rosters or filters.
+
+## 6. Verification summary
+
+- **Widget tests** cover the timeline boundaries, replay, pause/play, reduced motion, switching mid-attack, unmounting mid-attack with no pending timers, load-failure fallback, semantics labels, and that the sprite square stays inside the stage at 390×844 and 320×568.
+- **Host tests** cover replacing the Camp and Codex art, cycle order and wrapping, and hiding the arrows at one candidate.
+- **Contract tests:** the scene-art contract gains the new backdrop (27 entries), and the `l10n_layout_test` Camp sheet and Codex detail scenarios gain a 320×568 pump in en, ja and zh.
+- **Web pass:** one release web build is checked through Playwright MCP, as described in the plan.
