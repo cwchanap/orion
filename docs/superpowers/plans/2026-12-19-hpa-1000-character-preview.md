@@ -16,7 +16,18 @@
 
 - [ ] `dvc checkout` and `dvc status --json` == `{}`, then `flutter pub get`. Run `flutter test test/widget/camp_view_test.dart test/widget/codex_view_test.dart test/widget/orion_art_test.dart test/game/scene_art_contract_test.dart test/game/character_art_contract_test.dart` and record that they pass.
 
-## 1. Winter clearing backdrop (asset and descriptor)
+## 1. Localized labels
+
+- [ ] Add these keys to `lib/l10n/app_en.arb`, `app_ja.arb` and `app_zh.arb`, with terms from `lib/l10n/GLOSSARY.md`:
+  - `characterPreviewReplay`, with a `{name}` String placeholder and its `@` metadata
+  - `characterPreviewPause`
+  - `characterPreviewPlay`
+  - `characterPreviewPrevious`
+  - `characterPreviewNext`
+  - `artWinterClearingBackdrop`
+- [ ] Run `flutter gen-l10n` and commit the generated files. Run `test/widget/l10n_test.dart`; parity, placeholders and the Latin-run check must pass. This step comes first because the §2 descriptor reads `artWinterClearingBackdrop`, and the pre-commit hook runs `flutter analyze` on every commit.
+
+## 2. Winter clearing backdrop (asset and descriptor)
 
 - [ ] Fetch a fresh signed URL for `Winter-camp.png` from HPA-1000's attachments (`get_issue` → `attachments`). Save the PNG unmodified (1254×1254, RGB) as `assets/images/reactor_rim_ui/backdrops/winter-clearing.png`.
 - [ ] Run `dvc add assets/images/reactor_rim_ui`; only `assets/images/reactor_rim_ui.dvc` changes in Git. Stage and commit the pointer explicitly.
@@ -26,24 +37,13 @@
   - `test/game/scene_art_contract_test.dart`: add `'reactor_rim_ui/backdrops/winter-clearing.png': (1254, 1254)` and change 26 → 27 in the count and the test name. The colour-type check applies only to sprites, so the RGB backdrop passes.
   - `test/widget/orion_art_test.dart`: assert the new scene path.
 
-## 2. Localized labels
-
-- [ ] Add these keys to `lib/l10n/app_en.arb`, `app_ja.arb` and `app_zh.arb`, with terms from `lib/l10n/GLOSSARY.md`:
-  - `characterPreviewReplay`, with a `{name}` String placeholder and its `@` metadata
-  - `characterPreviewPause`
-  - `characterPreviewPlay`
-  - `characterPreviewPrevious`
-  - `characterPreviewNext`
-  - `artWinterClearingBackdrop`
-- [ ] Run `flutter gen-l10n` and commit the generated files. Run `test/widget/l10n_test.dart`; parity, placeholders and the Latin-run check must pass.
-
 ## 3. `CharacterPreview` widget (test first)
 
 - [ ] Write `test/widget/character_preview_test.dart` before the widget. Warm the chibi, attack grid and backdrop with the existing `tester.runAsync` image-warm pattern, and reset the descriptor memo in teardown with `OrionArtDescriptor.resetSpriteCache`. Use a real character such as Mio, and drive time with `tester.pump(duration)` only (no sleeps). Cover:
   1. Mount shows `preview-rest`.
-  2. At 420 ms `preview-frame-1` appears.
-  3. At 420 + 15×35 ms `preview-frame-16` appears.
-  4. At 420 + 560 ms the pose is rest again.
+  2. Every transition, in order: for k = 0…16, one pump just before 420 + k×35 ms still shows the previous pose (rest for k = 0, `preview-frame-k` otherwise). At exactly 420 + k×35 ms the pose is `preview-frame-(k+1)`, or rest for k = 16.
+  3. The first pump after F16 and after Pause shows **painted** rest art, not just its key. Check that the visible rest layer's sprite render box has resolved data, using the painted-child pattern in `test/support/backdrop_cover_probe.dart:56–65`, so an empty `FutureBuilder` box fails.
+  4. The rest layer stays mounted through an attack (same element before and after), hidden while frames show.
   5. 2 900 ms later the next F1 appears.
   6. Tapping the sprite during the rest wait shows F1 in the same pump. Tapping on F8 restarts at F1, and F16 then lands 15×35 ms after the tap.
   7. Pause shows rest, and pumping 5 s produces no frame. Play shows F1 immediately.
@@ -52,17 +52,27 @@
      - Pumping 2 s shows rest only.
      - After the load completes, F1 appears 420 ms later.
      - Separately, a tap before the load completes plays F1 as soon as it loads, including while paused.
+     - Tap, then Pause, both before load: rest stays after the load completes, and no frame plays.
+     - Pause, then tap, both before load: one pass plays on load, then rest, still paused.
   10. Changing `character` mid-attack (F5) shows the new member's rest in the next frame. No old-member frame ever reappears, and the new member's F1 arrives after 420 ms.
+     - Also switch A → B while at rest with B's chibi load gated (pattern at `test/game/orion_defense_game_test.dart:2429–2462`). On the first switch pump, A's chibi sprite is gone. An empty box is allowed while B loads; A's art is not.
   11. Unmounting mid-attack (`pumpWidget(SizedBox())`) leaves no pending timers or tickers; the framework invariant fails the test otherwise.
   12. Inject a failing attack load through `Flame.images` (the HPA-1172 `_GatedImages`-style seam) for one path. The chibi stays, tap is a no-op, and no exception is thrown.
   13. Semantics: replay "Replay Mio attack", pause/play label toggling, and previous/next present only when their callbacks are non-null.
-  14. At 390×844 and 320×568 the sprite square's rect lies inside the stage rect, and the stage height matches the formula within 1 px.
+  14. At 390×844 and 320×568, and at the host widths (Codex detail about 335 px and Camp sheet about 362 px wide at 390, plus their compact equivalents), check three things:
+     - The sprite square's rect lies inside the stage rect.
+     - It intersects none of the previous, next or pause rects.
+     - The stage height matches `CharacterPreview.stageHeight` within 1 px.
 - [ ] Implement `lib/game/ui/character_preview.dart` per spec §2–§4:
   - Layout: `SizedBox(height: formula)`, then `ClipRRect`, then a `LayoutBuilder` → `Stack` holding the backdrop (decorative, `ExcludeSemantics`), the scrims, the ring (`DecoratedBox` ellipse or a small `CustomPaint`), the sprite square and the controls.
-  - Pose: the rest pose is `OrionAtlasSprite(characterChibi, size: square)`, keeping its fallback icon. Frames are `SpriteWidget(frames[i], size: square)` with a `FilterQuality.medium` paint. Both sit in the same square box and are keyed by pose.
+  - Pose (spec §4):
+    - The rest layer, `KeyedSubtree(ValueKey(character))` → `OrionAtlasSprite(characterChibi, size: square)`, stays mounted. It is hidden with `Visibility(visible: false, maintainState: true)` during an attack and never swapped out.
+    - Frames are `SpriteWidget(frames[i], size: square)` with a `FilterQuality.medium` paint, stacked above the rest layer.
+    - The pose test key sits on whichever layer is visible.
+  - Square side: `min(0.81·W, 0.85·H, 320, 0.94·W − 96)` (spec §3 control clearance). Expose `static double stageHeight(BuildContext)` for the Codex reveal.
   - Lifecycle: the delays use `Timer`.
     - In the first `didChangeDependencies` only, seed `_paused` from `MediaQuery.disableAnimationsOf`, then start the grid load. Nothing is scheduled in `initState`.
-    - The 420 ms entry timer is scheduled when the matching load generation completes, unless paused. A tap or Play before then sets `_playOnLoad`.
+    - The 420 ms entry timer is scheduled when the matching load generation completes, unless paused. A tap or Play before then sets `_playOnLoad`. Pause clears it; a later tap sets it again.
     - `didUpdateWidget` on a character change and `dispose` both cancel the ticker and timer, clear `_playOnLoad` and bump the load generation.
     - A tap mid-attack calls `stop()` then `start()` on the ticker.
   - Add a `ponytail:` comment on the grid load naming the `Flame.images` memory ceiling and the bounded-`ImageCache` upgrade path.
@@ -82,7 +92,11 @@
 
 - [ ] In `codex_view.dart` `_characterDetail`, insert `CharacterPreview(t.character, accent: uiTheme.systemCyan, …)` as the first child of the `codex-detail` surface's column, then a 12 px gap. Remove the 56 px chibi `OrionAtlasSprite` from the header `Row`, so the heading, rank line and full name keep the full width.
 - [ ] Pass the filtered `characters` list (already computed in `_body`) into `_characterDetail`. Previous/next call `_selectCharacter` on the wrapping neighbour, or are null when the list has one entry. The Codex stays read-only: no level, Scrip or squad callbacks.
+- [ ] Extend `_selectCharacter`'s post-frame reveal (spec §3 "Reveal"). The required visible band becomes the surface's top padding + `CharacterPreview.stageHeight(context)` + 12 + `scale(20) + 28`, instead of the heading alone. If that band is not fully visible, align the detail top, clamped, as today. Do not scroll when the band is already visible, which covers an arrow tap inside the visible stage.
 - [ ] Update `test/widget/codex_view_test.dart`:
+  - Keep the existing reveal tests (`:34–82`).
+  - Add one case inside the shell at 390×844: scroll so the detail is only partly visible, then tap a tile. The previous, next and pause rects and the heading must all lie inside the list viewport, compared as actual rects.
+  - Then tap next with the band already visible: the scroll offset must not change.
   - The detail shows `character-preview` for the selected tile, and tapping another tile switches it.
   - Next/previous follow the filtered order with a search query applied, and wrap.
   - Arrows are hidden when the search leaves one result.
@@ -112,10 +126,12 @@ Serve `build/web` locally and drive it with Playwright MCP in a fresh isolated C
   - Open each of the 12 characters in Codex (tile tap and next arrow) and each owned member in Camp.
   - For each, capture the rest pose and a mid-attack frame.
   - Check that the feet baseline is within 2 px between rest and strike, and that the widest weapon pose is fully inside the stage.
+  - Capture Hikari's F7 (the sun-staff strike) with the controls visible, in both Codex and Camp, at 390×844 and 320×568. No weapon pixel may sit under the previous, next or pause buttons.
   - Check that the ring is gold in Camp and cyan in Codex, and that the arrows wrap and are hidden when only one candidate exists.
 - [ ] **AC2 · Timing:**
-  - Record about 8 s on one member.
-  - The first attack starts within about 0.5 s of entry, the strike lasts about 0.56 s and ends on the rest pose, and the next attack follows about 2.9 s later, repeating.
+  - Use a **warmed** member: one already viewed in this session, so its grid is cached. Select it freshly from another member and record about 8 s.
+  - The first attack starts within about 0.5 s of selection (420 ms after the already-complete load), the strike lasts about 0.56 s and ends on the rest pose, and the next attack follows about 2.9 s later, repeating.
+  - Cold-entry timing (420 ms counted from load) is proven by the gated-load widget test in §3 item 9, not by this recording.
   - Tap the sprite during rest: it replays immediately.
   - Pause: the pose returns to rest and stays still for 5 s. Play: it attacks immediately.
   - Exact 35 ms frame boundaries are proven by §3's widget test, not by the recording.
