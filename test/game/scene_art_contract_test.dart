@@ -34,6 +34,7 @@ void main() {
     ])
       'reactor_rim_ui/backdrops/$name.png': (512, 1110),
     'reactor_rim_ui/backdrops/world-map.png': (640, 640),
+    'reactor_rim_ui/backdrops/winter-clearing.png': (1254, 1254),
     'reactor_rim_ui/boards/nebula.png': (512, 768),
     for (final name in stages) 'reactor_rim_ui/stages/$name.png': (1024, 1024),
     for (final name in stages) 'reactor_rim_ui/crests/$name.png': (160, 160),
@@ -58,9 +59,9 @@ void main() {
   };
 
   test(
-    'all 26 scene images are registered and decode at the required sizes',
+    'all 27 scene images are registered and decode at the required sizes',
     () async {
-      expect(sizes, hasLength(26));
+      expect(sizes, hasLength(27));
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       final registered = manifest.listAssets().toSet();
       for (final entry in sizes.entries) {

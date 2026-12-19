@@ -29,7 +29,13 @@ typedef OrionSourceRectResolver =
 
 enum OrionStageArtCrop { briefingWide, mapSquare }
 
-enum OrionSceneArt { worldMap, camp, missionReport, commandCenter }
+enum OrionSceneArt {
+  worldMap,
+  camp,
+  missionReport,
+  commandCenter,
+  winterClearing,
+}
 
 @immutable
 final class OrionArtDescriptor {
@@ -289,6 +295,9 @@ abstract final class OrionArt {
   /// [SpriteWidget] inside the FittedBox.cover child and leaves side bands.
   static const Size campBackdropSize = Size(512, 1110);
 
+  /// True pixel size of the square 1254x1254 winter clearing backdrop.
+  static const Size winterClearingSize = Size(1254, 1254);
+
   static final Map<(String, OrionStageArtCrop), OrionArtDescriptor> _stageArt =
       Map.unmodifiable({
         for (final stage in OrionCampaign.stages)
@@ -323,6 +332,13 @@ abstract final class OrionArt {
           sourceRectFor: _fullRectFor,
           semanticLabel: (l10n) => l10n.artCommandCenterBackdrop,
           fallbackIcon: Icons.dashboard,
+        ),
+        OrionSceneArt.winterClearing: OrionArtDescriptor(
+          fileName: 'reactor_rim_ui/backdrops/winter-clearing.png',
+          sourceRectFor: _fullRectFor,
+          semanticLabel: (l10n) => l10n.artWinterClearingBackdrop,
+          fallbackIcon: Icons.landscape,
+          filterQuality: FilterQuality.medium,
         ),
       });
 
