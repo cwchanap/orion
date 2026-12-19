@@ -68,6 +68,7 @@ Chinese medal names already end in 章 (銀章), so "{medal} medal" is just "{me
 | Hearth health | 炉の火のHP | 爐火生命 |
 | No leaks | 侵入ゼロ | 零漏網 |
 | Replay | リプレイ / 再挑戦 | 重玩 |
+| Replay (animation preview) | リプレイ | 重播 |
 | Salvage (briefing reward row) | 戦利品 | 戰利品 |
 | Wave clear bonus | クリアボーナス | 清場獎勵 |
 

@@ -1975,6 +1975,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get artCommandCenterBackdrop => '指揮中心背景';
 
   @override
+  String get artWinterClearingBackdrop => '冬日空地背景';
+
+  @override
   String artStageCrest(String stage) {
     return '$stage徽章';
   }
@@ -1999,6 +2002,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String artTower(String type) {
     return '$type砲塔';
   }
+
+  @override
+  String characterPreviewReplay(String name) {
+    return '重播$name的攻擊';
+  }
+
+  @override
+  String get characterPreviewPause => '暫停動畫';
+
+  @override
+  String get characterPreviewPlay => '播放動畫';
+
+  @override
+  String get characterPreviewPrevious => '上一個角色';
+
+  @override
+  String get characterPreviewNext => '下一個角色';
 
   @override
   String get mapNoStages => '沒有可用的關卡';
