@@ -143,6 +143,10 @@ void main() {
       OrionArt.scene(OrionSceneArt.missionReport).fileName,
       'reactor_rim_ui/backdrops/mission-report-debrief.png',
     );
+    expect(
+      OrionArt.scene(OrionSceneArt.winterClearing).fileName,
+      'reactor_rim_ui/backdrops/winter-clearing.png',
+    );
   });
 
   test(
