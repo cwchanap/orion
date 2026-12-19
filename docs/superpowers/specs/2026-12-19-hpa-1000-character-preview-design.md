@@ -27,15 +27,15 @@ Both character detail views show the selected member standing on a winter cleari
 
 | Event | Result |
 | --- | --- |
-| Mount, or the selected member changes | Show the new member's rest pose (chibi) at once. Cancel any frame, ticker or timer from the previous member. If not paused, start the attack after **420 ms**. |
+| Mount, or the selected member changes | Show the new member's rest pose (chibi) at once. Cancel any frame, ticker, timer and pending tap from the previous member, then start loading the new member's attack grid. If not paused, start the attack **420 ms after the grid has loaded**, so a cold decode can never drop or delay the first attack by a full rest (the mockup also counts the delay from decode). |
 | Attack | Frames F1–F16 at **35 ms** each (560 ms, HPA-1172 `attackFrameSeconds`), then the rest pose. If not paused, wait **2 900 ms** and attack again (about a 3.5 s cycle). |
-| Tap the sprite | Cancel the pending wait and play F1–F16 at once, even while paused. When it ends: if paused, stay at rest; otherwise continue the loop. |
+| Tap the sprite | Restart from F1 at once, even while paused. This cancels a pending wait or drops an attack already running (for example on F8). When the pass ends: if paused, stay at rest; otherwise continue the loop. A tap before the grid has loaded is remembered and plays as soon as the grid loads. |
 | Pause | Stop immediately on the rest pose and cancel the ticker and timer. The icon becomes Play. |
-| Play | Attack at once, then continue the loop. |
-| Reduced motion (`MediaQuery.disableAnimationsOf` when mounted) | Start paused. Tap-to-replay still plays one attack. |
+| Play | Attack at once (or as soon as the grid loads), then continue the loop. |
+| Reduced motion (`MediaQuery.disableAnimationsOf`, read once in the first `didChangeDependencies`) | Start paused. The grid load and the entry timer also start in that first `didChangeDependencies`, after `_paused` is seeded and never in `initState`, so a reduced-motion mount never queues an attack. Tap-to-replay still plays one attack. |
 | Previous/next | Change the selected member in the host, which triggers the "selected member changes" row. The paused state is kept while the view stays mounted. |
 | Leave the view | Camp's Back, a shell tab change, or a Codex section change unmounts the widget. The shell swaps views through a `switch`, so `dispose` cancels the ticker and timer. Nothing outlives the view. |
-| Attack grid fails to load or is the wrong size | Stay on the chibi. The controls stay; replay does nothing. A chibi failure shows `OrionAtlasSprite`'s existing fallback icon. |
+| Attack grid fails to load or is the wrong size | Stay on the chibi and drop any pending tap. The controls stay; replay does nothing. A chibi failure shows `OrionAtlasSprite`'s existing fallback icon, because the rest pose is drawn by `OrionAtlasSprite` (§4). |
 
 The widget does not depend on `GameFeedback`, so it cannot emit combat audio.
 
@@ -55,8 +55,8 @@ The widget does not depend on `GameFeedback`, so it cannot emit combat audio.
 
 ## 4. Module and data
 
-- **New `lib/game/ui/character_preview.dart`:** `CharacterPreview({required Character character, required Color accent, VoidCallback? onPrevious, VoidCallback? onNext})`, a `StatefulWidget` with `SingleTickerProviderStateMixin`. Its state is `_paused`, `_frame` (`int?`, null = rest), one `Ticker`, one `Timer?`, the loaded frames and a load generation counter. A frame load that finishes after the member changes is ignored. The ticker maps elapsed time to `elapsed ~/ 35 ms`; at 16 it returns to rest and stops. The 420 ms and 2 900 ms delays are private constants. Test keys: `ValueKey('character-preview')`, plus `ValueKey('preview-rest')` and `ValueKey('preview-frame-$n')` (one-based) on the drawn pose.
-- **Art reuse:** `OrionArt.characterChibi`, `OrionArt.characterAttack(c).sprite` and `OrionArt.sliceAttackFrames`. Draw poses with `SpriteWidget` at the descriptor's `FilterQuality.medium`. Add no loader, cache, manifest probe or descriptor.
+- **New `lib/game/ui/character_preview.dart`:** `CharacterPreview({required Character character, required Color accent, VoidCallback? onPrevious, VoidCallback? onNext})`, a `StatefulWidget` with `SingleTickerProviderStateMixin`. Its state is `_paused`, `_frame` (`int?`, null = rest), `_playOnLoad` (a tap or Play that arrived before the grid loaded), one `Ticker`, one `Timer?`, the loaded frames and a load generation counter. A frame load that finishes after the member changes is ignored. A tap mid-attack resets the ticker (`stop()`, then `start()`) so elapsed time restarts at F1. The ticker maps elapsed time to `elapsed ~/ 35 ms`; at 16 it returns to rest and stops. The 420 ms and 2 900 ms delays are private constants. Test keys: `ValueKey('character-preview')`, plus `ValueKey('preview-rest')` and `ValueKey('preview-frame-$n')` (one-based) on the drawn pose.
+- **Art reuse:** `OrionArt.characterChibi`, `OrionArt.characterAttack(c).sprite` and `OrionArt.sliceAttackFrames`. The rest pose is `OrionAtlasSprite(art: OrionArt.characterChibi(c), size: square)`, which keeps its existing fallback icon. Attack frames are `SpriteWidget(sprite: frames[i], size: square)` with a `FilterQuality.medium` paint. Both fill the same square at contain fit, so the feet line is shared. Add no loader, cache, manifest probe or descriptor.
 - **New asset:** `assets/images/reactor_rim_ui/backdrops/winter-clearing.png` is the supplied `Winter-camp.png`, byte-for-byte. It goes into the already DVC-tracked `reactor_rim_ui` directory, so `reactor_rim_ui.dvc` changes and `pubspec.yaml` already lists `backdrops/`. Add `OrionSceneArt.winterClearing` to `OrionArt._scenes`, with size constant `winterClearingSize = Size(1254, 1254)` for the cover box and label `artWinterClearingBackdrop`.
 - **ARB keys**, added to en, ja and zh (zh_Hant inherits), terms per `GLOSSARY.md`:
   - `characterPreviewReplay`: "Replay {name} attack". `{name}` takes `character.displayName(l10n)`.
@@ -77,7 +77,7 @@ The widget does not depend on `GameFeedback`, so it cannot emit combat audio.
 
 ## 6. Verification summary
 
-- **Widget tests** cover the timeline boundaries, replay, pause/play, reduced motion, switching mid-attack, unmounting mid-attack with no pending timers, load-failure fallback, semantics labels, and that the sprite square stays inside the stage at 390×844 and 320×568.
+- **Widget tests** cover the timeline boundaries, replay (including mid-attack), pause/play, reduced motion, cold grid load (entry delay counted from the load, early tap remembered), switching mid-attack, unmounting mid-attack with no pending timers, load-failure fallback, semantics labels, and that the sprite square stays inside the stage at 390×844 and 320×568.
 - **Host tests** cover replacing the Camp and Codex art, cycle order and wrapping, and hiding the arrows at one candidate.
 - **Contract tests:** the scene-art contract gains the new backdrop (27 entries), and the `l10n_layout_test` Camp sheet and Codex detail scenarios gain a 320×568 pump in en, ja and zh.
 - **Web pass:** one release web build is checked through Playwright MCP, as described in the plan.
