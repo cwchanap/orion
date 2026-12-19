@@ -1981,6 +1981,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get artCommandCenterBackdrop => '司令センターの背景';
 
   @override
+  String get artWinterClearingBackdrop => '冬の空地の背景';
+
+  @override
   String artStageCrest(String stage) {
     return '$stageの紋章';
   }
@@ -2005,6 +2008,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String artTower(String type) {
     return '$typeの砲台';
   }
+
+  @override
+  String characterPreviewReplay(String name) {
+    return '$nameの攻撃をリプレイ';
+  }
+
+  @override
+  String get characterPreviewPause => 'アニメーションを一時停止';
+
+  @override
+  String get characterPreviewPlay => 'アニメーションを再生';
+
+  @override
+  String get characterPreviewPrevious => '前のキャラクター';
+
+  @override
+  String get characterPreviewNext => '次のキャラクター';
 
   @override
   String get mapNoStages => 'ステージがありません';

@@ -3408,6 +3408,12 @@ abstract class AppLocalizations {
   /// **'Command center backdrop'**
   String get artCommandCenterBackdrop;
 
+  /// No description provided for @artWinterClearingBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Winter clearing backdrop'**
+  String get artWinterClearingBackdrop;
+
   /// No description provided for @artStageCrest.
   ///
   /// In en, this message translates to:
@@ -3443,6 +3449,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{type} tower'**
   String artTower(String type);
+
+  /// Screen-reader label for the character preview sprite; {name} is the member's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay {name} attack'**
+  String characterPreviewReplay(String name);
+
+  /// No description provided for @characterPreviewPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause animation'**
+  String get characterPreviewPause;
+
+  /// No description provided for @characterPreviewPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play animation'**
+  String get characterPreviewPlay;
+
+  /// No description provided for @characterPreviewPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous character'**
+  String get characterPreviewPrevious;
+
+  /// No description provided for @characterPreviewNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next character'**
+  String get characterPreviewNext;
 
   /// No description provided for @mapNoStages.
   ///

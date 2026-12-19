@@ -714,6 +714,7 @@
   "artCampBackdrop": "Camp backdrop",
   "artDebriefBackdrop": "Mission debrief backdrop",
   "artCommandCenterBackdrop": "Command center backdrop",
+  "artWinterClearingBackdrop": "Winter clearing backdrop",
   "artStageCrest": "{stage} crest",
   "@artStageCrest": {"placeholders": {"stage": {"type": "String"}}},
   "artStageKeyArt": "{stage} route key art",
@@ -724,6 +725,13 @@
   "@artSpecializationEffect": {"placeholders": {"label": {"type": "String"}}},
   "artTower": "{type} tower",
   "@artTower": {"placeholders": {"type": {"type": "String"}}, "description": "Spoken description of a combat style's sprite; {type} is the combat style name."},
+
+  "characterPreviewReplay": "Replay {name} attack",
+  "@characterPreviewReplay": {"placeholders": {"name": {"type": "String"}}, "description": "Screen-reader label for the character preview sprite; {name} is the member's display name."},
+  "characterPreviewPause": "Pause animation",
+  "characterPreviewPlay": "Play animation",
+  "characterPreviewPrevious": "Previous character",
+  "characterPreviewNext": "Next character",
 
   "mapNoStages": "No stages available",
   "mapSummaryInProgress": "Main {cleared} of {total} stages cleared",

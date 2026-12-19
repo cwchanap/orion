@@ -2060,6 +2060,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artCommandCenterBackdrop => 'Command center backdrop';
 
   @override
+  String get artWinterClearingBackdrop => 'Winter clearing backdrop';
+
+  @override
   String artStageCrest(String stage) {
     return '$stage crest';
   }
@@ -2084,6 +2087,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String artTower(String type) {
     return '$type tower';
   }
+
+  @override
+  String characterPreviewReplay(String name) {
+    return 'Replay $name attack';
+  }
+
+  @override
+  String get characterPreviewPause => 'Pause animation';
+
+  @override
+  String get characterPreviewPlay => 'Play animation';
+
+  @override
+  String get characterPreviewPrevious => 'Previous character';
+
+  @override
+  String get characterPreviewNext => 'Next character';
 
   @override
   String get mapNoStages => 'No stages available';
