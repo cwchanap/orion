@@ -27,15 +27,17 @@ import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
 
 /// Every main screen in Japanese and Traditional Chinese at 390x844, plus the
-/// Camp character sheet and Codex character detail flows at 320x568.
+/// Camp character sheet and Codex character detail flows at 320x568 in
+/// Japanese, Traditional Chinese and English.
 ///
 /// The screens are pumped through the real localization delegates and the
 /// real page, and a layout exception (an overflowing Row or Column, an
 /// unbounded constraint) on any of them fails the test and names the screen.
 /// Text that merely ellipsizes does not throw; the screenshots cover that.
-/// Each screen's rendered text (and its tooltips and screen-reader labels) is
-/// also scanned for English left behind: any run of two or more Latin letters
-/// other than the few the game keeps (see [_englishRuns]) fails the test.
+/// In Japanese and Traditional Chinese, each screen's rendered text (and its
+/// tooltips and screen-reader labels) is also scanned for English left behind:
+/// any run of two or more Latin letters other than the few the game keeps (see
+/// [_englishRuns]) fails the test. English screens skip that scan.
 ///
 /// The host test harness has no CJK font, so the theme falls back to a
 /// generated font that gives every CJK character its real 1em advance (see
@@ -73,61 +75,180 @@ void main() {
     expect(painter.width, closeTo(12 * 10, 0.01));
   });
 
+  Future<void> prepare(WidgetTester tester, {Size size = viewport}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await loadRealFonts();
+      await loadCjkMetricsFont();
+      for (final name in _gameImages) {
+        await Flame.images.load(name);
+      }
+    });
+    OrionArtDescriptor.resetSpriteCache();
+    addTearDown(Flame.images.clearCache);
+  }
+
+  Future<void> pumpHost(
+    WidgetTester tester,
+    AppLanguage language,
+    _Screens screens, {
+    bool startOnWorldMap = true,
+    CampaignProgressStore? store,
+    FirstMissionGuideStore? guideStore,
+    math.Random? flareRandom,
+    ValueChanged<OrionDefenseGame>? onGameCreated,
+  }) async {
+    await tester.pumpWidget(
+      fixtures.languageHostPage(
+        <AppLanguage>[],
+        initialLanguage: language,
+        theme: orionThemeData.copyWith(
+          textTheme: orionThemeData.textTheme.apply(
+            fontFamilyFallback: const [cjkMetricsFamily],
+          ),
+        ),
+        progressStore: store ?? screens.richStore(),
+        firstMissionGuideStore: guideStore,
+        startOnWorldMap: startOnWorldMap,
+        flareRandom: flareRandom,
+        onGameCreated: onGameCreated,
+      ),
+    );
+    await tester.pumpAndSettle();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+    });
+  }
+
+  Future<void> runCampSheetFlow(
+    WidgetTester tester,
+    _Screens screens,
+    Size size,
+  ) async {
+    await prepare(tester, size: size);
+    // Leave one member unowned so the first-ten guarantee pill is up,
+    // exercising its metrics and overflow in this flow.
+    await pumpHost(
+      tester,
+      screens.language,
+      screens,
+      store: screens.richStore(omitCharacter: Character.sayo),
+      flareRandom: math.Random(7),
+    );
+    final l10n = screens.l10n;
+
+    await tester.tap(find.byTooltip(l10n.commonCamp));
+    await screens.check(
+      tester,
+      'camp roster',
+      find.byKey(const ValueKey('camp-card-hikari')),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('camp-card-hikari')));
+    await screens.check(
+      tester,
+      'character sheet',
+      find.byKey(const ValueKey('character-sheet')),
+    );
+
+    await tester.tap(find.byTooltip(l10n.menuTabFlare));
+    await screens.check(
+      tester,
+      'signal flare',
+      find.byKey(const ValueKey('flare-fire-10')),
+    );
+    // The localized guarantee pill is part of this screen's layout.
+    expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
+    await screens.check(
+      tester,
+      'ten-pull result',
+      find.byKey(const ValueKey('flare-draw-9')),
+    );
+
+    await tester.tap(find.byTooltip(l10n.settingsTitle));
+    await screens.check(tester, 'settings sheet', find.text(l10n.settingsDone));
+    await tester.tap(find.text(l10n.settingsResetCampaign));
+    await screens.check(
+      tester,
+      'reset campaign dialog',
+      find.byKey(const ValueKey('reset-campaign-dialog')),
+    );
+
+    screens.expectNoProblems();
+  }
+
+  Future<void> runCodexDetailFlow(
+    WidgetTester tester,
+    _Screens screens,
+    Size size,
+  ) async {
+    await prepare(tester, size: size);
+    await pumpHost(tester, screens.language, screens);
+    final l10n = screens.l10n;
+
+    await tester.tap(find.byTooltip(l10n.commonCodex));
+    await screens.check(
+      tester,
+      'codex characters',
+      find.byKey(const ValueKey('codex-tile-hikari')),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('codex-tile-hikari')));
+    await screens.check(
+      tester,
+      'codex character detail',
+      find.byKey(const ValueKey('codex-detail')),
+    );
+
+    await tester.tap(find.text(l10n.codexTabEnemies));
+    await tester.pumpAndSettle();
+    // The compact viewport builds only the top of the enemies list.
+    final heavyDrone = find.byKey(
+      const ValueKey('codex-enemy-tile-heavyDrone'),
+    );
+    await tester.scrollUntilVisible(
+      heavyDrone,
+      200,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey<int>(1)),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await screens.check(tester, 'codex enemies', heavyDrone);
+    await tester.tap(heavyDrone);
+    await screens.check(
+      tester,
+      'codex enemy detail',
+      find.byKey(const ValueKey('codex-enemy-detail')),
+    );
+
+    await tester.tap(find.text(l10n.codexTabEffects));
+    await screens.check(
+      tester,
+      'codex effects',
+      find.text(l10n.codexTabEffects),
+    );
+
+    await tester.tap(find.text(l10n.codexTabStages));
+    await screens.check(tester, 'codex stages', find.text(l10n.codexTabStages));
+
+    screens.expectNoProblems();
+  }
+
   for (final language in [AppLanguage.ja, AppLanguage.zhHant]) {
     group(language.label, () {
       late _Screens screens;
 
       setUp(() => screens = _Screens(language));
 
-      Future<void> prepare(WidgetTester tester, {Size size = viewport}) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.runAsync(() async {
-          await loadRealFonts();
-          await loadCjkMetricsFont();
-          for (final name in _gameImages) {
-            await Flame.images.load(name);
-          }
-        });
-        OrionArtDescriptor.resetSpriteCache();
-        addTearDown(Flame.images.clearCache);
-      }
-
-      Future<void> pumpHost(
-        WidgetTester tester, {
-        bool startOnWorldMap = true,
-        CampaignProgressStore? store,
-        FirstMissionGuideStore? guideStore,
-        math.Random? flareRandom,
-        ValueChanged<OrionDefenseGame>? onGameCreated,
-      }) async {
-        await tester.pumpWidget(
-          fixtures.languageHostPage(
-            <AppLanguage>[],
-            initialLanguage: language,
-            theme: orionThemeData.copyWith(
-              textTheme: orionThemeData.textTheme.apply(
-                fontFamilyFallback: const [cjkMetricsFamily],
-              ),
-            ),
-            progressStore: store ?? screens.richStore(),
-            firstMissionGuideStore: guideStore,
-            startOnWorldMap: startOnWorldMap,
-            flareRandom: flareRandom,
-            onGameCreated: onGameCreated,
-          ),
-        );
-        await tester.pumpAndSettle();
-        addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump(const Duration(milliseconds: 100));
-        });
-      }
-
       testWidgets('title, patrol map and stage briefing', (tester) async {
         await prepare(tester);
-        await pumpHost(tester, startOnWorldMap: false);
+        await pumpHost(tester, language, screens, startOnWorldMap: false);
         await screens.check(
           tester,
           'title',
@@ -168,118 +289,11 @@ void main() {
         testWidgets('camp, character sheet, flare and settings$sizeSuffix', (
           tester,
         ) async {
-          await prepare(tester, size: size);
-          // Leave one member unowned so the first-ten guarantee pill is up,
-          // exercising its CJK metrics and overflow in this flow.
-          await pumpHost(
-            tester,
-            store: screens.richStore(omitCharacter: Character.sayo),
-            flareRandom: math.Random(7),
-          );
-          final l10n = screens.l10n;
-
-          await tester.tap(find.byTooltip(l10n.commonCamp));
-          await screens.check(
-            tester,
-            'camp roster',
-            find.byKey(const ValueKey('camp-card-hikari')),
-          );
-
-          await tester.tap(find.byKey(const ValueKey('camp-card-hikari')));
-          await screens.check(
-            tester,
-            'character sheet',
-            find.byKey(const ValueKey('character-sheet')),
-          );
-
-          await tester.tap(find.byTooltip(l10n.menuTabFlare));
-          await screens.check(
-            tester,
-            'signal flare',
-            find.byKey(const ValueKey('flare-fire-10')),
-          );
-          // The localized guarantee pill is part of this screen's layout.
-          expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
-
-          await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
-          await screens.check(
-            tester,
-            'ten-pull result',
-            find.byKey(const ValueKey('flare-draw-9')),
-          );
-
-          await tester.tap(find.byTooltip(l10n.settingsTitle));
-          await screens.check(
-            tester,
-            'settings sheet',
-            find.text(l10n.settingsDone),
-          );
-          await tester.tap(find.text(l10n.settingsResetCampaign));
-          await screens.check(
-            tester,
-            'reset campaign dialog',
-            find.byKey(const ValueKey('reset-campaign-dialog')),
-          );
-
-          screens.expectNoProblems();
+          await runCampSheetFlow(tester, screens, size);
         });
 
         testWidgets('codex tabs and details$sizeSuffix', (tester) async {
-          await prepare(tester, size: size);
-          await pumpHost(tester);
-          final l10n = screens.l10n;
-
-          await tester.tap(find.byTooltip(l10n.commonCodex));
-          await screens.check(
-            tester,
-            'codex characters',
-            find.byKey(const ValueKey('codex-tile-hikari')),
-          );
-
-          await tester.tap(find.byKey(const ValueKey('codex-tile-hikari')));
-          await screens.check(
-            tester,
-            'codex character detail',
-            find.byKey(const ValueKey('codex-detail')),
-          );
-
-          await tester.tap(find.text(l10n.codexTabEnemies));
-          await tester.pumpAndSettle();
-          // The compact viewport builds only the top of the enemies list.
-          final heavyDrone = find.byKey(
-            const ValueKey('codex-enemy-tile-heavyDrone'),
-          );
-          await tester.scrollUntilVisible(
-            heavyDrone,
-            200,
-            scrollable: find.descendant(
-              of: find.byKey(const PageStorageKey<int>(1)),
-              matching: find.byType(Scrollable),
-            ),
-          );
-          await screens.check(tester, 'codex enemies', heavyDrone);
-          await tester.tap(heavyDrone);
-          await screens.check(
-            tester,
-            'codex enemy detail',
-            find.byKey(const ValueKey('codex-enemy-detail')),
-          );
-
-          await tester.tap(find.text(l10n.codexTabEffects));
-          await screens.check(
-            tester,
-            'codex effects',
-            find.text(l10n.codexTabEffects),
-          );
-
-          await tester.tap(find.text(l10n.codexTabStages));
-          await screens.check(
-            tester,
-            'codex stages',
-            find.text(l10n.codexTabStages),
-          );
-
-          screens.expectNoProblems();
+          await runCodexDetailFlow(tester, screens, size);
         });
       }
 
@@ -290,6 +304,8 @@ void main() {
         OrionDefenseGame? game;
         await pumpHost(
           tester,
+          language,
+          screens,
           store: screens.richStore(emberCleared: false),
           onGameCreated: (value) => game = value,
         );
@@ -379,6 +395,8 @@ void main() {
         OrionDefenseGame? game;
         await pumpHost(
           tester,
+          language,
+          screens,
           store: screens.richStore(emberCleared: false),
           onGameCreated: (value) => game = value,
         );
@@ -435,6 +453,8 @@ void main() {
         OrionDefenseGame? game;
         await pumpHost(
           tester,
+          language,
+          screens,
           store: screens.richStore(emberCleared: false),
           // A fresh install: the tutorial has not been completed.
           guideStore: InMemoryFirstMissionGuideStore(),
@@ -497,7 +517,7 @@ void main() {
         await prepare(tester);
 
         // Frozen Rail Yard carries a modifier, so its briefing shows the tip.
-        await pumpHost(tester);
+        await pumpHost(tester, language, screens);
         final railYard = ValueKey('sector-stage-${OrionCampaign.stages[1].id}');
         await tester.ensureVisible(find.byKey(railYard));
         await tester.tap(find.byKey(railYard));
@@ -511,6 +531,8 @@ void main() {
         OrionDefenseGame? game;
         await pumpHost(
           tester,
+          language,
+          screens,
           store: screens.richStore(emberCleared: false),
           onGameCreated: (value) => game = value,
         );
@@ -561,6 +583,8 @@ void main() {
         OrionDefenseGame? game;
         await pumpHost(
           tester,
+          language,
+          screens,
           store: screens.richStore(emberCleared: false),
           onGameCreated: (value) => game = value,
         );
@@ -608,6 +632,8 @@ void main() {
         OrionDefenseGame? game;
         await pumpHost(
           tester,
+          language,
+          screens,
           store: screens.richStore(emberCleared: false),
           onGameCreated: (value) => game = value,
         );
@@ -674,6 +700,22 @@ void main() {
       });
     });
   }
+
+  group(AppLanguage.en.label, () {
+    late _Screens screens;
+
+    setUp(() => screens = _Screens(AppLanguage.en));
+
+    testWidgets('camp, character sheet, flare and settings (320x568)', (
+      tester,
+    ) async {
+      await runCampSheetFlow(tester, screens, compactViewport);
+    });
+
+    testWidgets('codex tabs and details (320x568)', (tester) async {
+      await runCodexDetailFlow(tester, screens, compactViewport);
+    });
+  });
 }
 
 /// The sheets the mounted game's onLoad resolves from Flame's image cache,
@@ -773,7 +815,7 @@ class _Screens {
   }
 
   /// Settles the screen, then records the layout exception it threw, if any,
-  /// and any English its rendered text left behind.
+  /// and, outside English, any English its rendered text left behind.
   ///
   /// [shows] is something only that screen has, so a flow that stopped short
   /// of it fails instead of passing on the wrong screen.
@@ -796,9 +838,13 @@ class _Screens {
       final summary = error.toString().split('\n').take(2).join(' ');
       problems.add('${language.label} / $screen: $summary');
     }
-    for (final text in _renderedText(tester)) {
-      for (final run in _englishRuns(text)) {
-        problems.add('${language.label} / $screen: English "$run" in "$text"');
+    if (language != AppLanguage.en) {
+      for (final text in _renderedText(tester)) {
+        for (final run in _englishRuns(text)) {
+          problems.add(
+            '${language.label} / $screen: English "$run" in "$text"',
+          );
+        }
       }
     }
   }
