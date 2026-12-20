@@ -30,7 +30,7 @@ Camp leads with art instead of text. The roster is a three-column portrait grid 
 | --- | --- |
 | Open Camp | The shell top bar stays as it is (Camp title, medals, Scrip, Settings). A toolbar row shows `9 / 12 recruited` and a **Squad 4/6** toggle, which starts off. The grid shows owned members in `Character.values` order, then locked members. |
 | Toggle the squad filter on | The grid shows only owned squad members, in roster order. Locked tiles are hidden. The toggle shows its on state (gold border and text) and exposes `toggled: true` to screen readers. |
-| Tap an owned tile | The detail opens for that member. The shell top bar is hidden while the detail is open. |
+| Tap an owned tile | The detail opens for that member. The shell top bar is hidden while the detail is open, so Settings, and with it Reset Campaign, is reachable only from the roster or the other tabs. A reset that is already pending keeps Level Up disabled (the existing `isSavingProgress` gate). When the reset completes, the profile is back to starters only, so a detail open on a non-starter falls back to the roster and the bar returns. |
 | Tap a locked tile | A dialog titled `NOT RECRUITED` says "Use a signal flare to recruit more characters." It has a close button. No detail opens, and no purchase control is reachable. |
 | Previous/next in the preview | Cycle the owned members **visible under the current filter**, wrapping. With one visible member or none, the arrows are hidden (HPA-1000 contract). |
 | Back, system back, or a shell tab change | Return to the roster, or leave Camp, and the shell top bar returns. The filter state is kept while Camp stays mounted and resets when Camp remounts. |
@@ -111,8 +111,14 @@ All sizes are logical pixels. **Compact** means a viewport height under 740, the
   - Add `String? semanticsLabel`, used for the button node (`campLevelUpCost`).
   - Add `bool liveRegion = false` on the button's semantics node.
   - Wrap the label and cost row in `Flexible` + `FittedBox(fit: BoxFit.scaleDown)`, so 320 px, 2× text and CJK labels never overflow.
+  - Add `bool bevelled = false`, independent of `cost`, because a gated button has no cost but keeps its shape. When it is true, one `BeveledRectangleBorder` drives all three surfaces, so the cut corners are not only painted:
+    - the frame (`ShapeDecoration` with the existing `orionPrimaryFill`);
+    - the inset-edge painter's clip (the shape's outer path instead of `clipRRect`);
+    - the `TextButton` ink and hit shape.
+
+    Camp passes it in every state. Default callers stay rounded.
   - `icon` stays required; Camp always passes `keyboard_double_arrow_up_rounded`. The default height and the 48 dp floor do not change.
-  - HPA-996 can reuse the cost slot for flare prices.
+  - HPA-996 can reuse the cost slot and the bevel for flare prices.
 - **`orion_atlas_sprite.dart`:** add `OrionArt.characterSignature(Character c)`. It reads one shared sheet `reactor_rim_ui/signatures/signature-sheet.png`. The source rect is cell `c.index` of a 4×3 grid (`col = i % 4`, `row = i ~/ 4`, cell = image width/4 × height/3). It uses `semanticLabel: signatureName`, `fallbackIcon: Icons.auto_awesome_rounded` and `filterQuality: FilterQuality.medium`. Because `Character.values` order is Hikari to Mio, it matches the sheet's Codex order with no lookup table.
 - **Asset:** `Signatures.png`, downscaled once with `sips` to 724×543 (181 px cells, enough for a 40 px icon at 4×). It is saved as `assets/images/reactor_rim_ui/signatures/signature-sheet.png` in the DVC-tracked `reactor_rim_ui` directory, so only `reactor_rim_ui.dvc` changes in Git. Add the `signatures/` folder to `pubspec.yaml`.
 - **ARB** (en, ja and zh; zh_Hant inherits), terms from `GLOSSARY.md`:
@@ -145,7 +151,13 @@ All sizes are logical pixels. **Compact** means a viewport height under 740, the
     - the `SQUAD` text assertion (line 406) is updated for the squad icon.
   - Page test:
     - opening the detail hides the shell bar, and a tab change restores it;
-    - the bar returns if the owned roster drops the open member, and it stays visible while the profile is missing.
+    - it stays visible while the profile is missing;
+    - the reset-guard tests in `test/widget_test.dart` start the delayed reset from the roster, then open a sheet while it is pending. Level Up stays disabled with zero queued saves, and both the success and failure outcomes still hold;
+    - opening a non-starter during a pending reset and letting it complete falls back to the roster with the bar restored. The real `CampaignSave.empty` publish drives this, with no test hook;
+    - the page-level purchase and squad assertions (`→ 12.6`, `LV 2 / 40`, `LEVEL UP · 60`, `SQUAD 2/6` and the per-card `SQUAD` badge) are rescoped to the gain row, stat-strip cells, button semantics and squad marker keys. Their save, retry, stale-press and cue checks stay.
+  - `orion_primary_button_test`: the bevel uses the same shape for the frame, the clip and the ink, for an enabled and a gated button, and default callers stay rounded.
+  - Face-art probes in `camp_view_test` move from `characterPortrait`/`Icons.person` to `characterFace`/`Icons.face_outlined`, with band samples taken inside the cover crop and away from the lock.
+  - Web E2E seeds the squad out of roster order (`[Mio, Hikari, Haruto, Akane]`), so the filtered order, the arrow order and the persisted order each catch a regression.
   - `scene_art_contract_test`: register the sheet in the size map at 724×543 (27 → 28 entries). The supplied sheet is opaque RGB, so it passes the existing full-bleed check for `reactor_rim_ui/`.
     - It is **not** added to the atlas grid check. That check is for RGBA sprites with transparent cell gutters, and these icons are edge-to-edge paintings.
     - Cell geometry is asserted in `orion_art_test` instead: the sheet has 4×3 square 181 px cells, and each character maps to cell `index`.
