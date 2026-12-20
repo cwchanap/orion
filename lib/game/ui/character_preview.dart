@@ -5,7 +5,8 @@ import 'package:flame/widgets.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, SystemMouseCursors;
 
 import '../l10n/character_text.dart';
 import '../l10n/l10n.dart';
@@ -238,9 +239,12 @@ class _CharacterPreviewState extends State<CharacterPreview>
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             final height = constraints.maxHeight;
-            final side = math.min(
-              math.min(0.81 * width, 0.85 * height),
-              math.min(320.0, 0.94 * width - 96),
+            final side = math.max(
+              0.0,
+              math.min(
+                math.min(0.81 * width, 0.85 * height),
+                math.min(320.0, 0.94 * width - 96),
+              ),
             );
             final square = Size.square(side);
             final squareLeft = (width - side) / 2;
@@ -294,6 +298,7 @@ class _CharacterPreviewState extends State<CharacterPreview>
                     label: replayLabel,
                     onTap: _handleReplay,
                     child: FocusableActionDetector(
+                      mouseCursor: SystemMouseCursors.click,
                       shortcuts: _activateShortcuts,
                       actions: {
                         ActivateIntent: CallbackAction<ActivateIntent>(
@@ -490,6 +495,7 @@ class _PreviewButtonState extends State<_PreviewButton> {
       label: widget.label,
       onTap: widget.onPressed,
       child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
         shortcuts: _activateShortcuts,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(

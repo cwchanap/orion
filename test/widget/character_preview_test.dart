@@ -7,7 +7,8 @@ import 'package:flame/flame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, SystemMouseCursors;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/attack_animation.dart';
@@ -282,6 +283,37 @@ void main() {
     await tester.pump();
     await tester.pump();
     _expectPaintedRest(tester);
+  });
+
+  testWidgets('narrow widths clamp the sprite square to zero', (tester) async {
+    await _pumpPreview(tester, width: 80, viewport: const Size(80, 568));
+    expect(tester.takeException(), isNull);
+    _expectRest(tester);
+    final square = tester.getRect(_rest());
+    expect(square.width, 0);
+    expect(square.height, 0);
+  });
+
+  testWidgets('pointer controls use the click mouse cursor', (tester) async {
+    await _pumpPreview(tester, onPrevious: () {}, onNext: () {});
+    for (final label in const [
+      'Replay Mio attack',
+      'Previous character',
+      'Next character',
+      'Pause animation',
+    ]) {
+      final detector = tester.widget<FocusableActionDetector>(
+        find.descendant(
+          of: _control(label),
+          matching: find.byType(FocusableActionDetector),
+        ),
+      );
+      expect(
+        detector.mouseCursor,
+        SystemMouseCursors.click,
+        reason: '$label must show the interactive pointer cursor',
+      );
+    }
   });
 
   testWidgets('every attack frame boundary lands at 420 + k * 35 ms', (
@@ -609,6 +641,27 @@ void main() {
       _expectRest(tester, reason: 'still paused: no loop timer');
       expect(find.byTooltip('Play animation'), findsOneWidget);
     });
+
+    testWidgets('Play while paused before load plays F1 as soon as it loads', (
+      tester,
+    ) async {
+      final gate = await _installGatedAttackLoad(tester);
+      await _pumpPreview(tester);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Pause animation'));
+      await tester.pump();
+      expect(find.byTooltip('Play animation'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Play animation'));
+      await tester.pump();
+      expect(find.byTooltip('Pause animation'), findsOneWidget);
+      _expectRest(tester, reason: 'Play before load waits for the grid');
+
+      gate.complete();
+      await tester.pump();
+      await tester.pump();
+      _expectFrame(tester, 1, reason: 'the remembered Play starts on load');
+    });
   });
 
   testWidgets('an explicit Pause persists across a character switch', (
@@ -679,6 +732,54 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1));
     _expectFrame(tester, 1, reason: 'the new member F1 lands after 420 ms');
+  });
+
+  testWidgets('a stale attack grid load after a character switch never plays', (
+    tester,
+  ) async {
+    final realImages = Flame.images;
+    final gate = Completer<void>();
+    final gated = _GatedImages(
+      gate: gate.future,
+      delayed: {OrionArt.characterAttack(Character.mio).fileName},
+    );
+    gated.add(
+      OrionArt.characterAttack(Character.haruto).fileName,
+      await _wrongSizeGrid(tester),
+    );
+    Flame.images = gated;
+    addTearDown(() => Flame.images = realImages);
+    await tester.runAsync(() async {
+      await gated.prime(OrionArt.characterAttack(Character.mio).fileName);
+      await gated.prime(OrionArt.scene(OrionSceneArt.winterClearing).fileName);
+      await gated.prime(OrionArt.characterChibi(Character.mio).fileName);
+      await gated.prime(OrionArt.characterChibi(Character.haruto).fileName);
+    });
+    OrionArtDescriptor.resetSpriteCache();
+    await _pumpPreview(tester);
+    await tester.pump();
+    _expectRest(tester);
+
+    await tester.pumpWidget(_host(character: Character.haruto));
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester.widget<OrionAtlasSprite>(_rest()).art,
+      OrionArt.characterChibi(Character.haruto),
+    );
+    _expectRest(tester, reason: "B's invalid grid must not animate");
+
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(_entryDelay + const Duration(milliseconds: 1));
+    expect(tester.takeException(), isNull);
+    _expectRest(
+      tester,
+      reason: "A's stale grid must not overwrite B's failed load or play",
+    );
+    await tester.pump(const Duration(seconds: 1));
+    _expectRest(tester, reason: 'no stale loop may continue under B');
   });
 
   testWidgets('switching member while B chibi loads never shows A chibi art', (
