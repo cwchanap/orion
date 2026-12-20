@@ -1057,10 +1057,10 @@ void main() {
         facing: AttackFacing.right,
         drawSize: 63,
       );
-      // Feet at (55, 75) under the (40, 60) translate, so the flash centre
-      // is (80.2, 29.7). Samples run LEFT along row 30, where the mirrored
-      // F7 art is opaque red (204, 34, 0): each sample reads as a blend of
-      // the rocket flash (255, 184, 77) over that red.
+      // Feet at (55, 75) under the (40, 60) translate. Samples run LEFT
+      // along the flash centre's own row, where the mirrored F7 art is
+      // opaque red (204, 34, 0): each sample reads as a blend of the rocket
+      // flash (255, 184, 77) over that red.
       const radius = 0.15 * 63; // _flashRadiusFactor * drawSize
       var data = await _renderTransformed(
         tower,
@@ -1069,16 +1069,20 @@ void main() {
         width: 140,
         height: 140,
       );
+      final anchorRow = (75 + anchor.dy).round();
       ({int r, int g, int b, int a}) at(double t) =>
-          _pixelIn(data, 140, (55 + anchor.dx - t * radius).floor(), 30);
+          _pixelIn(data, 140, (55 + anchor.dx - t * radius).floor(), anchorRow);
 
       final full = at(0);
       expect(full.r, inInclusiveRange(250, 255));
       expect(full.g, inInclusiveRange(176, 184));
       expect(at(0.6).r, inInclusiveRange(235, 243));
       expect(at(0.6).g, inInclusiveRange(133, 141));
-      expect(at(0.95).r, inInclusiveRange(216, 224));
-      expect(at(0.95).g, inInclusiveRange(78, 86));
+      // The near-edge sample is anchor-fraction dependent because pixel
+      // centers are discrete; it must be nearly back to the red art, not a
+      // fixed intensity independent of the member's measured launch point.
+      expect(at(0.95).r, inInclusiveRange(204, 214));
+      expect(at(0.95).g, inInclusiveRange(34, 60));
       expect(at(1.1), const (r: 204, g: 34, b: 0, a: 255));
 
       // Part-way through F7's window the whole glow scales with the

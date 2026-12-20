@@ -1,6 +1,6 @@
 outs:
-- md5: d8007e649086d1e2183393e9b7ed9fc5.dir
-  size: 5556122
+- md5: 9ec7fb1c43f04cb9d8875d0c36f91862.dir
+  size: 5212171
   nfiles: 4
   hash: md5
   path: hikari
