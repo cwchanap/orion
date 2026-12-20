@@ -946,8 +946,11 @@ void main() {
           List<(GridPosition, Character)> deploys, {
           required bool loaded,
         }) async {
+          final squadMembers = deploys.map((deploy) => deploy.$2).toSet();
           final game = OrionDefenseGame(
-            squad: testSquadOf([Character.haruto, Character.mio]),
+            squad: testSquadOf(
+              squadMembers.isEmpty ? {Character.haruto} : squadMembers,
+            ),
           );
           _addMountedGameTeardown(game);
           game.onGameResize(Vector2(320, 568));
@@ -1091,7 +1094,7 @@ void main() {
             tower.chibiSprite!.render(
               canvas,
               position: Vector2(tower.radius, tower.radius),
-              size: Vector2.all(tower.radius * 4.2),
+              size: Vector2.all(tower.drawSize),
               anchor: Anchor.bottomCenter,
               overridePaint: Paint()..filterQuality = FilterQuality.medium,
             );
@@ -1472,7 +1475,7 @@ void main() {
             tower.chibiSprite!.render(
               canvas,
               position: Vector2(tower.radius, tower.radius),
-              size: Vector2.all(tower.radius * 4.2),
+              size: Vector2.all(tower.drawSize),
               anchor: Anchor.bottomCenter,
               overridePaint: Paint()..filterQuality = FilterQuality.medium,
             );
@@ -2092,7 +2095,7 @@ void main() {
           return pixels;
         }
 
-        double markerCoverage(Set<int> inkPixels) {
+        double markerCoverage(Set<int> inkPixels, ByteData memberFrame) {
           expect(
             inkPixels,
             isNotEmpty,
@@ -2101,17 +2104,17 @@ void main() {
           var changed = 0;
           for (final index in inkPixels) {
             if (emptyFrame.getUint8(index * 4 + 3) !=
-                    markersFrame.getUint8(index * 4 + 3) ||
+                    memberFrame.getUint8(index * 4 + 3) ||
                 (emptyFrame.getUint8(index * 4) -
-                            markersFrame.getUint8(index * 4))
+                            memberFrame.getUint8(index * 4))
                         .abs() >
                     2 ||
                 (emptyFrame.getUint8(index * 4 + 1) -
-                            markersFrame.getUint8(index * 4 + 1))
+                            memberFrame.getUint8(index * 4 + 1))
                         .abs() >
                     2 ||
                 (emptyFrame.getUint8(index * 4 + 2) -
-                            markersFrame.getUint8(index * 4 + 2))
+                            memberFrame.getUint8(index * 4 + 2))
                         .abs() >
                     2) {
               changed++;
@@ -2120,13 +2123,12 @@ void main() {
           return changed / inkPixels.length;
         }
 
-        final spawnCovered = markerCoverage(
-          await markerInk(
-            GameSprite.spawnGate,
-            cell: loadedBoard.pathCells.first,
-            outerRadiusFactor: 1.35 / 2,
-          ),
+        final spawnMarkerInk = await markerInk(
+          GameSprite.spawnGate,
+          cell: loadedBoard.pathCells.first,
+          outerRadiusFactor: 1.35 / 2,
         );
+        final spawnCovered = markerCoverage(spawnMarkerInk, markersFrame);
         // Equality is the rasterized half-covered boundary; only majority
         // ink coverage counts as burying the marker.
         expect(
@@ -2143,6 +2145,7 @@ void main() {
             cell: loadedBoard.pathCells.last,
             outerRadiusFactor: 1.45 / 2,
           ),
+          markersFrame,
         );
         expect(
           hearthCovered,
@@ -2151,6 +2154,40 @@ void main() {
               'a member standing beside the Hearth covers '
               '$hearthCovered of the shipped marker sprite; the '
               'approved overhang must not bury the Hearth marker',
+        );
+
+        // Every roster member must satisfy the same spawn-marker budget on
+        // the worst-case cell directly below the gate, not only the two
+        // starter members used by the combined placement control above.
+        final spawnCoverage = <String, double>{};
+        for (final member in Character.values) {
+          final memberGame = await gameWith([
+            (const GridPosition(0, 2), member),
+          ], loaded: true);
+          expect(
+            memberGame.snapshot.placedTowers.single.character,
+            member,
+            reason:
+                '${member.name} must actually deploy before its spawn-marker '
+                'coverage claim is meaningful',
+          );
+          final memberFrame = await frame(memberGame);
+          spawnCoverage[member.name] = markerCoverage(
+            spawnMarkerInk,
+            memberFrame,
+          );
+        }
+        final overBudget = [
+          for (final entry in spawnCoverage.entries)
+            if (entry.value > 0.5) '${entry.key}: ${entry.value}',
+        ];
+        expect(
+          overBudget,
+          isEmpty,
+          reason:
+              'members standing directly below the spawn gate must not bury '
+              'the shipped marker sprite; coverage by member: '
+              '${spawnCoverage.entries.map((entry) => '${entry.key}=${entry.value.toStringAsFixed(2)}').join(', ')}',
         );
       });
     });

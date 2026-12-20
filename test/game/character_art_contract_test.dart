@@ -184,11 +184,12 @@ void main() {
       }
     });
 
-    test('every attack frame has a transparent 1px border, visible art and '
-        "the chibi's feet line", () async {
+    test('every attack frame has a transparent 1px border, visible art, '
+        "the chibi's feet line and registered half-scale art", () async {
       for (final character in Character.values) {
         final name = character.name;
         late final double chibiFeet;
+        late final int chibiHeight;
         await _decodeFrame(
           '$name/chibi.png',
           width: _chibiSide,
@@ -203,9 +204,19 @@ void main() {
                   '$_feetAlphaFloor to set the feet line',
             );
             chibiFeet = row! * _attackCell / _chibiSide;
+            chibiHeight = _visibleHeight(rgba, _chibiSide, 0, 0, _chibiSide)!;
+            expect(
+              chibiHeight,
+              _chibiVisibleHeightBudget,
+              reason:
+                  '$name/chibi.png must use the roster-visible height budget '
+                  'so one member does not draw larger or bury the spawn '
+                  'marker relative to the others',
+            );
           },
         );
         final key = '$name/attack.png';
+        final bootMidpoints = <double>[];
         await _decodeFrame(
           key,
           width: _attackGridSide,
@@ -236,8 +247,63 @@ void main() {
                     '$chibiFeet at ${_attackCell}px, found $feet) so it swaps '
                     'in without jitter',
               );
+              if (frame == 0) {
+                final attackHeight = _visibleHeight(
+                  rgba,
+                  _attackGridSide,
+                  left,
+                  top,
+                  _attackCell,
+                );
+                expect(
+                  (attackHeight! - chibiHeight / 2).abs(),
+                  lessThanOrEqualTo(_restScaleTolerance),
+                  reason:
+                      '$label must be the resting chibi at half scale '
+                      '(height $attackHeight against ${chibiHeight / 2}); '
+                      'a larger mismatch makes the member grow or shrink '
+                      'when the attack starts',
+                );
+              }
+              final midpoint = _bootPairMidpoint(
+                rgba,
+                _attackGridSide,
+                left,
+                top,
+              );
+              expect(
+                midpoint,
+                isNotNull,
+                reason:
+                    '$label must have two substantial boot clusters in its '
+                    'bottom band; weapon pixels alone must not define the '
+                    'horizontal registration',
+              );
+              bootMidpoints.add(midpoint!);
             }
           },
+        );
+        expect(bootMidpoints, hasLength(_attackFrames));
+        final restMidpoint = bootMidpoints.first;
+        for (var frame = 1; frame < _attackFrames; frame++) {
+          expect(
+            (bootMidpoints[frame] - restMidpoint).abs(),
+            lessThanOrEqualTo(_bootTravelTolerance),
+            reason:
+                '$key frame ${frame + 1} shifts the boot-pair midpoint '
+                '${(bootMidpoints[frame] - restMidpoint).abs()} px from the '
+                'resting frame; intentional lunges may travel, but a larger '
+                'shift reads as sliding sideways on the deployment ring',
+          );
+        }
+        expect(
+          (bootMidpoints.last - restMidpoint).abs(),
+          lessThanOrEqualTo(_settledBootTolerance),
+          reason:
+              '$key frame 16 must settle back within $_settledBootTolerance '
+              'px of frame 1 horizontally (found '
+              '${(bootMidpoints.last - restMidpoint).abs()} px), otherwise '
+              'the attack leaves the member displaced on the ring',
         );
       }
     });
@@ -659,6 +725,23 @@ const _attackGridSide = _attackCell * _attackColumns;
 /// 56 px battle size.
 const _feetTolerance = 2;
 
+/// Shared visible-height budget, in source pixels on the 512 px chibi canvas.
+/// At the compact board size this keeps the figure at roughly one board cell
+/// while leaving the spawn marker legible on the cell above.
+const _chibiVisibleHeightBudget = 440;
+
+/// Frame 1 is a rest pose, so its visible height should match the chibi at
+/// half scale. The tolerance covers small pose/equipment differences without
+/// permitting a visible growth or shrink when the attack starts.
+const _restScaleTolerance = 8;
+
+/// Boot midpoints may travel during a committed lunge, but not beyond this
+/// share of the 256 px cell without reading as horizontal misregistration.
+const _bootTravelTolerance = 36;
+
+/// The settled frame must return close to the resting boot alignment.
+const _settledBootTolerance = 12;
+
 const _launchPointTolerance = 6;
 const _launchAlphaFloor = 32;
 
@@ -683,6 +766,67 @@ Set<String> _artKeys() => {
 /// Downscaling a frame to its 256 px cell leaves alpha 1-4 ringing a row or
 /// two below the boots: invisible on screen, but it is not where the feet are.
 const _feetAlphaFloor = 4;
+
+/// Visible height in pixels of the [side]-px square cell of [rgba]
+/// ([width] pixels per row) whose top-left corner is ([left], [top]), using
+/// the same alpha floor as the feet-line check.
+int? _visibleHeight(ByteData rgba, int width, int left, int top, int side) {
+  var minY = side;
+  var maxY = -1;
+  for (var y = 0; y < side; y++) {
+    for (var x = left; x < left + side; x++) {
+      final alpha = rgba.getUint8(((top + y) * width + x) * 4 + 3);
+      if (alpha > _feetAlphaFloor) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return maxY < 0 ? null : maxY - minY + 1;
+}
+
+/// Midpoint between the two heaviest visible clusters in the bottom boot
+/// band of one attack frame. Boots dominate this band; counting cluster
+/// weight rather than the full alpha centroid keeps swords, staves and other
+/// low weapon pixels from pulling the measurement sideways.
+double? _bootPairMidpoint(ByteData rgba, int width, int left, int top) {
+  const alphaFloor = 32;
+  const bandTop = _attackCell - 10;
+  const bandBottom = _attackCell - 2;
+  final counts = List<int>.filled(_attackCell, 0);
+  for (var x = 0; x < _attackCell; x++) {
+    for (var y = bandTop; y <= bandBottom; y++) {
+      final alpha = rgba.getUint8(((top + y) * width + left + x) * 4 + 3);
+      if (alpha > alphaFloor) counts[x]++;
+    }
+  }
+  final occupied = [
+    for (var x = 0; x < _attackCell; x++)
+      if (counts[x] > 0) x,
+  ];
+  if (occupied.isEmpty) return null;
+
+  final clusters = <(double center, int weight)>[];
+  var clusterStart = 0;
+  while (clusterStart < occupied.length) {
+    var clusterEnd = clusterStart;
+    var weight = counts[occupied[clusterStart]];
+    var weightedX =
+        occupied[clusterStart] * counts[occupied[clusterStart]].toDouble();
+    while (clusterEnd + 1 < occupied.length &&
+        occupied[clusterEnd + 1] - occupied[clusterEnd] <= 2) {
+      clusterEnd++;
+      final x = occupied[clusterEnd];
+      weight += counts[x];
+      weightedX += x * counts[x];
+    }
+    if (weight >= 3) clusters.add((weightedX / weight, weight));
+    clusterStart = clusterEnd + 1;
+  }
+  clusters.sort((a, b) => b.$2.compareTo(a.$2));
+  if (clusters.length < 2) return null;
+  return (clusters[0].$1 + clusters[1].$1) / 2;
+}
 
 /// The lowest row, counted from [top], of the [side]-px square cell of [rgba]
 /// (RGBA8, [width] pixels per row) whose top-left corner is ([left], [top])

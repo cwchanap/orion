@@ -48,8 +48,8 @@ void main() {
         facing: AttackFacing.right,
         drawSize: 63,
       );
-      expect(anchor.dx, closeTo(0.400 * 63, 1e-9));
-      expect(anchor.dy, closeTo(-0.719 * 63, 1e-9));
+      expect(anchor.dx, closeTo(0.361 * 63, 1e-9));
+      expect(anchor.dy, closeTo(-0.649 * 63, 1e-9));
     });
 
     test('left-facing mirrors the dx sign only', () {
@@ -58,8 +58,8 @@ void main() {
         facing: AttackFacing.left,
         drawSize: 63,
       );
-      expect(anchor.dx, closeTo(-0.400 * 63, 1e-9));
-      expect(anchor.dy, closeTo(-0.719 * 63, 1e-9));
+      expect(anchor.dx, closeTo(-0.361 * 63, 1e-9));
+      expect(anchor.dy, closeTo(-0.649 * 63, 1e-9));
     });
 
     test('scales with the drawn art size', () {
@@ -68,8 +68,8 @@ void main() {
         facing: AttackFacing.right,
         drawSize: 40,
       );
-      expect(anchor.dx, closeTo(16.0, 1e-9));
-      expect(anchor.dy, closeTo(-28.76, 1e-9));
+      expect(anchor.dx, closeTo(14.44, 1e-9));
+      expect(anchor.dy, closeTo(-25.96, 1e-9));
     });
 
     test('members differ: measured points, not one shared constant', () {
@@ -78,15 +78,15 @@ void main() {
         facing: AttackFacing.right,
         drawSize: 256,
       );
-      expect(tetsuo.dx, closeTo(0.420 * 256, 1e-9));
-      expect(tetsuo.dy, closeTo(-0.746 * 256, 1e-9));
+      expect(tetsuo.dx, closeTo(0.384 * 256, 1e-9));
+      expect(tetsuo.dy, closeTo(-0.653 * 256, 1e-9));
       final akane = attackWeaponAnchor(
         character: Character.akane,
         facing: AttackFacing.left,
         drawSize: 256,
       );
-      expect(akane.dx, closeTo(-0.268 * 256, 1e-9));
-      expect(akane.dy, closeTo(-0.219 * 256, 1e-9));
+      expect(akane.dx, closeTo(-0.243 * 256, 1e-9));
+      expect(akane.dy, closeTo(-0.198 * 256, 1e-9));
     });
 
     test('every stored launch point lies on the strike side inside the '
