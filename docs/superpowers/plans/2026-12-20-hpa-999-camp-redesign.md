@@ -15,7 +15,7 @@
 ## 0. Baseline
 
 - [ ] Run `dvc checkout` and confirm `dvc status --json` == `{}`, then `flutter pub get`.
-- [ ] Run `flutter test test/widget/camp_view_test.dart test/widget/orion_menu_shell_test.dart test/widget/orion_art_test.dart test/widget/orion_primary_button_test.dart test/game/scene_art_contract_test.dart test/widget/l10n_test.dart` and record that they pass.
+- [ ] Run `flutter test test/widget/camp_view_test.dart test/widget/orion_menu_shell_test.dart test/widget/orion_art_test.dart test/widget/orion_primary_button_test.dart test/widget/orion_atlas_sprite_test.dart test/widget/design_system_tripwire_test.dart test/game/scene_art_contract_test.dart test/widget/l10n_test.dart` and record that they pass.
 
 ## 1. Localized strings
 
@@ -42,7 +42,10 @@
   - Build it as a cached `Map<Character, OrionArtDescriptor>`, like `_characterFaces`.
   - The source rect is cell `character.index` of a 4×3 grid.
 - [ ] Tests:
-  - `scene_art_contract_test.dart`: add `'reactor_rim_ui/signatures/signature-sheet.png': (724, 543)` and change 27 → 28.
+  - `scene_art_contract_test.dart`:
+    - add `'reactor_rim_ui/signatures/signature-sheet.png': (724, 543)` to the size map and change 27 → 28;
+    - confirm the downscaled PNG is still opaque RGB (`file` shows no alpha), so it passes the existing full-bleed check for `reactor_rim_ui/`;
+    - do **not** add it to `atlases`: that check expects RGBA sprites with transparent cell gutters, and these icons run edge to edge.
   - `orion_art_test.dart`:
     - every `Character` resolves to the sheet path;
     - `sourceRectFor(imageWidth: 724, imageHeight: 543)` gives a 181×181 rect at `(index % 4 · 181, index ~/ 4 · 181)`;
@@ -51,31 +54,48 @@
 
 ## 3. Shell flag and page wiring (test first)
 
-- [ ] `orion_menu_shell_test.dart`: with `showTopBar: false`, the `_TopBar` content (medals chip, Settings) is absent, the child starts below the top safe-area inset, and the tab bar still renders.
-- [ ] Implement `OrionMenuShell.showTopBar` (default `true`). The false branch reuses the existing keyboard-open `SafeArea` spacer.
-- [ ] `CampView`: add `ValueChanged<bool>? onSheetOpenChanged`. Wrap every `_sheet` transition, from null to non-null and back, in one `_setSheet(Character?)` helper that fires the callback only when openness changes. PopScope's close must go through the same helper. The callback must not fire in `dispose`.
+- [ ] `orion_menu_shell_test.dart`: with `showTopBar: false`, check that:
+  - the `_TopBar` content (medals chip, Settings) is absent;
+  - the child starts below the top safe-area inset (`MediaQuery.padding.top` = 24 in the test);
+  - a `feedback` message renders above the child;
+  - the tab bar still renders.
+- [ ] Implement `OrionMenuShell.showTopBar` (default `true`). The false branch reuses the existing keyboard-open `SafeArea` spacer and keeps `removeTop` on the child (spec §3: the shell owns the inset).
+- [ ] `CampView`:
+  - Add `ValueChanged<Character?>? onSheetChanged`.
+  - Route every `_sheet` change (tile tap, arrows, Back, PopScope) through one `_setSheet(Character?)` helper that updates the state and then calls the callback.
+  - Never call it from `build`, `didUpdateWidget` or `dispose`.
 - [ ] `orion_game_page.dart`:
-  - Add `_campSheetOpen`, and pass `onSheetOpenChanged: (open) => setState(() => _campSheetOpen = open)`.
-  - Pass `showTopBar: !(_activeView == _ShellView.camp && _campSheetOpen)`.
-  - Reset `_campSheetOpen = false` wherever `_activeView` changes.
+  - Add `Character? _campSheet`, and pass `onSheetChanged: (c) => setState(() => _campSheet = c)`. Clear it wherever `_activeView` changes.
+  - In `_buildMenuShell`, derive `campSheetOpen = !profileMissing && _activeView == _ShellView.camp && _campSheet != null && _ownedLevels.containsKey(_campSheet)`, and pass `showTopBar: !campSheetOpen`.
 - [ ] Page test (reuse the existing game-page harness that pumps the menu shell):
   - Open Camp and tap an owned tile: the shell Settings button is gone and the detail Back is present.
   - Tap the Flare tab, then Camp again: the roster shows with the shell bar.
   - Open the detail again, then use system back: the shell bar returns.
+  - With the detail open, publish a profile whose owned levels no longer include the open member: both the roster and the shell bar return.
+  - With a missing profile, the shell bar is shown.
 
-## 4. Gold button cost slot
+## 4. Gold button cost slot and art fit
 
-- [ ] `orion_primary_button_test.dart`: with `cost: 340`, the button paints `LEVEL UP`, the Scrip icon and `340`. The semantics label equals the supplied `semanticsLabel`. With `cost: null`, rendering does not change.
-- [ ] Add the optional `int? cost` and `String? semanticsLabel` to `OrionPrimaryButton` (spec §4). No other caller changes.
+- [ ] `orion_primary_button_test.dart`:
+  - With `cost: 340`, the button paints `LEVEL UP`, the Scrip icon and `340`, and the semantics label equals the supplied `semanticsLabel`.
+  - With `liveRegion: true`, the button's semantics node reports `liveRegion`.
+  - At 320 px wide with 2× text, and with the Japanese label, the cost button shows no overflow and stays at least 48 px high.
+  - With `cost: null`, rendering does not change.
+- [ ] Add `int? cost`, `String? semanticsLabel` and `bool liveRegion = false` to `OrionPrimaryButton`, and wrap the label and cost row in `Flexible` + `FittedBox(fit: BoxFit.scaleDown)` (spec §4). `icon` stays required. No other caller changes.
+- [ ] `orion_atlas_sprite_test.dart`:
+  - `fit: BoxFit.cover` and `alignment` reach the `Image` on the `cacheWidth` branch, and the defaults remain `contain` and `center`;
+  - non-default values without `cacheWidth` trip the assert.
+- [ ] Implement `OrionAtlasSprite.fit` and `alignment` (spec §4).
 
 ## 5. Shared detail parts (test first)
 
 New `lib/game/ui/character_detail_parts.dart`, with tests in a new `test/widget/character_detail_parts_test.dart`:
 
 - [ ] `characterPrimaryStat(TowerStats)`: returns Damage when damage is above 0, otherwise the drone-damage metric. Test it for one member of each style; Tetsuo gets drone damage.
+- [ ] `characterFaceFocusX(Character)`: an exhaustive `switch` with no default, holding the mockup's `--focus` values `[69, 48, 40, 49, 57, 78, 80, 49, 78, 61, 50, 43]` % in `Character.values` order. Test Hikari → 0.69 and Mio → 0.43.
 - [ ] `CharacterIdentityHeader`:
   - the rank letter is painted in rank colour on a `BeveledRectangleBorder`;
-  - `fullName` is upper-cased and `role` is shown;
+  - `fullName` renders through `OrionTitle` and `role` is shown;
   - in compact mode (height < 740) the badge is 44×43, otherwise 53×51.
 - [ ] `CharacterStatStrip`:
   - cells, icons and labels follow the spec §3 table;
@@ -98,8 +118,16 @@ Update `camp_view_test.dart`. Replace the pill and stat-bar tests that no longer
 - [ ] Grid:
   - always three columns at 390×844 and 320×568, including 2× text;
   - owned members come first in enum order, then locked members;
-  - every tile uses `OrionArt.characterFace` at display-size `cacheWidth`;
+  - every tile uses `OrionArt.characterFace` with `fit: BoxFit.cover`, alignment `Alignment(2·characterFaceFocusX(c) − 1, −0.2)` and `cacheWidth == (max(tileWidth, tileHeight) · dpr).round()`;
+  - the name line is `displayName` (Shiori shows "Shiori", not "Dr. Shiori Kusanagi");
   - squad members carry the squad marker key (`camp-card-squad-<name>`), and the card semantics keep `campCardSquadSemantics`.
+- [ ] Contrast: update `_campCardContrastTests` (do not delete them). Over the brightest portrait pixels, check:
+  - the `orionTileRankPlate` rank chip with every rank colour;
+  - the `orionSquadMarker` badge with its dark icon;
+  - the bottom scrim with the name and `Lv`.
+
+  All must reach WCAG 4.5:1.
+- [ ] `orion_menu_shell_test.dart:406`: replace `find.text('SQUAD')` with the squad marker key count (2).
 - [ ] Filter on: only owned squad members are shown, in roster order, and no locked tile is present. Filter off restores the full grid.
 - [ ] Locked tile:
   - its semantics are a button labelled `campCardLockedSemantics`;
@@ -107,7 +135,10 @@ Update `camp_view_test.dart`. Replace the pill and stat-bar tests that no longer
   - no `character-sheet` appears and no `level-up-button` exists;
   - `CloseButton` dismisses the dialog.
 - [ ] The final row scrolls fully above the bottom edge at 320×568 with the filter off.
-- [ ] Implement it: delete `_measureLabel` and the pill layout, add `_squadOnly`, and add the face-focus const list.
+- [ ] Implement it:
+  - delete `_measureLabel` and the pill layout, and add `_squadOnly`;
+  - add `orionTileRankPlate` (`#05112d`) and `orionSquadMarker` (`#ffe399`) to `orion_ui_theme.dart`;
+  - keep the standalone (`embeddedInMenuShell: false`) header row and `campRecruitedChipSemantics`.
 
 ## 7. Camp detail (test first)
 
@@ -129,7 +160,8 @@ Update `camp_view_test.dart`. Replace the pill and stat-bar tests that no longer
   - Enabled: `campLevelUp` plus cost 340, and one `onLevelUp(mio, 8)` per press.
   - At the cap: disabled, `campMaxLevelReached`.
   - With 100 Scrip: disabled, `commonNeedsScrip(340)`.
-  - Saving: loading, `commonSaving` in a live region, single-flight.
+  - Saving: loading, with `commonSaving` as the label; the button's semantics node is a live region (`liveRegion: true`); single-flight.
+  - The button is 48 px high when compact and 54 otherwise, and never below 48.
 - [ ] The purchase strip is pinned: at 320×568 with 2× text, the button is hit-testable without scrolling, and the scroll region holds the rest.
 - [ ] Implement it: rewrite `_CharacterSheet`, delete `_SheetStatBar`, the level bar and the `_sheetSecondary*` helpers that moved to the shared file. Delete ARB keys left without references (`grep` first): `campSheetTitle`, `campSignatureSkill`, `campBattleTier3`, `campSquadTag`.
 - [ ] Update `roster_previews.dart` only if a constructor changed.
@@ -144,7 +176,13 @@ Update `camp_view_test.dart`. Replace the pill and stat-bar tests that no longer
   - the locked dialog.
 
   They must show no overflow and no stray Latin runs in text, tooltips or semantics. Warm the face, portrait, signature-sheet and backdrop images where those scenarios already warm art.
-- [ ] Confirm `design_system_tripwire_test.dart` still passes with no allowlist change.
+- [ ] Image warming:
+  - face and portrait tiles decode through Flutter's `ImageCache` (`cacheWidth`), so warm them with `precacheImage(ResizeImage(AssetImage(...), width: …))` at the cache width the tile requests;
+  - the signature sheet and backdrops load through `Flame.images`, so add `reactor_rim_ui/signatures/signature-sheet.png` to `_gameImages`.
+- [ ] `design_system_tripwire_test.dart`:
+  - delete the now-stale `('lib/game/ui/camp_view.dart', 'DRONE DMG')` entry from `_vocabularyAllowlist`, or "every vocabulary allowlist entry is still needed" fails;
+  - confirm the raw-colour test passes (new colours live in `orion_ui_theme.dart`) and the title test passes (`OrionTitle`);
+  - add no new allowlist entries.
 
 ## 9. Gates
 
@@ -168,7 +206,7 @@ Evidence (screenshots and accessibility snapshots) goes to the PR and Linear, ne
 **Acceptance criteria**
 
 - [ ] **AC1 · Roster, filter and navigation** (Fixture A, both 390×844 and 320×568):
-  - The grid shows 9 owned tiles first, then 3 locked tiles, in three columns. Scroll to the final row: every tile in it is fully visible above the tab bar.
+  - The grid shows 9 owned tiles first, then 3 locked tiles, in three columns. Each face is cropped on the face, as in the mockup, with no letterbox bands. Shiori's tile reads "Shiori". Scroll to the final row: every tile in it is fully visible above the tab bar.
   - Toggle **Squad 4/6** on. Exactly Hikari, Akane, Haruto and Mio show, and the toggle's accessibility node reports pressed or checked.
   - Open Mio. Previous and next visit only the four squad members and wrap. Toggle the filter off (Back, then toggle) and reopen Mio: the arrows visit all 9 owned members.
   - Expand the signature: the Kitchen Fire effect text shows.
