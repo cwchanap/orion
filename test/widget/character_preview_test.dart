@@ -6,6 +6,7 @@ import 'package:flame/flame.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -942,6 +943,121 @@ void main() {
           tester,
           1,
           reason: 'Space on the focused replay sprite restarts F1',
+        );
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'a semantics focus action focuses each control and enables keyboard activation',
+    (tester) async {
+      await _warm(tester);
+      var previousTaps = 0;
+      final semantics = tester.ensureSemantics();
+      try {
+        await _pumpPreview(
+          tester,
+          onPrevious: () => previousTaps++,
+          onNext: () {},
+        );
+        await tester.pump();
+
+        SemanticsData dataOf(String label) => tester
+            .getSemantics(find.bySemanticsLabel(label))
+            .getSemanticsData();
+
+        Border borderOf(String label) {
+          final box = tester.widget<DecoratedBox>(
+            find.descendant(
+              of: _control(label),
+              matching: find.byType(DecoratedBox),
+            ),
+          );
+          return (box.decoration as BoxDecoration).border! as Border;
+        }
+
+        void expectFocused(String label, {String? reason}) {
+          expect(
+            dataOf(label).flagsCollection.isFocused,
+            ui.Tristate.isTrue,
+            reason:
+                reason ?? 'semantics focus must move Flutter focus to $label',
+          );
+        }
+
+        for (final label in const [
+          'Replay Mio attack',
+          'Previous character',
+          'Next character',
+          'Pause animation',
+        ]) {
+          final data = dataOf(label);
+          expect(data.label, label);
+          expect(data.hasAction(SemanticsAction.tap), isTrue);
+          expect(
+            data.hasAction(SemanticsAction.focus),
+            isTrue,
+            reason: '$label must expose the semantics focus action',
+          );
+        }
+
+        tester.semantics.performAction(
+          find.semantics.byLabel('Previous character'),
+          SemanticsAction.focus,
+        );
+        // The focus change is delivered in a microtask; the first pump runs
+        // it and schedules the frame, the second paints the ring/semantics.
+        await tester.pump();
+        await tester.pump();
+        expectFocused('Previous character');
+        expect(
+          borderOf('Previous character').top.width,
+          2,
+          reason: 'the focus indicator appears on a semantics-focused control',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(
+          previousTaps,
+          1,
+          reason: 'Enter activates the semantics-focused control',
+        );
+
+        tester.semantics.performAction(
+          find.semantics.byLabel('Replay Mio attack'),
+          SemanticsAction.focus,
+        );
+        await tester.pump();
+        await tester.pump();
+        expectFocused('Replay Mio attack');
+        expect(
+          borderOf('Replay Mio attack').top.width,
+          2,
+          reason: 'the focus indicator appears on the semantics-focused sprite',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        _expectFrame(
+          tester,
+          1,
+          reason: 'Enter plays F1 after semantics focus on the replay sprite',
+        );
+
+        tester.semantics.performAction(
+          find.semantics.byLabel('Pause animation'),
+          SemanticsAction.focus,
+        );
+        await tester.pump();
+        await tester.pump();
+        expectFocused('Pause animation');
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Play animation'), findsOneWidget);
+        expectFocused(
+          'Play animation',
+          reason: 'focus stays on the control after its label toggles',
         );
       } finally {
         semantics.dispose();
