@@ -15,7 +15,7 @@
 ## 0. Baseline
 
 - [ ] Run `dvc checkout` and confirm `dvc status --json` == `{}`, then `flutter pub get`.
-- [ ] Run `flutter test test/widget/camp_view_test.dart test/widget/orion_menu_shell_test.dart test/widget/orion_art_test.dart test/widget/orion_primary_button_test.dart test/widget/orion_atlas_sprite_test.dart test/widget/design_system_tripwire_test.dart test/game/scene_art_contract_test.dart test/widget/l10n_test.dart` and record that they pass.
+- [ ] Run `flutter test test/widget/camp_view_test.dart test/widget/orion_menu_shell_test.dart test/widget/orion_art_test.dart test/widget/orion_primary_button_test.dart test/widget/orion_atlas_sprite_test.dart test/widget/design_system_tripwire_test.dart test/game/scene_art_contract_test.dart test/widget/l10n_test.dart test/widget_test.dart` and record that they pass. `test/widget_test.dart` holds the page-level purchase, squad and reset tests that §3, §6 and §7 update.
 
 ## 1. Localized strings
 
@@ -71,8 +71,18 @@
   - Open Camp and tap an owned tile: the shell Settings button is gone and the detail Back is present.
   - Tap the Flare tab, then Camp again: the roster shows with the shell bar.
   - Open the detail again, then use system back: the shell bar returns.
-  - With the detail open, publish a profile whose owned levels no longer include the open member: both the roster and the shell bar return.
   - With a missing profile, the shell bar is shown.
+- [ ] **Reset from the roster** (`test/widget_test.dart`):
+  - The two reset-guard tests ("an in-flight reset holds Level Up off the write path from an open sheet" and "a failed reset queues no purchase and leaves Level Up retryable") open a sheet and then tap Settings. Settings now lives only in the hidden shell bar, so both would stop before reaching the write guard. Rewrite them to:
+    1. start the delayed reset from the Camp **roster**, where the shell bar and Settings are visible;
+    2. tap Haruto while the reset is pending;
+    3. check that Level Up is disabled (loading) and a tap queues **zero** saves (`store.saveCalls == 0`);
+    4. finish with a successful reset and with a failed one, keeping both completion outcomes the current tests check (a failed reset leaves Level Up retryable, with one save after the retry press).
+  - **Ownership loss through a real path**, with no new test hook:
+    1. Give the fixture a non-starter, for example `Character.sayo: 3`.
+    2. Start the delayed reset from the roster, open Sayo while it is pending, then let the reset complete.
+    3. The page publishes `CampaignSave.empty` (starters only, `orion_game_page.dart` reset completion), so check that Camp falls back to the roster and the shell bar (Settings) returns.
+  - Keep `openResetCampaignDialog` as it is; only the order of the calls changes.
 
 ## 4. Gold button cost slot and art fit
 
@@ -81,7 +91,16 @@
   - With `liveRegion: true`, the button's semantics node reports `liveRegion`.
   - At 320 px wide with 2× text, and with the Japanese label, the cost button shows no overflow and stays at least 48 px high.
   - With `cost: null`, rendering does not change.
-- [ ] Add `int? cost`, `String? semanticsLabel` and `bool liveRegion = false` to `OrionPrimaryButton`, and wrap the label and cost row in `Flexible` + `FittedBox(fit: BoxFit.scaleDown)` (spec §4). `icon` stays required. No other caller changes.
+  - With `bevelled: true`, the frame decoration, the inset-edge clip and the `TextButton` shape all use the same `BeveledRectangleBorder` path. Check this for an enabled button (`cost` set) and a gated one (`cost: null`, disabled), since `bevelled` must not depend on `cost`.
+  - A default caller (`bevelled: false`) keeps its rounded `BoxDecoration`, its `RoundedRectangleBorder` and its golden or size assertions.
+- [ ] Add these to `OrionPrimaryButton` (spec §4):
+  - `int? cost`, `String? semanticsLabel` and `bool liveRegion = false`, with the label and cost row wrapped in `Flexible` + `FittedBox(fit: BoxFit.scaleDown)`;
+  - `bool bevelled = false`. When it is true, build one `BeveledRectangleBorder(borderRadius: BorderRadius.circular(_radius))` and use it for:
+    - the frame: a `ShapeDecoration` with the existing `orionPrimaryFill` and edge;
+    - the inset-edge painter: clip to `shape.getOuterPath(rect)` deflated by `inset`, instead of `clipRRect`;
+    - the `TextButton` `shape`, so the ink and hit shape match.
+
+  `icon` stays required. No other caller changes. Camp passes `bevelled: true` in every state.
 - [ ] `orion_atlas_sprite_test.dart`:
   - `fit: BoxFit.cover` and `alignment` reach the `Image` on the `cacheWidth` branch, and the defaults remain `contain` and `center`;
   - non-default values without `cacheWidth` trip the assert.
@@ -128,6 +147,15 @@ Update `camp_view_test.dart`. Replace the pill and stat-bar tests that no longer
 
   All must reach WCAG 4.5:1.
 - [ ] `orion_menu_shell_test.dart:406`: replace `find.text('SQUAD')` with the squad marker key count (2).
+- [ ] **Face-art probes** (`camp_view_test.dart`): the fallback, silhouette and band-sampling tests ("portrait descriptors declare the roster fallback contract", "locked cards silhouette the shared portrait descriptor", "locked silhouette mutes chroma, crushes midtones, keeps shape" and the failed-load fallback near line 937) currently fail or stub `characterPortrait` and expect `Icons.person`. Retarget them:
+  - fail or stub `OrionArt.characterFace` (`face.png`) and expect its `Icons.face_outlined` fallback;
+  - sample bands **inside the cover crop** (after the focus alignment) and away from the centred lock icon;
+  - keep the shape and desaturation assertions, so a uniform dark slab still fails, next to the chip contrast tests.
+- [ ] **Page-level roster tests** (`test/widget_test.dart`): the squad assertions (`find.text('SQUAD 2/6')`, around line 6934) and the per-card `find.text('SQUAD')` badge checks (around 12563–12618) assume the old text badge. Update them to:
+  - the toolbar toggle's `campSquadCount` text;
+  - the per-card squad marker keys (`camp-card-squad-<name>`).
+
+  Keep each test's save, retry and cue assertions.
 - [ ] Filter on: only owned squad members are shown, in roster order, and no locked tile is present. Filter off restores the full grid.
 - [ ] Locked tile:
   - its semantics are a button labelled `campCardLockedSemantics`;
@@ -163,6 +191,17 @@ Update `camp_view_test.dart`. Replace the pill and stat-bar tests that no longer
   - Saving: loading, with `commonSaving` as the label; the button's semantics node is a live region (`liveRegion: true`); single-flight.
   - The button is 48 px high when compact and 54 otherwise, and never below 48.
 - [ ] The purchase strip is pinned: at 320×568 with 2× text, the button is hit-testable without scrolling, and the scroll region holds the rest.
+- [ ] **Page-level purchase tests** (`test/widget_test.dart`, around lines 6430–6464, 6513–6523, 6699–6713 and 12915): they expect single text nodes such as `→ 12.6`, `LV 2 / 40` and `LEVEL UP · 60`. The new layout breaks each of these:
+  - the gain row draws the arrow as an icon and puts the current and next values in separate widgets;
+  - the stat strip repeats the current value;
+  - the price moves into the cost slot.
+
+  Rescope each assertion:
+  - gain-row values go through a key on the gain row (`camp-gain-row`) plus its merged `campLevelGainSemantics` label;
+  - stat values go through the stat-strip cell keys (`character-stat-<metric>`);
+  - the price goes through the button's semantics label (`campLevelUpCost`).
+
+  Keep every save, retry, stale-press (displayed-level guard) and cue assertion.
 - [ ] Implement it: rewrite `_CharacterSheet`, delete `_SheetStatBar`, the level bar and the `_sheetSecondary*` helpers that moved to the shared file. Delete ARB keys left without references (`grep` first): `campSheetTitle`, `campSignatureSkill`, `campBattleTier3`, `campSquadTag`.
 - [ ] Update `roster_previews.dart` only if a constructor changed.
 
@@ -197,7 +236,7 @@ Serve `build/web` locally and drive it with Playwright MCP in a fresh, isolated 
 
 - **Fixture A** (mockup sample):
   - owned levels: Hikari 12, Akane 9, Elena 6, Shiori 5, Rin 7, Kaito 4, Sayo 1, Haruto 6, Mio 8;
-  - squad: [Hikari, Akane, Haruto, Mio];
+  - squad: **[Mio, Hikari, Haruto, Akane]**. These are the mockup's four squad members, deliberately **not** in `Character.values` order. A filter that iterates the saved squad, or a purchase that sorts it before saving, then shows up as a failure;
   - Scrip: 1240.
 - **Fixture B** (gates): Fixture A with Kaito at 40 and Scrip 50.
 
@@ -207,15 +246,21 @@ Evidence (screenshots and accessibility snapshots) goes to the PR and Linear, ne
 
 - [ ] **AC1 · Roster, filter and navigation** (Fixture A, both 390×844 and 320×568):
   - The grid shows 9 owned tiles first, then 3 locked tiles, in three columns. Each face is cropped on the face, as in the mockup, with no letterbox bands. Shiori's tile reads "Shiori". Scroll to the final row: every tile in it is fully visible above the tab bar.
-  - Toggle **Squad 4/6** on. Exactly Hikari, Akane, Haruto and Mio show, and the toggle's accessibility node reports pressed or checked.
-  - Open Mio. Previous and next visit only the four squad members and wrap. Toggle the filter off (Back, then toggle) and reopen Mio: the arrows visit all 9 owned members.
+  - Toggle **Squad 4/6** on. Exactly Hikari, Akane, Haruto and Mio show, **in that roster order** (not the saved order Mio, Hikari, Haruto, Akane). The toggle's accessibility node reports pressed or checked.
+  - Open Hikari. Next visits Akane → Haruto → Mio → Hikari (wrapping) and Previous visits the reverse. No other member appears. Toggle the filter off (Back, then toggle) and reopen Mio: the arrows visit all 9 owned members.
   - Expand the signature: the Kitchen Fire effect text shows.
   - Tap Profile: the dialog shows Mio's portrait and bio, then closes.
   - Tap a locked tile: the recruitment dialog shows, no detail opens, and no Level Up control is in the accessibility tree.
 - [ ] **AC2 · Purchase persists** (Fixture A, 390×844):
   - On Mio, record the Scrip chip, `Lv 8 → 9` and the primary stat `current → next` from the gain row. Read the stored profile and record its squad array.
-  - Press Level Up once. The Scrip chip drops by exactly the cost shown on the button (340). The header now shows level 9, and the stat strip's Damage equals the previously previewed next value.
-  - Reload the page and reopen Mio: the same Scrip, level and damage show. The stored squad array is identical to the recorded one, and the Map briefing squad order is unchanged.
+  - Press Level Up once.
+    - The Scrip chip drops by exactly the cost shown on the button (340).
+    - The **gain row** now reads `Lv 9 → 10`. Neither header shows the level.
+    - The stat strip's primary value equals the previously previewed next value.
+  - Reload the page and reopen Mio:
+    - the same Scrip, gain row and stat value show;
+    - the stored squad array is still exactly `[Mio, Hikari, Haruto, Akane]`;
+    - the Map briefing squad lists the same order. The briefing copies the committed list directly (`stage_briefing_sheet.dart`).
 - [ ] **AC3 · Gates** (Fixture B):
   - Kaito's button is disabled with `MAX LEVEL REACHED`, and the gain row reads `Lv 40 / 40`.
   - Any other member's button is disabled with `NEEDS {cost} SCRIP`.
