@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../models/game_models.dart';
 import '../rules/attack_animation.dart';
 import 'orion_atlas_sprite.dart';
+import 'orion_ui_theme.dart';
 
 /// Delay from mount (or a grid load) to the first attack frame.
 const Duration _entryDelay = Duration(milliseconds: 420);
@@ -22,22 +23,6 @@ const Duration _loopDelay = Duration(milliseconds: 2900);
 /// One displayed attack frame derived from HPA-1172's [attackFrameSeconds].
 final Duration _frameDuration = Duration(
   microseconds: (attackFrameSeconds * Duration.microsecondsPerSecond).round(),
-);
-
-const _controlFill = Color(0xFF05142A);
-const _controlBorder = Color(0xFFDAEDFF);
-const _ringCream = Color(0xFFFFFADC);
-
-const _scrimGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [
-    Color(0xFF061129),
-    Color(0x00061129),
-    Color(0x000A1831),
-    Color(0xFF0A1831),
-  ],
-  stops: [0, 0.32, 0.71, 1],
 );
 
 const _activateShortcuts = <ShortcutActivator, Intent>{
@@ -272,7 +257,9 @@ class _CharacterPreviewState extends State<CharacterPreview>
                 const Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(gradient: _scrimGradient),
+                      decoration: BoxDecoration(
+                        gradient: orionCharacterPreviewScrim,
+                      ),
                     ),
                   ),
                 ),
@@ -315,7 +302,10 @@ class _CharacterPreviewState extends State<CharacterPreview>
                             position: DecorationPosition.foreground,
                             decoration: BoxDecoration(
                               border: _replayFocused
-                                  ? Border.all(color: _ringCream, width: 2)
+                                  ? Border.all(
+                                      color: orionCharacterPreviewRingCream,
+                                      width: 2,
+                                    )
                                   : null,
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -443,7 +433,7 @@ class _PreviewRingPainter extends CustomPainter {
     canvas.drawOval(
       ring.deflate(2),
       Paint()
-        ..color = _ringCream
+        ..color = orionCharacterPreviewRingCream
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -509,16 +499,24 @@ class _PreviewButtonState extends State<_PreviewButton> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _controlFill.withValues(alpha: .66),
+                  color: orionCharacterPreviewControlFill.withValues(
+                    alpha: .66,
+                  ),
                   border: Border.all(
                     color: _focused
-                        ? _ringCream
-                        : _controlBorder.withValues(alpha: .59),
+                        ? orionCharacterPreviewRingCream
+                        : orionCharacterPreviewControlBorder.withValues(
+                            alpha: .59,
+                          ),
                     width: _focused ? 2 : 1,
                   ),
                 ),
                 child: Center(
-                  child: Icon(widget.icon, size: 22, color: _controlBorder),
+                  child: Icon(
+                    widget.icon,
+                    size: 22,
+                    color: orionCharacterPreviewControlBorder,
+                  ),
                 ),
               ),
             ),

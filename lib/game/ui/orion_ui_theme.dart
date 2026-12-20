@@ -358,6 +358,23 @@ const orionScannerScrim = LinearGradient(
   colors: [Color(0x8005080D), Color(0x3305080D), Color(0xCC05080D)],
 );
 
+/// Animated character preview stage (HPA-1000): top and bottom scrims.
+const orionCharacterPreviewScrim = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Color(0xFF061129),
+    Color(0x00061129),
+    Color(0x000A1831),
+    Color(0xFF0A1831),
+  ],
+  stops: [0, 0.32, 0.71, 1],
+);
+
+const orionCharacterPreviewControlFill = Color(0xFF05142A);
+const orionCharacterPreviewControlBorder = Color(0xFFDAEDFF);
+const orionCharacterPreviewRingCream = Color(0xFFFFFADC);
+
 const orionBriefingDeployFill = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
