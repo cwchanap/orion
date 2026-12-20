@@ -9,6 +9,7 @@ import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/util/format.dart';
 import 'package:orion/game/ui/camp_view.dart';
+import 'package:orion/game/ui/character_preview.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
@@ -310,7 +311,35 @@ void main() {
     await tester.tap(_card(Character.haruto));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+    final sheet = find.byKey(const ValueKey('character-sheet'));
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byKey(const ValueKey('character-preview')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<CharacterPreview>(
+            find.descendant(of: sheet, matching: find.byType(CharacterPreview)),
+          )
+          .character,
+      Character.haruto,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is OrionAtlasSprite &&
+              widget.art == OrionArt.characterPortrait(Character.haruto),
+        ),
+      ),
+      findsNothing,
+      reason: 'the animated preview replaces the static portrait hero',
+    );
     // Identity: rank badge, full name, role, persistent level.
     expect(find.text('E'), findsWidgets);
     expect(findOrionTitle('Haruto Sakaki'), findsOneWidget);
@@ -345,9 +374,96 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+    expect(sheet, findsNothing);
     expect(_card(Character.haruto), findsOneWidget);
   });
+
+  testWidgets(
+    'sheet preview cycles owned members in roster order and wraps, updating '
+    'level and Level Up price',
+    (tester) async {
+      // Owned Shiori, Haruto and Mio with Rin/Kaito/Sayo/Tetsuo locked between
+      // them in Character.values order: the arrows skip locked members.
+      const owned = {
+        Character.haruto: 1,
+        Character.mio: 4,
+        Character.shiori: 7,
+      };
+      await _pumpCamp(
+        tester,
+        ownedLevels: owned,
+        squad: const [Character.shiori],
+        scrip: 500,
+        onLevelUp: (_, _) {},
+      );
+      await _showCard(tester, Character.shiori);
+      await tester.tap(_card(Character.shiori));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byKey(const ValueKey('character-sheet'));
+      CharacterPreview preview() => tester.widget<CharacterPreview>(
+        find.descendant(of: sheet, matching: find.byType(CharacterPreview)),
+      );
+      void expectMember(Character character) {
+        expect(preview().character, character);
+        expect(
+          findOrionTitle(character.fullName(englishL10n)),
+          findsOneWidget,
+          reason: 'sheet title follows ${character.name}',
+        );
+        expect(
+          find.text(character.role(englishL10n)),
+          findsOneWidget,
+          reason: 'sheet role follows ${character.name}',
+        );
+        final level = owned[character]!;
+        expect(
+          find.text('LV $level / ${GameBalance.characterMaxLevel}'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('LEVEL UP · ${GameBalance.levelUpCost(level)}'),
+          findsOneWidget,
+        );
+      }
+
+      expectMember(Character.shiori);
+      await tester.tap(find.byTooltip('Next character'));
+      await tester.pumpAndSettle();
+      expectMember(Character.haruto);
+      await tester.tap(find.byTooltip('Next character'));
+      await tester.pumpAndSettle();
+      expectMember(Character.mio);
+      await tester.tap(find.byTooltip('Next character'));
+      await tester.pumpAndSettle();
+      expectMember(Character.shiori);
+      await tester.tap(find.byTooltip('Previous character'));
+      await tester.pumpAndSettle();
+      expectMember(Character.mio);
+      await tester.tap(find.byTooltip('Previous character'));
+      await tester.pumpAndSettle();
+      expectMember(Character.haruto);
+    },
+  );
+
+  testWidgets(
+    'sheet hides previous and next arrows for a single owned member',
+    (tester) async {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.haruto: 7},
+        squad: const [Character.haruto],
+      );
+      await _showCard(tester, Character.haruto);
+      await tester.tap(_card(Character.haruto));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+      expect(find.byTooltip('Previous character'), findsNothing);
+      expect(find.byTooltip('Next character'), findsNothing);
+      expect(find.byTooltip('Pause animation'), findsOneWidget);
+    },
+  );
 
   testWidgets('locked cards do not open a sheet', (tester) async {
     await _pumpCamp(tester);
@@ -814,7 +930,8 @@ void main() {
   });
 
   testWidgets(
-    'a failed portrait load renders the roster icon on card and sheet',
+    'a failed portrait load renders the roster icon on the card and keeps '
+    'the sheet usable',
     (tester) async {
       final harutoAsset =
           'assets/images/${OrionArt.characterPortrait(Character.haruto).fileName}';
@@ -839,14 +956,18 @@ void main() {
         semantics.dispose();
       }
 
-      // The sheet stays fully usable over the same failed art: fallback icon
-      // in the hero, identity, signature and stats all render, Back works.
+      // The sheet stays fully usable over the same failed portrait: the
+      // animated preview replaces the portrait hero, and identity, signature
+      // and stats all render.
       await tester.tap(harutoCard);
       await tester.pumpAndSettle();
       final sheet = find.byKey(const ValueKey('character-sheet'));
       expect(sheet, findsOneWidget);
       expect(
-        find.descendant(of: sheet, matching: find.byIcon(Icons.person)),
+        find.descendant(
+          of: sheet,
+          matching: find.byKey(const ValueKey('character-preview')),
+        ),
         findsOneWidget,
       );
       expect(findOrionTitle('Haruto Sakaki'), findsOneWidget);

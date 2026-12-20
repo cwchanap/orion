@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
+import 'character_preview.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_menu_shell.dart';
 import 'orion_primary_button.dart';
@@ -95,7 +96,6 @@ class _CampViewState extends State<CampView> {
     // shrinking underneath an open sheet.
     final sheetLevel = sheet == null ? null : widget.ownedLevels[sheet];
     final sheetOpen = sheet != null && sheetLevel != null;
-    final levelUp = widget.onLevelUp;
     return PopScope(
       canPop: !sheetOpen,
       onPopInvokedWithResult: (didPop, _) {
@@ -110,21 +110,37 @@ class _CampViewState extends State<CampView> {
             const Positioned.fill(child: _CampBackdrop()),
             SafeArea(
               child: sheetOpen
-                  ? _CharacterSheet(
-                      character: sheet,
-                      level: sheetLevel,
-                      scrip: widget.scrip,
-                      levelUpBusy: widget.isSavingProgress,
-                      onLevelUp: levelUp == null
-                          ? null
-                          : () => levelUp(sheet, sheetLevel),
-                      onBack: () => setState(() => _sheet = null),
-                    )
+                  ? _buildSheet(sheet, sheetLevel)
                   : _buildRoster(uiTheme),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSheet(Character sheet, int sheetLevel) {
+    final owned = [
+      for (final character in Character.values)
+        if (widget.ownedLevels.containsKey(character)) character,
+    ];
+    final index = owned.indexOf(sheet);
+    final previous = owned.length > 1
+        ? owned[(index - 1) % owned.length]
+        : null;
+    final next = owned.length > 1 ? owned[(index + 1) % owned.length] : null;
+    final levelUp = widget.onLevelUp;
+    return _CharacterSheet(
+      character: sheet,
+      level: sheetLevel,
+      scrip: widget.scrip,
+      levelUpBusy: widget.isSavingProgress,
+      onLevelUp: levelUp == null ? null : () => levelUp(sheet, sheetLevel),
+      onBack: () => setState(() => _sheet = null),
+      onPrevious: previous == null
+          ? null
+          : () => setState(() => _sheet = previous),
+      onNext: next == null ? null : () => setState(() => _sheet = next),
     );
   }
 
@@ -545,6 +561,8 @@ class _CharacterSheet extends StatelessWidget {
     required this.levelUpBusy,
     required this.onLevelUp,
     required this.onBack,
+    required this.onPrevious,
+    required this.onNext,
   });
 
   final Character character;
@@ -562,6 +580,10 @@ class _CharacterSheet extends StatelessWidget {
   final VoidCallback? onLevelUp;
 
   final VoidCallback onBack;
+
+  /// Cycles to the previous/next owned member; null hides the arrow.
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -650,100 +672,62 @@ class _CharacterSheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    height: 220,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          OrionAtlasSprite(
-                            art: OrionArt.characterPortrait(character),
-                            cacheWidth: math.max(
-                              1,
-                              (220 *
-                                      (2 / 3) *
-                                      MediaQuery.devicePixelRatioOf(context))
-                                  .round(),
+                  CharacterPreview(
+                    character: character,
+                    accent: uiTheme.creditGold,
+                    onPrevious: onPrevious,
+                    onNext: onNext,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: rankColor.withValues(alpha: .18),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: rankColor.withValues(alpha: .7),
+                              width: 1.4,
                             ),
                           ),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            height: 90,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      uiTheme.voidBlack.withValues(alpha: 0),
-                                      uiTheme.voidBlack.withValues(alpha: 0.85),
-                                    ],
-                                  ),
+                          child: Text(
+                            character.rank.label,
+                            style: OrionTypography.readout(
+                              size: 15,
+                              color: rankColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              OrionTitle(
+                                character.fullName(context.l10n),
+                                size: 17,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                color: uiTheme.textPrimary,
+                              ),
+                              Text(
+                                character.role(context.l10n),
+                                maxLines: 2,
+                                style: OrionTypography.prose(
+                                  context,
+                                  size: 10,
+                                  color: uiTheme.systemCyan,
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                          Positioned(
-                            left: 10,
-                            bottom: 10,
-                            right: 10,
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: rankColor.withValues(alpha: .18),
-                                    borderRadius: BorderRadius.circular(9),
-                                    border: Border.all(
-                                      color: rankColor.withValues(alpha: .7),
-                                      width: 1.4,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    character.rank.label,
-                                    style: OrionTypography.readout(
-                                      size: 15,
-                                      color: rankColor,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      OrionTitle(
-                                        character.fullName(context.l10n),
-                                        size: 17,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        color: uiTheme.textPrimary,
-                                      ),
-                                      Text(
-                                        character.role(context.l10n),
-                                        maxLines: 2,
-                                        style: OrionTypography.prose(
-                                          context,
-                                          size: 10,
-                                          color: uiTheme.systemCyan,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
