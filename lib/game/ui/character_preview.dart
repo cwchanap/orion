@@ -293,11 +293,8 @@ class _CharacterPreviewState extends State<CharacterPreview>
                   child: Semantics(
                     container: true,
                     button: true,
-                    focusable: true,
-                    focused: _replayFocused,
                     label: replayLabel,
                     onTap: _handleReplay,
-                    excludeSemantics: true,
                     child: FocusableActionDetector(
                       shortcuts: _activateShortcuts,
                       actions: {
@@ -310,45 +307,49 @@ class _CharacterPreviewState extends State<CharacterPreview>
                       },
                       onFocusChange: (focused) =>
                           setState(() => _replayFocused = focused),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _handleReplay,
-                        child: DecoratedBox(
-                          position: DecorationPosition.foreground,
-                          decoration: BoxDecoration(
-                            border: _replayFocused
-                                ? Border.all(color: _ringCream, width: 2)
-                                : null,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Positioned.fill(
-                                child: KeyedSubtree(
-                                  key: ValueKey(character),
-                                  child: Visibility(
-                                    visible: _frame == null,
-                                    maintainState: true,
-                                    child: OrionAtlasSprite(
-                                      key: const ValueKey('preview-rest'),
-                                      art: OrionArt.characterChibi(character),
-                                      size: square,
+                      child: ExcludeSemantics(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleReplay,
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: BoxDecoration(
+                              border: _replayFocused
+                                  ? Border.all(color: _ringCream, width: 2)
+                                  : null,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Positioned.fill(
+                                  child: KeyedSubtree(
+                                    key: ValueKey(character),
+                                    child: Visibility(
+                                      visible: _frame == null,
+                                      maintainState: true,
+                                      child: OrionAtlasSprite(
+                                        key: const ValueKey('preview-rest'),
+                                        art: OrionArt.characterChibi(character),
+                                        size: square,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              if (frame != null &&
-                                  frames != null &&
-                                  frame < frames.length)
-                                Positioned.fill(
-                                  child: _AttackFrame(
-                                    key: ValueKey('preview-frame-${frame + 1}'),
-                                    sprite: frames[frame],
-                                    size: square,
+                                if (frame != null &&
+                                    frames != null &&
+                                    frame < frames.length)
+                                  Positioned.fill(
+                                    child: _AttackFrame(
+                                      key: ValueKey(
+                                        'preview-frame-${frame + 1}',
+                                      ),
+                                      sprite: frames[frame],
+                                      size: square,
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -485,11 +486,8 @@ class _PreviewButtonState extends State<_PreviewButton> {
     return Semantics(
       container: true,
       button: true,
-      focusable: true,
-      focused: _focused,
       label: widget.label,
       onTap: widget.onPressed,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         shortcuts: _activateShortcuts,
         actions: {
@@ -501,25 +499,27 @@ class _PreviewButtonState extends State<_PreviewButton> {
           ),
         },
         onFocusChange: (focused) => setState(() => _focused = focused),
-        child: Tooltip(
-          message: widget.label,
-          excludeFromSemantics: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onPressed,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _controlFill.withValues(alpha: .66),
-                border: Border.all(
-                  color: _focused
-                      ? _ringCream
-                      : _controlBorder.withValues(alpha: .59),
-                  width: _focused ? 2 : 1,
+        child: ExcludeSemantics(
+          child: Tooltip(
+            message: widget.label,
+            excludeFromSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onPressed,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _controlFill.withValues(alpha: .66),
+                  border: Border.all(
+                    color: _focused
+                        ? _ringCream
+                        : _controlBorder.withValues(alpha: .59),
+                    width: _focused ? 2 : 1,
+                  ),
                 ),
-              ),
-              child: Center(
-                child: Icon(widget.icon, size: 22, color: _controlBorder),
+                child: Center(
+                  child: Icon(widget.icon, size: 22, color: _controlBorder),
+                ),
               ),
             ),
           ),
