@@ -565,6 +565,15 @@ void main() {
       gate.complete();
       await tester.pump();
       await tester.pump();
+      _expectRest(
+        tester,
+        reason: 'Pause clears a replay requested before the load completed',
+      );
+      await tester.pump(_entryDelay + Duration(milliseconds: 2 * _frameMs));
+      _expectRest(
+        tester,
+        reason: 'no attack plays during the would-be post-load window',
+      );
       await tester.pump(const Duration(seconds: 5));
       _expectRest(
         tester,
@@ -600,6 +609,32 @@ void main() {
       _expectRest(tester, reason: 'still paused: no loop timer');
       expect(find.byTooltip('Play animation'), findsOneWidget);
     });
+  });
+
+  testWidgets('an explicit Pause persists across a character switch', (
+    tester,
+  ) async {
+    await _warm(tester, characters: const [Character.mio, Character.haruto]);
+    await _pumpPreview(tester);
+    await tester.pump();
+    await tester.pump(_entryDelay);
+    _expectFrame(tester, 1);
+    await tester.tap(find.byTooltip('Pause animation'));
+    await tester.pump();
+    _expectRest(tester, reason: 'Pause shows rest');
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+
+    await tester.pumpWidget(_host(character: Character.haruto));
+    await tester.pump();
+    _expectRest(tester, reason: 'the switch keeps the paused rest pose');
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(find.byTooltip('Pause animation'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    _expectRest(
+      tester,
+      reason: 'the paused state is kept while the view stays mounted',
+    );
+    expect(find.byTooltip('Play animation'), findsOneWidget);
   });
 
   testWidgets('changing character mid-attack shows the new rest, then F1', (
@@ -1070,31 +1105,37 @@ void main() {
       name: '390x844 full bleed',
       viewport: const Size(390, 844),
       hostWidth: 390.0,
+      stageHeight: 338.76,
     ),
     (
       name: '390x844 Codex detail width',
       viewport: const Size(390, 844),
       hostWidth: 335.0,
+      stageHeight: 338.76,
     ),
     (
       name: '390x844 Camp sheet width',
       viewport: const Size(390, 844),
       hostWidth: 362.0,
+      stageHeight: 338.76,
     ),
     (
       name: '320x568 full bleed',
       viewport: const Size(320, 568),
       hostWidth: 320.0,
+      stageHeight: 189.72,
     ),
     (
       name: '320x568 Codex detail width',
       viewport: const Size(320, 568),
       hostWidth: 265.0,
+      stageHeight: 189.72,
     ),
     (
       name: '320x568 Camp sheet width',
       viewport: const Size(320, 568),
       hostWidth: 292.0,
+      stageHeight: 189.72,
     ),
   ]) {
     testWidgets('sprite square stays inside the stage and clear of controls at '
@@ -1116,6 +1157,11 @@ void main() {
         stage.height,
         closeTo(expectedHeight, 1.0),
         reason: 'stage height must match CharacterPreview.stageHeight',
+      );
+      expect(
+        stage.height,
+        closeTo(scenario.stageHeight, 0.01),
+        reason: 'stage height must match the tuned formula at this viewport',
       );
 
       final square = tester.getRect(_rest());

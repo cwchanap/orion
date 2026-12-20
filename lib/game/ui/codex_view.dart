@@ -65,6 +65,7 @@ class _CodexViewState extends State<CodexView> {
   static const _sections = _CodexSection.values;
   Character? _selectedCharacter;
   EnemyArchetype? _selectedEnemy;
+  bool? _previewPaused;
   final _characterGridKey = GlobalKey();
   final _enemyGridKey = GlobalKey();
   final _enemyDetailKey = GlobalKey();
@@ -73,6 +74,7 @@ class _CodexViewState extends State<CodexView> {
   // preserved independently when the player switches chips.
   late final List<ScrollController> _scrollControllers;
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
 
   // The shell hosts the Codex by in-place view swap (no route of its own), so
   // the section lists must not store offsets in the app-long root route
@@ -94,6 +96,7 @@ class _CodexViewState extends State<CodexView> {
       controller.dispose();
     }
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -111,6 +114,7 @@ class _CodexViewState extends State<CodexView> {
     }
     setState(() {
       _section = index;
+      _previewPaused = null;
       _searchController.clear();
     });
   }
@@ -125,6 +129,9 @@ class _CodexViewState extends State<CodexView> {
   }
 
   void _selectCharacter(Character character) {
+    if (_searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+    }
     setState(() => _selectedCharacter = character);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _section != 0 || _selectedCharacter != character) {
@@ -357,6 +364,7 @@ class _CodexViewState extends State<CodexView> {
                                 ),
                                 child: TextField(
                                   controller: _searchController,
+                                  focusNode: _searchFocusNode,
                                   onChanged: (_) => _applySearchUpdate(),
                                   decoration: InputDecoration(
                                     isDense: collapsedChrome,
@@ -746,6 +754,9 @@ class _CodexViewState extends State<CodexView> {
             CharacterPreview(
               character: t.character,
               accent: uiTheme.systemCyan,
+              initialPaused: _previewPaused,
+              onPausedChanged: (paused) =>
+                  setState(() => _previewPaused = paused),
               onPrevious: previous == null
                   ? null
                   : () => _selectCharacter(previous.character),

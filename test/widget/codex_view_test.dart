@@ -221,6 +221,14 @@ void main() {
     expect(partialDetail.top, greaterThan(partialViewport.top));
     expect(partialDetail.top, lessThan(partialViewport.bottom));
     expect(partialDetail.bottom, greaterThan(partialViewport.bottom));
+    final partialHeading = tester.getRect(
+      find.descendant(of: detail, matching: find.text('HIKARI')),
+    );
+    expect(
+      partialHeading.bottom,
+      greaterThan(partialViewport.bottom),
+      reason: 'the heading must lie outside the list viewport before selection',
+    );
 
     await tester.tap(find.byKey(const ValueKey('codex-tile-mio')));
     await tester.pumpAndSettle();
@@ -324,6 +332,230 @@ void main() {
     expect(find.byTooltip('Next character'), findsNothing);
     expect(find.byTooltip('Pause animation'), findsOneWidget);
   });
+
+  testWidgets('explicit Pause survives the detail being disposed and rebuilt', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final anyFrame = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('preview-frame-'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: CodexView(progress: CampaignProgress())),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+    expect(find.byTooltip('Pause animation'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pause animation'));
+    await tester.pump();
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+
+    // Scrolling through the signature index disposes the offscreen detail.
+    final list = find.byKey(const PageStorageKey<int>(0));
+    final controller = tester.widget<ListView>(list).controller!;
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('codex-detail'), skipOffstage: false),
+      findsNothing,
+      reason: 'precondition: the detail left the lazy list',
+    );
+    controller.jumpTo(0);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(find.byTooltip('Pause animation'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
+    expect(
+      anyFrame,
+      findsNothing,
+      reason: 'the rebuilt preview must stay paused',
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
+    expect(anyFrame, findsNothing);
+
+    // A no-matches search discards the detail and Clear rebuilds it again.
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('codex-detail')), findsNothing);
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
+    expect(
+      anyFrame,
+      findsNothing,
+      reason: 'clearing the search must not resume the paused preview',
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
+    expect(anyFrame, findsNothing);
+
+    // Leaving the section resets the preview choice to the OS default.
+    await tester.tap(find.text('Enemies'));
+    await tester.pump();
+    await tester.tap(find.text('Characters'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+    expect(find.byTooltip('Pause animation'), findsOneWidget);
+    expect(find.byTooltip('Play animation'), findsNothing);
+  });
+
+  testWidgets('no explicit preview choice keeps the reduced-motion default', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: CodexView(progress: CampaignProgress()),
+      ),
+    );
+    await tester.pump();
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+    expect(find.byTooltip('Play animation'), findsOneWidget);
+  });
+
+  testWidgets(
+    'filtered tile selection dismisses the keyboard and reveals the band',
+    (tester) async {
+      await loadRealFonts();
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: orionThemeData,
+          home: OrionMenuShell(
+            destination: OrionMenuDestination.codex,
+            medalEarned: 0,
+            medalTotal: 21,
+            scrip: 0,
+            onDestinationSelected: (_) {},
+            onOpenSettings: () {},
+            child: CodexView(
+              progress: CampaignProgress(),
+              embeddedInMenuShell: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final list = find.byKey(const PageStorageKey<int>(0));
+      final search = find.byType(TextField);
+      bool searchFocused() => tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode
+          .hasFocus;
+      await tester.enterText(search, 'gunner');
+      await tester.pump();
+      expect(searchFocused(), isTrue);
+      expect(find.byKey(const ValueKey('codex-tile-kaito')), findsOneWidget);
+      final compactViewport = tester.getRect(list);
+      final requiredBand =
+          14 +
+          CharacterPreview.stageHeight(tester.element(find.byType(CodexView))) +
+          12 +
+          MediaQuery.textScalerOf(
+            tester.element(find.byType(CodexView)),
+          ).scale(20) +
+          28;
+      expect(
+        compactViewport.height,
+        lessThan(requiredBand),
+        reason:
+            'precondition: the keyboard-reduced viewport cannot fit the band',
+      );
+
+      await tester.tap(find.byKey(const ValueKey('codex-tile-kaito')));
+      await tester.pump();
+      expect(searchFocused(), isFalse);
+
+      // The platform hides the keyboard once the field loses focus.
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+
+      final revealedViewport = tester.getRect(list);
+      expect(
+        revealedViewport.height,
+        greaterThanOrEqualTo(requiredBand),
+        reason: 'the cleared inset leaves room for the whole preview band',
+      );
+      final detail = find.byKey(const ValueKey('codex-detail'));
+      expect(
+        tester
+            .widget<CharacterPreview>(
+              find.descendant(
+                of: detail,
+                matching: find.byType(CharacterPreview),
+              ),
+            )
+            .character,
+        Character.kaito,
+      );
+      final heading = find.descendant(of: detail, matching: find.text('KAITO'));
+      expect(heading, findsOneWidget);
+      final stage = find.byKey(const ValueKey('character-preview'));
+      expect(
+        tester.getRect(stage).top,
+        greaterThanOrEqualTo(revealedViewport.top),
+      );
+      expect(
+        tester.getRect(stage).bottom,
+        lessThanOrEqualTo(revealedViewport.bottom),
+      );
+      for (final target in [
+        find.byTooltip('Previous character'),
+        find.byTooltip('Next character'),
+        find.byTooltip('Pause animation'),
+        heading,
+      ]) {
+        expect(target, findsOneWidget);
+        final rect = tester.getRect(target);
+        expect(
+          rect.top,
+          greaterThanOrEqualTo(revealedViewport.top),
+          reason: '$target must lie inside the revealed viewport',
+        );
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(revealedViewport.bottom),
+          reason: '$target must lie inside the revealed viewport',
+        );
+        expect(
+          rect.left,
+          greaterThanOrEqualTo(revealedViewport.left),
+          reason: '$target must lie inside the revealed viewport',
+        );
+        expect(
+          rect.right,
+          lessThanOrEqualTo(revealedViewport.right),
+          reason: '$target must lie inside the revealed viewport',
+        );
+      }
+    },
+  );
 
   testWidgets('signature cards carry their owner face icon, not a chibi', (
     tester,

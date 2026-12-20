@@ -45,12 +45,21 @@ class CharacterPreview extends StatefulWidget {
     required this.accent,
     this.onPrevious,
     this.onNext,
+    this.initialPaused,
+    this.onPausedChanged,
   });
 
   final Character character;
   final Color accent;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+
+  /// Seeds the initial paused state from a host-owned explicit choice; null
+  /// falls back to the OS reduced-motion preference.
+  final bool? initialPaused;
+
+  /// Reports explicit Pause/Play toggles, not the reduced-motion default.
+  final ValueChanged<bool>? onPausedChanged;
 
   /// Stage height for the current viewport: `(0.54 * H - 117).clamp(170, 340)`.
   ///
@@ -87,7 +96,7 @@ class _CharacterPreviewState extends State<CharacterPreview>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _paused = MediaQuery.disableAnimationsOf(context);
+    _paused = widget.initialPaused ?? MediaQuery.disableAnimationsOf(context);
     _startLoad();
   }
 
@@ -187,6 +196,7 @@ class _CharacterPreviewState extends State<CharacterPreview>
   void _togglePlayback() {
     if (_paused) {
       setState(() => _paused = false);
+      widget.onPausedChanged?.call(false);
       if (_frames == null) {
         _playOnLoad = true;
       } else {
@@ -202,6 +212,7 @@ class _CharacterPreviewState extends State<CharacterPreview>
       _paused = true;
       _frame = null;
     });
+    widget.onPausedChanged?.call(true);
   }
 
   @override
