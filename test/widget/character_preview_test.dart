@@ -6,6 +6,7 @@ import 'package:flame/flame.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/attack_animation.dart';
@@ -49,12 +50,40 @@ void _expectRest(WidgetTester tester, {String? reason}) {
   expect(_anyFrame(), findsNothing, reason: reason ?? 'no frame at rest');
 }
 
-void _expectFrame(WidgetTester tester, int frame, {String? reason}) {
-  expect(
-    find.byKey(_frameKey(frame)),
-    findsOneWidget,
-    reason: reason ?? 'expected F$frame',
+/// Verifies the visible frame layer paints resolved attack-cell data on the
+/// pump it appears, so a newly mounted widget cannot show an empty box while
+/// the rest layer is hidden.
+void _expectPaintedFrame(WidgetTester tester, int frame, {String? reason}) {
+  final layer = find.byKey(_frameKey(frame));
+  expect(layer, findsOneWidget, reason: reason ?? 'expected F$frame');
+  final paintFinder = find.descendant(
+    of: layer,
+    matching: find.byWidgetPredicate((widget) => widget is CustomPaint),
   );
+  expect(
+    paintFinder,
+    findsOneWidget,
+    reason:
+        '${reason ?? 'F$frame'}: the attack frame never resolved into a '
+        'painted CustomPaint',
+  );
+  final painterBox = tester.renderObject<RenderCustomPaint>(paintFinder);
+  expect(
+    painterBox.painter,
+    isNotNull,
+    reason: '${reason ?? 'F$frame'}: the attack frame has no sprite painter',
+  );
+  expect(
+    painterBox.preferredSize,
+    const Size(256, 256),
+    reason:
+        '${reason ?? 'F$frame'}: painted child must be a resolved 256px '
+        'attack cell',
+  );
+}
+
+void _expectFrame(WidgetTester tester, int frame, {String? reason}) {
+  _expectPaintedFrame(tester, frame, reason: reason);
   expect(
     _anyFrame(),
     findsOneWidget,
@@ -789,6 +818,136 @@ void main() {
       semantics.dispose();
     }
   });
+
+  testWidgets(
+    'keyboard Tab focuses every control and Enter/Space activate them',
+    (tester) async {
+      await _warm(tester);
+      var previousTaps = 0;
+      var nextTaps = 0;
+      final semantics = tester.ensureSemantics();
+      try {
+        await _pumpPreview(
+          tester,
+          onPrevious: () => previousTaps++,
+          onNext: () => nextTaps++,
+        );
+        await tester.pump();
+
+        Future<void> tabTo(String label) async {
+          for (var i = 0; i < 8; i += 1) {
+            final focused =
+                tester
+                    .getSemantics(find.bySemanticsLabel(label))
+                    .getSemanticsData()
+                    .flagsCollection
+                    .isFocused ==
+                ui.Tristate.isTrue;
+            if (focused) return;
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tester.pump();
+          }
+          fail('$label never received keyboard focus within 8 Tab presses');
+        }
+
+        BoxDecoration decorationOf(String label) {
+          final box = tester.widget<DecoratedBox>(
+            find.descendant(
+              of: _control(label),
+              matching: find.byType(DecoratedBox),
+            ),
+          );
+          return box.decoration as BoxDecoration;
+        }
+
+        for (final label in const [
+          'Replay Mio attack',
+          'Previous character',
+          'Next character',
+          'Pause animation',
+        ]) {
+          expect(
+            tester
+                .getSemantics(find.bySemanticsLabel(label))
+                .getSemanticsData()
+                .flagsCollection
+                .isFocused,
+            isNot(ui.Tristate.none),
+            reason: '$label must be a focusable keyboard target',
+          );
+        }
+        expect(decorationOf('Replay Mio attack').border, isNull);
+        expect(
+          (decorationOf('Previous character').border! as Border).top.width,
+          1,
+        );
+
+        await tabTo('Previous character');
+        expect(
+          (decorationOf('Previous character').border! as Border).top.width,
+          2,
+          reason: 'the focused control paints a visible focus ring',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(previousTaps, 1, reason: 'Enter activates Previous');
+
+        await tabTo('Next character');
+        expect(
+          (decorationOf('Next character').border! as Border).top.width,
+          2,
+          reason: 'focus moves visibly to the next control',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(nextTaps, 1, reason: 'Space activates Next');
+
+        await tabTo('Pause animation');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(
+          find.bySemanticsLabel('Play animation'),
+          findsOneWidget,
+          reason: 'Enter pauses the animation',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(
+          find.bySemanticsLabel('Pause animation'),
+          findsOneWidget,
+          reason: 'Space plays again while the pause button keeps focus',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Play animation'), findsOneWidget);
+
+        await tabTo('Replay Mio attack');
+        expect(
+          (decorationOf('Replay Mio attack').border! as Border).top.width,
+          2,
+          reason: 'the focused replay sprite paints a visible focus ring',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        _expectFrame(
+          tester,
+          1,
+          reason: 'Enter on the focused replay sprite plays F1',
+        );
+        await tester.pump(Duration(milliseconds: 2 * _frameMs));
+        _expectFrame(tester, 3);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        _expectFrame(
+          tester,
+          1,
+          reason: 'Space on the focused replay sprite restarts F1',
+        );
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
   for (final scenario in [
     (
