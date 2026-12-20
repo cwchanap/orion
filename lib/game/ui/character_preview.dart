@@ -5,6 +5,7 @@ import 'package:flame/widgets.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../l10n/character_text.dart';
 import '../l10n/l10n.dart';
@@ -38,6 +39,11 @@ const _scrimGradient = LinearGradient(
   ],
   stops: [0, 0.32, 0.71, 1],
 );
+
+const _activateShortcuts = <ShortcutActivator, Intent>{
+  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+};
 
 /// Shared animated character stage for Camp and Codex (HPA-1000).
 ///
@@ -83,6 +89,7 @@ class _CharacterPreviewState extends State<CharacterPreview>
   List<Sprite>? _frames;
   int _loadGeneration = 0;
   bool _started = false;
+  bool _replayFocused = false;
 
   @override
   void initState() {
@@ -286,42 +293,64 @@ class _CharacterPreviewState extends State<CharacterPreview>
                   child: Semantics(
                     container: true,
                     button: true,
+                    focusable: true,
+                    focused: _replayFocused,
                     label: replayLabel,
                     onTap: _handleReplay,
                     excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _handleReplay,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fill(
-                            child: KeyedSubtree(
-                              key: ValueKey(character),
-                              child: Visibility(
-                                visible: _frame == null,
-                                maintainState: true,
-                                child: OrionAtlasSprite(
-                                  key: const ValueKey('preview-rest'),
-                                  art: OrionArt.characterChibi(character),
-                                  size: square,
+                    child: FocusableActionDetector(
+                      shortcuts: _activateShortcuts,
+                      actions: {
+                        ActivateIntent: CallbackAction<ActivateIntent>(
+                          onInvoke: (_) {
+                            _handleReplay();
+                            return null;
+                          },
+                        ),
+                      },
+                      onFocusChange: (focused) =>
+                          setState(() => _replayFocused = focused),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _handleReplay,
+                        child: DecoratedBox(
+                          position: DecorationPosition.foreground,
+                          decoration: BoxDecoration(
+                            border: _replayFocused
+                                ? Border.all(color: _ringCream, width: 2)
+                                : null,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Positioned.fill(
+                                child: KeyedSubtree(
+                                  key: ValueKey(character),
+                                  child: Visibility(
+                                    visible: _frame == null,
+                                    maintainState: true,
+                                    child: OrionAtlasSprite(
+                                      key: const ValueKey('preview-rest'),
+                                      art: OrionArt.characterChibi(character),
+                                      size: square,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                              if (frame != null &&
+                                  frames != null &&
+                                  frame < frames.length)
+                                Positioned.fill(
+                                  child: _AttackFrame(
+                                    key: ValueKey('preview-frame-${frame + 1}'),
+                                    sprite: frames[frame],
+                                    size: square,
+                                  ),
+                                ),
+                            ],
                           ),
-                          if (frame != null &&
-                              frames != null &&
-                              frame < frames.length)
-                            Positioned.fill(
-                              child: SpriteWidget(
-                                key: ValueKey('preview-frame-${frame + 1}'),
-                                sprite: frames[frame],
-                                size: square,
-                                paint: Paint()
-                                  ..filterQuality = FilterQuality.medium,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -431,9 +460,9 @@ class _PreviewRingPainter extends CustomPainter {
       oldDelegate.accent != accent;
 }
 
-/// 44 px circular translucent control with a tooltip and a single button
-/// semantics node labelled [label].
-class _PreviewButton extends StatelessWidget {
+/// 44 px circular translucent control with a tooltip, a single button
+/// semantics node labelled [label], and keyboard focus/activation.
+class _PreviewButton extends StatefulWidget {
   const _PreviewButton({
     required this.label,
     required this.icon,
@@ -445,29 +474,105 @@ class _PreviewButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  State<_PreviewButton> createState() => _PreviewButtonState();
+}
+
+class _PreviewButtonState extends State<_PreviewButton> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
       button: true,
-      label: label,
-      onTap: onPressed,
+      focusable: true,
+      focused: _focused,
+      label: widget.label,
+      onTap: widget.onPressed,
       excludeSemantics: true,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onPressed,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _controlFill.withValues(alpha: .66),
-              border: Border.all(color: _controlBorder.withValues(alpha: .59)),
+      child: FocusableActionDetector(
+        shortcuts: _activateShortcuts,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onPressed();
+              return null;
+            },
+          ),
+        },
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: Tooltip(
+          message: widget.label,
+          excludeFromSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onPressed,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _controlFill.withValues(alpha: .66),
+                border: Border.all(
+                  color: _focused
+                      ? _ringCream
+                      : _controlBorder.withValues(alpha: .59),
+                  width: _focused ? 2 : 1,
+                ),
+              ),
+              child: Center(
+                child: Icon(widget.icon, size: 22, color: _controlBorder),
+              ),
             ),
-            child: Center(child: Icon(icon, size: 22, color: _controlBorder)),
           ),
         ),
       ),
     );
   }
+}
+
+/// One attack cell painted synchronously on its first build.
+///
+/// Flame 1.38's `SpriteWidget` resolves its sprite through an async
+/// initializer on mount, so a freshly keyed `SpriteWidget` paints an empty box
+/// for a frame. Since the rest layer is hidden during an attack, that blank
+/// frame would show on every pose transition. Painting the resolved cell
+/// directly with `Sprite.renderRect` keeps the same contain-fit geometry and
+/// `FilterQuality.medium` paint without the async hop.
+class _AttackFrame extends StatelessWidget {
+  const _AttackFrame({super.key, required this.sprite, required this.size});
+
+  final Sprite sprite;
+  final Size size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.fromSize(
+      size: size,
+      child: CustomPaint(
+        size: Size(sprite.src.width, sprite.src.height),
+        painter: _PreviewFramePainter(sprite),
+      ),
+    );
+  }
+}
+
+class _PreviewFramePainter extends CustomPainter {
+  _PreviewFramePainter(this.sprite);
+
+  final Sprite sprite;
+  final Paint _paint = Paint()..filterQuality = FilterQuality.medium;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final src = sprite.src;
+    final scale = math.min(size.width / src.width, size.height / src.height);
+    sprite.renderRect(
+      canvas,
+      Rect.fromLTWH(0, 0, src.width * scale, src.height * scale),
+      overridePaint: _paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PreviewFramePainter oldDelegate) =>
+      oldDelegate.sprite != sprite;
 }
