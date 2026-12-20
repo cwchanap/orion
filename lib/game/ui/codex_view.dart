@@ -14,6 +14,7 @@ import '../l10n/stage_text.dart';
 import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
+import 'character_preview.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
@@ -137,9 +138,17 @@ class _CodexViewState extends State<CodexView> {
       final position = controller.position;
       final detailTop =
           viewport.getOffsetToReveal(grid, 0).offset + grid.size.height + 12;
-      final headingHeight = MediaQuery.textScalerOf(context).scale(20) + 28;
-      if (detailTop + headingHeight <=
-          position.pixels + position.viewportDimension) {
+      // The stage, its gap and the heading must all be visible, not just the
+      // heading that used to lead the detail card.
+      final bandHeight =
+          14 +
+          CharacterPreview.stageHeight(context) +
+          12 +
+          MediaQuery.textScalerOf(context).scale(20) +
+          28;
+      if (detailTop >= position.pixels &&
+          detailTop + bandHeight <=
+              position.pixels + position.viewportDimension) {
         return;
       }
       final target = detailTop.clamp(
@@ -422,7 +431,7 @@ class _CodexViewState extends State<CodexView> {
         children = [
           _characterGrid(characters, detail.character),
           const SizedBox(height: 12),
-          _characterDetail(detail),
+          _characterDetail(detail, characters),
           ..._signatureIndex(characters, detail),
         ];
       case 1:
@@ -672,13 +681,23 @@ class _CodexViewState extends State<CodexView> {
     return ((maxWidth + gap) / (tile + gap)).floor().clamp(1, 4);
   }
 
-  Widget _characterDetail(CodexCharacterEntry t) {
+  Widget _characterDetail(
+    CodexCharacterEntry t,
+    List<CodexCharacterEntry> characters,
+  ) {
     final uiTheme = OrionUiTheme.of(context);
     final stats = t.baseStats;
     final scale = TowerStatScale.forType(t.character.style);
     final secondaryFill = scale.secondaryFill(stats);
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final rankColor = t.character.rank.orionColor(uiTheme);
+    final index = characters.indexWhere((c) => c.character == t.character);
+    final previous = characters.length > 1
+        ? characters[(index - 1) % characters.length]
+        : null;
+    final next = characters.length > 1
+        ? characters[(index + 1) % characters.length]
+        : null;
     final heading = Text(
       t.label(context.l10n).toUpperCase(),
       style: OrionTypography.readout(size: 20, color: uiTheme.textPrimary),
@@ -724,6 +743,17 @@ class _CodexViewState extends State<CodexView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            CharacterPreview(
+              character: t.character,
+              accent: uiTheme.systemCyan,
+              onPrevious: previous == null
+                  ? null
+                  : () => _selectCharacter(previous.character),
+              onNext: next == null
+                  ? null
+                  : () => _selectCharacter(next.character),
+            ),
+            const SizedBox(height: 12),
             if (largeText) ...[
               heading,
               const SizedBox(height: 4),
@@ -733,11 +763,6 @@ class _CodexViewState extends State<CodexView> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                OrionAtlasSprite(
-                  art: OrionArt.characterChibi(t.character),
-                  size: const Size.square(56),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -14,6 +14,7 @@ import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/codex/codex_data.dart';
 import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/ui/character_preview.dart';
 import 'package:orion/game/ui/codex_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
@@ -119,7 +120,7 @@ void main() {
     );
   });
 
-  testWidgets('member detail leads with its chibi beside the heading', (
+  testWidgets('member detail leads with the animated preview, not a chibi', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -130,25 +131,198 @@ void main() {
     );
     await tester.pumpAndSettle();
     final detail = find.byKey(const ValueKey('codex-detail'));
-    final header = find.descendant(
+    final preview = find.descendant(
       of: detail,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is OrionAtlasSprite &&
-            identical(widget.art, OrionArt.characterChibi(Character.hikari)) &&
-            widget.size == const Size.square(56),
-      ),
+      matching: find.byKey(const ValueKey('character-preview')),
     );
-    expect(header, findsOneWidget);
-    final heading = find.descendant(of: detail, matching: find.text('HIKARI'));
+    expect(preview, findsOneWidget);
     expect(
-      tester.getRect(heading).left,
-      greaterThanOrEqualTo(tester.getRect(header).right),
+      tester
+          .widget<CharacterPreview>(
+            find.descendant(
+              of: detail,
+              matching: find.byType(CharacterPreview),
+            ),
+          )
+          .character,
+      Character.hikari,
     );
+    expect(
+      find.descendant(
+        of: detail,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is OrionAtlasSprite &&
+              identical(
+                widget.art,
+                OrionArt.characterChibi(Character.hikari),
+              ) &&
+              widget.size == const Size.square(56),
+        ),
+      ),
+      findsNothing,
+      reason: 'the animated preview replaces the 56 px header chibi',
+    );
+    final heading = find.descendant(of: detail, matching: find.text('HIKARI'));
+    expect(heading, findsOneWidget);
     expect(
       tester.getRect(heading).top,
-      lessThan(tester.getRect(header).bottom),
+      greaterThanOrEqualTo(tester.getRect(preview).bottom),
     );
+  });
+
+  testWidgets('shell tile selection reveals the preview band and arrows cycle '
+      'the filtered order', (tester) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: orionThemeData,
+        home: OrionMenuShell(
+          destination: OrionMenuDestination.codex,
+          medalEarned: 0,
+          medalTotal: 21,
+          scrip: 0,
+          onDestinationSelected: (_) {},
+          onOpenSettings: () {},
+          child: CodexView(
+            progress: CampaignProgress(),
+            embeddedInMenuShell: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final detail = find.byKey(const ValueKey('codex-detail'));
+    final list = find.byKey(const PageStorageKey<int>(0));
+    final controller = tester.widget<ListView>(list).controller!;
+    CharacterPreview preview() => tester.widget<CharacterPreview>(
+      find.descendant(of: detail, matching: find.byType(CharacterPreview)),
+    );
+
+    expect(
+      find.descendant(
+        of: detail,
+        matching: find.byKey(const ValueKey('character-preview')),
+      ),
+      findsOneWidget,
+    );
+    expect(preview().character, Character.hikari);
+
+    // Scroll so the detail is only partly visible: its top is inside the
+    // viewport while the preview band runs past the bottom edge.
+    controller.jumpTo(80);
+    await tester.pump();
+    final partialViewport = tester.getRect(list);
+    final partialDetail = tester.getRect(detail);
+    expect(partialDetail.top, greaterThan(partialViewport.top));
+    expect(partialDetail.top, lessThan(partialViewport.bottom));
+    expect(partialDetail.bottom, greaterThan(partialViewport.bottom));
+
+    await tester.tap(find.byKey(const ValueKey('codex-tile-mio')));
+    await tester.pumpAndSettle();
+
+    expect(preview().character, Character.mio);
+    final heading = find.descendant(of: detail, matching: find.text('MIO'));
+    expect(heading, findsOneWidget);
+    final revealedViewport = tester.getRect(list);
+    for (final target in [
+      find.byTooltip('Previous character'),
+      find.byTooltip('Next character'),
+      find.byTooltip('Pause animation'),
+      heading,
+    ]) {
+      expect(target, findsOneWidget);
+      final rect = tester.getRect(target);
+      expect(
+        rect.top,
+        greaterThanOrEqualTo(revealedViewport.top),
+        reason: '$target must sit inside the list viewport',
+      );
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo(revealedViewport.bottom),
+        reason: '$target must sit inside the list viewport',
+      );
+      expect(
+        rect.left,
+        greaterThanOrEqualTo(revealedViewport.left),
+        reason: '$target must sit inside the list viewport',
+      );
+      expect(
+        rect.right,
+        lessThanOrEqualTo(revealedViewport.right),
+        reason: '$target must sit inside the list viewport',
+      );
+    }
+
+    // Tapping next with the whole band already visible must not scroll; Mio
+    // is last in roster order, so next wraps to Hikari.
+    final offsetBefore = controller.offset;
+    await tester.tap(find.byTooltip('Next character'));
+    await tester.pumpAndSettle();
+    expect(controller.offset, offsetBefore);
+    expect(preview().character, Character.hikari);
+    expect(
+      find.descendant(of: detail, matching: find.text('HIKARI')),
+      findsOneWidget,
+    );
+
+    // Tapping another tile switches the preview to that member.
+    controller.jumpTo(0);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('codex-tile-akane')));
+    await tester.pumpAndSettle();
+    expect(preview().character, Character.akane);
+    expect(
+      find.descendant(of: detail, matching: find.text('AKANE')),
+      findsOneWidget,
+    );
+
+    // A search query narrows next/previous to the filtered roster order.
+    await tester.enterText(find.byType(TextField), 'gunner');
+    await tester.pump();
+    expect(
+      [
+        for (final member in Character.values)
+          if (find
+              .byKey(ValueKey('codex-tile-${member.name}'))
+              .evaluate()
+              .isNotEmpty)
+            member,
+      ],
+      [Character.elena, Character.kaito, Character.sayo, Character.haruto],
+    );
+    expect(preview().character, Character.elena);
+    for (final expected in [
+      Character.kaito,
+      Character.sayo,
+      Character.haruto,
+      Character.elena, // wraps forward
+    ]) {
+      await tester.tap(find.byTooltip('Next character'));
+      await tester.pump();
+      expect(preview().character, expected);
+    }
+    for (final expected in [
+      Character.haruto, // wraps backward
+      Character.sayo,
+    ]) {
+      await tester.tap(find.byTooltip('Previous character'));
+      await tester.pump();
+      expect(preview().character, expected);
+    }
+
+    // A search leaving one result hides both arrows but keeps pause.
+    await tester.enterText(find.byType(TextField), 'gravity');
+    await tester.pump();
+    expect(preview().character, Character.ren);
+    expect(find.byTooltip('Previous character'), findsNothing);
+    expect(find.byTooltip('Next character'), findsNothing);
+    expect(find.byTooltip('Pause animation'), findsOneWidget);
   });
 
   testWidgets('signature cards carry their owner face icon, not a chibi', (
@@ -166,7 +340,7 @@ void main() {
     // The default detail is Hikari, so the "All signatures" index lists the
     // eleven other members — each card pins its owner's face at the
     // unchanged 34x34 geometry (Jin's icon appears exactly once; the grid
-    // tile uses the 46x46 face and the detail header the 56x56 chibi).
+    // tile uses the 46x46 face).
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -2604,6 +2778,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // A prior Characters selection leaves that list scrolled to the revealed
+      // detail; return it to the top so the next scene can tap a tile. The
+      // Enemies list keeps its offset so its trailing grid stays built in the
+      // compact captures.
+      final charactersList = find.byKey(const PageStorageKey<int>(0));
+      if (charactersList.evaluate().isNotEmpty) {
+        tester.widget<ListView>(charactersList).controller?.jumpTo(0);
+        await tester.pumpAndSettle();
+      }
       await tester.runAsync(
         () => warmSceneImages(tester.element(find.byType(CodexView)), [
           'reactor_rim_ui/backdrops/map-room.png',
@@ -2620,11 +2803,10 @@ void main() {
     }
 
     await pumpScene(const Size(390, 844));
-    await tapTile(const ValueKey('codex-tile-hikari'));
-    expect(find.byKey(const ValueKey('codex-detail')), findsOneWidget);
     // Grid tiles decode through the bounded cacheWidth path, so there is no
     // SpriteWidget to await — prime each tile's own Image provider, then
-    // confirm the tile renders its Image before the capture.
+    // confirm the tile renders its Image before the capture. Do this before
+    // selecting a tile, because the reveal scrolls the grid offscreen.
     final codexContext = tester.element(find.byType(CodexView));
     for (final member in Character.values) {
       final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
@@ -2666,6 +2848,8 @@ void main() {
             '${member.displayName(englishL10n)} face must decode before the capture.',
       );
     }
+    await tapTile(const ValueKey('codex-tile-hikari'));
+    expect(find.byKey(const ValueKey('codex-detail')), findsOneWidget);
     await tester.runAsync(
       () =>
           captureReactorRimFixture(boundaryKey, 'fixture-codex-characters.png'),
