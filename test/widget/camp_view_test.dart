@@ -389,12 +389,13 @@ void main() {
         Character.mio: 4,
         Character.shiori: 7,
       };
+      final bought = <(Character, int)>[];
       await _pumpCamp(
         tester,
         ownedLevels: owned,
         squad: const [Character.shiori],
         scrip: 500,
-        onLevelUp: (_, _) {},
+        onLevelUp: (c, l) => bought.add((c, l)),
       );
       await _showCard(tester, Character.shiori);
       await tester.tap(_card(Character.shiori));
@@ -431,6 +432,9 @@ void main() {
       await tester.tap(find.byTooltip('Next character'));
       await tester.pumpAndSettle();
       expectMember(Character.haruto);
+      await tester.tap(find.byKey(const ValueKey('level-up-button')));
+      await tester.pump();
+      expect(bought, [(Character.haruto, 1)]);
       await tester.tap(find.byTooltip('Next character'));
       await tester.pumpAndSettle();
       expectMember(Character.mio);
