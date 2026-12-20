@@ -37,7 +37,7 @@ Camp leads with art instead of text. The roster is a three-column portrait grid 
 | Profile button | A dialog shows `fullName`, the portrait (contain fit, at most about 46% of the viewport height) and the bio. It closes with the Material `CloseButton`. |
 | Signature tile | It is collapsed by default. Expanding it shows the signature effect text (`character.signature.role`). |
 | Level Up enabled | The button reads `LEVEL UP │ ⟨Scrip icon⟩ 340`. A press calls `onLevelUp(character, displayedLevel)` once, as today. |
-| Level Up gated | Disabled. At maximum level the label is `MAX LEVEL REACHED`. With insufficient Scrip it is `NEEDS {price} SCRIP`. While a save is in flight it shows the loading state and `SAVING…` in a live region. These are the existing gate rules and strings; the reason moves from the line above the button into the button label. |
+| Level Up gated | Disabled. At maximum level the label is `MAX LEVEL REACHED`. With insufficient Scrip it is `NEEDS {price} SCRIP`. While a save is in flight it shows the loading state and `SAVING…`, and the button's own semantics node becomes a live region (`OrionPrimaryButton.liveRegion`), so the change is still announced. These are the existing gate rules and strings; the reason moves from the line above the button into the button label. |
 | After a purchase | The page publishes the committed save. Level, stats, gain row and Scrip chip update together. The squad order is untouched. |
 
 ## 3. Layout (parity targets from the mockup)
@@ -49,21 +49,27 @@ All sizes are logical pixels. **Compact** means a viewport height under 740, the
 - **Toolbar:** height 48, 14 px side inset. It holds a `groups_rounded` icon, the bold text `campRecruitedCount`, and a right-aligned toggle chip: `filter_list_rounded` + `campSquadCount`, 36 px high with an 8 px radius.
 - **Grid:** always three columns, with 10 px gaps and 14 px side padding. The child aspect ratio is about 0.79, which gives tiles about 115×146 at 390 px and 92×117 at 320 px. Recompute the ratio against both mockups during implementation. The grid scrolls, and the final row must be reachable above the tab bar.
 - **Tile:** a `BeveledRectangleBorder` (radius about 8) with a 1.3 px rank-colour edge. Inside it:
-  - Face art (`OrionArt.characterFace`), cover-fitted with a per-member horizontal focus. The focus values come from the mockup (`--focus`, x% at y 40%) and live in one private const list.
-  - A top-left rank chip: the rank letter in rank colour on `#05112d`, with a bevelled corner.
-  - A top-right squad marker for squad members: a gold `#ffe399` badge with a dark `groups_rounded` icon.
-  - A bottom row with the short name (`nameWithoutEpithet`) on the left and gold `Lv N` on the right, over a bottom scrim. The name ellipsizes.
+  - **Face art** (`OrionArt.characterFace`, 512×512):
+    - Drawn by `OrionAtlasSprite(fit: BoxFit.cover, alignment: Alignment(2·x − 1, −0.2))`. `x` comes from the exhaustive `characterFaceFocusX(Character)` switch, which holds the mockup's `--focus` values (y is fixed at 40%).
+    - `cacheWidth` is `max(tileWidth, tileHeight) · dpr`. A cover-fitted square in a portrait tile is scaled to the tile height, so sizing from the width would decode it about 21% too small.
+  - **Rank chip** (top left): the rank letter in rank colour on the new `orionTileRankPlate` (`#05112d`), with a bevelled corner.
+  - **Squad marker** (top right, squad members only): the new `orionSquadMarker` (`#ffe399`) badge with a dark `groups_rounded` icon.
+  - **Bottom row**, over a scrim: the short name (`displayName`, e.g. "Shiori"; not `nameWithoutEpithet`, which is "Dr. Shiori Kusanagi") on the left and gold `Lv N` on the right. The name ellipsizes.
+  - The new colours go in `orion_ui_theme.dart`, so the raw-colour tripwire stays green. The squad marker and the rank chip keep WCAG 4.5:1 over any art.
 - **Locked tile:** the existing `orionLockedPortraitFilter` over the face art at low opacity, a centred `lock_outline_rounded` icon and the rank chip. No name.
 
 **Detail** (top to bottom)
 
-1. **Header:** the shell chrome plate style. It holds Back (`arrow_back_rounded`, `commonBack`), the title `commonCamp`, the Scrip `OrionResourceChip` and a Profile button (`person_outline_rounded`, `campProfileButton`). It owns the top safe area while the shell bar is hidden.
+1. **Header:** the shell chrome plate style. It holds Back (`arrow_back_rounded`, `commonBack`), the title `commonCamp`, the Scrip `OrionResourceChip` and a Profile button (`person_outline_rounded`, `campProfileButton`).
+   - The **shell keeps owning the top safe area.** With `showTopBar: false` it renders the same `SafeArea` spacer it already uses when the keyboard is open, and keeps `removeTop` on the child. The header therefore draws directly below the inset, as the shell bar does today. The inset itself is `voidBlack` either way, because `_TopBar` also sits inside its `SafeArea`.
+   - The shell's `_FeedbackLine`, for example a Level Up save failure, stays where the shell puts it: at the top of the slot. With the bar hidden it sits above the detail header, the same global message line in the same place on every screen.
 2. **Scroll region:** `CharacterPreview(accent: creditGold)` with the HPA-1000 stage height, then the identity header, the stat strip and the signature tile, with gaps of 8 (compact) or 12.
-3. **Pinned purchase strip** (always reachable): the gain row, then the gold button. The button is 45 px high when compact and 54 otherwise.
+3. **Pinned purchase strip** (always reachable): the gain row, then the gold button. The button is 48 px high when compact, the repo's 48 dp tap-target floor (3 px taller than the mockup), and 54 otherwise.
 
 **Shared parts** (`lib/game/ui/character_detail_parts.dart`)
 
-- **`CharacterIdentityHeader(character)`:** a bevelled rank badge (53×51, or 44×43 when compact) with the letter in rank colour, then the upper-case `fullName` and the `role` in cyan.
+- **`CharacterIdentityHeader(character)`:** a bevelled rank badge (53×51, or 44×43 when compact) with the letter in rank colour, then `OrionTitle(character.fullName(l10n))` and the `role` in cyan. `OrionTitle` already applies the caps and keeps the real copy as the semantics label, as the title tripwire requires.
+- **`characterFaceFocusX(Character) → double`:** the exhaustive switch for face-tile crops. It lives here because the HPA-998 Codex gallery crops the same face art with the same focus values.
 - **`CharacterStatStrip(character, stats, valueColor)`:** a bordered row of 3–4 equal cells, each with an icon, a label and a value. The cells are the **primary** cell, Interval and Range, plus the secondary metric when the style has one. The primary cell is Damage, or Drone dmg for drone members whose direct damage is 0; in that case the secondary cell is not repeated. Camp passes `textPrimary`; Codex will pass `systemCyan`. Icons:
 
   | Cell | Label key | Icon |
@@ -92,10 +98,21 @@ All sizes are logical pixels. **Compact** means a viewport height under 740, the
   - Rewrite `_CharacterSheet` with the new header, the shared parts, the gain row and the gold button.
   - Add the profile and locked dialogs as private functions.
   - Delete `_SheetStatBar`, the level bar, `_measureLabel` and the pill layout code.
-  - Add `ValueChanged<bool>? onSheetOpenChanged`, fired when `_sheet` changes between null and non-null. Never fire it from `dispose`.
-- **`orion_menu_shell.dart`:** add `bool showTopBar = true`. When it is false, render the same top safe-area spacer the keyboard branch already uses.
-- **`orion_game_page.dart`:** add `bool _campSheetOpen`, set by `onSheetOpenChanged`. Pass `showTopBar: !(_activeView == _ShellView.camp && _campSheetOpen)`. Reset the flag whenever the shell view changes, because a remounted Camp starts on the roster.
-- **`orion_primary_button.dart`:** add an optional `int? cost`. When it is set, the label is followed by a 1 px divider, `payments_rounded` and `grouped(cost)`, and the button's semantics label becomes the caller-supplied `semanticsLabel` (`campLevelUpCost`). HPA-996 can reuse it for flare prices.
+  - Add `ValueChanged<Character?>? onSheetChanged`. It is called from the same handlers that change `_sheet` (tile tap, arrows, Back, PopScope), never from `build` or `dispose`.
+  - The standalone mode (`embeddedInMenuShell: false`, used by `roster_previews.dart` and tests) keeps its own header row, including `campRecruitedChipSemantics`.
+- **`orion_menu_shell.dart`:** add `bool showTopBar = true`. When it is false, render the same top safe-area spacer the keyboard branch already uses (§3).
+- **`orion_game_page.dart`:**
+  - Store `Character? _campSheet`, set by `onSheetChanged`, and clear it whenever the shell view changes, because a remounted Camp starts on the roster.
+  - **Derive** the flag instead of storing it: `campSheetOpen = !profileMissing && _activeView == _ShellView.camp && _campSheet != null && _ownedLevels.containsKey(_campSheet)`. This is the same ownership guard `CampView.build` applies, so if the owned roster ever drops the open member, both sides fall back to the roster together. No `didUpdateWidget` sync is needed, and no setState runs during build.
+  - Pass `showTopBar: !campSheetOpen`.
+- **`orion_atlas_sprite.dart` · `OrionAtlasSprite`:** add `BoxFit fit = BoxFit.contain` and `AlignmentGeometry alignment = Alignment.center`, passed to `Image.asset` on the `cacheWidth` branch. Assert that non-default values come with `cacheWidth`, because the sprite branch does not need them (YAGNI). The `errorBuilder` icon keeps `size`.
+- **`orion_primary_button.dart`:**
+  - Add `int? cost`. When set, the label is followed by a 1 px divider, `payments_rounded` and `grouped(cost)`.
+  - Add `String? semanticsLabel`, used for the button node (`campLevelUpCost`).
+  - Add `bool liveRegion = false` on the button's semantics node.
+  - Wrap the label and cost row in `Flexible` + `FittedBox(fit: BoxFit.scaleDown)`, so 320 px, 2× text and CJK labels never overflow.
+  - `icon` stays required; Camp always passes `keyboard_double_arrow_up_rounded`. The default height and the 48 dp floor do not change.
+  - HPA-996 can reuse the cost slot for flare prices.
 - **`orion_atlas_sprite.dart`:** add `OrionArt.characterSignature(Character c)`. It reads one shared sheet `reactor_rim_ui/signatures/signature-sheet.png`. The source rect is cell `c.index` of a 4×3 grid (`col = i % 4`, `row = i ~/ 4`, cell = image width/4 × height/3). It uses `semanticLabel: signatureName`, `fallbackIcon: Icons.auto_awesome_rounded` and `filterQuality: FilterQuality.medium`. Because `Character.values` order is Hikari to Mio, it matches the sheet's Codex order with no lookup table.
 - **Asset:** `Signatures.png`, downscaled once with `sips` to 724×543 (181 px cells, enough for a 40 px icon at 4×). It is saved as `assets/images/reactor_rim_ui/signatures/signature-sheet.png` in the DVC-tracked `reactor_rim_ui` directory, so only `reactor_rim_ui.dvc` changes in Git. Add the `signatures/` folder to `pubspec.yaml`.
 - **ARB** (en, ja and zh; zh_Hant inherits), terms from `GLOSSARY.md`:
@@ -105,7 +122,8 @@ All sizes are logical pixels. **Compact** means a viewport height under 740, the
 
 ## 5. Trade-offs
 
-- **Callback flag instead of lifting `_sheet` into the page.** The page needs only one bit, to hide the shell bar. CampView keeps owning its selection, its PopScope and its previews. HPA-998 can add the same callback for Codex.
+- **Report the selection; derive the flag.** The page needs only one bit, to hide the shell bar. CampView keeps owning its selection, its PopScope and its previews. It reports the selected member, and the page derives the bit with CampView's own ownership guard, so the two cannot drift. HPA-998 can add the same callback for Codex.
+- **Bevels follow the HPA-1110 mockup.** The tiles, rank chips and gold button use the mockup's bevelled shapes. The design-system tripwire bans only the removed `CommandFrame` primitive, but its message says "surfaces are rounded only". This ticket deliberately departs from that rule for parity with the newer approved mockup, using the native `BeveledRectangleBorder` rather than a custom clipper.
 - **The detail draws its own header instead of the shell taking a configurable bar.** The Profile action and Back belong to Camp's state; a slot API in the shell would be a one-off.
 - **Fixed three columns.** The squad marker is now an icon, so the old text-width-driven column count has nothing to measure. Large text ellipsizes the name instead of dropping columns.
 - **One downscaled sheet with source rects instead of 12 files.** This matches how `OrionArtDescriptor` already slices atlases, and it keeps a single DVC object.
@@ -119,11 +137,23 @@ All sizes are logical pixels. **Compact** means a viewport height under 740, the
   - Detail: arrows cycle visible owned members and wrap; the Profile dialog shows the portrait and bio.
   - Shared parts: stat strip cells per style (including the drone primary), signature expand and collapse.
   - Purchase: the gain row matches `levelUpCost` and the scaling factor; button states for enabled, max, needs-Scrip and saving; a single fire per press.
-  - `onSheetOpenChanged` sequencing.
+  - `onSheetChanged` reports each selection change from its handlers.
+  - The card contrast tests (`_campCardContrastTests`) are updated for the new rank chip, squad marker and scrim, and still hold 4.5:1.
 - **Other unit and widget tests:**
-  - `orion_menu_shell_test`: `showTopBar: false` keeps the safe-area spacer and the tab bar.
-  - Page test: opening the detail hides the shell bar, and a tab change restores it.
-  - `orion_art_test` and `scene_art_contract_test`: the sheet is registered at 724×543 (27 → 28 entries), it has 4×3 square cells, and each character maps to cell `index`.
+  - `orion_menu_shell_test`:
+    - `showTopBar: false` keeps the safe-area spacer, the feedback line and the tab bar;
+    - the `SQUAD` text assertion (line 406) is updated for the squad icon.
+  - Page test:
+    - opening the detail hides the shell bar, and a tab change restores it;
+    - the bar returns if the owned roster drops the open member, and it stays visible while the profile is missing.
+  - `scene_art_contract_test`: register the sheet in the size map at 724×543 (27 → 28 entries). The supplied sheet is opaque RGB, so it passes the existing full-bleed check for `reactor_rim_ui/`.
+    - It is **not** added to the atlas grid check. That check is for RGBA sprites with transparent cell gutters, and these icons are edge-to-edge paintings.
+    - Cell geometry is asserted in `orion_art_test` instead: the sheet has 4×3 square 181 px cells, and each character maps to cell `index`.
+  - `OrionAtlasSprite`: `fit` and `alignment` reach `Image.asset`.
+  - Tripwires:
+    - delete the stale `('lib/game/ui/camp_view.dart', 'DRONE DMG')` vocabulary allowlist entry once `_sheetSecondaryKey` is gone;
+    - the new colours live in `orion_ui_theme.dart`;
+    - titles go through `OrionTitle`.
   - `orion_primary_button_test`: the cost slot and its semantics.
   - `l10n_test` parity.
   - `l10n_layout_test`: the Camp roster, filtered roster, detail (signature expanded), profile dialog and locked dialog at 390×844 and 320×568 in en, ja and zh, with no overflow and no stray Latin runs.
