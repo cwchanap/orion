@@ -2171,6 +2171,17 @@ void main() {
                 '${member.name} must actually deploy before its spawn-marker '
                 'coverage claim is meaningful',
           );
+          final memberTower = memberGame.children
+              .whereType<TowerComponent>()
+              .single;
+          expect(
+            memberTower.chibiSprite,
+            isNotNull,
+            reason:
+                '${member.name} must carry the shipped chibi before its '
+                'spawn-marker coverage is measured; a fallback circle must '
+                'not satisfy the art regression test',
+          );
           final memberFrame = await frame(memberGame);
           spawnCoverage[member.name] = markerCoverage(
             spawnMarkerInk,
