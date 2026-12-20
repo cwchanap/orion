@@ -190,6 +190,7 @@ void main() {
         final name = character.name;
         late final double chibiFeet;
         late final int chibiHeight;
+        late final double chibiBootMidpoint;
         await _decodeFrame(
           '$name/chibi.png',
           width: _chibiSide,
@@ -205,6 +206,21 @@ void main() {
             );
             chibiFeet = row! * _attackCell / _chibiSide;
             chibiHeight = _visibleHeight(rgba, _chibiSide, 0, 0, _chibiSide)!;
+            final midpoint = _bootPairMidpoint(
+              rgba,
+              _chibiSide,
+              0,
+              0,
+              side: _chibiSide,
+            );
+            expect(
+              midpoint,
+              isNotNull,
+              reason:
+                  '$name/chibi.png must have two substantial boot clusters '
+                  'for horizontal attack registration',
+            );
+            chibiBootMidpoint = midpoint!;
             expect(
               chibiHeight,
               _chibiVisibleHeightBudget,
@@ -284,26 +300,44 @@ void main() {
           },
         );
         expect(bootMidpoints, hasLength(_attackFrames));
-        final restMidpoint = bootMidpoints.first;
+        final attackRestMidpoint = bootMidpoints.first;
         for (var frame = 1; frame < _attackFrames; frame++) {
           expect(
-            (bootMidpoints[frame] - restMidpoint).abs(),
+            (bootMidpoints[frame] - attackRestMidpoint).abs(),
             lessThanOrEqualTo(_bootTravelTolerance),
             reason:
                 '$key frame ${frame + 1} shifts the boot-pair midpoint '
-                '${(bootMidpoints[frame] - restMidpoint).abs()} px from the '
+                '${(bootMidpoints[frame] - attackRestMidpoint).abs()} px from the '
                 'resting frame; intentional lunges may travel, but a larger '
                 'shift reads as sliding sideways on the deployment ring',
           );
         }
         expect(
-          (bootMidpoints.last - restMidpoint).abs(),
+          (bootMidpoints.first - chibiBootMidpoint).abs(),
+          lessThanOrEqualTo(_settledBootTolerance),
+          reason:
+              '$key frame 1 must start within $_settledBootTolerance px of '
+              'the resting chibi boot midpoint (found '
+              '${(bootMidpoints.first - chibiBootMidpoint).abs()} px), '
+              'otherwise the member jumps sideways when the attack starts',
+        );
+        expect(
+          (bootMidpoints.last - attackRestMidpoint).abs(),
           lessThanOrEqualTo(_settledBootTolerance),
           reason:
               '$key frame 16 must settle back within $_settledBootTolerance '
               'px of frame 1 horizontally (found '
-              '${(bootMidpoints.last - restMidpoint).abs()} px), otherwise '
+              '${(bootMidpoints.last - attackRestMidpoint).abs()} px), otherwise '
               'the attack leaves the member displaced on the ring',
+        );
+        expect(
+          (bootMidpoints.last - chibiBootMidpoint).abs(),
+          lessThanOrEqualTo(_settledBootTolerance),
+          reason:
+              '$key frame 16 must settle within $_settledBootTolerance px of '
+              'the resting chibi boot midpoint (found '
+              '${(bootMidpoints.last - chibiBootMidpoint).abs()} px), '
+              'otherwise recovery snaps the member sideways on the ring',
         );
       }
     });
@@ -786,22 +820,32 @@ int? _visibleHeight(ByteData rgba, int width, int left, int top, int side) {
 }
 
 /// Midpoint between the two heaviest visible clusters in the bottom boot
-/// band of one attack frame. Boots dominate this band; counting cluster
-/// weight rather than the full alpha centroid keeps swords, staves and other
-/// low weapon pixels from pulling the measurement sideways.
-double? _bootPairMidpoint(ByteData rgba, int width, int left, int top) {
+/// band of one [side]-px cell, returned in 256 px attack-cell coordinates.
+/// Boots dominate this band; counting cluster weight rather than the full
+/// alpha centroid keeps swords, staves and other low weapon pixels from
+/// pulling the measurement sideways.
+double? _bootPairMidpoint(
+  ByteData rgba,
+  int width,
+  int left,
+  int top, {
+  int side = _attackCell,
+}) {
   const alphaFloor = 32;
-  const bandTop = _attackCell - 10;
-  const bandBottom = _attackCell - 2;
-  final counts = List<int>.filled(_attackCell, 0);
-  for (var x = 0; x < _attackCell; x++) {
+  final scale = side / _attackCell;
+  final bandTop = side - (10 * scale).round();
+  final bandBottom = side - (2 * scale).round();
+  final clusterGap = (2 * scale).round();
+  final minimumWeight = (3 * scale).round();
+  final counts = List<int>.filled(side, 0);
+  for (var x = 0; x < side; x++) {
     for (var y = bandTop; y <= bandBottom; y++) {
       final alpha = rgba.getUint8(((top + y) * width + left + x) * 4 + 3);
       if (alpha > alphaFloor) counts[x]++;
     }
   }
   final occupied = [
-    for (var x = 0; x < _attackCell; x++)
+    for (var x = 0; x < side; x++)
       if (counts[x] > 0) x,
   ];
   if (occupied.isEmpty) return null;
@@ -814,18 +858,18 @@ double? _bootPairMidpoint(ByteData rgba, int width, int left, int top) {
     var weightedX =
         occupied[clusterStart] * counts[occupied[clusterStart]].toDouble();
     while (clusterEnd + 1 < occupied.length &&
-        occupied[clusterEnd + 1] - occupied[clusterEnd] <= 2) {
+        occupied[clusterEnd + 1] - occupied[clusterEnd] <= clusterGap) {
       clusterEnd++;
       final x = occupied[clusterEnd];
       weight += counts[x];
       weightedX += x * counts[x];
     }
-    if (weight >= 3) clusters.add((weightedX / weight, weight));
+    if (weight >= minimumWeight) clusters.add((weightedX / weight, weight));
     clusterStart = clusterEnd + 1;
   }
   clusters.sort((a, b) => b.$2.compareTo(a.$2));
   if (clusters.length < 2) return null;
-  return (clusters[0].$1 + clusters[1].$1) / 2;
+  return (clusters[0].$1 + clusters[1].$1) / 2 / scale;
 }
 
 /// The lowest row, counted from [top], of the [side]-px square cell of [rgba]
