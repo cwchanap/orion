@@ -2740,6 +2740,11 @@ void main() {
     await tester.runAsync(() async {
       await Flame.images.load('orion_sprite_sheet.png');
       await Flame.images.load('orion_tower_variety_sheet.png');
+      // The Codex detail mounts the character preview, which resolves these
+      // through Flame's cache before its capture.
+      await Flame.images.load('reactor_rim_ui/backdrops/winter-clearing.png');
+      await Flame.images.load('characters/hikari/chibi.png');
+      await Flame.images.load('characters/hikari/attack.png');
     });
 
     final boundaryKey = GlobalKey();

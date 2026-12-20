@@ -26,7 +26,8 @@ import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
 
-/// Every main screen in Japanese and Traditional Chinese at 390x844.
+/// Every main screen in Japanese and Traditional Chinese at 390x844, plus the
+/// Camp character sheet and Codex character detail flows at 320x568.
 ///
 /// The screens are pumped through the real localization delegates and the
 /// real page, and a layout exception (an overflowing Row or Column, an
@@ -43,6 +44,7 @@ import '../widget_test.dart' as fixtures;
 /// and keep the narrow stand-in widths, which they tolerate by scaling down.
 void main() {
   const viewport = Size(390, 844);
+  const compactViewport = Size(320, 568);
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -77,8 +79,8 @@ void main() {
 
       setUp(() => screens = _Screens(language));
 
-      Future<void> prepare(WidgetTester tester) async {
-        tester.view.physicalSize = viewport;
+      Future<void> prepare(WidgetTester tester, {Size size = viewport}) async {
+        tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.runAsync(() async {
@@ -158,113 +160,128 @@ void main() {
         screens.expectNoProblems();
       });
 
-      testWidgets('camp, character sheet, flare and settings', (tester) async {
-        await prepare(tester);
-        // Leave one member unowned so the first-ten guarantee pill is up,
-        // exercising its CJK metrics and overflow in this flow.
-        await pumpHost(
-          tester,
-          store: screens.richStore(omitCharacter: Character.sayo),
-          flareRandom: math.Random(7),
-        );
-        final l10n = screens.l10n;
+      for (final size in const [viewport, compactViewport]) {
+        final sizeSuffix = size == viewport
+            ? ''
+            : ' (${size.width.toInt()}x${size.height.toInt()})';
 
-        await tester.tap(find.byTooltip(l10n.commonCamp));
-        await screens.check(
+        testWidgets('camp, character sheet, flare and settings$sizeSuffix', (
           tester,
-          'camp roster',
-          find.byKey(const ValueKey('camp-card-hikari')),
-        );
+        ) async {
+          await prepare(tester, size: size);
+          // Leave one member unowned so the first-ten guarantee pill is up,
+          // exercising its CJK metrics and overflow in this flow.
+          await pumpHost(
+            tester,
+            store: screens.richStore(omitCharacter: Character.sayo),
+            flareRandom: math.Random(7),
+          );
+          final l10n = screens.l10n;
 
-        await tester.tap(find.byKey(const ValueKey('camp-card-hikari')));
-        await screens.check(
-          tester,
-          'character sheet',
-          find.byKey(const ValueKey('character-sheet')),
-        );
+          await tester.tap(find.byTooltip(l10n.commonCamp));
+          await screens.check(
+            tester,
+            'camp roster',
+            find.byKey(const ValueKey('camp-card-hikari')),
+          );
 
-        await tester.tap(find.byTooltip(l10n.menuTabFlare));
-        await screens.check(
-          tester,
-          'signal flare',
-          find.byKey(const ValueKey('flare-fire-10')),
-        );
-        // The localized guarantee pill is part of this screen's layout.
-        expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('camp-card-hikari')));
+          await screens.check(
+            tester,
+            'character sheet',
+            find.byKey(const ValueKey('character-sheet')),
+          );
 
-        await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
-        await screens.check(
-          tester,
-          'ten-pull result',
-          find.byKey(const ValueKey('flare-draw-9')),
-        );
+          await tester.tap(find.byTooltip(l10n.menuTabFlare));
+          await screens.check(
+            tester,
+            'signal flare',
+            find.byKey(const ValueKey('flare-fire-10')),
+          );
+          // The localized guarantee pill is part of this screen's layout.
+          expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
 
-        await tester.tap(find.byTooltip(l10n.settingsTitle));
-        await screens.check(
-          tester,
-          'settings sheet',
-          find.text(l10n.settingsDone),
-        );
-        await tester.tap(find.text(l10n.settingsResetCampaign));
-        await screens.check(
-          tester,
-          'reset campaign dialog',
-          find.byKey(const ValueKey('reset-campaign-dialog')),
-        );
+          await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
+          await screens.check(
+            tester,
+            'ten-pull result',
+            find.byKey(const ValueKey('flare-draw-9')),
+          );
 
-        screens.expectNoProblems();
-      });
+          await tester.tap(find.byTooltip(l10n.settingsTitle));
+          await screens.check(
+            tester,
+            'settings sheet',
+            find.text(l10n.settingsDone),
+          );
+          await tester.tap(find.text(l10n.settingsResetCampaign));
+          await screens.check(
+            tester,
+            'reset campaign dialog',
+            find.byKey(const ValueKey('reset-campaign-dialog')),
+          );
 
-      testWidgets('codex tabs and details', (tester) async {
-        await prepare(tester);
-        await pumpHost(tester);
-        final l10n = screens.l10n;
+          screens.expectNoProblems();
+        });
 
-        await tester.tap(find.byTooltip(l10n.commonCodex));
-        await screens.check(
-          tester,
-          'codex characters',
-          find.byKey(const ValueKey('codex-tile-hikari')),
-        );
+        testWidgets('codex tabs and details$sizeSuffix', (tester) async {
+          await prepare(tester, size: size);
+          await pumpHost(tester);
+          final l10n = screens.l10n;
 
-        await tester.tap(find.byKey(const ValueKey('codex-tile-hikari')));
-        await screens.check(
-          tester,
-          'codex character detail',
-          find.byKey(const ValueKey('codex-detail')),
-        );
+          await tester.tap(find.byTooltip(l10n.commonCodex));
+          await screens.check(
+            tester,
+            'codex characters',
+            find.byKey(const ValueKey('codex-tile-hikari')),
+          );
 
-        await tester.tap(find.text(l10n.codexTabEnemies));
-        await screens.check(
-          tester,
-          'codex enemies',
-          find.byKey(const ValueKey('codex-enemy-tile-heavyDrone')),
-        );
-        await tester.tap(
-          find.byKey(const ValueKey('codex-enemy-tile-heavyDrone')),
-        );
-        await screens.check(
-          tester,
-          'codex enemy detail',
-          find.byKey(const ValueKey('codex-enemy-detail')),
-        );
+          await tester.tap(find.byKey(const ValueKey('codex-tile-hikari')));
+          await screens.check(
+            tester,
+            'codex character detail',
+            find.byKey(const ValueKey('codex-detail')),
+          );
 
-        await tester.tap(find.text(l10n.codexTabEffects));
-        await screens.check(
-          tester,
-          'codex effects',
-          find.text(l10n.codexTabEffects),
-        );
+          await tester.tap(find.text(l10n.codexTabEnemies));
+          await tester.pumpAndSettle();
+          // The compact viewport builds only the top of the enemies list.
+          final heavyDrone = find.byKey(
+            const ValueKey('codex-enemy-tile-heavyDrone'),
+          );
+          await tester.scrollUntilVisible(
+            heavyDrone,
+            200,
+            scrollable: find.descendant(
+              of: find.byKey(const PageStorageKey<int>(1)),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await screens.check(tester, 'codex enemies', heavyDrone);
+          await tester.tap(heavyDrone);
+          await screens.check(
+            tester,
+            'codex enemy detail',
+            find.byKey(const ValueKey('codex-enemy-detail')),
+          );
 
-        await tester.tap(find.text(l10n.codexTabStages));
-        await screens.check(
-          tester,
-          'codex stages',
-          find.text(l10n.codexTabStages),
-        );
+          await tester.tap(find.text(l10n.codexTabEffects));
+          await screens.check(
+            tester,
+            'codex effects',
+            find.text(l10n.codexTabEffects),
+          );
 
-        screens.expectNoProblems();
-      });
+          await tester.tap(find.text(l10n.codexTabStages));
+          await screens.check(
+            tester,
+            'codex stages',
+            find.text(l10n.codexTabStages),
+          );
+
+          screens.expectNoProblems();
+        });
+      }
 
       testWidgets('battle in build phase, in a wave and its defeat report', (
         tester,
@@ -584,12 +601,10 @@ void main() {
 
       testWidgets('compact victory report scrolls to the leftover row and '
           'keeps both actions reachable', (tester) async {
-        await prepare(tester);
         // The report ships down to the 320x568 compact floor: at that width
         // the rewards card scrolls, and the pinned action row must keep both
         // localized exits inside the viewport.
-        tester.view.physicalSize = const Size(320, 568);
-        addTearDown(tester.view.reset);
+        await prepare(tester, size: compactViewport);
         OrionDefenseGame? game;
         await pumpHost(
           tester,
@@ -662,14 +677,15 @@ void main() {
 }
 
 /// The sheets the mounted game's onLoad resolves from Flame's image cache,
-/// plus the chibis and attack grids of the squad [_Screens.richStore]
-/// launches with.
+/// the chibis and attack grids of the squad [_Screens.richStore] launches
+/// with, and the winter-clearing backdrop behind the character previews.
 const _gameImages = [
   'reactor_rim_ui/boards/nebula.png',
   'orion_path_tiles.png',
   'orion_sprite_sheet.png',
   'orion_tower_variety_sheet.png',
   'orion_boss_sheet.png',
+  'reactor_rim_ui/backdrops/winter-clearing.png',
   'characters/haruto/chibi.png',
   'characters/haruto/attack.png',
   'characters/mio/chibi.png',
