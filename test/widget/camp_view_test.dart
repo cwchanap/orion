@@ -1224,12 +1224,34 @@ void main() {
         tester.widget<Text>(nextFinder).style!.color,
         OrionUiTheme.dark.naniteGreen,
       );
+      final nextLevelFinder = find.descendant(
+        of: gainRow,
+        matching: find.text('9'),
+      );
+      expect(
+        tester.widget<Text>(nextLevelFinder).style!.color,
+        OrionUiTheme.dark.naniteGreen,
+      );
       expect(
         find.descendant(
           of: gainRow,
           matching: find.byIcon(Icons.arrow_forward_rounded),
         ),
         findsNWidgets(2),
+      );
+      final lvRect = tester.getRect(
+        find.descendant(of: gainRow, matching: find.text('Lv')),
+      );
+      final damageRect = tester.getRect(
+        find.descendant(
+          of: gainRow,
+          matching: find.text(englishL10n.inspectorStatDamage),
+        ),
+      );
+      expect(
+        damageRect.top,
+        closeTo(lvRect.top, 1.0),
+        reason: 'normal scale keeps the gain row on one line',
       );
       final semantics = tester.ensureSemantics();
       try {
@@ -1637,6 +1659,33 @@ void main() {
     await tester.tap(_card(Character.mio));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+
+    // The gain row wraps instead of shrinking: its text keeps the requested
+    // 2× scale and no FittedBox scales it down.
+    final gainRow = find.byKey(const ValueKey('camp-gain-row'));
+    expect(gainRow, findsOneWidget);
+    expect(
+      find.descendant(of: gainRow, matching: find.byType(Wrap)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: gainRow, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: gainRow, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    final gainText = find.descendant(
+      of: gainRow,
+      matching: find.text(englishL10n.inspectorStatDamage),
+    );
+    expect(gainText, findsOneWidget);
+    final paragraph = tester.renderObject<RenderParagraph>(gainText);
+    expect(paragraph.textScaler.scale(1), 2.0);
+    final gainFontSize = tester.widget<Text>(gainText).style!.fontSize!;
+    expect(paragraph.textScaler.scale(gainFontSize), 22.0);
+    expect(paragraph.size.height, greaterThanOrEqualTo(20.0));
 
     // The pinned purchase strip keeps the button fully on the compact
     // surface and hit-testable without scrolling; the preview and shared

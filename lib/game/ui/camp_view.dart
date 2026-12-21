@@ -900,28 +900,29 @@ class _LevelGainRow extends StatelessWidget {
     );
     Widget arrow() =>
         Icon(Icons.arrow_forward_rounded, size: 15, color: uiTheme.textMuted);
-    return Semantics(
-      key: const ValueKey('camp-gain-row'),
-      container: true,
-      excludeSemantics: true,
-      label: semanticsLabel,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Lv', style: labelStyle),
-            const SizedBox(width: 4),
-            Text('$level', style: valueStyle),
-            if (hasGain) ...[
-              const SizedBox(width: 5),
-              arrow(),
-              const SizedBox(width: 5),
-              Text('$nextLevel', style: valueStyle),
-              const SizedBox(width: 8),
-              Container(width: 1, height: 14, color: orionCardEdge),
-              const SizedBox(width: 8),
+    final levelGroup = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Lv', style: labelStyle),
+        const SizedBox(width: 4),
+        Text('$level', style: valueStyle),
+        if (hasGain) ...[
+          const SizedBox(width: 5),
+          arrow(),
+          const SizedBox(width: 5),
+          Text('$nextLevel', style: nextStyle),
+        ] else ...[
+          const SizedBox(width: 4),
+          Text('/', style: labelStyle),
+          const SizedBox(width: 4),
+          Text('${GameBalance.characterMaxLevel}', style: valueStyle),
+        ],
+      ],
+    );
+    final statGroup = hasGain
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text(statLabel, style: labelStyle),
               const SizedBox(width: 5),
               Text(currentText, style: valueStyle),
@@ -929,14 +930,26 @@ class _LevelGainRow extends StatelessWidget {
               arrow(),
               const SizedBox(width: 5),
               Text(nextText!, style: nextStyle),
-            ] else ...[
-              const SizedBox(width: 4),
-              Text('/', style: labelStyle),
-              const SizedBox(width: 4),
-              Text('${GameBalance.characterMaxLevel}', style: valueStyle),
             ],
+          )
+        : null;
+    return Semantics(
+      key: const ValueKey('camp-gain-row'),
+      container: true,
+      excludeSemantics: true,
+      label: semanticsLabel,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          levelGroup,
+          if (statGroup != null) ...[
+            Container(width: 1, height: 14, color: orionCardEdge),
+            statGroup,
           ],
-        ),
+        ],
       ),
     );
   }
