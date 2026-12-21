@@ -94,6 +94,7 @@ Future<void> _pumpCamp(
   int scrip = 0,
   bool isSavingProgress = false,
   void Function(Character character, int displayedLevel)? onLevelUp,
+  ValueChanged<Character?>? onSheetChanged,
   Size viewport = _productViewport,
   TextScaler textScaler = TextScaler.noScaling,
   AssetBundle? assetBundle,
@@ -109,6 +110,7 @@ Future<void> _pumpCamp(
     scrip: scrip,
     isSavingProgress: isSavingProgress,
     onLevelUp: onLevelUp,
+    onSheetChanged: onSheetChanged,
   );
   if (assetBundle != null) {
     home = DefaultAssetBundle(bundle: assetBundle, child: home);
@@ -449,6 +451,54 @@ void main() {
       expectMember(Character.haruto);
     },
   );
+
+  testWidgets('onSheetChanged reports each selection change from the '
+      'handlers, never from build or dispose', (tester) async {
+    final changes = <Character?>[];
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.haruto: 1, Character.mio: 1},
+      onSheetChanged: changes.add,
+    );
+    expect(changes, isEmpty);
+
+    await _showCard(tester, Character.haruto);
+    await tester.tap(_card(Character.haruto));
+    await tester.pumpAndSettle();
+    expect(changes, [Character.haruto]);
+
+    await tester.tap(find.byTooltip('Next character'));
+    await tester.pumpAndSettle();
+    expect(changes, [Character.haruto, Character.mio]);
+
+    await tester.tap(find.byTooltip('Previous character'));
+    await tester.pumpAndSettle();
+    expect(changes, [Character.haruto, Character.mio, Character.haruto]);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(changes, [Character.haruto, Character.mio, Character.haruto, null]);
+
+    await _showCard(tester, Character.mio);
+    await tester.tap(_card(Character.mio));
+    await tester.pumpAndSettle();
+    expect(changes.last, Character.mio);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(changes, [
+      Character.haruto,
+      Character.mio,
+      Character.haruto,
+      null,
+      Character.mio,
+      null,
+    ]);
+    expect(_card(Character.mio), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(changes, hasLength(6));
+  });
 
   testWidgets(
     'sheet hides previous and next arrows for a single owned member',

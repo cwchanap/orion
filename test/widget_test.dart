@@ -159,9 +159,25 @@ Future<void> openResetCampaignDialog(WidgetTester tester) async {
 }
 
 /// Opens the Camp tab and the sheet for [character] on the running page.
-Future<void> openSheet(WidgetTester tester, Character character) async {
+///
+/// Pass [settle] false while a write is in flight: the sheet's loading
+/// spinner animates forever, so pumpAndSettle would time out.
+Future<void> openSheet(
+  WidgetTester tester,
+  Character character, {
+  bool settle = true,
+}) async {
+  Future<void> advance() async {
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump();
+    }
+  }
+
   await tester.tap(find.byTooltip('Camp'));
-  await tester.pumpAndSettle();
+  await advance();
   final card = find.byKey(ValueKey('camp-card-${character.name}'));
   await tester.scrollUntilVisible(
     card,
@@ -172,9 +188,9 @@ Future<void> openSheet(WidgetTester tester, Character character) async {
     ),
   );
   await tester.ensureVisible(card);
-  await tester.pumpAndSettle();
+  await advance();
   await tester.tap(card);
-  await tester.pumpAndSettle();
+  await advance();
   expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
 }
 
@@ -6403,6 +6419,66 @@ void main() {
     expect(findOrionTitle('Camp'), findsNothing);
   });
 
+  group('camp detail shell bar', () {
+    testWidgets(
+      'opening an owned member hides the shell bar and shows the detail Back; '
+      'a tab switch restores the roster bar',
+      (tester) async {
+        await tester.pumpWidget(testGamePage());
+        await tester.pumpAndSettle();
+        await openSheet(tester, Character.haruto);
+
+        expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+        expect(find.byTooltip('Settings'), findsNothing);
+        expect(find.byTooltip('Back'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Flare'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Settings'), findsOneWidget);
+        expect(findOrionTitle('Signal Flare'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Camp'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Settings'), findsOneWidget);
+        expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+        expect(find.byKey(const ValueKey('camp-card-haruto')), findsOneWidget);
+      },
+    );
+
+    testWidgets('system back from the camp detail restores the shell bar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(testGamePage());
+      await tester.pumpAndSettle();
+      await openSheet(tester, Character.haruto);
+      expect(find.byTooltip('Settings'), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+    });
+
+    testWidgets('a missing profile keeps the shell bar on the unavailable '
+        'camp view', (tester) async {
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: _TestCampaignProgressStore(
+            loadError: StateError('no'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Camp'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CAMPAIGN PROGRESS UNAVAILABLE'), findsOneWidget);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+  });
+
   group('camp level-up purchases (HPA-923 task 4)', () {
     testWidgets(
       'a press commits one atomic write, republishes the sheet and the '
@@ -6520,7 +6596,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-        expect(findOrionTitle('Camp'), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
         expect(store.ownedLevels[Character.haruto], 4);
         expect(store.scrip, 500);
         expect(store.saveCalls, 1);
@@ -6772,14 +6848,16 @@ void main() {
       );
       await tester.pumpWidget(testGamePage(progressStore: store));
       await tester.pumpAndSettle();
-      await openSheet(tester, Character.haruto);
+      await tester.tap(find.byTooltip('Camp'));
+      await tester.pumpAndSettle();
 
-      // Confirming Reset dismisses the dialog and returns to the still-
-      // open sheet while the store write runs.
+      // Settings lives in the roster's shell bar: start the delayed reset
+      // there, then open the sheet while the store write runs.
       await openResetCampaignDialog(tester);
       await tester.tap(find.widgetWithText(TextButton, 'Reset'));
       await _pumpUntil(tester, () => store.resetCompletions.isNotEmpty);
       await tester.pump();
+      await openSheet(tester, Character.haruto, settle: false);
 
       expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
       final levelUp = find.byKey(const ValueKey('level-up-button'));
@@ -6822,12 +6900,16 @@ void main() {
         );
         await tester.pumpWidget(testGamePage(progressStore: store));
         await tester.pumpAndSettle();
-        await openSheet(tester, Character.haruto);
+        await tester.tap(find.byTooltip('Camp'));
+        await tester.pumpAndSettle();
 
+        // Settings lives in the roster's shell bar: start the delayed reset
+        // there, then open the sheet while the store write runs.
         await openResetCampaignDialog(tester);
         await tester.tap(find.widgetWithText(TextButton, 'Reset'));
         await _pumpUntil(tester, () => store.resetCompletions.isNotEmpty);
         await tester.pump();
+        await openSheet(tester, Character.haruto, settle: false);
 
         // Inert while the reset runs — nothing may queue behind it.
         expect(
@@ -6866,6 +6948,48 @@ void main() {
         expect(store.saveCalls, 1);
         expect(store.ownedLevels[Character.haruto], 5);
         expect(store.scrip, 320);
+      },
+    );
+
+    testWidgets(
+      'a reset completing under a non-starter sheet falls back to the roster '
+      'and restores the shell bar',
+      (tester) async {
+        final store = _TestCampaignProgressStore(
+          ownedLevels: const {
+            Character.haruto: 4,
+            Character.mio: 1,
+            Character.sayo: 3,
+          },
+          squad: const [Character.haruto, Character.mio],
+          scrip: 500,
+          delayResets: true,
+        );
+        await tester.pumpWidget(testGamePage(progressStore: store));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Camp'));
+        await tester.pumpAndSettle();
+
+        await openResetCampaignDialog(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+        await _pumpUntil(tester, () => store.resetCompletions.isNotEmpty);
+        await tester.pump();
+
+        // Open the non-starter detail while the wipe is still pending.
+        await openSheet(tester, Character.sayo, settle: false);
+        expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+        expect(find.byTooltip('Settings'), findsNothing);
+
+        store.resetCompletions.single.complete();
+        await tester.pumpAndSettle();
+
+        // The page published CampaignSave.empty (starters only): Sayo is no
+        // longer owned, so both Camp and the shell fall back to the roster.
+        expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
+        expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+        expect(find.byKey(const ValueKey('camp-card-haruto')), findsOneWidget);
+        expect(find.byTooltip('Settings'), findsOneWidget);
+        expect(find.text('Campaign reset.'), findsOneWidget);
       },
     );
   });
