@@ -266,11 +266,14 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     if (widget.semanticsLabel == null && !widget.liveRegion) {
       return frame;
     }
+    final defaultLabel = widget.cost == null
+        ? widget.label
+        : '${widget.label} ${grouped(widget.cost!)}';
     return Semantics(
       container: true,
       button: true,
       enabled: enabled,
-      label: widget.semanticsLabel ?? widget.label,
+      label: widget.semanticsLabel ?? defaultLabel,
       liveRegion: widget.liveRegion,
       onTap: enabled ? widget.onPressed : null,
       excludeSemantics: true,

@@ -613,9 +613,9 @@ class OrionAtlasSprite extends StatelessWidget {
     this.fit = BoxFit.contain,
     this.alignment = Alignment.center,
   }) : assert(
-         cacheWidth != null ||
+         (cacheWidth ?? 0) > 0 ||
              (fit == BoxFit.contain && alignment == Alignment.center),
-         'fit and alignment are only used on the cacheWidth branch',
+         'fit and alignment require a positive cacheWidth',
        );
 
   final OrionArtDescriptor art;
