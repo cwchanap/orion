@@ -11,6 +11,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/ui/tower_stat_scale.dart';
 import 'package:orion/game/util/format.dart';
+import 'package:orion/l10n/app_localizations.dart';
 
 import '../support/orion_finders.dart';
 
@@ -40,12 +41,16 @@ Future<void> _pump(
   Widget child, {
   Size viewport = _productViewport,
   TextScaler textScaler = TextScaler.noScaling,
+  Locale? locale,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: orionThemeData,
       builder: (context, content) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),
@@ -399,6 +404,116 @@ void main() {
       );
       expect(value.style!.color, valueColor);
     });
+
+    testWidgets(
+      'keeps labels and values at the requested 2x text size at narrow and '
+      'normal widths',
+      (tester) async {
+        const character = Character.shiori;
+        final stats = _scaledStats(character, 8);
+        final labelFinder = find.text(
+          englishL10n.inspectorStatCorrosion.toUpperCase(),
+        );
+        for (final viewport in const [_compactViewport, _productViewport]) {
+          await _pump(
+            tester,
+            CharacterStatStrip(
+              character: character,
+              stats: stats,
+              valueColor: OrionUiTheme.dark.textPrimary,
+            ),
+            viewport: viewport,
+            textScaler: const TextScaler.linear(2),
+          );
+          expect(tester.takeException(), isNull, reason: '$viewport');
+          expect(labelFinder, findsOneWidget, reason: '$viewport');
+
+          final valueTexts = tester
+              .widgetList<Text>(find.byType(Text))
+              .where(
+                (text) =>
+                    text.key is ValueKey<String> &&
+                    (text.key! as ValueKey<String>).value.startsWith(
+                      'character-stat-',
+                    ),
+              )
+              .toList();
+          expect(
+            valueTexts,
+            hasLength(4),
+            reason: '$viewport keeps all four cells',
+          );
+
+          expect(
+            find.ancestor(of: labelFinder, matching: find.byType(FittedBox)),
+            findsNothing,
+            reason: '$viewport label must not be scaled down to fit',
+          );
+          final label = tester.widget<Text>(labelFinder);
+          expect(label.style!.fontSize, 10);
+          final labelParagraph = tester.renderObject<RenderParagraph>(
+            labelFinder,
+          );
+          expect(labelParagraph.textScaler.scale(1), 2);
+          expect(labelParagraph.textScaler.scale(10), 20);
+
+          final expectedLabel = TextPainter(
+            text: labelParagraph.text,
+            textDirection: TextDirection.ltr,
+            textScaler: const TextScaler.linear(2),
+          )..layout();
+          addTearDown(expectedLabel.dispose);
+          expect(
+            labelParagraph.size.width,
+            closeTo(expectedLabel.width, 0.01),
+            reason: '$viewport label renders at its 2x width',
+          );
+          expect(
+            labelParagraph.size.height,
+            closeTo(expectedLabel.height, 0.01),
+            reason: '$viewport label renders at its 2x height',
+          );
+          final unscaledLabel = TextPainter(
+            text: labelParagraph.text,
+            textDirection: TextDirection.ltr,
+          )..layout();
+          addTearDown(unscaledLabel.dispose);
+          expect(
+            expectedLabel.height,
+            greaterThanOrEqualTo(unscaledLabel.height * 1.9),
+            reason: '$viewport label height doubles with the requested scale',
+          );
+
+          final valueFinder = find.byKey(
+            const ValueKey('character-stat-corrosionDamagePerSecond'),
+          );
+          expect(valueFinder, findsOneWidget, reason: '$viewport');
+          expect(
+            find.ancestor(of: valueFinder, matching: find.byType(FittedBox)),
+            findsNothing,
+            reason: '$viewport value must not be scaled down to fit',
+          );
+          final value = tester.widget<Text>(valueFinder);
+          expect(value.style!.fontSize, 14);
+          final valueParagraph = tester.renderObject<RenderParagraph>(
+            valueFinder,
+          );
+          expect(valueParagraph.textScaler.scale(1), 2);
+          expect(valueParagraph.textScaler.scale(14), 28);
+          final expectedValue = TextPainter(
+            text: valueParagraph.text,
+            textDirection: TextDirection.ltr,
+            textScaler: const TextScaler.linear(2),
+          )..layout();
+          addTearDown(expectedValue.dispose);
+          expect(
+            valueParagraph.size.height,
+            closeTo(expectedValue.height, 0.01),
+            reason: '$viewport value renders at its 2x height',
+          );
+        }
+      },
+    );
   });
 
   group('CharacterSignatureTile', () {
@@ -482,6 +597,65 @@ void main() {
       expect(icon.size, const Size.square(34));
     });
   });
+
+  testWidgets(
+    'stat strip and signature tile localize in Japanese and Traditional Chinese',
+    (tester) async {
+      for (final locale in const [Locale('ja'), Locale('zh', 'Hant')]) {
+        final l10n = lookupAppLocalizations(locale);
+        const character = Character.shiori;
+        final stats = _scaledStats(character, 8);
+        await _pump(
+          tester,
+          SingleChildScrollView(
+            key: ValueKey(locale.toLanguageTag()),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CharacterStatStrip(
+                  character: character,
+                  stats: stats,
+                  valueColor: OrionUiTheme.dark.textPrimary,
+                ),
+                const SizedBox(height: 12),
+                const CharacterSignatureTile(character: character),
+              ],
+            ),
+          ),
+          viewport: _compactViewport,
+          locale: locale,
+        );
+        expect(tester.takeException(), isNull, reason: locale.toLanguageTag());
+        expect(
+          find.text(l10n.characterStatInterval.toUpperCase()),
+          findsOneWidget,
+          reason: locale.toLanguageTag(),
+        );
+        expect(
+          find.text(l10n.inspectorStatCorrosion.toUpperCase()),
+          findsOneWidget,
+          reason: locale.toLanguageTag(),
+        );
+        expect(
+          find.text(l10n.characterSignatureTier3),
+          findsOneWidget,
+          reason: locale.toLanguageTag(),
+        );
+        expect(
+          find.text(character.signatureName(l10n)),
+          findsOneWidget,
+          reason: locale.toLanguageTag(),
+        );
+        await tester.tap(find.text(character.signatureName(l10n)));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(character.signature.role(l10n)),
+          findsOneWidget,
+          reason: locale.toLanguageTag(),
+        );
+      }
+    },
+  );
 
   testWidgets('detail parts fit a compact 320-wide viewport at 2x text', (
     tester,
