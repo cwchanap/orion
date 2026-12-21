@@ -221,6 +221,10 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
           statesController: _statesController,
           style: TextButton.styleFrom(
             minimumSize: Size.fromHeight(widget.height),
+            // Keep the requested height and 48 dp tap floor on desktop/web,
+            // where ThemeData defaults to compact density and shrinkWrap.
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.padded,
             foregroundColor: spec.ink,
             disabledForegroundColor: spec.ink,
             shape:
