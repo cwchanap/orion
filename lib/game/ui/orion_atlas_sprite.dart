@@ -242,6 +242,30 @@ abstract final class OrionArt {
           ),
       });
 
+  /// Shared HPA-999 signature sheet: a 4x3 grid of edge-to-edge cells in
+  /// [Character.values] (Codex) order, so cell index == `character.index`.
+  static final Map<Character, OrionArtDescriptor> _characterSignatures =
+      Map.unmodifiable({
+        for (final character in Character.values)
+          character: OrionArtDescriptor(
+            fileName: 'reactor_rim_ui/signatures/signature-sheet.png',
+            sourceRectFor: ({required imageWidth, required imageHeight}) {
+              final cellWidth = imageWidth / 4;
+              final cellHeight = imageHeight / 3;
+              final index = character.index;
+              return ui.Rect.fromLTWH(
+                (index % 4) * cellWidth,
+                (index ~/ 4) * cellHeight,
+                cellWidth,
+                cellHeight,
+              );
+            },
+            semanticLabel: (l10n) => character.signatureName(l10n),
+            fallbackIcon: Icons.auto_awesome_rounded,
+            filterQuality: FilterQuality.medium,
+          ),
+      });
+
   static final OrionArtDescriptor _basicDrone = OrionArtDescriptor(
     fileName: GameSpriteSheet.fileName,
     sourceRectFor: ({required imageWidth, required imageHeight}) =>
@@ -422,6 +446,9 @@ abstract final class OrionArt {
 
   static OrionArtDescriptor characterFace(Character character) =>
       _characterFaces[character]!;
+
+  static OrionArtDescriptor characterSignature(Character character) =>
+      _characterSignatures[character]!;
 
   static OrionArtDescriptor boss(BossSprite sprite) => _bosses[sprite]!;
 
