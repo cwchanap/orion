@@ -108,6 +108,7 @@ BoxDecoration _roleDecoration(
 class OrionInsetEdgePainter extends CustomPainter {
   const OrionInsetEdgePainter({
     required this.borderRadius,
+    this.shape,
     this.topColor,
     this.topWidth = 0,
     this.bottomColor,
@@ -116,6 +117,9 @@ class OrionInsetEdgePainter extends CustomPainter {
   });
 
   final BorderRadius borderRadius;
+
+  /// When set, clips to this outline instead of [borderRadius] (for bevels).
+  final ShapeBorder? shape;
   final Color? topColor;
   final double topWidth;
   final Color? bottomColor;
@@ -126,10 +130,13 @@ class OrionInsetEdgePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final inner = borderRadius.toRRect(rect).deflate(inset);
-    final bounds = inner.outerRect;
+    final bounds = rect.deflate(inset);
     canvas.save();
-    canvas.clipRRect(inner);
+    if (shape case final shape?) {
+      canvas.clipPath(shape.getOuterPath(bounds));
+    } else {
+      canvas.clipRRect(borderRadius.toRRect(rect).deflate(inset));
+    }
     if (topColor != null && topWidth > 0) {
       canvas.drawRect(
         Rect.fromLTWH(bounds.left, bounds.top, bounds.width, topWidth),
@@ -153,6 +160,7 @@ class OrionInsetEdgePainter extends CustomPainter {
   @override
   bool shouldRepaint(OrionInsetEdgePainter old) =>
       old.borderRadius != borderRadius ||
+      old.shape != shape ||
       old.topColor != topColor ||
       old.topWidth != topWidth ||
       old.bottomColor != bottomColor ||

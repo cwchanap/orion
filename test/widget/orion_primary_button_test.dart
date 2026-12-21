@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
+import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 
 Widget host({
@@ -12,19 +13,34 @@ Widget host({
   OrionButtonVariant variant = OrionButtonVariant.primary,
   bool loading = false,
   bool disableAnimations = false,
+  String label = 'Deploy',
+  int? cost,
+  String? semanticsLabel,
+  bool liveRegion = false,
+  bool bevelled = false,
+  double? width,
+  double textScale = 1,
 }) {
+  final button = OrionPrimaryButton(
+    label: label,
+    icon: Icons.play_arrow,
+    onPressed: onPressed,
+    variant: variant,
+    loading: loading,
+    cost: cost,
+    semanticsLabel: semanticsLabel,
+    liveRegion: liveRegion,
+    bevelled: bevelled,
+  );
   return MaterialApp(
     home: MediaQuery(
-      data: MediaQueryData(disableAnimations: disableAnimations),
+      data: MediaQueryData(
+        disableAnimations: disableAnimations,
+        textScaler: TextScaler.linear(textScale),
+      ),
       child: Scaffold(
         body: Center(
-          child: OrionPrimaryButton(
-            label: 'Deploy',
-            icon: Icons.play_arrow,
-            onPressed: onPressed,
-            variant: variant,
-            loading: loading,
-          ),
+          child: width == null ? button : SizedBox(width: width, child: button),
         ),
       ),
     ),
@@ -40,6 +56,23 @@ Container buttonFrame(WidgetTester tester) {
         ),
       )
       .firstWhere((c) => c.decoration is BoxDecoration);
+}
+
+OrionInsetEdgePainter buttonEdgePainter(WidgetTester tester) {
+  final paint = tester.widget<CustomPaint>(
+    find.descendant(
+      of: find.byType(OrionPrimaryButton),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is OrionInsetEdgePainter,
+      ),
+    ),
+  );
+  return paint.foregroundPainter! as OrionInsetEdgePainter;
+}
+
+OutlinedBorder buttonShape(WidgetTester tester) {
+  final button = tester.widget<TextButton>(find.byType(TextButton));
+  return button.style!.shape!.resolve({})!;
 }
 
 void main() {
@@ -316,4 +349,144 @@ void main() {
       greaterThanOrEqualTo(48),
     );
   });
+
+  testWidgets('cost slot paints the label, Scrip icon and grouped amount', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      host(
+        onPressed: () {},
+        label: 'LEVEL UP',
+        cost: 340,
+        semanticsLabel: 'Level up for 340 Scrip',
+      ),
+    );
+    expect(find.text('LEVEL UP'), findsOneWidget);
+    expect(find.byIcon(Icons.payments_rounded), findsOneWidget);
+    expect(find.text('340'), findsOneWidget);
+
+    final handle = t.ensureSemantics();
+    try {
+      expect(find.bySemanticsLabel('Level up for 340 Scrip'), findsOneWidget);
+      final data = t
+          .getSemantics(find.byType(OrionPrimaryButton))
+          .getSemanticsData();
+      expect(data.label, 'Level up for 340 Scrip');
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isEnabled, ui.Tristate.isTrue);
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets('cost slot groups thousands', (t) async {
+    await t.pumpWidget(host(onPressed: () {}, label: 'LEVEL UP', cost: 1340));
+    expect(find.text('1,340'), findsOneWidget);
+  });
+
+  testWidgets('liveRegion exposes a live region on the button node', (t) async {
+    await t.pumpWidget(
+      host(onPressed: () {}, label: 'SAVING…', liveRegion: true),
+    );
+    final handle = t.ensureSemantics();
+    try {
+      final data = t
+          .getSemantics(find.byType(OrionPrimaryButton))
+          .getSemanticsData();
+      expect(data.flagsCollection.isLiveRegion, isTrue);
+      expect(data.label, 'SAVING…');
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets('cost button fits 320 px at 2x text and with Japanese', (
+    t,
+  ) async {
+    for (final (label, scale) in [
+      ('LEVEL UP', 2.0),
+      ('レベルアップ', 1.0),
+      ('レベルアップ', 2.0),
+    ]) {
+      await t.pumpWidget(
+        host(
+          onPressed: () {},
+          label: label,
+          cost: 1340,
+          width: 320,
+          textScale: scale,
+        ),
+      );
+      expect(t.takeException(), isNull, reason: '$label at ${scale}x');
+      expect(
+        t.getSize(find.byType(OrionPrimaryButton)).height,
+        greaterThanOrEqualTo(48),
+        reason: '$label at ${scale}x',
+      );
+    }
+  });
+
+  testWidgets('no cost keeps the default rounded button and size', (t) async {
+    await t.pumpWidget(host(onPressed: () {}, label: 'Deploy'));
+    expect(find.text('Deploy'), findsOneWidget);
+    expect(find.byIcon(Icons.payments_rounded), findsNothing);
+    final borderRadius = BorderRadius.circular(14);
+    final decoration = buttonFrame(t).decoration! as BoxDecoration;
+    expect(decoration.borderRadius, borderRadius);
+    expect(
+      (decoration.gradient! as LinearGradient).colors,
+      orionPrimaryFill.colors,
+    );
+    expect(buttonEdgePainter(t).shape, isNull);
+    expect(buttonShape(t), RoundedRectangleBorder(borderRadius: borderRadius));
+    expect(t.getSize(find.byType(OrionPrimaryButton)).height, 60);
+  });
+
+  testWidgets(
+    'bevelled uses one BeveledRectangleBorder for frame, clip and shape',
+    (t) async {
+      const expectedShape = BeveledRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      );
+      for (final gated in [false, true]) {
+        await t.pumpWidget(
+          host(
+            onPressed: gated ? null : () {},
+            label: gated ? 'MAX LEVEL REACHED' : 'LEVEL UP',
+            cost: gated ? null : 340,
+            bevelled: true,
+          ),
+        );
+        final frame = t.widget<AnimatedContainer>(
+          find.descendant(
+            of: find.byType(OrionPrimaryButton),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        final decoration = frame.decoration! as ShapeDecoration;
+        expect(decoration.shape, expectedShape, reason: 'gated=$gated');
+        expect(
+          (decoration.gradient! as LinearGradient).colors,
+          orionPrimaryFill.colors,
+          reason: 'gated=$gated',
+        );
+
+        final painter = buttonEdgePainter(t);
+        final shape = buttonShape(t);
+        final material = t.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(TextButton),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(painter.shape, expectedShape, reason: 'gated=$gated');
+        expect(shape, expectedShape, reason: 'gated=$gated');
+        expect(material.shape, expectedShape, reason: 'gated=$gated');
+        expect(painter.shape, same(decoration.shape), reason: 'gated=$gated');
+        expect(shape, same(decoration.shape), reason: 'gated=$gated');
+      }
+    },
+  );
 }

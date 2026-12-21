@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../util/format.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
@@ -28,6 +29,10 @@ class OrionPrimaryButton extends StatefulWidget {
     this.loading = false,
     this.height = 60,
     this.labelSize = 13,
+    this.cost,
+    this.semanticsLabel,
+    this.liveRegion = false,
+    this.bevelled = false,
   });
 
   final String label;
@@ -39,6 +44,20 @@ class OrionPrimaryButton extends StatefulWidget {
 
   final double height;
   final double labelSize;
+
+  /// When set, the label is followed by a divider, the Scrip icon and the
+  /// grouped amount.
+  final int? cost;
+
+  /// Replaces the button's spoken label when set.
+  final String? semanticsLabel;
+
+  /// Announces the button's node as a live region.
+  final bool liveRegion;
+
+  /// Uses a [BeveledRectangleBorder] for the frame, inset-edge clip and
+  /// button shape. Independent of [cost].
+  final bool bevelled;
 
   @override
   State<OrionPrimaryButton> createState() => _OrionPrimaryButtonState();
@@ -135,33 +154,60 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     final spec = _spec();
     final enabled = widget.onPressed != null && !widget.loading;
     final borderRadius = BorderRadius.circular(_radius);
+    final bevelShape = widget.bevelled
+        ? BeveledRectangleBorder(
+            borderRadius: borderRadius,
+            side: spec.edge == null
+                ? BorderSide.none
+                : BorderSide(color: spec.edge!, width: 1.5),
+          )
+        : null;
     final pressed = enabled && _pressed;
     final sink = pressed ? 4.0 : 0.0;
     final lipHeight = enabled ? (pressed ? 1.0 : spec.lipHeight) : 5.0;
     final lipColor = enabled ? spec.lip : orionDisabledLip;
+    final shadows = [
+      BoxShadow(color: lipColor, offset: Offset(0, lipHeight)),
+      if (enabled && !pressed && spec.glow != null)
+        BoxShadow(
+          color: spec.glow!,
+          offset: const Offset(0, 10),
+          blurRadius: spec.glowBlur,
+        ),
+    ];
+    final labelStyle =
+        OrionTypography.microLabel(
+          size: widget.labelSize,
+          color: spec.ink,
+        ).copyWith(
+          shadows: widget.variant == OrionButtonVariant.danger
+              ? null
+              : const [],
+        );
     Widget frame = AnimatedContainer(
       duration: orionMotionDuration(context, orionPressDuration),
       transform: Matrix4.translationValues(0, sink, 0),
       transformAlignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        gradient: spec.fill,
-        border: spec.edge == null
-            ? null
-            : Border.fromBorderSide(BorderSide(color: spec.edge!, width: 1.5)),
-        boxShadow: [
-          BoxShadow(color: lipColor, offset: Offset(0, lipHeight)),
-          if (enabled && !pressed && spec.glow != null)
-            BoxShadow(
-              color: spec.glow!,
-              offset: const Offset(0, 10),
-              blurRadius: spec.glowBlur,
+      decoration: bevelShape != null
+          ? ShapeDecoration(
+              shape: bevelShape,
+              gradient: spec.fill,
+              shadows: shadows,
+            )
+          : BoxDecoration(
+              borderRadius: borderRadius,
+              gradient: spec.fill,
+              border: spec.edge == null
+                  ? null
+                  : Border.fromBorderSide(
+                      BorderSide(color: spec.edge!, width: 1.5),
+                    ),
+              boxShadow: shadows,
             ),
-        ],
-      ),
       child: CustomPaint(
         foregroundPainter: OrionInsetEdgePainter(
           borderRadius: borderRadius,
+          shape: bevelShape,
           inset: spec.edge == null ? 0 : 1.5,
           topColor: spec.glint,
           topWidth: spec.glint == null ? 0 : 1.5,
@@ -177,7 +223,9 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
             minimumSize: Size.fromHeight(widget.height),
             foregroundColor: spec.ink,
             disabledForegroundColor: spec.ink,
-            shape: RoundedRectangleBorder(borderRadius: borderRadius),
+            shape:
+                bevelShape ??
+                RoundedRectangleBorder(borderRadius: borderRadius),
           ),
           icon: widget.loading
               ? SizedBox.square(
@@ -188,17 +236,26 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
                   ),
                 )
               : Icon(widget.icon, size: 24),
-          label: Text(
-            widget.label,
-            style:
-                OrionTypography.microLabel(
-                  size: widget.labelSize,
-                  color: spec.ink,
-                ).copyWith(
-                  shadows: widget.variant == OrionButtonVariant.danger
-                      ? null
-                      : const [],
-                ),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(widget.label, style: labelStyle),
+                if (widget.cost case final cost?) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 1,
+                    height: 16,
+                    color: spec.ink.withValues(alpha: .4),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.payments_rounded, size: 16, color: spec.ink),
+                  const SizedBox(width: 4),
+                  Text(grouped(cost), style: labelStyle),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -206,6 +263,18 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     if (!enabled) {
       frame = ColorFiltered(colorFilter: _disabledFilter, child: frame);
     }
-    return frame;
+    if (widget.semanticsLabel == null && !widget.liveRegion) {
+      return frame;
+    }
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      label: widget.semanticsLabel ?? widget.label,
+      liveRegion: widget.liveRegion,
+      onTap: enabled ? widget.onPressed : null,
+      excludeSemantics: true,
+      child: frame,
+    );
   }
 }
