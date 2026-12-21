@@ -91,14 +91,29 @@ class _CampViewState extends State<CampView> {
   void _toggleSquadOnly() => setState(() => _squadOnly = !_squadOnly);
 
   void _showLockedDialog() {
-    final l10n = context.l10n;
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.campNotRecruited),
-        content: Text(l10n.campLockedBody),
-        actions: const [CloseButton()],
-      ),
+      builder: (context) {
+        final uiTheme = OrionUiTheme.of(context);
+        final l10n = context.l10n;
+        return AlertDialog(
+          scrollable: true,
+          title: OrionTitle(
+            l10n.campNotRecruited,
+            size: 18,
+            color: uiTheme.textPrimary,
+          ),
+          content: Text(
+            l10n.campLockedBody,
+            style: OrionTypography.prose(
+              context,
+              size: 11,
+              color: uiTheme.textMuted,
+            ),
+          ),
+          actions: const [CloseButton()],
+        );
+      },
     );
   }
 
@@ -122,12 +137,10 @@ class _CampViewState extends State<CampView> {
         return AlertDialog(
           key: const ValueKey('camp-profile-dialog'),
           scrollable: true,
-          title: Text(
+          title: OrionTitle(
             character.fullName(l10n),
-            style: OrionTypography.readout(
-              size: 18,
-              color: uiTheme.textPrimary,
-            ),
+            size: 18,
+            color: uiTheme.textPrimary,
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -219,10 +232,7 @@ class _CampViewState extends State<CampView> {
   Widget _buildRoster(OrionUiTheme uiTheme) {
     final l10n = context.l10n;
     final roster = [
-      for (final character in Character.values)
-        if (widget.ownedLevels.containsKey(character) &&
-            (!_squadOnly || widget.squad.contains(character)))
-          character,
+      ..._visibleOwnedMembers(),
       if (!_squadOnly)
         for (final character in Character.values)
           if (!widget.ownedLevels.containsKey(character)) character,
@@ -290,101 +300,100 @@ class _CampViewState extends State<CampView> {
           child: SizedBox(
             key: const ValueKey('camp-roster-toolbar'),
             height: 48,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.groups_rounded,
-                          size: 18,
-                          color: uiTheme.systemViolet,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l10n.campRecruitedCount(
-                              widget.ownedLevels.length,
-                              Character.values.length,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: OrionTypography.readout(
-                              size: 12,
-                              color: uiTheme.textPrimary,
-                            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.groups_rounded,
+                        size: 18,
+                        color: uiTheme.creditGold,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.campRecruitedCount(
+                            widget.ownedLevels.length,
+                            Character.values.length,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: OrionTypography.readout(
+                            size: 12,
+                            color: uiTheme.textPrimary,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Semantics(
-                        key: const ValueKey('camp-squad-filter'),
-                        button: true,
-                        toggled: _squadOnly,
-                        label: l10n.campSquadFilterLabel,
+                ),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Semantics(
+                      key: const ValueKey('camp-squad-filter'),
+                      button: true,
+                      toggled: _squadOnly,
+                      label: l10n.campSquadFilterLabel,
+                      value: l10n.campSquadCount(
+                        widget.squad.length,
+                        GameBalance.squadMaxSize,
+                      ),
+                      onTap: _toggleSquadOnly,
+                      excludeSemantics: true,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
                         onTap: _toggleSquadOnly,
-                        excludeSemantics: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: _toggleSquadOnly,
-                          child: Container(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: _squadOnly
+                                ? uiTheme.orionTileRankPlate
+                                : null,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
                               color: _squadOnly
-                                  ? uiTheme.orionTileRankPlate
-                                  : null,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: _squadOnly
-                                    ? uiTheme.creditGold
-                                    : orionCardEdge,
-                                width: 1.3,
-                              ),
+                                  ? uiTheme.creditGold
+                                  : orionCardEdge,
+                              width: 1.3,
                             ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.filter_list_rounded,
-                                    size: 16,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.filter_list_rounded,
+                                  size: 16,
+                                  color: uiTheme.creditGold,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  l10n.campSquadCount(
+                                    widget.squad.length,
+                                    GameBalance.squadMaxSize,
+                                  ),
+                                  maxLines: 1,
+                                  style: OrionTypography.microLabel(
+                                    size: 12,
                                     color: _squadOnly
                                         ? uiTheme.creditGold
                                         : uiTheme.textMuted,
                                   ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.campSquadCount(
-                                      widget.squad.length,
-                                      GameBalance.squadMaxSize,
-                                    ),
-                                    maxLines: 1,
-                                    style: OrionTypography.microLabel(
-                                      size: 12,
-                                      color: _squadOnly
-                                          ? uiTheme.creditGold
-                                          : uiTheme.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -581,29 +590,62 @@ class _CharacterCard extends StatelessWidget {
                         ),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: OrionTypography.readout(
-                                    size: 13,
-                                    color: uiTheme.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Lv $level',
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final levelText = 'Lv $level';
+                              final nameStyle = OrionTypography.readout(
+                                size: 13,
+                                color: uiTheme.textPrimary,
+                              );
+                              final levelStyle = OrionTypography.microLabel(
+                                size: 10,
+                                color: uiTheme.creditGold,
+                              );
+                              final nameWidget = Text(
+                                name,
                                 maxLines: 1,
-                                style: OrionTypography.microLabel(
-                                  size: 10,
-                                  color: uiTheme.creditGold,
+                                overflow: TextOverflow.ellipsis,
+                                style: nameStyle,
+                              );
+                              final levelWidget = Text(
+                                levelText,
+                                maxLines: 1,
+                                style: levelStyle,
+                              );
+                              final scaler = MediaQuery.textScalerOf(context);
+                              final painter = TextPainter(
+                                text: TextSpan(
+                                  text: levelText,
+                                  style: levelStyle,
                                 ),
-                              ),
-                            ],
+                                textDirection: Directionality.of(context),
+                                textScaler: scaler,
+                                maxLines: 1,
+                              )..layout();
+                              final levelWidth = painter.width;
+                              painter.dispose();
+                              const gap = 4.0;
+                              final stacked =
+                                  levelWidth + gap + 12 > constraints.maxWidth;
+                              if (stacked) {
+                                return Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    nameWidget,
+                                    const SizedBox(height: 2),
+                                    levelWidget,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: nameWidget),
+                                  const SizedBox(width: gap),
+                                  levelWidget,
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -728,62 +770,74 @@ class _CharacterSheet extends StatelessWidget {
         children: [
           _SheetHeader(scrip: scrip, onBack: onBack, onProfile: onProfile),
           Expanded(
-            child: OrionScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
+            child: DecoratedBox(
+              key: const ValueKey('camp-sheet-info-panel'),
+              decoration: const BoxDecoration(gradient: orionCampInfoFill),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CharacterPreview(
-                    character: character,
-                    accent: uiTheme.creditGold,
-                    onPrevious: onPrevious,
-                    onNext: onNext,
+                  Expanded(
+                    child: OrionScrollView(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          CharacterPreview(
+                            character: character,
+                            accent: uiTheme.creditGold,
+                            onPrevious: onPrevious,
+                            onNext: onNext,
+                          ),
+                          SizedBox(height: gap),
+                          CharacterIdentityHeader(character: character),
+                          SizedBox(height: gap),
+                          CharacterStatStrip(
+                            character: character,
+                            stats: stats,
+                            valueColor: uiTheme.textPrimary,
+                          ),
+                          SizedBox(height: gap),
+                          CharacterSignatureTile(character: character),
+                        ],
+                      ),
+                    ),
                   ),
-                  SizedBox(height: gap),
-                  CharacterIdentityHeader(character: character),
-                  SizedBox(height: gap),
-                  CharacterStatStrip(
-                    character: character,
-                    stats: stats,
-                    valueColor: uiTheme.textPrimary,
+                  // Pinned purchase strip (artboard 11): the next-level gain
+                  // and the gold action stay reachable at any scroll position
+                  // and text scale.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _LevelGainRow(
+                          level: level,
+                          nextLevel: cost == null ? null : level + 1,
+                          statLabel: statLabel,
+                          currentText: currentText,
+                          nextText: nextText,
+                        ),
+                        const SizedBox(height: 8),
+                        OrionPrimaryButton(
+                          key: const ValueKey('level-up-button'),
+                          label: buttonLabel,
+                          icon: Icons.keyboard_double_arrow_up_rounded,
+                          cost: gate == null ? cost : null,
+                          semanticsLabel: gate == null
+                              ? l10n.campLevelUpCost(grouped(cost!))
+                              : null,
+                          onPressed: canBuy ? onLevelUp : null,
+                          loading: gate == _LevelUpGate.saving,
+                          liveRegion: gate == _LevelUpGate.saving,
+                          bevelled: true,
+                          height: compact ? 48 : 54,
+                        ),
+                      ],
+                    ),
                   ),
-                  SizedBox(height: gap),
-                  CharacterSignatureTile(character: character),
                 ],
               ),
-            ),
-          ),
-          // Pinned purchase strip (artboard 11): the next-level gain and the
-          // gold action stay reachable at any scroll position and text scale.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _LevelGainRow(
-                  level: level,
-                  nextLevel: cost == null ? null : level + 1,
-                  statLabel: statLabel,
-                  currentText: currentText,
-                  nextText: nextText,
-                ),
-                const SizedBox(height: 8),
-                OrionPrimaryButton(
-                  key: const ValueKey('level-up-button'),
-                  label: buttonLabel,
-                  icon: Icons.keyboard_double_arrow_up_rounded,
-                  cost: gate == null ? cost : null,
-                  semanticsLabel: gate == null
-                      ? l10n.campLevelUpCost(grouped(cost!))
-                      : null,
-                  onPressed: canBuy ? onLevelUp : null,
-                  loading: gate == _LevelUpGate.saving,
-                  liveRegion: gate == _LevelUpGate.saving,
-                  bevelled: true,
-                  height: compact ? 48 : 54,
-                ),
-              ],
             ),
           ),
         ],
