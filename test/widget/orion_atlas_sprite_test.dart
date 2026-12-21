@@ -298,6 +298,61 @@ void main() {
 
     expect(() => OrionArt.sliceAttackFrames(Sprite(image)), throwsStateError);
   });
+
+  testWidgets('cacheWidth branch forwards fit and alignment', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrionAtlasSprite(
+          art: OrionArt.characterFace(Character.haruto),
+          size: const Size.square(80),
+          cacheWidth: 160,
+          fit: BoxFit.cover,
+          alignment: const Alignment(0.6, -0.2),
+        ),
+      ),
+    );
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.fit, BoxFit.cover);
+    expect(image.alignment, const Alignment(0.6, -0.2));
+  });
+
+  testWidgets('cacheWidth branch defaults to contain and center', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrionAtlasSprite(
+          art: OrionArt.characterFace(Character.haruto),
+          size: const Size.square(80),
+          cacheWidth: 160,
+        ),
+      ),
+    );
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.fit, BoxFit.contain);
+    expect(image.alignment, Alignment.center);
+  });
+
+  test('non-default fit or alignment requires cacheWidth', () {
+    final art = OrionArt.characterFace(Character.haruto);
+    expect(
+      () => OrionAtlasSprite(art: art, fit: BoxFit.cover),
+      throwsAssertionError,
+    );
+    expect(
+      () => OrionAtlasSprite(art: art, alignment: Alignment.topLeft),
+      throwsAssertionError,
+    );
+    expect(
+      () => OrionAtlasSprite(
+        art: art,
+        cacheWidth: 160,
+        fit: BoxFit.cover,
+        alignment: Alignment.topLeft,
+      ),
+      returnsNormally,
+    );
+  });
 }
 
 Future<ui.Image> _blankImage(int width, int height) async {

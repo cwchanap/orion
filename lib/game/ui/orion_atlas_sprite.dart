@@ -610,7 +610,13 @@ class OrionAtlasSprite extends StatelessWidget {
     required this.art,
     this.size,
     this.cacheWidth,
-  });
+    this.fit = BoxFit.contain,
+    this.alignment = Alignment.center,
+  }) : assert(
+         cacheWidth != null ||
+             (fit == BoxFit.contain && alignment == Alignment.center),
+         'fit and alignment are only used on the cacheWidth branch',
+       );
 
   final OrionArtDescriptor art;
   final Size? size;
@@ -619,6 +625,11 @@ class OrionAtlasSprite extends StatelessWidget {
   /// display size through Flutter's bounded [ImageCache] instead of retaining
   /// full-resolution bitmaps forever in `Flame.images`.
   final int? cacheWidth;
+
+  /// Fit and crop alignment for the bounded [Image.asset] branch; only
+  /// meaningful with [cacheWidth].
+  final BoxFit fit;
+  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -631,7 +642,8 @@ class OrionAtlasSprite extends StatelessWidget {
             'assets/images/${art.fileName}',
             width: size?.width,
             height: size?.height,
-            fit: BoxFit.contain,
+            fit: fit,
+            alignment: alignment,
             filterQuality: art.filterQuality,
             cacheWidth: width,
             errorBuilder: (context, error, stackTrace) =>
