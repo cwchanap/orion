@@ -263,7 +263,7 @@ void main() {
         find.bySemanticsLabel('2 of 12 characters recruited'),
         findsOneWidget,
       );
-      expect(find.text('SQUAD 1/6'), findsOneWidget);
+      expect(find.text('Squad 1/6'), findsOneWidget);
     } finally {
       semantics.dispose();
     }

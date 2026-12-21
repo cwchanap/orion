@@ -6931,7 +6931,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('flare-to-roster')));
         await tester.pumpAndSettle();
         expect(findOrionTitle('Camp'), findsOneWidget);
-        expect(find.text('SQUAD 2/6'), findsOneWidget);
+        expect(find.text('Squad 2/6'), findsOneWidget);
         final sayoCard = find.byKey(const ValueKey('camp-card-sayo'));
         await tester.scrollUntilVisible(
           sayoCard,
