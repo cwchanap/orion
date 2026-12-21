@@ -863,6 +863,18 @@ abstract class AppLocalizations {
   /// **'Kitchen Fire'**
   String get characterMioSignature;
 
+  /// No description provided for @characterStatInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval'**
+  String get characterStatInterval;
+
+  /// No description provided for @characterSignatureTier3.
+  ///
+  /// In en, this message translates to:
+  /// **'TIER 3'**
+  String get characterSignatureTier3;
+
   /// No description provided for @enemyTraitArmored.
   ///
   /// In en, this message translates to:
@@ -3955,14 +3967,20 @@ abstract class AppLocalizations {
   /// No description provided for @campRecruitedCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} OF {total} RECRUITED'**
+  /// **'{count} / {total} recruited'**
   String campRecruitedCount(int count, int total);
 
   /// No description provided for @campSquadCount.
   ///
   /// In en, this message translates to:
-  /// **'SQUAD {count}/{max}'**
+  /// **'Squad {count}/{max}'**
   String campSquadCount(int count, int max);
+
+  /// No description provided for @campSquadFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only squad members'**
+  String get campSquadFilterLabel;
 
   /// Small tag on a roster card for a member in the saved squad.
   ///
@@ -3975,6 +3993,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NOT RECRUITED'**
   String get campNotRecruited;
+
+  /// No description provided for @campLockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a signal flare to recruit more characters.'**
+  String get campLockedBody;
 
   /// No description provided for @campCardSemantics.
   ///
@@ -3993,6 +4017,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Locked character, rank {rank}, not recruited'**
   String campCardLockedSemantics(String rank);
+
+  /// No description provided for @campProfileButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Character profile'**
+  String get campProfileButton;
 
   /// No description provided for @campSheetTitle.
   ///
@@ -4041,6 +4071,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'LEVEL UP · {cost}'**
   String campLevelUpCost(String cost);
+
+  /// Screen-reader label of the level gain row.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level} to {next}, {stat} {current} to {nextValue}'**
+  String campLevelGainSemantics(
+    String level,
+    String next,
+    String stat,
+    String current,
+    String nextValue,
+  );
 
   /// No description provided for @flareBannerCopy.
   ///

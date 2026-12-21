@@ -391,6 +391,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get characterMioSignature => '廚房大火';
 
   @override
+  String get characterStatInterval => '射擊間隔';
+
+  @override
+  String get characterSignatureTier3 => '第 3 階';
+
+  @override
   String get enemyTraitArmored => '廢鐵裝甲';
 
   @override
@@ -2327,10 +2333,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get campSquadFilterLabel => '僅顯示小隊成員';
+
+  @override
   String get campSquadTag => '小隊';
 
   @override
   String get campNotRecruited => '未招募';
+
+  @override
+  String get campLockedBody => '使用信號彈招募更多角色。';
 
   @override
   String campCardSemantics(String name, String rank, int level) {
@@ -2346,6 +2358,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String campCardLockedSemantics(String rank) {
     return '未解鎖的角色，評級 $rank，尚未招募';
   }
+
+  @override
+  String get campProfileButton => '角色資料';
 
   @override
   String get campSheetTitle => '角色資料';
@@ -2373,6 +2388,17 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String campLevelUpCost(String cost) {
     return '升級 · $cost';
+  }
+
+  @override
+  String campLevelGainSemantics(
+    String level,
+    String next,
+    String stat,
+    String current,
+    String nextValue,
+  ) {
+    return '等級 $level 升至 $next，$stat $current 升至 $nextValue';
   }
 
   @override

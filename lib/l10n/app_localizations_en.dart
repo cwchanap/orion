@@ -420,6 +420,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get characterMioSignature => 'Kitchen Fire';
 
   @override
+  String get characterStatInterval => 'Interval';
+
+  @override
+  String get characterSignatureTier3 => 'TIER 3';
+
+  @override
   String get enemyTraitArmored => 'Scrap-plated';
 
   @override
@@ -2407,19 +2413,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String campRecruitedCount(int count, int total) {
-    return '$count OF $total RECRUITED';
+    return '$count / $total recruited';
   }
 
   @override
   String campSquadCount(int count, int max) {
-    return 'SQUAD $count/$max';
+    return 'Squad $count/$max';
   }
+
+  @override
+  String get campSquadFilterLabel => 'Show only squad members';
 
   @override
   String get campSquadTag => 'SQUAD';
 
   @override
   String get campNotRecruited => 'NOT RECRUITED';
+
+  @override
+  String get campLockedBody => 'Use a signal flare to recruit more characters.';
 
   @override
   String campCardSemantics(String name, String rank, int level) {
@@ -2435,6 +2447,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String campCardLockedSemantics(String rank) {
     return 'Locked character, rank $rank, not recruited';
   }
+
+  @override
+  String get campProfileButton => 'Character profile';
 
   @override
   String get campSheetTitle => 'CHARACTER SHEET';
@@ -2462,6 +2477,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String campLevelUpCost(String cost) {
     return 'LEVEL UP · $cost';
+  }
+
+  @override
+  String campLevelGainSemantics(
+    String level,
+    String next,
+    String stat,
+    String current,
+    String nextValue,
+  ) {
+    return 'Level $level to $next, $stat $current to $nextValue';
   }
 
   @override

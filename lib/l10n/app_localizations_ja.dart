@@ -394,6 +394,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get characterMioSignature => '厨房の火';
 
   @override
+  String get characterStatInterval => '発射間隔';
+
+  @override
+  String get characterSignatureTier3 => 'ティア3';
+
+  @override
   String get enemyTraitArmored => '廃材装甲';
 
   @override
@@ -2333,10 +2339,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get campSquadFilterLabel => '編成の仲間だけを表示';
+
+  @override
   String get campSquadTag => '編成';
 
   @override
   String get campNotRecruited => '未加入';
+
+  @override
+  String get campLockedBody => '信号弾を使って、仲間を増やしましょう。';
 
   @override
   String campCardSemantics(String name, String rank, int level) {
@@ -2352,6 +2364,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String campCardLockedSemantics(String rank) {
     return 'ロック中のキャラクター、ランク$rank、未加入';
   }
+
+  @override
+  String get campProfileButton => 'キャラクター情報';
 
   @override
   String get campSheetTitle => 'キャラ詳細';
@@ -2379,6 +2394,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String campLevelUpCost(String cost) {
     return 'レベルアップ · $cost';
+  }
+
+  @override
+  String campLevelGainSemantics(
+    String level,
+    String next,
+    String stat,
+    String current,
+    String nextValue,
+  ) {
+    return 'レベル$levelから$nextへ、$stat $currentから$nextValueへ';
   }
 
   @override
