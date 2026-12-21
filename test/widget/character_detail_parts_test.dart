@@ -1,0 +1,520 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/tower_text.dart';
+import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/ui/character_detail_parts.dart';
+import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
+import 'package:orion/game/ui/tower_stat_scale.dart';
+import 'package:orion/game/util/format.dart';
+
+import '../support/orion_finders.dart';
+
+const _productViewport = Size(390, 844);
+const _compactViewport = Size(320, 568);
+
+/// One member per combat style, so every style's strip and primary channel
+/// are exercised without duplicating a style.
+const _representatives = <TowerType, Character>{
+  TowerType.laser: Character.hikari,
+  TowerType.rocket: Character.mio,
+  TowerType.cryo: Character.jin,
+  TowerType.railgun: Character.elena,
+  TowerType.ionChain: Character.kaito,
+  TowerType.nanite: Character.shiori,
+  TowerType.gravityWell: Character.ren,
+  TowerType.droneBay: Character.tetsuo,
+};
+
+TowerStats _scaledStats(Character character, int level) =>
+    GameBalance.towerStats(character.style, level: 1).scaleDamageChannels(
+      GameBalance.characterScalingFactor(character.rank, level),
+    );
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  Size viewport = _productViewport,
+  TextScaler textScaler = TextScaler.noScaling,
+}) async {
+  tester.view.physicalSize = viewport;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: orionThemeData,
+      builder: (context, content) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+        child: content!,
+      ),
+      home: Scaffold(
+        body: Padding(padding: const EdgeInsets.all(16), child: child),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+String _secondaryLabel(AppLocalizations l10n, TowerSecondaryMetric metric) =>
+    switch (metric) {
+      TowerSecondaryMetric.chainCount => l10n.inspectorStatChain,
+      TowerSecondaryMetric.pierceCount => l10n.inspectorStatPierce,
+      TowerSecondaryMetric.slowDuration => l10n.inspectorStatSlow,
+      TowerSecondaryMetric.splashRadius => l10n.inspectorStatSplash,
+      TowerSecondaryMetric.corrosionDamagePerSecond =>
+        l10n.inspectorStatCorrosion,
+      TowerSecondaryMetric.droneDamage => l10n.inspectorStatDroneDamage,
+    };
+
+String _secondaryValue(
+  AppLocalizations l10n,
+  TowerSecondaryMetric metric,
+  TowerStats stats,
+) {
+  final value = number(metric.valueOf(stats));
+  return switch (metric) {
+    TowerSecondaryMetric.slowDuration => l10n.inspectorValueSeconds(value),
+    TowerSecondaryMetric.chainCount ||
+    TowerSecondaryMetric.pierceCount ||
+    TowerSecondaryMetric.splashRadius => value,
+    TowerSecondaryMetric.corrosionDamagePerSecond =>
+      l10n.inspectorValuePerSecond(value),
+    TowerSecondaryMetric.droneDamage => value,
+  };
+}
+
+IconData _secondaryIcon(TowerSecondaryMetric metric) => switch (metric) {
+  TowerSecondaryMetric.slowDuration => Icons.ac_unit_rounded,
+  TowerSecondaryMetric.splashRadius => Icons.flare_rounded,
+  TowerSecondaryMetric.pierceCount => Icons.north_east_rounded,
+  TowerSecondaryMetric.corrosionDamagePerSecond => Icons.science_outlined,
+  TowerSecondaryMetric.chainCount => Icons.bolt_rounded,
+  TowerSecondaryMetric.droneDamage => Icons.rss_feed_rounded,
+};
+
+Iterable<SemanticsNode> _semanticsNodes(SemanticsNode root) sync* {
+  yield root;
+  final children = <SemanticsNode>[];
+  root.visitChildren((child) {
+    children.add(child);
+    return true;
+  });
+  for (final child in children) {
+    yield* _semanticsNodes(child);
+  }
+}
+
+void main() {
+  test('representative table covers every combat style', () {
+    expect(_representatives.keys.toSet(), TowerType.values.toSet());
+  });
+
+  group('characterPrimaryStat', () {
+    test('names direct damage when the style deals any', () {
+      for (final MapEntry(key: style, value: character)
+          in _representatives.entries) {
+        if (style == TowerType.droneBay) continue;
+        final stats = _scaledStats(character, 8);
+        final (metric, value) = characterPrimaryStat(stats);
+        expect(stats.damage, greaterThan(0), reason: character.name);
+        expect(metric, isNull, reason: character.name);
+        expect(value, stats.damage, reason: character.name);
+      }
+    });
+
+    test('names the drone-damage metric for Tetsuo', () {
+      final stats = _scaledStats(Character.tetsuo, 8);
+      expect(Character.tetsuo.style, TowerType.droneBay);
+      expect(stats.damage, 0);
+      expect(stats.droneDamage, greaterThan(0));
+      final (metric, value) = characterPrimaryStat(stats);
+      expect(metric, TowerSecondaryMetric.droneDamage);
+      expect(value, stats.droneDamage);
+    });
+  });
+
+  group('characterFaceFocusX', () {
+    test('holds the mockup focus values in Character.values order', () {
+      const expected = [
+        0.69,
+        0.48,
+        0.40,
+        0.49,
+        0.57,
+        0.78,
+        0.80,
+        0.49,
+        0.78,
+        0.61,
+        0.50,
+        0.43,
+      ];
+      expect(Character.values, hasLength(expected.length));
+      for (final (index, character) in Character.values.indexed) {
+        expect(
+          characterFaceFocusX(character),
+          closeTo(expected[index], 1e-9),
+          reason: character.name,
+        );
+      }
+      expect(characterFaceFocusX(Character.hikari), 0.69);
+      expect(characterFaceFocusX(Character.mio), 0.43);
+    });
+  });
+
+  group('CharacterIdentityHeader', () {
+    testWidgets('paints the rank letter in rank colour on a bevel', (
+      tester,
+    ) async {
+      const character = Character.hikari;
+      await _pump(tester, const CharacterIdentityHeader(character: character));
+      final theme = OrionUiTheme.dark;
+      final rankColor = character.rank.orionColor(theme);
+      final badge = find.byKey(const ValueKey('character-rank-badge'));
+      expect(badge, findsOneWidget);
+      final container = tester.widget<Container>(badge);
+      final decoration = container.decoration! as ShapeDecoration;
+      expect(decoration.shape, isA<BeveledRectangleBorder>());
+      final shape = decoration.shape as BeveledRectangleBorder;
+      expect(shape.side.color, rankColor.withValues(alpha: .7));
+      final letter = tester.widget<Text>(
+        find.descendant(of: badge, matching: find.byType(Text)),
+      );
+      expect(letter.data, character.rank.label);
+      expect(letter.style!.color, rankColor);
+
+      expect(findOrionTitle(character.fullName(englishL10n)), findsOneWidget);
+      final role = tester.widget<Text>(find.text(character.role(englishL10n)));
+      expect(role.style!.color, theme.systemCyan);
+    });
+
+    testWidgets('badge is 53x51 normally and 44x43 when compact', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      Future<void> pumpAt(Size viewport) async {
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: orionThemeData,
+            home: const Scaffold(
+              body: CharacterIdentityHeader(character: Character.mio),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      final badge = find.byKey(const ValueKey('character-rank-badge'));
+      await pumpAt(const Size(390, 844));
+      expect(tester.getSize(badge), const Size(53, 51));
+      await pumpAt(const Size(390, 740));
+      expect(
+        tester.getSize(badge),
+        const Size(53, 51),
+        reason: '740 is not below the compact breakpoint',
+      );
+      await pumpAt(const Size(390, 739));
+      expect(
+        tester.getSize(badge),
+        const Size(44, 43),
+        reason: 'below 740 is compact',
+      );
+    });
+  });
+
+  group('CharacterStatStrip', () {
+    testWidgets('cells, icons, labels and values follow the spec table', (
+      tester,
+    ) async {
+      const level = 8;
+      const threeCellStyles = {
+        TowerType.laser,
+        TowerType.gravityWell,
+        TowerType.droneBay,
+      };
+      final l10n = englishL10n;
+      final valueColor = OrionUiTheme.dark.textPrimary;
+
+      for (final MapEntry(key: style, value: character)
+          in _representatives.entries) {
+        final stats = _scaledStats(character, level);
+        final (primaryMetric, primaryValue) = characterPrimaryStat(stats);
+        final expected =
+            <({String key, String label, IconData icon, String value})>[
+              if (primaryMetric == null)
+                (
+                  key: 'damage',
+                  label: l10n.inspectorStatDamage.toUpperCase(),
+                  icon: Icons.whatshot_rounded,
+                  value: number(primaryValue),
+                )
+              else
+                (
+                  key: primaryMetric.name,
+                  label: _secondaryLabel(l10n, primaryMetric).toUpperCase(),
+                  icon: _secondaryIcon(primaryMetric),
+                  value: _secondaryValue(l10n, primaryMetric, stats),
+                ),
+              (
+                key: 'interval',
+                label: l10n.characterStatInterval.toUpperCase(),
+                icon: Icons.timer_outlined,
+                value: l10n.inspectorValueSeconds(cadence(stats.fireInterval)),
+              ),
+              (
+                key: 'range',
+                label: l10n.inspectorStatRange.toUpperCase(),
+                icon: Icons.gps_fixed_rounded,
+                value: number(stats.range),
+              ),
+              if (primaryMetric == null)
+                if (TowerStatScale.forType(style).secondaryMetric
+                    case final metric?)
+                  (
+                    key: metric.name,
+                    label: _secondaryLabel(l10n, metric).toUpperCase(),
+                    icon: _secondaryIcon(metric),
+                    value: _secondaryValue(l10n, metric, stats),
+                  ),
+            ];
+        expect(
+          expected.length,
+          threeCellStyles.contains(style) ? 3 : 4,
+          reason: '${style.name} cell count',
+        );
+
+        await _pump(
+          tester,
+          CharacterStatStrip(
+            character: character,
+            stats: stats,
+            valueColor: valueColor,
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('character-stat-strip')),
+          findsOneWidget,
+          reason: character.name,
+        );
+
+        final valueTexts = tester
+            .widgetList<Text>(find.byType(Text))
+            .where(
+              (text) =>
+                  text.key is ValueKey<String> &&
+                  (text.key! as ValueKey<String>).value.startsWith(
+                    'character-stat-',
+                  ),
+            )
+            .toList();
+        expect(
+          valueTexts,
+          hasLength(expected.length),
+          reason: '${character.name} rendered cell count',
+        );
+
+        for (final cell in expected) {
+          expect(
+            find.text(cell.label),
+            findsOneWidget,
+            reason: '${character.name} ${cell.key} label',
+          );
+          expect(
+            find.byIcon(cell.icon),
+            findsOneWidget,
+            reason: '${character.name} ${cell.key} icon',
+          );
+          final value = tester.widget<Text>(
+            find.byKey(ValueKey('character-stat-${cell.key}')),
+          );
+          expect(
+            value.data,
+            cell.value,
+            reason: '${character.name} ${cell.key} value',
+          );
+          expect(
+            value.style!.color,
+            valueColor,
+            reason: '${character.name} ${cell.key} colour',
+          );
+        }
+
+        if (character == Character.mio) {
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(const ValueKey('character-stat-damage')),
+                )
+                .data,
+            '35.1',
+          );
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(const ValueKey('character-stat-interval')),
+                )
+                .data,
+            '1.15s',
+          );
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(const ValueKey('character-stat-range')),
+                )
+                .data,
+            '165',
+          );
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(const ValueKey('character-stat-splashRadius')),
+                )
+                .data,
+            '58',
+          );
+        }
+      }
+    });
+
+    testWidgets('applies the caller value colour', (tester) async {
+      const character = Character.mio;
+      final stats = _scaledStats(character, 8);
+      final valueColor = OrionUiTheme.dark.systemCyan;
+      await _pump(
+        tester,
+        CharacterStatStrip(
+          character: character,
+          stats: stats,
+          valueColor: valueColor,
+        ),
+      );
+      final value = tester.widget<Text>(
+        find.byKey(const ValueKey('character-stat-damage')),
+      );
+      expect(value.style!.color, valueColor);
+    });
+  });
+
+  group('CharacterSignatureTile', () {
+    testWidgets('starts collapsed with the illustrated icon, name and TIER 3', (
+      tester,
+    ) async {
+      const character = Character.haruto;
+      await _pump(tester, const CharacterSignatureTile(character: character));
+      final tile = find.byKey(const ValueKey('character-signature-tile'));
+      expect(tile, findsOneWidget);
+      expect(find.text(character.signatureName(englishL10n)), findsOneWidget);
+      expect(find.text(englishL10n.characterSignatureTier3), findsOneWidget);
+      expect(find.text(character.signature.role(englishL10n)), findsNothing);
+      final icon = tester.widget<OrionAtlasSprite>(
+        find.descendant(of: tile, matching: find.byType(OrionAtlasSprite)),
+      );
+      expect(icon.art, same(OrionArt.characterSignature(character)));
+      expect(icon.size, const Size.square(40));
+    });
+
+    testWidgets('tapping expands to show the signature effect', (tester) async {
+      const character = Character.haruto;
+      await _pump(tester, const CharacterSignatureTile(character: character));
+      await tester.tap(find.text(character.signatureName(englishL10n)));
+      await tester.pumpAndSettle();
+      expect(find.text(character.signature.role(englishL10n)), findsOneWidget);
+    });
+
+    testWidgets('semantics report collapsed then expanded and skip the icon', (
+      tester,
+    ) async {
+      const character = Character.haruto;
+      final name = character.signatureName(englishL10n);
+      final handle = tester.ensureSemantics();
+      try {
+        await _pump(tester, const CharacterSignatureTile(character: character));
+        final collapsed = tester
+            .getSemantics(find.text(name))
+            .getSemanticsData();
+        expect(collapsed.label, contains(name));
+        expect(collapsed.hint, contains('Collapsed'));
+
+        final tile = find.byKey(const ValueKey('character-signature-tile'));
+        final renderObject = tester.renderObject<RenderObject>(tile);
+        final root = renderObject.owner!.semanticsOwner!.rootSemanticsNode!;
+        final iconNodes = _semanticsNodes(root)
+            .map((node) => node.getSemanticsData())
+            .where((data) => data.flagsCollection.isImage)
+            .toList();
+        expect(
+          iconNodes,
+          isEmpty,
+          reason:
+              'the signature icon is decorative and excluded from semantics',
+        );
+
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        final expanded = tester
+            .getSemantics(find.text(name))
+            .getSemanticsData();
+        expect(expanded.hint, contains('Expanded'));
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('icon is 34 px when compact', (tester) async {
+      const character = Character.haruto;
+      await _pump(
+        tester,
+        const CharacterSignatureTile(character: character),
+        viewport: _compactViewport,
+      );
+      final icon = tester.widget<OrionAtlasSprite>(
+        find.descendant(
+          of: find.byKey(const ValueKey('character-signature-tile')),
+          matching: find.byType(OrionAtlasSprite),
+        ),
+      );
+      expect(icon.size, const Size.square(34));
+    });
+  });
+
+  testWidgets('detail parts fit a compact 320-wide viewport at 2x text', (
+    tester,
+  ) async {
+    for (final character in const [
+      Character.hikari,
+      Character.mio,
+      Character.tetsuo,
+      Character.shiori,
+    ]) {
+      final stats = _scaledStats(character, 8);
+      await _pump(
+        tester,
+        SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CharacterIdentityHeader(character: character),
+              const SizedBox(height: 12),
+              CharacterStatStrip(
+                character: character,
+                stats: stats,
+                valueColor: OrionUiTheme.dark.textPrimary,
+              ),
+              const SizedBox(height: 12),
+              CharacterSignatureTile(character: character),
+            ],
+          ),
+        ),
+        viewport: _compactViewport,
+        textScaler: const TextScaler.linear(2),
+      );
+      expect(tester.takeException(), isNull, reason: character.name);
+    }
+  });
+}
