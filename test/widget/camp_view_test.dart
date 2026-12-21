@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/util/format.dart';
 import 'package:orion/game/ui/camp_view.dart';
+import 'package:orion/game/ui/character_detail_parts.dart';
 import 'package:orion/game/ui/character_preview.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
@@ -46,13 +48,14 @@ final class _TestAssetBundle extends CachingAssetBundle {
   }
 }
 
-/// A fully opaque portrait stand-in with four vertical bands: bright,
-/// saturated amber, mid gray and near-black. The shipped portraits are
-/// JPG-derived RGB with no alpha channel, which is exactly what defeated the
-/// old srcIn silhouette — synthetic bands make the rendered luminance
-/// spread, desaturation and midtone crush measurable.
+/// A fully opaque face stand-in with four vertical bands: bright,
+/// saturated amber, mid gray and near-black. The shipped faces are opaque
+/// RGB with no alpha channel, which is exactly what defeated the old srcIn
+/// silhouette — synthetic bands make the rendered luminance spread,
+/// desaturation and midtone crush measurable. 64 px keeps the band edges
+/// crisp after the face tile's cacheWidth upscaling.
 Future<ByteData> _bandedPortraitPng(WidgetTester tester) async {
-  const side = 8;
+  const side = 64;
   const bands = [
     [0xF0, 0xF0, 0xF0], // bright neutral
     [0xFF, 0xD0, 0x40], // saturated amber (high luma, high chroma)
@@ -131,6 +134,9 @@ Future<void> _pumpCamp(
 Finder _card(Character character) =>
     find.byKey(ValueKey('camp-card-${character.name}'));
 
+Finder _squadMarker(Character character) =>
+    find.byKey(ValueKey('camp-card-squad-${character.name}'));
+
 Future<void> _showCard(WidgetTester tester, Character character) async {
   await tester.scrollUntilVisible(
     _card(character),
@@ -158,29 +164,29 @@ void main() {
       ownedLevels: const {Character.haruto: 1, Character.mio: 1},
     );
 
-    // The player's own members lead the grid, then the locked silhouettes
-    // follow in roster order (the three highest ranks first).
-    final leading = [
+    // The player's own members lead the grid in roster order, then the
+    // locked silhouettes follow in roster order.
+    final expected = [
       Character.haruto,
       Character.mio,
-      Character.hikari,
-      Character.jin,
+      for (final character in Character.values)
+        if (character != Character.haruto && character != Character.mio)
+          character,
     ];
-    final lefts = [
-      for (final character in leading) tester.getRect(_card(character)).left,
-    ];
-    // Three columns at the product width: the fourth card wraps to row two.
-    expect(lefts[0], lessThan(lefts[1]));
-    expect(lefts[1], lessThan(lefts[2]));
-    expect(
-      tester.getRect(_card(Character.hikari)).top,
-      tester.getRect(_card(Character.haruto)).top,
-      reason: 'the first locked card follows the owned ones on the same row',
-    );
-    expect(
-      tester.getRect(_card(Character.jin)).top,
-      greaterThan(tester.getRect(_card(Character.haruto)).top),
-    );
+    final first = tester.getRect(_card(expected.first));
+    for (var i = 0; i < expected.length; i++) {
+      final rect = tester.getRect(_card(expected[i]));
+      expect(
+        rect.top,
+        closeTo(first.top + (i ~/ 3) * (first.height + 10), 0.1),
+        reason: '${expected[i].name} row',
+      );
+      expect(
+        rect.left,
+        closeTo(first.left + (i % 3) * (first.width + 10), 0.1),
+        reason: '${expected[i].name} column',
+      );
+    }
 
     for (final character in Character.values) {
       await _showCard(tester, character);
@@ -193,26 +199,54 @@ void main() {
   });
 
   testWidgets(
-    'owned cards show level and squad tag, locked cards read not recruited',
+    'owned cards show short name, level and squad marker; locked cards hide '
+    'their name',
     (tester) async {
       await _pumpCamp(
         tester,
-        ownedLevels: const {Character.haruto: 7},
+        ownedLevels: const {Character.haruto: 7, Character.shiori: 2},
         squad: const [Character.haruto],
       );
 
-      await _showCard(tester, Character.haruto);
+      await _showCard(tester, Character.shiori);
+      final shioriCard = _card(Character.shiori);
       expect(
-        find.descendant(
-          of: _card(Character.haruto),
-          matching: find.text('SQUAD'),
-        ),
+        find.descendant(of: shioriCard, matching: find.text('Shiori')),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: _card(Character.haruto),
-          matching: find.text('Lv 7'),
+          of: shioriCard,
+          matching: find.text('Dr. Shiori Kusanagi'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: shioriCard, matching: find.text('Lv 2')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: shioriCard,
+          matching: _squadMarker(Character.shiori),
+        ),
+        findsNothing,
+      );
+
+      await _showCard(tester, Character.haruto);
+      final harutoCard = _card(Character.haruto);
+      expect(
+        find.descendant(of: harutoCard, matching: find.text('Haruto')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: harutoCard, matching: find.text('Lv 7')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: harutoCard,
+          matching: _squadMarker(Character.haruto),
         ),
         findsOneWidget,
       );
@@ -220,15 +254,37 @@ void main() {
       await _showCard(tester, Character.mio);
       final mioCard = _card(Character.mio);
       expect(
+        find.descendant(of: mioCard, matching: find.text('Mio')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: mioCard, matching: find.text('Lv 1')),
+        findsNothing,
+      );
+      expect(
         find.descendant(of: mioCard, matching: find.text('???')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(of: mioCard, matching: find.text('NOT RECRUITED')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: mioCard,
+          matching: find.byIcon(Icons.lock_outline_rounded),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: mioCard, matching: find.text('SQUAD')),
+        find.descendant(
+          of: mioCard,
+          matching: find.text(Character.mio.rank.label),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: mioCard, matching: _squadMarker(Character.mio)),
         findsNothing,
       );
 
@@ -241,17 +297,21 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.bySemanticsLabel(RegExp('^Shiori, rank .+, level 2')),
+          findsOneWidget,
+        );
+        expect(
           find.bySemanticsLabel('Locked character, rank E, not recruited'),
           findsOneWidget,
         );
-        expect(find.bySemanticsLabel(RegExp('Mio')), findsNothing);
+        expect(find.bySemanticsLabel(RegExp('^Mio')), findsNothing);
       } finally {
         semantics.dispose();
       }
     },
   );
 
-  testWidgets('recruited count and squad tag read from the profile', (
+  testWidgets('roster toolbar shows recruited count and squad filter toggle', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -261,22 +321,105 @@ void main() {
         ownedLevels: const {Character.haruto: 1, Character.mio: 1},
         squad: const [Character.haruto],
       );
+      final toolbar = find.byKey(const ValueKey('camp-roster-toolbar'));
+      expect(toolbar, findsOneWidget);
+      expect(tester.getSize(toolbar).height, 48);
+      expect(
+        find.descendant(
+          of: toolbar,
+          matching: find.byIcon(Icons.groups_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: toolbar, matching: find.text('2 / 12 recruited')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: toolbar,
+          matching: find.byIcon(Icons.filter_list_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: toolbar, matching: find.text('Squad 1/6')),
+        findsOneWidget,
+      );
+      final toggleRect = tester.getRect(
+        find.byKey(const ValueKey('camp-squad-filter')),
+      );
+      expect(toggleRect.height, 36);
+      expect(toggleRect.right, closeTo(390 - 14 - 8, 0.01));
+      // Standalone mode keeps its recruited-count chip semantics.
       expect(
         find.bySemanticsLabel('2 of 12 characters recruited'),
         findsOneWidget,
       );
-      expect(find.text('Squad 1/6'), findsOneWidget);
+      final toggle = find.bySemanticsLabel('Show only squad members');
+      expect(toggle, findsOneWidget);
+      final data = tester.getSemantics(toggle).getSemanticsData();
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isToggled, ui.Tristate.isFalse);
+      expect(data.actions & SemanticsAction.tap.index, isNot(0));
     } finally {
       semantics.dispose();
     }
   });
 
-  testWidgets('an owned card announces a tappable button to screen readers', (
+  testWidgets('squad filter toggle publishes toggled state and a gold on '
+      'style', (tester) async {
+    final theme = OrionUiTheme.dark;
+    final semantics = tester.ensureSemantics();
+    try {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.haruto: 1, Character.mio: 1},
+        squad: const [Character.haruto],
+      );
+      final count = find.text('Squad 1/6');
+      BoxDecoration chipDecoration() =>
+          _nearestDecoration(tester, count) as BoxDecoration;
+      Color textColor() => tester.widget<Text>(count).style!.color!;
+      expect(
+        (chipDecoration().border! as Border).top.color,
+        isNot(theme.creditGold),
+      );
+      expect(textColor(), isNot(theme.creditGold));
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Show only squad members'))
+            .getSemanticsData()
+            .flagsCollection
+            .isToggled,
+        ui.Tristate.isFalse,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Show only squad members'))
+            .getSemanticsData()
+            .flagsCollection
+            .isToggled,
+        ui.Tristate.isTrue,
+      );
+      expect((chipDecoration().border! as Border).top.color, theme.creditGold);
+      expect(textColor(), theme.creditGold);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('roster cards announce tappable buttons to screen readers', (
     tester,
   ) async {
-    // excludeSemantics strips the InkWell's own action, so the card's
+    // excludeSemantics strips the InkWell's own action, so each card's
     // Semantics node must carry the tap itself — otherwise assistive tech
-    // announces a dead button that can never open the character sheet.
+    // announces a dead button that can never open the sheet or the locked
+    // dialog.
     await _pumpCamp(tester, ownedLevels: const {Character.haruto: 7});
 
     final semantics = tester.ensureSemantics();
@@ -294,8 +437,8 @@ void main() {
             find.bySemanticsLabel('Locked character, rank E, not recruited'),
           )
           .getSemanticsData();
-      expect(lockedData.flagsCollection.isButton, isFalse);
-      expect(lockedData.actions & SemanticsAction.tap.index, 0);
+      expect(lockedData.flagsCollection.isButton, isTrue);
+      expect(lockedData.actions & SemanticsAction.tap.index, isNot(0));
     } finally {
       semantics.dispose();
     }
@@ -519,12 +662,46 @@ void main() {
     },
   );
 
-  testWidgets('locked cards do not open a sheet', (tester) async {
+  testWidgets('locked tile opens the not-recruited dialog with no sheet or '
+      'purchase control', (tester) async {
     await _pumpCamp(tester);
+    final semantics = tester.ensureSemantics();
+    try {
+      final lockedData = tester
+          .getSemantics(
+            find
+                .bySemanticsLabel('Locked character, rank S, not recruited')
+                .first,
+          )
+          .getSemanticsData();
+      expect(lockedData.flagsCollection.isButton, isTrue);
+      expect(lockedData.actions & SemanticsAction.tap.index, isNot(0));
+    } finally {
+      semantics.dispose();
+    }
+
     await _showCard(tester, Character.hikari);
+    expect(find.text('NOT RECRUITED'), findsNothing);
     await tester.tap(_card(Character.hikari));
     await tester.pumpAndSettle();
+
+    expect(find.text('NOT RECRUITED'), findsOneWidget);
+    expect(
+      find.text('Use a signal flare to recruit more characters.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+    expect(find.byKey(const ValueKey('level-up-button')), findsNothing);
+
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.text('NOT RECRUITED'), findsNothing);
+    expect(
+      find.text('Use a signal flare to recruit more characters.'),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+    expect(_card(Character.hikari), findsOneWidget);
   });
 
   testWidgets(
@@ -954,23 +1131,23 @@ void main() {
     },
   );
 
-  testWidgets('portrait descriptors declare the roster fallback contract', (
+  testWidgets('face descriptors declare the roster fallback contract', (
     tester,
   ) async {
-    // Every character portrait and chibi declares a fallback icon plus its
+    // Every character face and chibi declares a fallback icon plus its
     // semantics label, so an unresolvable load never strands a card without
     // a placeholder.
     for (final character in Character.values) {
-      final portrait = OrionArt.characterPortrait(character);
+      final face = OrionArt.characterFace(character);
       expect(
-        portrait.fileName,
-        'characters/${character.name}/portrait.png',
+        face.fileName,
+        'characters/${character.name}/face.png',
         reason: character.name,
       );
-      expect(portrait.fallbackIcon, Icons.person, reason: character.name);
+      expect(face.fallbackIcon, Icons.face_outlined, reason: character.name);
       expect(
-        portrait.semanticLabel(englishL10n),
-        '${character.displayName(englishL10n)} portrait',
+        face.semanticLabel(englishL10n),
+        '${character.displayName(englishL10n)} face',
         reason: character.name,
       );
       final chibi = OrionArt.characterChibi(character);
@@ -984,20 +1161,23 @@ void main() {
   });
 
   testWidgets(
-    'a failed portrait load renders the roster icon on the card and keeps '
-    'the sheet usable',
+    'a failed face load renders the roster fallback icon on the card and '
+    'keeps the sheet usable',
     (tester) async {
       final harutoAsset =
-          'assets/images/${OrionArt.characterPortrait(Character.haruto).fileName}';
+          'assets/images/${OrionArt.characterFace(Character.haruto).fileName}';
       final bundle = _TestAssetBundle(failures: {harutoAsset});
 
       await _pumpCamp(tester, assetBundle: bundle);
       await _showCard(tester, Character.haruto);
 
-      // The failed card portrait paints the descriptor's fallback icon.
+      // The failed card face paints the descriptor's fallback icon.
       final harutoCard = _card(Character.haruto);
       expect(
-        find.descendant(of: harutoCard, matching: find.byIcon(Icons.person)),
+        find.descendant(
+          of: harutoCard,
+          matching: find.byIcon(Icons.face_outlined),
+        ),
         findsOneWidget,
       );
       final semantics = tester.ensureSemantics();
@@ -1010,8 +1190,8 @@ void main() {
         semantics.dispose();
       }
 
-      // The sheet stays fully usable over the same failed portrait: the
-      // animated preview replaces the portrait hero, and identity, signature
+      // The sheet stays fully usable over the same failed face: the
+      // animated preview replaces the static art, and identity, signature
       // and stats all render.
       await tester.tap(harutoCard);
       await tester.pumpAndSettle();
@@ -1056,153 +1236,212 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // --- Task 8 (live-browser findings): the SQUAD tag clipped to 'SQ…' and
-  // locked portraits flattened to an invisible black slab. These regressions
-  // assert the *rendered* outcome — every glyph painted, no rank overlap —
-  // not just widget presence.
+  // --- HPA-999: fixed three-column roster, face tiles and squad filter ---
 
-  /// Asserts the SQUAD tag on [character]'s card paints all five glyphs at
-  /// the current card constraints, stays inside the card, keeps the rank
-  /// glyph painted, and does not overlap the rank badge.
-  void expectReadableSquadTag(WidgetTester tester, Character character) {
-    final card = _card(character);
-    final cardRect = tester.getRect(card);
-    final tag = find.descendant(of: card, matching: find.text('SQUAD'));
-    expect(tag, findsOneWidget);
-    final paragraph = tester.renderObject<RenderParagraph>(tag);
-    // Ellipsis ('SQ…') or an edge clip lays out no box for the closing 'D' —
-    // checking the final glyph's paint box catches clipping that a widget
-    // find cannot.
-    expect(
-      paragraph.getBoxesForSelection(
-        const TextSelection(baseOffset: 4, extentOffset: 5),
-      ),
-      isNotEmpty,
-      reason: 'SQUAD is ellipsized — the closing D has no paint box',
-    );
-    final tagRect = tester.getRect(tag);
-    expect(tagRect.right, lessThanOrEqualTo(cardRect.right));
-    expect(tagRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+  testWidgets(
+    'roster grid stays three columns at 390x844 and 320x568 including 2x '
+    'text',
+    (tester) async {
+      for (final (viewport, scale) in [
+        (const Size(390, 844), 1.0),
+        (const Size(320, 568), 1.0),
+        (const Size(390, 844), 2.0),
+        (const Size(320, 568), 2.0),
+      ]) {
+        await _pumpCamp(
+          tester,
+          ownedLevels: const {Character.haruto: 7},
+          squad: const [Character.haruto],
+          viewport: viewport,
+          textScaler: TextScaler.linear(scale),
+        );
+        final first = tester.getRect(_card(Character.haruto));
+        final second = tester.getRect(_card(Character.hikari));
+        final third = tester.getRect(_card(Character.jin));
+        final fourth = tester.getRect(_card(Character.akane));
+        expect(
+          second.left,
+          greaterThan(first.right),
+          reason: '$viewport x$scale column 2',
+        );
+        expect(
+          third.left,
+          greaterThan(second.right),
+          reason: '$viewport x$scale column 3',
+        );
+        expect(
+          second.top,
+          closeTo(first.top, 0.1),
+          reason: '$viewport x$scale first row',
+        );
+        expect(
+          third.top,
+          closeTo(first.top, 0.1),
+          reason: '$viewport x$scale first row',
+        );
+        expect(
+          fourth.top,
+          greaterThan(first.bottom),
+          reason: '$viewport x$scale wraps to the second row',
+        );
+        expect(
+          fourth.left,
+          closeTo(first.left, 0.1),
+          reason: '$viewport x$scale second row starts in column 1',
+        );
+        expect(tester.takeException(), isNull, reason: '$viewport x$scale');
+      }
+    },
+  );
 
-    final rank = find.descendant(
-      of: card,
-      matching: find.text(character.rank.label),
-    );
-    final rankParagraph = tester.renderObject<RenderParagraph>(rank);
-    expect(
-      rankParagraph.getBoxesForSelection(
-        const TextSelection(baseOffset: 0, extentOffset: 1),
-      ),
-      isNotEmpty,
-      reason: 'rank glyph clipped at this text scale',
-    );
-    final rankRect = tester.getRect(rank);
-    expect(rankRect.right, lessThanOrEqualTo(cardRect.right));
-    expect(
-      tagRect.overlaps(rankRect),
-      isFalse,
-      reason: 'SQUAD tag overlaps the rank badge',
-    );
-  }
+  testWidgets(
+    'every roster tile draws the shared face descriptor with cover crop, '
+    'focus alignment and max-dimension cacheWidth',
+    (tester) async {
+      await _pumpCamp(tester);
+      final dpr = tester.view.devicePixelRatio;
+      for (final character in Character.values) {
+        final card = _card(character);
+        expect(card, findsOneWidget, reason: character.name);
+        final sprite = tester.widget<OrionAtlasSprite>(
+          find.descendant(of: card, matching: find.byType(OrionAtlasSprite)),
+        );
+        expect(
+          sprite.art,
+          same(OrionArt.characterFace(character)),
+          reason: character.name,
+        );
+        expect(
+          sprite.fit,
+          BoxFit.cover,
+          reason: '${character.name} face art must cover the portrait tile',
+        );
+        expect(
+          sprite.alignment,
+          Alignment(2 * characterFaceFocusX(character) - 1, -0.2),
+          reason: character.name,
+        );
+        final tile = tester.getSize(card);
+        expect(
+          sprite.cacheWidth,
+          (math.max(tile.width, tile.height) * dpr).round(),
+          reason:
+              '${character.name} must decode from the tile max dimension, '
+              'not its width',
+        );
+      }
+    },
+  );
 
-  testWidgets('squad tag paints the full word at the 390 product width', (
-    tester,
-  ) async {
-    await _pumpCamp(
-      tester,
-      ownedLevels: const {Character.haruto: 7},
-      squad: const [Character.haruto],
-    );
-    await _showCard(tester, Character.haruto);
-    expectReadableSquadTag(tester, Character.haruto);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'squad filter shows only owned squad members in roster order and restores '
+    'the full grid',
+    (tester) async {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {
+          Character.haruto: 1,
+          Character.mio: 2,
+          Character.sayo: 3,
+        },
+        squad: const [Character.sayo, Character.haruto],
+      );
 
-  testWidgets('squad tag stays whole at 320 with 2x text', (tester) async {
-    await _pumpCamp(
-      tester,
-      ownedLevels: const {Character.haruto: 7},
-      squad: const [Character.haruto],
-      viewport: const Size(320, 568),
-      textScaler: const TextScaler.linear(2),
-    );
+      expect(_card(Character.sayo), findsOneWidget);
+      expect(_card(Character.haruto), findsOneWidget);
+      expect(_card(Character.mio), findsOneWidget);
+      expect(_card(Character.hikari), findsOneWidget);
 
-    // A scaled-up pill cannot fit three ~91px columns; the grid must widen
-    // to two columns rather than shrink the accessible label. (Checked
-    // before scrolling — the grid lazily disposes off-screen cards.)
-    // (Haruto, the lone owned member, leads the grid; two locked cards follow.)
-    final first = tester.getRect(_card(Character.haruto));
-    final second = tester.getRect(_card(Character.hikari));
-    final third = tester.getRect(_card(Character.jin));
-    expect(second.left, greaterThan(first.right));
-    expect(
-      third.top,
-      greaterThan(first.top),
-      reason: 'at 320 with 2x text the roster must drop to two columns',
-    );
+      await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+      await tester.pumpAndSettle();
 
-    await _showCard(tester, Character.haruto);
-    expectReadableSquadTag(tester, Character.haruto);
-    expect(tester.takeException(), isNull);
-  });
+      // Roster order follows Character.values: Sayo precedes Haruto.
+      expect(_card(Character.sayo), findsOneWidget);
+      expect(_card(Character.haruto), findsOneWidget);
+      for (final character in Character.values) {
+        if (character == Character.sayo || character == Character.haruto) {
+          continue;
+        }
+        expect(
+          _card(character),
+          findsNothing,
+          reason: '${character.name} must be hidden by the squad filter',
+        );
+      }
+      final sayoRect = tester.getRect(_card(Character.sayo));
+      final harutoRect = tester.getRect(_card(Character.haruto));
+      expect(harutoRect.top, closeTo(sayoRect.top, 0.1));
+      expect(harutoRect.left, greaterThan(sayoRect.left));
 
-  testWidgets('squad tag grows with the ambient text scaler', (tester) async {
-    const owned = {Character.haruto: 7};
-    const squad = [Character.haruto];
-    await _pumpCamp(tester, ownedLevels: owned, squad: squad);
-    await _showCard(tester, Character.haruto);
-    final tag = find.descendant(
-      of: _card(Character.haruto),
-      matching: find.text('SQUAD'),
-    );
-    expect(
-      tester.widget<Text>(tag).textScaler,
-      isNull,
-      reason: 'the SQUAD tag must inherit MediaQuery text scaling',
-    );
-    final width1x = tester.getRect(tag).width;
+      await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+      await tester.pumpAndSettle();
+      for (final character in Character.values) {
+        expect(
+          _card(character),
+          findsOneWidget,
+          reason: '${character.name} must return when the filter is off',
+        );
+      }
+    },
+  );
 
-    await _pumpCamp(
-      tester,
-      ownedLevels: owned,
-      squad: squad,
-      textScaler: const TextScaler.linear(2),
-    );
-    await _showCard(tester, Character.haruto);
-    expectReadableSquadTag(tester, Character.haruto);
-    final width2x = tester
-        .getRect(
-          find.descendant(
-            of: _card(Character.haruto),
-            matching: find.text('SQUAD'),
-          ),
-        )
-        .width;
-    expect(
-      width2x,
-      greaterThan(width1x * 1.5),
-      reason:
-          'tag text must grow under the 2x accessibility scaler '
-          '(1x=$width1x, 2x=$width2x)',
-    );
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'final roster row scrolls fully above the bottom edge at 320x568 with '
+    'filter off',
+    (tester) async {
+      await _pumpCamp(tester, viewport: const Size(320, 568));
+      await tester.drag(find.byType(GridView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      for (final character in [
+        Character.kaito,
+        Character.sayo,
+        Character.tetsuo,
+      ]) {
+        final rect = tester.getRect(_card(character));
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(568),
+          reason: '${character.name} bottom edge',
+        );
+        expect(
+          rect.top,
+          greaterThanOrEqualTo(0),
+          reason: '${character.name} top edge',
+        );
+        expect(
+          rect.right,
+          lessThanOrEqualTo(320),
+          reason: '${character.name} right edge',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('locked cards silhouette the shared portrait descriptor', (
+  testWidgets('locked cards silhouette the shared face descriptor', (
     tester,
   ) async {
     await _pumpCamp(tester, ownedLevels: const {}, squad: const []);
     final hikari = _card(Character.hikari);
-
-    // The locked art still flows through the shared descriptor, so the
-    // error-fallback contract (Icons.person) is unchanged.
     final sprite = tester.widget<OrionAtlasSprite>(
       find.descendant(of: hikari, matching: find.byType(OrionAtlasSprite)),
     );
     expect(
       sprite.art,
-      same(OrionArt.characterPortrait(Character.hikari)),
-      reason: 'locked cards must keep the shared portrait descriptor',
+      same(OrionArt.characterFace(Character.hikari)),
+      reason: 'locked cards must keep the shared face descriptor',
+    );
+    expect(sprite.fit, BoxFit.cover);
+    expect(
+      sprite.alignment,
+      Alignment(2 * characterFaceFocusX(Character.hikari) - 1, -0.2),
+    );
+    expect(
+      find.descendant(
+        of: hikari,
+        matching: find.byIcon(Icons.lock_outline_rounded),
+      ),
+      findsOneWidget,
     );
 
     final filter = tester.widget<ColorFiltered>(
@@ -1220,41 +1459,34 @@ void main() {
   testWidgets('locked silhouette mutes chroma, crushes midtones, keeps shape', (
     tester,
   ) async {
-    final portraitPng = await _bandedPortraitPng(tester);
+    final facePng = await _bandedPortraitPng(tester);
     final hikariAsset =
-        'assets/images/${OrionArt.characterPortrait(Character.hikari).fileName}';
-    final bundle = _TestAssetBundle(stubs: {hikariAsset: portraitPng});
+        'assets/images/${OrionArt.characterFace(Character.hikari).fileName}';
+    final bundle = _TestAssetBundle(stubs: {hikariAsset: facePng});
 
     await _pumpCamp(
       tester,
       ownedLevels: const {},
       squad: const [],
+      viewport: const Size(320, 568),
       assetBundle: bundle,
     );
+    final hikariCard = _card(Character.hikari);
     final hikariImage = tester.widget<Image>(
-      find.descendant(
-        of: _card(Character.hikari),
-        matching: find.byType(Image),
-      ),
+      find.descendant(of: hikariCard, matching: find.byType(Image)),
     );
     await tester.runAsync(
-      () => precacheImage(
-        hikariImage.image,
-        tester.element(_card(Character.hikari)),
-      ),
+      () => precacheImage(hikariImage.image, tester.element(hikariCard)),
     );
     await tester.pumpAndSettle();
 
     // Grid items are repaint-boundary wrapped, so the card's composited
     // pixels (silhouette filter + locked opacity over the card fill) can
     // be sampled directly.
-    final cardRect = tester.getRect(_card(Character.hikari));
+    final cardRect = tester.getRect(hikariCard);
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find
-          .ancestor(
-            of: _card(Character.hikari),
-            matching: find.byType(RepaintBoundary),
-          )
+          .ancestor(of: hikariCard, matching: find.byType(RepaintBoundary))
           .first,
     );
     late ui.Image shot;
@@ -1269,16 +1501,49 @@ void main() {
       reason: 'expected the card repaint boundary, not an ancestor',
     );
 
-    // Sample the portrait area above the name scrim and clear of the
-    // badge strip, once per synthetic band. rawRgba bytes are
-    // premultiplied, so the stored channels already are the pixel
-    // composited over black — the on-screen darkness.
+    // The square face art covers the portrait tile by height and the focus
+    // alignment shifts the horizontal crop. Map source bands to tile x so
+    // every sample sits inside the crop after that alignment.
+    final tileWidth = cardRect.width;
+    final tileHeight = cardRect.height;
+    final visibleLeft =
+        (1 - tileWidth / tileHeight) * characterFaceFocusX(Character.hikari);
+    final visibleWidth = tileWidth / tileHeight;
+    double tileX(double sourceU) => (sourceU - visibleLeft) / visibleWidth;
+    final brightBand = (0.0, tileX(0.25));
+    final amberBand = (tileX(0.25), tileX(0.5));
+    final midBand = (tileX(0.5), tileX(0.75));
+    final darkBand = (tileX(0.75), 1.0);
+
+    // Sample above the centred lock icon and below the top-left rank chip.
+    final lockRect = tester.getRect(
+      find.descendant(
+        of: hikariCard,
+        matching: find.byIcon(Icons.lock_outline_rounded),
+      ),
+    );
+    final rankRect = tester.getRect(
+      find.descendant(
+        of: hikariCard,
+        matching: find.text(Character.hikari.rank.label),
+      ),
+    );
+    final lockLeft = (lockRect.left - cardRect.left) / cardRect.width;
+    final lockRight = (lockRect.right - cardRect.left) / cardRect.width;
+    final yFrom = ((rankRect.bottom - cardRect.top) / cardRect.height + 0.03)
+        .clamp(0.0, 1.0);
+    final yTo = ((lockRect.top - cardRect.top) / cardRect.height - 0.03).clamp(
+      yFrom,
+      1.0,
+    );
+    expect(yTo, greaterThan(yFrom + 0.02), reason: 'sample band height');
+
     double meanChannel(int channel, double xFrom, double xTo) {
       var sum = 0.0;
       var count = 0;
-      final yFrom = (shot.height * 0.30).round();
-      final yTo = (shot.height * 0.55).round();
-      for (var y = yFrom; y < yTo; y++) {
+      final yFromPx = (shot.height * yFrom).round();
+      final yToPx = (shot.height * yTo).round();
+      for (var y = yFromPx; y < yToPx; y++) {
         for (
           var x = (shot.width * xFrom).round();
           x < (shot.width * xTo).round();
@@ -1296,10 +1561,21 @@ void main() {
         0.7152 * meanChannel(1, xFrom, xTo) +
         0.0722 * meanChannel(2, xFrom, xTo);
 
-    final bright = luma(0.03, 0.22);
-    final amber = luma(0.28, 0.47);
-    final mid = luma(0.53, 0.72);
-    final dark = luma(0.78, 0.97);
+    final brightX = (0.03, brightBand.$2 - 0.01);
+    final amberX = (amberBand.$1 + 0.02, amberBand.$1 + 0.12);
+    final midX = (math.max(midBand.$1, lockRight + 0.02), midBand.$2 - 0.015);
+    final darkX = (darkBand.$1 + 0.03, 0.95);
+    expect(brightX.$2, greaterThan(brightX.$1));
+    expect(amberX.$2, greaterThan(amberX.$1));
+    expect(midX.$2, greaterThan(midX.$1));
+    expect(midX.$1, greaterThan(lockLeft));
+    expect(lockRight, lessThan(lockLeft + 1));
+    expect(darkX.$2, greaterThan(darkX.$1));
+
+    final bright = luma(brightX.$1, brightX.$2);
+    final amber = luma(amberX.$1, amberX.$2);
+    final mid = luma(midX.$1, midX.$2);
+    final dark = luma(darkX.$1, darkX.$2);
 
     // Shape: the bright band must separate clearly from the dark band.
     expect(
@@ -1322,9 +1598,9 @@ void main() {
 
     // No color: the saturated amber band must render near-neutral —
     // costume/palette hues are part of the hidden identity.
-    final r = meanChannel(0, 0.28, 0.47);
-    final g = meanChannel(1, 0.28, 0.47);
-    final b = meanChannel(2, 0.28, 0.47);
+    final r = meanChannel(0, amberX.$1, amberX.$2);
+    final g = meanChannel(1, amberX.$1, amberX.$2);
+    final b = meanChannel(2, amberX.$1, amberX.$2);
     expect(
       (r - g).abs() < 8 && (g - b).abs() < 8,
       isTrue,
@@ -1431,7 +1707,7 @@ void main() {
     },
   );
 
-  testWidgets('camp portraits decode at display size via ResizeImage', (
+  testWidgets('camp face tiles decode at display size via ResizeImage', (
     tester,
   ) async {
     await _pumpCamp(tester);
@@ -1483,49 +1759,59 @@ ui.Color _composite(ui.Color foreground, double alpha, ui.Color backdrop) {
   );
 }
 
-BoxDecoration? _nearestDecoration(WidgetTester tester, Finder finder) {
-  final start = tester.element(finder);
-  // The start widget itself, then its ancestors, nearest first.
-  if (start.widget is Container || start.widget is DecoratedBox) {
-    final widget = start.widget;
-    if (widget is Container && widget.decoration is BoxDecoration) {
-      return widget.decoration as BoxDecoration;
-    }
-    if (widget is DecoratedBox && widget.decoration is BoxDecoration) {
-      return widget.decoration as BoxDecoration;
+Decoration? _nearestDecoration(WidgetTester tester, Finder finder) {
+  Decoration? found;
+  void check(Widget widget) {
+    if (found != null) return;
+    if (widget is Container) {
+      found = widget.decoration;
+    } else if (widget is DecoratedBox) {
+      found = widget.decoration;
     }
   }
-  BoxDecoration? decoration;
+
+  final start = tester.element(finder);
+  // The start widget itself, then its ancestors, nearest first.
+  check(start.widget);
+  if (found != null) return found;
   start.visitAncestorElements((element) {
-    final widget = element.widget;
-    if (widget is Container && widget.decoration is BoxDecoration) {
-      decoration = widget.decoration as BoxDecoration;
-      return false;
-    }
-    if (widget is DecoratedBox && widget.decoration is BoxDecoration) {
-      decoration = widget.decoration as BoxDecoration;
-      return false;
-    }
-    return true;
+    check(element.widget);
+    return found == null;
   });
-  return decoration;
+  return found;
+}
+
+Color? _decorationColor(WidgetTester tester, Finder finder) {
+  final decoration = _nearestDecoration(tester, finder);
+  return switch (decoration) {
+    BoxDecoration(:final color) => color,
+    ShapeDecoration(:final color) => color,
+    _ => null,
+  };
 }
 
 void _campCardContrastTests() {
-  group('camp card readability on bright art (HPA-926 residual)', () {
+  group('camp card readability on bright art (HPA-999)', () {
     // Pure white stands in for the worst-case portrait pixel behind the
     // badges and text: the shipped art includes snow-white coats.
     final white = const ui.Color(0xFFFFFFFF);
     final theme = OrionUiTheme.dark;
 
-    for (final (owned, character, squad) in [
-      (false, Character.hikari, <Character>[]),
-      (true, Character.haruto, [Character.haruto]),
-    ]) {
-      final cardKind = owned ? 'owned' : 'locked';
-      testWidgets('$cardKind card rank badge paints full-strength on any art', (
-        tester,
-      ) async {
+    testWidgets('rank plate clears 4.5:1 for every rank colour and stays at '
+        'full strength on owned and locked cards', (tester) async {
+      for (final rank in Character.values.map((c) => c.rank).toSet()) {
+        expect(
+          _contrastRatio(rank.orionColor(theme), theme.orionTileRankPlate),
+          greaterThanOrEqualTo(4.5),
+          reason: 'rank ${rank.label} ink on the dark rank plate',
+        );
+      }
+
+      for (final (owned, character, squad) in [
+        (false, Character.hikari, <Character>[]),
+        (true, Character.haruto, [Character.haruto]),
+      ]) {
+        final cardKind = owned ? 'owned' : 'locked';
         await _pumpCamp(
           tester,
           ownedLevels: owned
@@ -1543,29 +1829,14 @@ void _campCardContrastTests() {
         );
         expect(badgeText, findsOneWidget);
 
-        // The letter must sit on a solid rank chip, like the approved
-        // reference; a rank-tinted translucent chip washes out on bright
-        // portrait pixels.
-        final badgeDecoration = _nearestDecoration(tester, badgeText);
-        expect(
-          badgeDecoration?.color,
-          rankColor,
-          reason:
-              '$cardKind card rank chip must be solid rank color on any art',
-        );
-        // A dark letter on every rank color passes WCAG 4.5:1 (all rank
-        // palette entries are light).
+        // The rank letter sits in the rank colour on the solid dark plate,
+        // so bright portrait pixels never sit behind the glyph.
         final letterStyle = tester.widget<Text>(badgeText).style!;
-        expect(letterStyle.color, theme.voidBlack);
-        expect(
-          _contrastRatio(theme.voidBlack, rankColor),
-          greaterThanOrEqualTo(4.5),
-        );
+        expect(letterStyle.color, rankColor);
+        expect(_decorationColor(tester, badgeText), theme.orionTileRankPlate);
 
         // The badge must render at full strength even on a locked card:
-        // the lock dimming belongs to the art, not to identity chrome
-        // (under the card-level 0.55 opacity even the best chip/letter
-        // pair compresses below 4.5:1).
+        // the lock dimming belongs to the art, not to identity chrome.
         var dimmingOpacity = 1.0;
         tester.element(badgeText).visitAncestorElements((element) {
           final widget = element.widget;
@@ -1578,13 +1849,13 @@ void _campCardContrastTests() {
           dimmingOpacity,
           1.0,
           reason:
-              '$cardKind card rank badge must not sit under a lock-dim '
+              '$cardKind card rank chip must not sit under a lock-dim '
               'Opacity',
         );
-      });
-    }
+      }
+    });
 
-    testWidgets('squad tag paints solid violet with a dark letter', (
+    testWidgets('squad marker paints a dark groups icon on the gold badge', (
       tester,
     ) async {
       await _pumpCamp(
@@ -1595,70 +1866,71 @@ void _campCardContrastTests() {
       );
       await _showCard(tester, Character.haruto);
 
-      final squadText = find.descendant(
-        of: _card(Character.haruto),
-        matching: find.text('SQUAD'),
+      final marker = _squadMarker(Character.haruto);
+      expect(marker, findsOneWidget);
+      final iconFinder = find.descendant(
+        of: marker,
+        matching: find.byType(Icon),
       );
-      expect(squadText, findsOneWidget);
-      final style = tester.widget<Text>(squadText).style!;
-      expect(style.color, theme.voidBlack);
-      final decoration = _nearestDecoration(tester, squadText);
-      expect(decoration?.color, theme.systemViolet);
+      expect(iconFinder, findsOneWidget);
+      final icon = tester.widget<Icon>(iconFinder);
+      expect(icon.icon, Icons.groups_rounded);
+      expect(icon.color, theme.voidBlack);
+      expect(_decorationColor(tester, marker), theme.orionSquadMarker);
       expect(
-        _contrastRatio(theme.voidBlack, theme.systemViolet),
+        _contrastRatio(theme.voidBlack, theme.orionSquadMarker),
         greaterThanOrEqualTo(4.5),
+      );
+
+      var dimmingOpacity = 1.0;
+      tester.element(marker).visitAncestorElements((element) {
+        final widget = element.widget;
+        if (widget is Opacity && widget.opacity < dimmingOpacity) {
+          dimmingOpacity = widget.opacity;
+        }
+        return true;
+      });
+      expect(
+        dimmingOpacity,
+        1.0,
+        reason: 'squad marker must not sit under a lock-dim Opacity',
       );
     });
 
     testWidgets(
-      'locked card name and not-recruited copy read over a dark base',
+      'owned card name and Lv read over the near-opaque scrim above white '
+      'portrait pixels',
       (tester) async {
         await _pumpCamp(
           tester,
-          ownedLevels: const <Character, int>{},
+          ownedLevels: const {Character.haruto: 7},
           squad: const <Character>[],
           viewport: const Size(320, 568),
         );
-        await _showCard(tester, Character.hikari);
+        await _showCard(tester, Character.haruto);
 
-        // The bottom scrim must be near-opaque over its whole height: the
-        // wrapped NOT RECRUITED block rides high enough to reach the top of
-        // the band, over the brightest portrait pixels.
-        final scrimPositioned = find.descendant(
-          of: _card(Character.hikari),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is Positioned && widget.height == 54,
-          ),
-        );
-        expect(scrimPositioned, findsOneWidget);
-        final scrimDecoration = _nearestDecoration(
-          tester,
-          find.descendant(
-            of: scrimPositioned,
-            matching: find.byType(DecoratedBox),
-          ),
-        );
-        final gradient = scrimDecoration?.gradient as LinearGradient?;
-        expect(gradient, isNotNull);
-        // Effectively opaque: micro labels are muted-only by the kit, so
-        // the base itself must carry the text contrast.
-        expect(gradient!.colors.first, theme.voidBlack.withValues(alpha: 0.95));
-        expect(gradient.colors.last, theme.voidBlack);
-
-        // The locked name reads in the light primary ink; the muted micro
-        // label clears 4.5:1 only because the band is near-opaque.
+        final card = _card(Character.haruto);
         final nameText = find.descendant(
-          of: _card(Character.hikari),
-          matching: find.text('???'),
+          of: card,
+          matching: find.text('Haruto'),
         );
         expect(nameText, findsOneWidget);
         expect(tester.widget<Text>(nameText).style!.color, theme.textPrimary);
-        final notRecruited = find.descendant(
-          of: _card(Character.hikari),
-          matching: find.text('NOT RECRUITED'),
+        final levelText = find.descendant(
+          of: card,
+          matching: find.text('Lv 7'),
         );
-        expect(notRecruited, findsOneWidget);
-        expect(tester.widget<Text>(notRecruited).style!.color, theme.textMuted);
+        expect(levelText, findsOneWidget);
+        expect(tester.widget<Text>(levelText).style!.color, theme.creditGold);
+
+        // The bottom scrim must be near-opaque over its whole height so
+        // the brightest portrait pixels never reach the single-line row.
+        final scrimDecoration = _nearestDecoration(tester, nameText);
+        final gradient =
+            (scrimDecoration as BoxDecoration?)?.gradient as LinearGradient?;
+        expect(gradient, isNotNull);
+        expect(gradient!.colors.first, theme.voidBlack.withValues(alpha: 0.95));
+        expect(gradient.colors.last, theme.voidBlack);
         final backdrop = _composite(
           theme.voidBlack,
           gradient.colors.first.a,
@@ -1667,12 +1939,12 @@ void _campCardContrastTests() {
         expect(
           _contrastRatio(theme.textPrimary, backdrop),
           greaterThanOrEqualTo(4.5),
-          reason: '??? must clear WCAG 4.5:1 over the worst-case art',
+          reason: 'name must clear WCAG 4.5:1 over the worst-case art',
         );
         expect(
-          _contrastRatio(theme.textMuted, backdrop),
+          _contrastRatio(theme.creditGold, backdrop),
           greaterThanOrEqualTo(4.5),
-          reason: 'NOT RECRUITED must clear WCAG 4.5:1 over the worst-case art',
+          reason: 'Lv must clear WCAG 4.5:1 over the worst-case art',
         );
       },
     );
