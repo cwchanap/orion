@@ -405,7 +405,11 @@ void main() {
       find.bySemanticsLabel(RegExp('^Mio, rank E, level 1, squad member')),
       findsOneWidget,
     );
-    expect(find.text('SQUAD'), findsNWidgets(2));
+    expect(
+      find.byKey(const ValueKey('camp-card-squad-haruto')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('camp-card-squad-mio')), findsOneWidget);
     expect(find.text('Lv 1'), findsNWidgets(2));
   });
 

@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
+import 'character_detail_parts.dart';
 import 'character_preview.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_menu_shell.dart';
@@ -17,30 +18,17 @@ import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
 import 'tower_stat_scale.dart';
 
-/// Width of [data] laid out in [style] under the ambient text scaler. The
-/// badge strip and the roster grid use it so SQUAD-tag placement follows
-/// real font metrics at every text scale instead of a hard-coded width.
-double _measureLabel(BuildContext context, String data, TextStyle style) {
-  final painter = TextPainter(
-    text: TextSpan(text: data, style: style),
-    maxLines: 1,
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-  )..layout();
-  final width = painter.width;
-  painter.dispose();
-  return width;
-}
-
 /// Camp roster destination (HPA-922) reached from the bottom navigation —
 /// the character counterpart of the removed R&D lab, reusing its bay
 /// backdrop until HPA-926 ships final art.
 ///
-/// Task-6 view (artboard 10): all twelve [Character] entries in roster order
-/// as portrait cards — owned cards show rank, level and the SQUAD tag while
-/// locked cards read as silhouettes. Tapping an owned card opens the
-/// character sheet (artboard 11) in place; the sheet carries the committed
-/// Scrip wallet, a next-level stat preview and the single Level Up
+/// Task-6 view (artboard 10): a toolbar with the recruited count and a squad
+/// filter toggle above a fixed three-column grid of every [Character] in
+/// roster order — owned cards lead with face art, rank plate, squad marker,
+/// short name and level while locked cards read as silhouettes; tapping a
+/// locked tile explains recruitment in a dialog. Tapping an owned card opens
+/// the character sheet (artboard 11) in place; the sheet carries the
+/// committed Scrip wallet, a next-level stat preview and the single Level Up
 /// purchase action (HPA-923 task 4).
 class CampView extends StatefulWidget {
   const CampView({
@@ -94,9 +82,27 @@ class _CampViewState extends State<CampView> {
   /// The character whose sheet is open — null returns to the roster grid.
   Character? _sheet;
 
+  /// Whether the roster shows only owned squad members. Not persisted;
+  /// remounting Camp resets it.
+  bool _squadOnly = false;
+
   void _setSheet(Character? sheet) {
     setState(() => _sheet = sheet);
     widget.onSheetChanged?.call(sheet);
+  }
+
+  void _toggleSquadOnly() => setState(() => _squadOnly = !_squadOnly);
+
+  void _showLockedDialog() {
+    final l10n = context.l10n;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.campNotRecruited),
+        content: Text(l10n.campLockedBody),
+        actions: const [CloseButton()],
+      ),
+    );
   }
 
   @override
@@ -154,6 +160,16 @@ class _CampViewState extends State<CampView> {
   }
 
   Widget _buildRoster(OrionUiTheme uiTheme) {
+    final l10n = context.l10n;
+    final roster = [
+      for (final character in Character.values)
+        if (widget.ownedLevels.containsKey(character) &&
+            (!_squadOnly || widget.squad.contains(character)))
+          character,
+      if (!_squadOnly)
+        for (final character in Character.values)
+          if (!widget.ownedLevels.containsKey(character)) character,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -169,7 +185,7 @@ class _CampViewState extends State<CampView> {
               children: [
                 if (widget.onBack != null)
                   IconButton(
-                    tooltip: context.l10n.commonBack,
+                    tooltip: l10n.commonBack,
                     onPressed: widget.onBack,
                     icon: const Icon(Icons.arrow_back),
                   ),
@@ -179,7 +195,7 @@ class _CampViewState extends State<CampView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        context.l10n.menuKickerCamp,
+                        l10n.menuKickerCamp,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textScaler: MediaQuery.textScalerOf(
@@ -191,7 +207,7 @@ class _CampViewState extends State<CampView> {
                         ),
                       ),
                       OrionTitle(
-                        context.l10n.commonCamp,
+                        l10n.commonCamp,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         color: uiTheme.textPrimary,
@@ -204,7 +220,7 @@ class _CampViewState extends State<CampView> {
                   iconColor: uiTheme.systemViolet,
                   count:
                       '${widget.ownedLevels.length}/${Character.values.length}',
-                  semanticsLabel: context.l10n.campRecruitedChipSemantics(
+                  semanticsLabel: l10n.campRecruitedChipSemantics(
                     widget.ownedLevels.length,
                     Character.values.length,
                   ),
@@ -213,81 +229,134 @@ class _CampViewState extends State<CampView> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.l10n.campRecruitedCount(
-                    widget.ownedLevels.length,
-                    Character.values.length,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: SizedBox(
+            key: const ValueKey('camp-roster-toolbar'),
+            height: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.groups_rounded,
+                          size: 18,
+                          color: uiTheme.systemViolet,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.campRecruitedCount(
+                              widget.ownedLevels.length,
+                              Character.values.length,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: OrionTypography.readout(
+                              size: 12,
+                              color: uiTheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: OrionTypography.microLabel(
-                    size: 10,
-                    color: uiTheme.textMuted,
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Semantics(
+                        key: const ValueKey('camp-squad-filter'),
+                        button: true,
+                        toggled: _squadOnly,
+                        label: l10n.campSquadFilterLabel,
+                        onTap: _toggleSquadOnly,
+                        excludeSemantics: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: _toggleSquadOnly,
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: _squadOnly
+                                  ? uiTheme.orionTileRankPlate
+                                  : null,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _squadOnly
+                                    ? uiTheme.creditGold
+                                    : orionCardEdge,
+                                width: 1.3,
+                              ),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.filter_list_rounded,
+                                    size: 16,
+                                    color: _squadOnly
+                                        ? uiTheme.creditGold
+                                        : uiTheme.textMuted,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    l10n.campSquadCount(
+                                      widget.squad.length,
+                                      GameBalance.squadMaxSize,
+                                    ),
+                                    maxLines: 1,
+                                    style: OrionTypography.microLabel(
+                                      size: 12,
+                                      color: _squadOnly
+                                          ? uiTheme.creditGold
+                                          : uiTheme.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-              Text(
-                context.l10n.campSquadCount(
-                  widget.squad.length,
-                  GameBalance.squadMaxSize,
-                ),
-                maxLines: 1,
-                style: OrionTypography.microLabel(
-                  size: 10,
-                  color: uiTheme.systemViolet,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Three columns at the 390 product width, matching artboard 10
-              // — but only while a card can still host the SQUAD pill. Under
-              // large text the pill can outgrow a ~91px card, so the grid
-              // drops columns (e.g. two at 320 with 2x text) rather than
-              // shrinking accessible text or clipping the tag.
-              final pillWidth =
-                  _measureLabel(
-                    context,
-                    context.l10n.campSquadTag,
-                    OrionTypography.microLabel(
-                      size: 10,
-                      color: uiTheme.systemViolet,
-                    ),
-                  ) +
-                  10;
-              final crossAxis = math.max(0.0, constraints.maxWidth - 28);
-              final relaxed = math.max(1, (crossAxis / 128).ceil());
-              final columns = ((crossAxis + 10) / (pillWidth + 24))
-                  .floor()
-                  .clamp(1, relaxed);
-              final tileWidth = (crossAxis - (columns - 1) * 10) / columns;
-              final portraitCacheWidth = math.max(
-                1,
-                (tileWidth * MediaQuery.devicePixelRatioOf(context)).round(),
+              const inset = 14.0;
+              const gap = 10.0;
+              const columns = 3;
+              const aspectRatio = 0.79;
+              final gridWidth = math.max(0.0, constraints.maxWidth - inset * 2);
+              final tileWidth = math.max(
+                0.0,
+                (gridWidth - gap * (columns - 1)) / columns,
               );
-              // Recruited members first, in roster order, then the locked
-              // silhouettes: a new player's few members should not sit
-              // below a screen of "???" cards.
-              final roster = [
-                for (final character in Character.values)
-                  if (widget.ownedLevels.containsKey(character)) character,
-                for (final character in Character.values)
-                  if (!widget.ownedLevels.containsKey(character)) character,
-              ];
+              final tileHeight = tileWidth / aspectRatio;
+              final faceCacheWidth = math.max(
+                1,
+                (math.max(tileWidth, tileHeight) *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+              );
               return GridView.builder(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                padding: const EdgeInsets.fromLTRB(inset, 10, inset, 18),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.68,
+                  mainAxisSpacing: gap,
+                  crossAxisSpacing: gap,
+                  childAspectRatio: aspectRatio,
                 ),
                 itemCount: roster.length,
                 itemBuilder: (context, index) {
@@ -297,8 +366,10 @@ class _CampViewState extends State<CampView> {
                     character: character,
                     level: level,
                     inSquad: widget.squad.contains(character),
-                    portraitCacheWidth: portraitCacheWidth,
-                    onTap: level == null ? null : () => _setSheet(character),
+                    faceCacheWidth: faceCacheWidth,
+                    onTap: level == null
+                        ? _showLockedDialog
+                        : () => _setSheet(character),
                   );
                 },
               );
@@ -310,242 +381,191 @@ class _CampViewState extends State<CampView> {
   }
 }
 
-/// One roster card (artboard 10): portrait art under a bottom scrim, rank
-/// badge top-left, SQUAD tag top-right for drafted members, and name + level
-/// (or ??? + NOT RECRUITED) pinned to the bottom. Owned cards are tappable
-/// and open the character sheet.
+/// One roster tile (HPA-999): bevelled face-art card with a rank-colour
+/// edge, rank chip, squad marker, and bottom name + level row over a scrim.
+/// Locked cards show the muted face silhouette, a centred lock and the rank
+/// chip without a name; tapping them opens the not-recruited dialog.
 class _CharacterCard extends StatelessWidget {
   const _CharacterCard({
     required this.character,
     required this.level,
     required this.inSquad,
-    required this.portraitCacheWidth,
+    required this.faceCacheWidth,
     required this.onTap,
   });
 
   final Character character;
   final int? level;
   final bool inSquad;
-  final int portraitCacheWidth;
+  final int faceCacheWidth;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
     final owned = level != null;
     final rankColor = character.rank.orionColor(uiTheme);
-    final nameLine = Text(
-      owned ? character.displayName(context.l10n) : '???',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: OrionTypography.readout(
-        size: 13,
-        // Light ink for locked cards too: textMuted cannot reach WCAG
-        // 4.5:1 over the brightest portrait pixels even on the card scrim.
-        color: uiTheme.textPrimary,
-      ),
+    final bevel = BeveledRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
     );
-    final levelLine = Text(
-      owned ? 'Lv $level' : context.l10n.campNotRecruited,
-      maxLines: 2,
-      style: OrionTypography.microLabel(
-        size: 10,
-        color: owned ? uiTheme.creditGold : uiTheme.textMuted,
-      ),
+    final face = OrionAtlasSprite(
+      art: OrionArt.characterFace(character),
+      cacheWidth: faceCacheWidth,
+      fit: BoxFit.cover,
+      alignment: Alignment(2 * characterFaceFocusX(character) - 1, -0.2),
     );
+    final name = character.displayName(l10n);
+    final label = !owned
+        ? l10n.campCardLockedSemantics(character.rank.label)
+        : inSquad
+        ? l10n.campCardSquadSemantics(name, character.rank.label, level!)
+        : l10n.campCardSemantics(name, character.rank.label, level!);
     return Semantics(
-      label: !owned
-          ? context.l10n.campCardLockedSemantics(character.rank.label)
-          : inSquad
-          ? context.l10n.campCardSquadSemantics(
-              character.displayName(context.l10n),
-              character.rank.label,
-              level!,
-            )
-          : context.l10n.campCardSemantics(
-              character.displayName(context.l10n),
-              character.rank.label,
-              level!,
-            ),
-      button: owned,
+      label: label,
+      button: true,
       onTap: onTap,
       excludeSemantics: true,
-      child: OrionSurface(
+      child: DecoratedBox(
         key: ValueKey('camp-card-${character.name}'),
-        role: OrionSurfaceRole.card,
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Locked members read as muted silhouettes: the shared
-              // filter keeps the art's luminance so shapes stay
-              // discernible — srcIn instead flattened these opaque
-              // portraits into an invisible black slab. The lock dimming
-              // belongs to the art only: badges and copy render at full
-              // strength (under a card-level opacity even the best
-              // chip/letter pair compresses below WCAG 4.5:1).
-              Positioned.fill(
-                child: Opacity(
-                  opacity: owned ? 1 : 0.55,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: owned
-                        ? OrionAtlasSprite(
-                            art: OrionArt.characterPortrait(character),
-                            cacheWidth: portraitCacheWidth,
-                          )
-                        : ColorFiltered(
-                            colorFilter: orionLockedPortraitFilter,
-                            child: OrionAtlasSprite(
-                              art: OrionArt.characterPortrait(character),
-                              cacheWidth: portraitCacheWidth,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 54,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(12),
+        decoration: ShapeDecoration(color: uiTheme.sheetBlack, shape: bevel),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: bevel),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (owned)
+                    face
+                  else
+                    Opacity(
+                      opacity: 0.55,
+                      child: ColorFiltered(
+                        colorFilter: orionLockedPortraitFilter,
+                        child: face,
                       ),
-                      // Near-opaque over the whole band: the wrapped
-                      // NOT RECRUITED copy rides high enough to reach
-                      // the top of the band, over the brightest
-                      // portrait pixels — and micro labels are
-                      // muted-only by the kit, so the base must carry
-                      // the contrast.
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          uiTheme.voidBlack.withValues(alpha: 0.95),
-                          uiTheme.voidBlack,
-                        ],
+                    ),
+                  if (!owned)
+                    Center(
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: 30,
+                        color: uiTheme.textMuted,
+                      ),
+                    ),
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 22,
+                        minHeight: 22,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: ShapeDecoration(
+                        color: uiTheme.orionTileRankPlate,
+                        shape: BeveledRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          character.rank.label,
+                          style: OrionTypography.microLabel(
+                            size: 11,
+                            color: rankColor,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                top: 6,
-                left: 6,
-                right: 6,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    // Rank badge grows with the ambient text scaler so the
-                    // glyph stays painted at 2x instead of clipping inside
-                    // a fixed 20px box.
-                    final rankStyle = OrionTypography.microLabel(
-                      size: 11,
-                      // Solid rank chip like the approved reference;
-                      // every rank color is light, so the dark letter
-                      // clears WCAG 4.5:1 on any of them and any art.
-                      color: uiTheme.voidBlack,
-                    );
-                    final rankBadge = Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 20,
-                        minHeight: 20,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: rankColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(character.rank.label, style: rankStyle),
-                    );
-                    if (!inSquad) {
-                      return Row(children: [rankBadge]);
-                    }
-                    final squadStyle = OrionTypography.microLabel(
-                      size: 10,
-                      color: uiTheme.voidBlack,
-                    );
-                    final squadBadge = DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: uiTheme.systemViolet,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
+                  if (owned && inSquad)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        key: ValueKey('camp-card-squad-${character.name}'),
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: ShapeDecoration(
+                          color: uiTheme.orionSquadMarker,
+                          shape: BeveledRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
-                        // Inherits the ambient text scaler: large-text
-                        // users get a larger tag.
-                        child: Text(
-                          context.l10n.campSquadTag,
-                          maxLines: 1,
-                          style: squadStyle,
+                        child: Icon(
+                          Icons.groups_rounded,
+                          size: 14,
+                          color: uiTheme.voidBlack,
                         ),
                       ),
-                    );
-                    // Rank + pill sit side by side only while the row can
-                    // hold both at their real measured widths; below that
-                    // the pill drops to its own right-aligned row instead
-                    // of clipping or ellipsizing.
-                    final rankGlyphWidth = _measureLabel(
-                      context,
-                      character.rank.label,
-                      rankStyle,
-                    );
-                    final rankWidth = rankGlyphWidth + 6 < 20
-                        ? 20.0
-                        : rankGlyphWidth + 6;
-                    final pillWidth =
-                        _measureLabel(
-                          context,
-                          context.l10n.campSquadTag,
-                          squadStyle,
-                        ) +
-                        10;
-                    if (constraints.maxWidth >= rankWidth + pillWidth + 4) {
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [rankBadge, squadBadge],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: rankBadge,
+                    ),
+                  if (owned)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              uiTheme.voidBlack.withValues(alpha: 0.95),
+                              uiTheme.voidBlack,
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 4),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: squadBadge,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: OrionTypography.readout(
+                                    size: 13,
+                                    color: uiTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Lv $level',
+                                maxLines: 1,
+                                style: OrionTypography.microLabel(
+                                  size: 10,
+                                  color: uiTheme.creditGold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 7,
-                child: ExcludeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [nameLine, levelLine],
+                      ),
+                    ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: BeveledRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            side: BorderSide(color: rankColor, width: 1.3),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

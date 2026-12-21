@@ -7055,7 +7055,13 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('flare-to-roster')));
         await tester.pumpAndSettle();
         expect(findOrionTitle('Camp'), findsOneWidget);
-        expect(find.text('Squad 2/6'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('camp-squad-filter')),
+            matching: find.text('Squad 2/6'),
+          ),
+          findsOneWidget,
+        );
         final sayoCard = find.byKey(const ValueKey('camp-card-sayo'));
         await tester.scrollUntilVisible(
           sayoCard,
@@ -12671,7 +12677,7 @@ void main() {
         );
 
         // Views read the committed aggregate only: Camp still shows sayo
-        // owned at Lv 3 but never tags it SQUAD.
+        // owned at Lv 3 but never shows its squad marker.
         await tester.tap(find.byTooltip('Dismiss'));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Camp'));
@@ -12684,13 +12690,16 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: sayoCard, matching: find.text('SQUAD')),
+          find.descendant(
+            of: sayoCard,
+            matching: find.byKey(const ValueKey('camp-card-squad-sayo')),
+          ),
           findsNothing,
         );
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('camp-card-mio')),
-            matching: find.text('SQUAD'),
+            matching: find.byKey(const ValueKey('camp-card-squad-mio')),
           ),
           findsOneWidget,
         );
@@ -12739,7 +12748,10 @@ void main() {
 
         final sayoCard = find.byKey(const ValueKey('camp-card-sayo'));
         expect(
-          find.descendant(of: sayoCard, matching: find.text('SQUAD')),
+          find.descendant(
+            of: sayoCard,
+            matching: find.byKey(const ValueKey('camp-card-squad-sayo')),
+          ),
           findsOneWidget,
         );
         expect(

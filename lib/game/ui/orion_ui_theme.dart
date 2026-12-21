@@ -24,6 +24,8 @@ final class OrionUiTheme extends ThemeExtension<OrionUiTheme> {
     required this.dangerRed,
     required this.medalBronze,
     required this.medalSilver,
+    required this.orionTileRankPlate,
+    required this.orionSquadMarker,
   });
 
   static const dark = OrionUiTheme(
@@ -46,6 +48,8 @@ final class OrionUiTheme extends ThemeExtension<OrionUiTheme> {
     dangerRed: Color(0xFFFF5D6C),
     medalBronze: Color(0xFFD9925A),
     medalSilver: Color(0xFFCFDBE6),
+    orionTileRankPlate: Color(0xFF05112D),
+    orionSquadMarker: Color(0xFFFFE399),
   );
 
   final Color voidBlack;
@@ -69,6 +73,10 @@ final class OrionUiTheme extends ThemeExtension<OrionUiTheme> {
   final Color dangerRed;
   final Color medalBronze;
   final Color medalSilver;
+
+  /// Camp roster rank chip plate (HPA-999) and squad marker badge.
+  final Color orionTileRankPlate;
+  final Color orionSquadMarker;
 
   static OrionUiTheme of(BuildContext context) =>
       Theme.of(context).extension<OrionUiTheme>() ?? dark;
@@ -94,6 +102,8 @@ final class OrionUiTheme extends ThemeExtension<OrionUiTheme> {
     Color? dangerRed,
     Color? medalBronze,
     Color? medalSilver,
+    Color? orionTileRankPlate,
+    Color? orionSquadMarker,
   }) {
     return OrionUiTheme(
       voidBlack: voidBlack ?? this.voidBlack,
@@ -115,6 +125,8 @@ final class OrionUiTheme extends ThemeExtension<OrionUiTheme> {
       dangerRed: dangerRed ?? this.dangerRed,
       medalBronze: medalBronze ?? this.medalBronze,
       medalSilver: medalSilver ?? this.medalSilver,
+      orionTileRankPlate: orionTileRankPlate ?? this.orionTileRankPlate,
+      orionSquadMarker: orionSquadMarker ?? this.orionSquadMarker,
     );
   }
 
@@ -145,6 +157,16 @@ final class OrionUiTheme extends ThemeExtension<OrionUiTheme> {
       dangerRed: Color.lerp(dangerRed, other.dangerRed, t)!,
       medalBronze: Color.lerp(medalBronze, other.medalBronze, t)!,
       medalSilver: Color.lerp(medalSilver, other.medalSilver, t)!,
+      orionTileRankPlate: Color.lerp(
+        orionTileRankPlate,
+        other.orionTileRankPlate,
+        t,
+      )!,
+      orionSquadMarker: Color.lerp(
+        orionSquadMarker,
+        other.orionSquadMarker,
+        t,
+      )!,
     );
   }
 }
