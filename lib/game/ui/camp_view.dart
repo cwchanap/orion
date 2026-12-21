@@ -588,47 +588,48 @@ class _CharacterCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final levelText = 'Lv $level';
-                              final nameStyle = OrionTypography.readout(
-                                size: 13,
-                                color: uiTheme.textPrimary,
-                              );
-                              final levelStyle = OrionTypography.microLabel(
-                                size: 10,
-                                color: uiTheme.creditGold,
-                              );
-                              final nameWidget = Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: nameStyle,
-                              );
-                              final levelWidget = Text(
-                                levelText,
-                                maxLines: 1,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final levelText = 'Lv $level';
+                            final nameStyle = OrionTypography.readout(
+                              size: 13,
+                              color: uiTheme.textPrimary,
+                            );
+                            final levelStyle = OrionTypography.microLabel(
+                              size: 10,
+                              color: uiTheme.creditGold,
+                            );
+                            final nameWidget = Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: nameStyle,
+                            );
+                            final levelWidget = Text(
+                              levelText,
+                              maxLines: 1,
+                              style: levelStyle,
+                            );
+                            final scaler = MediaQuery.textScalerOf(context);
+                            final painter = TextPainter(
+                              text: TextSpan(
+                                text: levelText,
                                 style: levelStyle,
-                              );
-                              final scaler = MediaQuery.textScalerOf(context);
-                              final painter = TextPainter(
-                                text: TextSpan(
-                                  text: levelText,
-                                  style: levelStyle,
-                                ),
-                                textDirection: Directionality.of(context),
-                                textScaler: scaler,
-                                maxLines: 1,
-                              )..layout();
-                              final levelWidth = painter.width;
-                              painter.dispose();
-                              const gap = 4.0;
-                              final stacked =
-                                  levelWidth + gap + 12 > constraints.maxWidth;
-                              if (stacked) {
-                                return Column(
+                              ),
+                              textDirection: Directionality.of(context),
+                              textScaler: scaler,
+                              maxLines: 1,
+                            )..layout();
+                            final levelWidth = painter.width;
+                            painter.dispose();
+                            const gap = 4.0;
+                            final stacked =
+                                levelWidth + gap + 12 >
+                                constraints.maxWidth - 16;
+                            if (stacked) {
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                                child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -636,17 +637,20 @@ class _CharacterCard extends StatelessWidget {
                                     const SizedBox(height: 2),
                                     levelWidget,
                                   ],
-                                );
-                              }
-                              return Row(
+                                ),
+                              );
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                              child: Row(
                                 children: [
                                   Expanded(child: nameWidget),
                                   const SizedBox(width: gap),
                                   levelWidget,
                                 ],
-                              );
-                            },
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
