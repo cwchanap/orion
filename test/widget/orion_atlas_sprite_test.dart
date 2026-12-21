@@ -333,7 +333,7 @@ void main() {
     expect(image.alignment, Alignment.center);
   });
 
-  test('non-default fit or alignment requires cacheWidth', () {
+  test('non-default fit or alignment requires a positive cacheWidth', () {
     final art = OrionArt.characterFace(Character.haruto);
     expect(
       () => OrionAtlasSprite(art: art, fit: BoxFit.cover),
@@ -343,6 +343,22 @@ void main() {
       () => OrionAtlasSprite(art: art, alignment: Alignment.topLeft),
       throwsAssertionError,
     );
+    for (final width in [0, -160]) {
+      expect(
+        () => OrionAtlasSprite(art: art, cacheWidth: width, fit: BoxFit.cover),
+        throwsAssertionError,
+        reason: 'width=$width fit',
+      );
+      expect(
+        () => OrionAtlasSprite(
+          art: art,
+          cacheWidth: width,
+          alignment: Alignment.topLeft,
+        ),
+        throwsAssertionError,
+        reason: 'width=$width alignment',
+      );
+    }
     expect(
       () => OrionAtlasSprite(
         art: art,

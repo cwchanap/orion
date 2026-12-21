@@ -400,6 +400,24 @@ void main() {
     }
   });
 
+  testWidgets('liveRegion without semanticsLabel keeps the cost in the label', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      host(onPressed: () {}, label: 'LEVEL UP', cost: 1340, liveRegion: true),
+    );
+    final handle = t.ensureSemantics();
+    try {
+      final data = t
+          .getSemantics(find.byType(OrionPrimaryButton))
+          .getSemanticsData();
+      expect(data.flagsCollection.isLiveRegion, isTrue);
+      expect(data.label, 'LEVEL UP 1,340');
+    } finally {
+      handle.dispose();
+    }
+  });
+
   testWidgets('cost button fits 320 px at 2x text and with Japanese', (
     t,
   ) async {
@@ -486,6 +504,33 @@ void main() {
         expect(material.shape, expectedShape, reason: 'gated=$gated');
         expect(painter.shape, same(decoration.shape), reason: 'gated=$gated');
         expect(shape, same(decoration.shape), reason: 'gated=$gated');
+
+        // Paint the real button's painter and verify the bevel clip is
+        // applied: the top-left corner pixel is outside the bevel line
+        // (x + y = 14) but inside a rounded or rectangular clip, while the
+        // top band at the center is painted inside the clip.
+        late ByteData pixels;
+        await t.runAsync(() async {
+          const probe = Size(80, 48);
+          final recorder = ui.PictureRecorder();
+          painter.paint(Canvas(recorder), probe);
+          final image = await recorder.endRecording().toImage(80, 48);
+          pixels = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          image.dispose();
+        });
+        int alphaAt(int x, int y) => pixels.getUint8((y * 80 + x) * 4 + 3);
+        expect(
+          alphaAt(10, 0),
+          0,
+          reason: 'bevel clip must cut the corner (gated=$gated)',
+        );
+        expect(
+          alphaAt(40, 0),
+          greaterThan(0),
+          reason: 'top band must paint inside the bevel clip (gated=$gated)',
+        );
       }
     },
   );
