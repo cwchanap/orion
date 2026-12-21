@@ -20,6 +20,8 @@ Widget host({
   bool bevelled = false,
   double? width,
   double textScale = 1,
+  double height = 60,
+  ThemeData? theme,
 }) {
   final button = OrionPrimaryButton(
     label: label,
@@ -31,8 +33,10 @@ Widget host({
     semanticsLabel: semanticsLabel,
     liveRegion: liveRegion,
     bevelled: bevelled,
+    height: height,
   );
   return MaterialApp(
+    theme: theme,
     home: MediaQuery(
       data: MediaQueryData(
         disableAnimations: disableAnimations,
@@ -348,6 +352,28 @@ void main() {
       t.getSize(find.byType(OrionPrimaryButton)).height,
       greaterThanOrEqualTo(48),
     );
+  });
+
+  testWidgets('requested height holds under compact desktop/web density', (
+    t,
+  ) async {
+    for (final (height, floor) in [(54.0, 54.0), (48.0, 48.0)]) {
+      await t.pumpWidget(
+        host(
+          onPressed: () {},
+          height: height,
+          theme: ThemeData(
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      );
+      expect(
+        t.getSize(find.byType(OrionPrimaryButton)).height,
+        greaterThanOrEqualTo(floor),
+        reason: 'height=$height under compact density',
+      );
+    }
   });
 
   testWidgets('cost slot paints the label, Scrip icon and grouped amount', (
