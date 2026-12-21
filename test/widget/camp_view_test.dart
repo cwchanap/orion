@@ -1921,6 +1921,34 @@ void main() {
       final levelParagraph = tester.renderObject<RenderParagraph>(levelFinder);
       expect(levelParagraph.textScaler.scale(1), 3.0);
       expect(levelParagraph.size.height, greaterThanOrEqualTo(30.0));
+      expect(
+        levelParagraph.didExceedMaxLines,
+        isFalse,
+        reason: 'the level line must not truncate or ellipsize',
+      );
+      final levelStyle = tester.widget<Text>(levelFinder).style!;
+      final unconstrained = TextPainter(
+        text: TextSpan(text: 'Lv 40', style: levelStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: levelParagraph.textScaler,
+        maxLines: 1,
+      )..layout();
+      addTearDown(unconstrained.dispose);
+      expect(
+        unconstrained.didExceedMaxLines,
+        isFalse,
+        reason: 'the full Lv 40 readout fits its single line',
+      );
+      expect(
+        levelParagraph.size.width,
+        greaterThanOrEqualTo(unconstrained.width - 0.01),
+        reason: 'the rendered level paragraph keeps the full readout width',
+      );
+      expect(
+        levelParagraph.constraints.maxWidth,
+        greaterThan(unconstrained.width + 1),
+        reason: 'the stacked level line leaves margin for the 3x readout',
+      );
       final levelRect = tester.getRect(levelFinder);
       final cardRect = tester.getRect(card);
       expect(levelRect.left, greaterThanOrEqualTo(cardRect.left));
