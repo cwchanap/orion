@@ -3982,12 +3982,6 @@ abstract class AppLocalizations {
   /// **'Show only squad members'**
   String get campSquadFilterLabel;
 
-  /// Small tag on a roster card for a member in the saved squad.
-  ///
-  /// In en, this message translates to:
-  /// **'SQUAD'**
-  String get campSquadTag;
-
   /// No description provided for @campNotRecruited.
   ///
   /// In en, this message translates to:
@@ -4024,12 +4018,6 @@ abstract class AppLocalizations {
   /// **'Character profile'**
   String get campProfileButton;
 
-  /// No description provided for @campSheetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'CHARACTER SHEET'**
-  String get campSheetTitle;
-
   /// No description provided for @campMaxLevelReached.
   ///
   /// In en, this message translates to:
@@ -4047,18 +4035,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SAVING…'**
   String get commonSaving;
-
-  /// No description provided for @campSignatureSkill.
-  ///
-  /// In en, this message translates to:
-  /// **'SIGNATURE SKILL'**
-  String get campSignatureSkill;
-
-  /// No description provided for @campBattleTier3.
-  ///
-  /// In en, this message translates to:
-  /// **'BATTLE TIER 3'**
-  String get campBattleTier3;
 
   /// No description provided for @campLevelUp.
   ///

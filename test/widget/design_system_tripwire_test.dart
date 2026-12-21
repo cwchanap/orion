@@ -90,10 +90,6 @@ const _vocabularyAllowlist = <(String, String)>{
     'lib/game/ui/world_map_view.dart',
     'sector-caption-\${stage.id}',
   ), // stable widget key per route stage caption
-  (
-    'lib/game/ui/camp_view.dart',
-    'DRONE DMG',
-  ), // stable widget-key id of the Scrap Drones bay stat row (not shown text)
 };
 
 /// ARB keys exempt from the banned vocabulary: the legitimate scrap-drone

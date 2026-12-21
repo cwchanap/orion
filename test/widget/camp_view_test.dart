@@ -16,7 +16,6 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
-import 'package:orion/game/ui/tower_stat_scale.dart';
 
 import '../support/orion_finders.dart';
 import '../support/backdrop_cover_probe.dart';
@@ -152,6 +151,40 @@ Future<void> _showCard(WidgetTester tester, Character character) async {
   await tester.ensureVisible(_card(character));
   await tester.pumpAndSettle();
 }
+
+/// The exact preview pipeline the sheet renders: tier-1 style stats scaled by
+/// the persistent rank+level factor at [level].
+TowerStats _scaledStats(Character character, int level) =>
+    GameBalance.towerStats(character.style, level: 1).scaleDamageChannels(
+      GameBalance.characterScalingFactor(character.rank, level),
+    );
+
+String _primaryStatLabel(Character character) =>
+    character.style == TowerType.droneBay
+    ? englishL10n.inspectorStatDroneDamage
+    : englishL10n.inspectorStatDamage;
+
+String _primaryValueText(Character character, int level) {
+  final (_, value) = characterPrimaryStat(_scaledStats(character, level));
+  return number(value);
+}
+
+String _expectedGainLabel(Character character, int level) =>
+    englishL10n.campLevelGainSemantics(
+      '$level',
+      '${level + 1}',
+      _primaryStatLabel(character),
+      _primaryValueText(character, level),
+      _primaryValueText(character, level + 1),
+    );
+
+OrionPrimaryButton _levelUpButton(WidgetTester tester) => tester
+    .widget<OrionPrimaryButton>(find.byKey(const ValueKey('level-up-button')));
+
+String _gainRowLabel(WidgetTester tester) => tester
+    .widget<Semantics>(find.byKey(const ValueKey('camp-gain-row')))
+    .properties
+    .label!;
 
 void main() {
   _campCardContrastTests();
@@ -458,6 +491,39 @@ void main() {
 
     final sheet = find.byKey(const ValueKey('character-sheet'));
     expect(sheet, findsOneWidget);
+
+    // Detail header: Back, Camp title, Scrip chip and Profile action.
+    expect(
+      find.descendant(of: sheet, matching: find.byTooltip('Back')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byIcon(Icons.arrow_back_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: findOrionTitle('Camp')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.bySemanticsLabel('0 Scrip')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.byTooltip('Character profile')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byIcon(Icons.person_outline_rounded),
+      ),
+      findsOneWidget,
+    );
+
     expect(
       find.descendant(
         of: sheet,
@@ -485,42 +551,154 @@ void main() {
       findsNothing,
       reason: 'the animated preview replaces the static portrait hero',
     );
-    // Identity: rank badge, full name, role, persistent level.
+
+    // Identity: rank badge, full name, role.
     expect(find.text('E'), findsWidgets);
     expect(findOrionTitle('Haruto Sakaki'), findsOneWidget);
     expect(find.text('Pulse laser gunner'), findsOneWidget);
-    expect(find.text('LV 1 / 40'), findsOneWidget);
 
-    // Signature panel: working name, battle-tier tag, role sentence.
-    expect(find.text('SIGNATURE SKILL'), findsOneWidget);
-    expect(find.text('BATTLE TIER 3'), findsOneWidget);
+    // Stat strip replaces the old stat bars: Damage / Interval / Range.
+    expect(find.byKey(const ValueKey('character-stat-strip')), findsOneWidget);
+    expect(find.text('DAMAGE'), findsOneWidget);
+    expect(find.text('INTERVAL'), findsOneWidget);
+    expect(find.text('RANGE'), findsOneWidget);
+    expect(find.text('FIRE'), findsNothing);
+
+    // Gain row: Lv 1 → 2 on the primary channel.
+    expect(find.byKey(const ValueKey('camp-gain-row')), findsOneWidget);
+    expect(_gainRowLabel(tester), _expectedGainLabel(Character.haruto, 1));
+
+    // Signature tile: working name and TIER 3 tag; the effect expands on tap.
+    final signature = find.byKey(const ValueKey('character-signature-tile'));
+    expect(signature, findsOneWidget);
     expect(find.text('Steady Volley'), findsOneWidget);
+    expect(find.text('TIER 3'), findsOneWidget);
+    expect(find.text('SIGNATURE SKILL'), findsNothing);
+    expect(find.text('BATTLE TIER 3'), findsNothing);
+    expect(
+      find.text(Character.haruto.signature.role(englishL10n)),
+      findsNothing,
+    );
+    await tester.ensureVisible(signature);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steady Volley'));
+    await tester.pumpAndSettle();
     expect(
       find.text(Character.haruto.signature.role(englishL10n)),
       findsOneWidget,
     );
 
-    // Bio and the combat stat bars.
-    expect(find.text(Character.haruto.bio(englishL10n)), findsOneWidget);
-    expect(find.text('DAMAGE'), findsOneWidget);
-    expect(find.text('FIRE'), findsOneWidget);
-    expect(find.text('RANGE'), findsOneWidget);
+    // The bio moved into the Profile dialog.
+    expect(find.text(Character.haruto.bio(englishL10n)), findsNothing);
 
     // The economy strip: committed wallet chip and the Level Up action.
     // With no purchase callback the action renders disabled — a read-only
     // host keeps its layout without implying a working purchase.
-    expect(find.bySemanticsLabel('0 Scrip'), findsOneWidget);
-    final levelUp = tester.widget<OrionPrimaryButton>(
-      find.byKey(const ValueKey('level-up-button')),
-    );
+    final levelUp = _levelUpButton(tester);
     expect(levelUp.onPressed, isNull);
-
-    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(levelUp.label, englishL10n.commonNeedsScrip('60'));
+    expect(levelUp.cost, isNull);
+    expect(levelUp.semanticsLabel, isNull);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(_card(Character.haruto), findsOneWidget);
+  });
+
+  testWidgets('detail Back returns to the roster with the squad filter kept', (
+    tester,
+  ) async {
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.haruto: 1, Character.mio: 2},
+      squad: const [Character.mio],
+    );
+    await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+    await tester.pumpAndSettle();
+    await _showCard(tester, Character.mio);
+    await tester.tap(_card(Character.mio));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+    expect(_card(Character.mio), findsOneWidget);
+    expect(_card(Character.haruto), findsNothing);
+    final semantics = tester.ensureSemantics();
+    try {
+      final data = tester
+          .getSemantics(find.byKey(const ValueKey('camp-squad-filter')))
+          .getSemanticsData();
+      expect(data.flagsCollection.isToggled, ui.Tristate.isTrue);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('Profile opens a dialog with full name, portrait and bio, and '
+      'CloseButton closes it', (tester) async {
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.haruto: 4},
+      squad: const [Character.haruto],
+      scrip: 500,
+    );
+    await _showCard(tester, Character.haruto);
+    await tester.tap(_card(Character.haruto));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Character profile'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.text(Character.haruto.fullName(englishL10n)),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.text(Character.haruto.bio(englishL10n)),
+      ),
+      findsOneWidget,
+    );
+    final portrait = find.descendant(
+      of: dialog,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is OrionAtlasSprite &&
+            widget.art == OrionArt.characterPortrait(Character.haruto),
+      ),
+    );
+    expect(portrait, findsOneWidget);
+    final sprite = tester.widget<OrionAtlasSprite>(portrait);
+    expect(sprite.fit, BoxFit.contain);
+    expect(sprite.cacheWidth, isNotNull);
+    expect(sprite.cacheWidth!, greaterThan(0));
+    final portraitSize = tester.getSize(portrait);
+    expect(portraitSize.height, greaterThan(0));
+    expect(
+      portraitSize.height,
+      lessThanOrEqualTo(_productViewport.height * 0.46 + 0.5),
+    );
+
+    final close = find.descendant(
+      of: dialog,
+      matching: find.byType(CloseButton),
+    );
+    expect(close, findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
   });
 
   testWidgets(
@@ -564,12 +742,22 @@ void main() {
         );
         final level = owned[character]!;
         expect(
-          find.text('LV $level / ${GameBalance.characterMaxLevel}'),
-          findsOneWidget,
+          _gainRowLabel(tester),
+          _expectedGainLabel(character, level),
+          reason: 'gain row follows ${character.name}',
         );
         expect(
-          find.text('LEVEL UP · ${GameBalance.levelUpCost(level)}'),
-          findsOneWidget,
+          tester
+              .widget<Text>(find.byKey(const ValueKey('character-stat-damage')))
+              .data,
+          _primaryValueText(character, level),
+          reason: 'stat strip follows ${character.name}',
+        );
+        final cost = GameBalance.levelUpCost(level)!;
+        expect(
+          _levelUpButton(tester).semanticsLabel,
+          englishL10n.campLevelUpCost(grouped(cost)),
+          reason: 'price follows ${character.name}',
         );
       }
 
@@ -592,6 +780,47 @@ void main() {
       await tester.tap(find.byTooltip('Previous character'));
       await tester.pumpAndSettle();
       expectMember(Character.haruto);
+    },
+  );
+
+  testWidgets(
+    'sheet preview cycles only owned squad members while the filter is on',
+    (tester) async {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {
+          Character.haruto: 1,
+          Character.mio: 2,
+          Character.sayo: 3,
+        },
+        // Squad order deliberately differs from roster order (Sayo precedes
+        // Haruto in Character.values): arrows must follow roster order.
+        squad: const [Character.haruto, Character.sayo],
+        scrip: 500,
+      );
+      await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+      await tester.pumpAndSettle();
+      await _showCard(tester, Character.sayo);
+      await tester.tap(_card(Character.sayo));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byKey(const ValueKey('character-sheet'));
+      Character character() => tester
+          .widget<CharacterPreview>(
+            find.descendant(of: sheet, matching: find.byType(CharacterPreview)),
+          )
+          .character;
+
+      expect(character(), Character.sayo);
+      await tester.tap(find.byTooltip('Next character'));
+      await tester.pumpAndSettle();
+      expect(character(), Character.haruto);
+      await tester.tap(find.byTooltip('Next character'));
+      await tester.pumpAndSettle();
+      expect(character(), Character.sayo);
+      await tester.tap(find.byTooltip('Previous character'));
+      await tester.pumpAndSettle();
+      expect(character(), Character.haruto);
     },
   );
 
@@ -662,6 +891,27 @@ void main() {
     },
   );
 
+  testWidgets(
+    'sheet hides the arrows when the squad filter leaves one visible member',
+    (tester) async {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.haruto: 7, Character.mio: 2},
+        squad: const [Character.haruto],
+      );
+      await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+      await tester.pumpAndSettle();
+      await _showCard(tester, Character.haruto);
+      await tester.tap(_card(Character.haruto));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
+      expect(find.byTooltip('Previous character'), findsNothing);
+      expect(find.byTooltip('Next character'), findsNothing);
+      expect(find.byTooltip('Pause animation'), findsOneWidget);
+    },
+  );
+
   testWidgets('locked tile opens the not-recruited dialog with no sheet or '
       'purchase control', (tester) async {
     await _pumpCamp(tester);
@@ -719,59 +969,92 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+      expect(find.byKey(const ValueKey('character-stat-damage')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('character-stat-droneDamage')),
+        findsOneWidget,
+      );
       expect(find.text('DAMAGE'), findsNothing);
       expect(find.text('DRONE DMG'), findsOneWidget);
       expect(find.text('DRONES'), findsNothing);
-      expect(find.text('FIRE'), findsOneWidget);
+      expect(find.text('INTERVAL'), findsOneWidget);
       expect(find.text('RANGE'), findsOneWidget);
+
+      // The gain row names the same primary channel, never direct damage.
+      final gainRow = find.byKey(const ValueKey('camp-gain-row'));
+      expect(
+        find.descendant(
+          of: gainRow,
+          matching: find.text(englishL10n.inspectorStatDroneDamage),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: gainRow,
+          matching: find.text(englishL10n.inspectorStatDamage),
+        ),
+        findsNothing,
+      );
+      expect(_gainRowLabel(tester), _expectedGainLabel(Character.tetsuo, 1));
     },
   );
 
   testWidgets(
-    'sheet stat bars render the shared-scale fractions from rank and level',
+    'sheet stat strip renders the shared-scale values from rank and level',
     (tester) async {
       // Two same-style members at different rank+level: one shared scale
-      // object (railgun) while the fills differ through the real deploy
-      // pipeline — style tier-1 stats scaled by the persistent factor.
+      // object (railgun) through the real deploy pipeline — style tier-1
+      // stats scaled by the persistent factor.
       const owned = {Character.elena: 10, Character.sayo: 2};
       expect(
         Character.elena.style,
         Character.sayo.style,
         reason: 'the pair must exercise one shared TowerStatScale',
       );
-      double expectedFill(Character character, String label) {
-        final stats = GameBalance.towerStats(character.style, level: 1)
-            .scaleDamageChannels(
-              GameBalance.characterScalingFactor(
-                character.rank,
-                owned[character]!,
-              ),
-            );
-        final scale = TowerStatScale.forType(character.style);
-        return switch (label) {
-          'DAMAGE' => scale.damageFill(stats),
-          'FIRE' => scale.fireFill(stats),
-          'RANGE' => scale.rangeFill(stats),
-          _ => scale.secondaryFill(stats)!,
-        };
-      }
-
       for (final character in owned.keys) {
         await _pumpCamp(tester, ownedLevels: owned, squad: [character]);
         await _showCard(tester, character);
         await tester.tap(_card(character));
         await tester.pumpAndSettle();
 
-        for (final label in const ['DAMAGE', 'FIRE', 'RANGE', 'PIERCE']) {
-          final bar = tester.widget<FractionallySizedBox>(
-            find.byKey(ValueKey('sheet-stat-fill-$label')),
-          );
-          expect(
-            bar.widthFactor,
-            closeTo(expectedFill(character, label), 1e-9),
-            reason: '${character.name} $label',
-          );
-        }
+        final stats = _scaledStats(character, owned[character]!);
+        final strip = tester.widget<CharacterStatStrip>(
+          find.byType(CharacterStatStrip),
+        );
+        expect(strip.character, character);
+        expect(strip.stats.damage, closeTo(stats.damage, 1e-9));
+        expect(strip.stats.range, closeTo(stats.range, 1e-9));
+        expect(strip.stats.pierceCount, stats.pierceCount);
+        expect(strip.valueColor, OrionUiTheme.dark.textPrimary);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('character-stat-damage')))
+              .data,
+          number(stats.damage),
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const ValueKey('character-stat-interval')),
+              )
+              .data,
+          englishL10n.inspectorValueSeconds(cadence(stats.fireInterval)),
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('character-stat-range')))
+              .data,
+          number(stats.range),
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const ValueKey('character-stat-pierceCount')),
+              )
+              .data,
+          number(stats.pierceCount.toDouble()),
+        );
 
         await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
@@ -779,31 +1062,68 @@ void main() {
     },
   );
 
-  // --- HPA-923 task 4: the sheet's Level Up economy strip ---
+  testWidgets(
+    'sheet body orders preview, identity, stat strip and signature with '
+    'compact gaps',
+    (tester) async {
+      for (final (viewport, gap) in const [
+        (Size(390, 844), 12.0),
+        (Size(320, 568), 8.0),
+      ]) {
+        await _pumpCamp(
+          tester,
+          ownedLevels: const {Character.mio: 8},
+          squad: const [Character.mio],
+          viewport: viewport,
+        );
+        await _showCard(tester, Character.mio);
+        await tester.tap(_card(Character.mio));
+        await tester.pumpAndSettle();
 
-  /// The exact preview pipeline the sheet renders: tier-1 style stats
-  /// scaled by the persistent rank+level factor at [level].
-  TowerStats scaledStats(Character character, int level) =>
-      GameBalance.towerStats(character.style, level: 1).scaleDamageChannels(
-        GameBalance.characterScalingFactor(character.rank, level),
-      );
+        final sheet = find.byKey(const ValueKey('character-sheet'));
+        final preview = find.descendant(
+          of: sheet,
+          matching: find.byKey(const ValueKey('character-preview')),
+        );
+        final identity = find.descendant(
+          of: sheet,
+          matching: find.byType(CharacterIdentityHeader),
+        );
+        final strip = find.descendant(
+          of: sheet,
+          matching: find.byKey(const ValueKey('character-stat-strip')),
+        );
+        final signature = find.descendant(
+          of: sheet,
+          matching: find.byKey(const ValueKey('character-signature-tile')),
+        );
+        for (final part in [preview, identity, strip, signature]) {
+          expect(part, findsOneWidget, reason: '$viewport $part');
+        }
+        final previewRect = tester.getRect(preview);
+        final identityRect = tester.getRect(identity);
+        final stripRect = tester.getRect(strip);
+        final signatureRect = tester.getRect(signature);
+        expect(identityRect.top - previewRect.bottom, closeTo(gap, 0.01));
+        expect(stripRect.top - identityRect.bottom, closeTo(gap, 0.01));
+        expect(signatureRect.top - stripRect.bottom, closeTo(gap, 0.01));
 
-  /// The '→ N' next-value readout the sheet renders for a metric that
-  /// scales with persistent level — formatted exactly like the current
-  /// value, units included.
-  String nextValueText(TowerSecondaryMetric metric, double value) =>
-      switch (metric) {
-        TowerSecondaryMetric.slowDuration => '→ ${number(value)}s',
-        TowerSecondaryMetric.corrosionDamagePerSecond => '→ ${number(value)}/s',
-        _ => '→ ${number(value)}',
-      };
+        final stripWidget = tester.widget<CharacterStatStrip>(
+          find.byType(CharacterStatStrip),
+        );
+        expect(stripWidget.character, Character.mio);
+        expect(stripWidget.valueColor, OrionUiTheme.dark.textPrimary);
+        expect(tester.takeException(), isNull, reason: '$viewport');
 
-  OrionPrimaryButton levelUpButton(WidgetTester tester) =>
-      tester.widget<OrionPrimaryButton>(
-        find.byKey(const ValueKey('level-up-button')),
-      );
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
 
-  testWidgets('sheet shows wallet, cost and before→after stat values', (
+  // --- HPA-923 task 4 / HPA-999: the sheet's Level Up economy strip ---
+
+  testWidgets('sheet shows wallet, cost and the primary-channel gain', (
     tester,
   ) async {
     await _pumpCamp(
@@ -817,143 +1137,156 @@ void main() {
     await tester.tap(_card(Character.haruto));
     await tester.pumpAndSettle();
 
-    // The committed balance, the 4→5 price and the LV line.
+    // The committed balance, the 4→5 price and the gain row.
     expect(find.bySemanticsLabel('500 Scrip'), findsOneWidget);
-    expect(find.text('LV 4 / 40'), findsOneWidget);
+    expect(_gainRowLabel(tester), _expectedGainLabel(Character.haruto, 4));
     final cost = GameBalance.levelUpCost(4)!;
-    expect(find.text('LEVEL UP · $cost'), findsOneWidget);
-    expect(levelUpButton(tester).onPressed, isNotNull);
+    final button = _levelUpButton(tester);
+    expect(button.label, englishL10n.campLevelUp);
+    expect(button.cost, cost);
+    expect(button.semanticsLabel, englishL10n.campLevelUpCost(grouped(cost)));
+    expect(button.onPressed, isNotNull);
 
-    // The preview names both sides: the current value plus the value at
-    // level 5. Cadence and range never scale so they carry no next value.
-    final damageNext = find.byKey(const ValueKey('sheet-stat-next-DAMAGE'));
-    expect(damageNext, findsOneWidget);
+    // The stat strip carries the current damage; the gain row previews the
+    // next level's value on the same primary channel.
     expect(
-      tester.widget<Text>(damageNext).data,
-      '→ ${number(scaledStats(Character.haruto, 5).damage)}',
+      tester
+          .widget<Text>(find.byKey(const ValueKey('character-stat-damage')))
+          .data,
+      _primaryValueText(Character.haruto, 4),
     );
-    expect(find.byKey(const ValueKey('sheet-stat-next-FIRE')), findsNothing);
-    expect(find.byKey(const ValueKey('sheet-stat-next-RANGE')), findsNothing);
+    final gainRow = find.byKey(const ValueKey('camp-gain-row'));
+    final next = _primaryValueText(Character.haruto, 5);
+    expect(
+      find.descendant(of: gainRow, matching: find.text(next)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: gainRow,
+        matching: find.byIcon(Icons.arrow_forward_rounded),
+      ),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets(
-    'damage-type secondary channels preview a next value; fixed channels do not',
+    'gain row reads Lv 8 → 9 and the primary gain for Mio at level 8',
     (tester) async {
-      // corrosion/drone ride the damage channel through the character
-      // factor; pierce/chain/slow/splash never scale.
-      for (final (character, label, scales) in [
-        (Character.shiori, 'CORROSION', true),
-        (Character.tetsuo, 'DRONE DMG', true),
-        (Character.sayo, 'PIERCE', false),
-        (Character.kaito, 'CHAIN', false),
-      ]) {
-        await _pumpCamp(
-          tester,
-          ownedLevels: {character: 9},
-          squad: [character],
-          scrip: 9999,
-          onLevelUp: (_, _) {},
+      const level = 8;
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.mio: level},
+        squad: const [Character.mio],
+        scrip: 9999,
+        onLevelUp: (_, _) {},
+      );
+      await _showCard(tester, Character.mio);
+      await tester.tap(_card(Character.mio));
+      await tester.pumpAndSettle();
+
+      final gainRow = find.byKey(const ValueKey('camp-gain-row'));
+      expect(gainRow, findsOneWidget);
+      expect(_gainRowLabel(tester), _expectedGainLabel(Character.mio, level));
+      expect(
+        find.descendant(of: gainRow, matching: find.text('Lv')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: gainRow, matching: find.text('8')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: gainRow, matching: find.text('9')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: gainRow,
+          matching: find.text(englishL10n.inspectorStatDamage),
+        ),
+        findsOneWidget,
+      );
+      final current = _primaryValueText(Character.mio, level);
+      final next = _primaryValueText(Character.mio, level + 1);
+      expect(current, '35.1');
+      expect(next, '36.4');
+      expect(
+        find.descendant(of: gainRow, matching: find.text(current)),
+        findsOneWidget,
+      );
+      final nextFinder = find.descendant(
+        of: gainRow,
+        matching: find.text(next),
+      );
+      expect(nextFinder, findsOneWidget);
+      expect(
+        tester.widget<Text>(nextFinder).style!.color,
+        OrionUiTheme.dark.naniteGreen,
+      );
+      expect(
+        find.descendant(
+          of: gainRow,
+          matching: find.byIcon(Icons.arrow_forward_rounded),
+        ),
+        findsNWidgets(2),
+      );
+      final semantics = tester.ensureSemantics();
+      try {
+        expect(
+          find.bySemanticsLabel(_expectedGainLabel(Character.mio, level)),
+          findsOneWidget,
         );
-        await _showCard(tester, character);
-        await tester.tap(_card(character));
-        await tester.pumpAndSettle();
-
-        final metric = TowerStatScale.forType(character.style).secondaryMetric;
-        expect(metric, isNotNull, reason: character.name);
-        final next = metric!.valueOf(scaledStats(character, 10));
-        final delta = next - metric.valueOf(scaledStats(character, 9));
-        final nextFinder = find.byKey(ValueKey('sheet-stat-next-$label'));
-        if (scales) {
-          expect(nextFinder, findsOneWidget, reason: character.name);
-          expect(
-            tester.widget<Text>(nextFinder).data,
-            nextValueText(metric, next),
-            reason: character.name,
-          );
-        } else {
-          expect(
-            delta,
-            0,
-            reason: '$label must not scale with persistent level',
-          );
-          expect(nextFinder, findsNothing, reason: character.name);
-        }
-
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
+      } finally {
+        semantics.dispose();
       }
     },
   );
 
-  testWidgets(
-    'sheet next values paint in full at the 1.5x accessibility boundary',
-    (tester) async {
-      // Review round 2: at exactly 1.5x the stacked layout is inactive
-      // (it only engages above 1.5) and the fixed value column truncated
-      // '→ 11.8/s' for Shiori's corrosion preview — the 2x coverage above
-      // never exercises the single-line row at this scale.
-      await _pumpCamp(
-        tester,
-        ownedLevels: const {Character.shiori: 9},
-        squad: const [Character.shiori],
-        scrip: 9999,
-        textScaler: const TextScaler.linear(1.5),
-        onLevelUp: (_, _) {},
-      );
-      await _showCard(tester, Character.shiori);
-      await tester.tap(_card(Character.shiori));
-      await tester.pumpAndSettle();
+  testWidgets('gain row reads Lv 40 / 40 and max semantics at the cap', (
+    tester,
+  ) async {
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.haruto: GameBalance.characterMaxLevel},
+      squad: const [Character.haruto],
+      scrip: 99999,
+      onLevelUp: (_, _) {},
+    );
+    await _showCard(tester, Character.haruto);
+    await tester.tap(_card(Character.haruto));
+    await tester.pumpAndSettle();
 
-      final nextFinder = find.byKey(
-        const ValueKey('sheet-stat-next-CORROSION'),
-      );
-      expect(nextFinder, findsOneWidget);
-      final nextText = tester.widget<Text>(nextFinder).data!;
-      expect(nextText, endsWith('/s'));
-
-      // Clip detection, not presence: the rendered paragraph must be at
-      // least as wide as the single-line text laid out without bounds — a
-      // narrower box means the readout wrapped or clipped in the column.
-      final paragraph = tester.renderObject<RenderParagraph>(nextFinder);
-      final unconstrained = TextPainter(
-        text: paragraph.text,
-        textDirection: paragraph.textDirection,
-        textScaler: paragraph.textScaler,
-        maxLines: 1,
-      )..layout();
-      expect(
-        paragraph.size.width,
-        greaterThanOrEqualTo(unconstrained.width - 0.01),
-        reason: "'$nextText' does not fit its value column at 1.5x",
-      );
-
-      // The closing glyph must paint inside the paragraph bounds — a glyph
-      // pushed onto a wrapped, unpainted second line or past the clip edge
-      // reports a box outside them.
-      final lastGlyph = paragraph.getBoxesForSelection(
-        TextSelection(
-          baseOffset: nextText.length - 1,
-          extentOffset: nextText.length,
-        ),
-      );
-      expect(lastGlyph, isNotEmpty, reason: "'$nextText' lost its last glyph");
-      expect(
-        lastGlyph.last.top,
-        lessThan(paragraph.size.height),
-        reason: "'$nextText' wrapped onto an unpainted line",
-      );
-      // Glyph bearings may paint a fraction past the line's advance width;
-      // real truncation is measured in whole pixels, not sub-pixel
-      // overhang, so the bound carries a one-pixel tolerance.
-      expect(
-        lastGlyph.last.right,
-        lessThanOrEqualTo(paragraph.size.width + 1),
-        reason: "'$nextText' clips past the value column",
-      );
-
-      expect(tester.takeException(), isNull);
-    },
-  );
+    final gainRow = find.byKey(const ValueKey('camp-gain-row'));
+    expect(gainRow, findsOneWidget);
+    expect(
+      find.descendant(of: gainRow, matching: find.text('Lv')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: gainRow, matching: find.text('40')),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(of: gainRow, matching: find.text('/')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: gainRow,
+        matching: find.byIcon(Icons.arrow_forward_rounded),
+      ),
+      findsNothing,
+    );
+    expect(_gainRowLabel(tester), englishL10n.campMaxLevelReached);
+    final semantics = tester.ensureSemantics();
+    try {
+      final data = tester.getSemantics(gainRow).getSemanticsData();
+      expect(data.label, englishL10n.campMaxLevelReached);
+    } finally {
+      semantics.dispose();
+    }
+  });
 
   testWidgets('Level Up fires the purchase callback once per press', (
     tester,
@@ -961,19 +1294,28 @@ void main() {
     final bought = <(Character, int)>[];
     await _pumpCamp(
       tester,
-      ownedLevels: const {Character.haruto: 2, Character.mio: 1},
-      squad: const [Character.haruto],
-      scrip: 200,
+      ownedLevels: const {Character.mio: 8, Character.haruto: 1},
+      squad: const [Character.mio],
+      scrip: 500,
       onLevelUp: (c, l) => bought.add((c, l)),
     );
-    await _showCard(tester, Character.haruto);
-    await tester.tap(_card(Character.haruto));
+    await _showCard(tester, Character.mio);
+    await tester.tap(_card(Character.mio));
     await tester.pumpAndSettle();
 
-    expect(levelUpButton(tester).onPressed, isNotNull);
+    final button = _levelUpButton(tester);
+    expect(button.label, englishL10n.campLevelUp);
+    expect(button.cost, 340);
+    expect(button.semanticsLabel, englishL10n.campLevelUpCost('340'));
+    expect(button.onPressed, isNotNull);
+    expect(button.loading, isFalse);
+    expect(button.liveRegion, isFalse);
+    expect(button.bevelled, isTrue);
+    expect(button.icon, Icons.keyboard_double_arrow_up_rounded);
+    expect(button.height, 54);
     await tester.tap(find.byKey(const ValueKey('level-up-button')));
     await tester.pump();
-    expect(bought, [(Character.haruto, 2)]);
+    expect(bought, [(Character.mio, 8)]);
   });
 
   testWidgets('insufficient Scrip disables Level Up with a readable reason', (
@@ -982,20 +1324,20 @@ void main() {
     var presses = 0;
     await _pumpCamp(
       tester,
-      ownedLevels: const {Character.haruto: 1},
-      squad: const [Character.haruto],
-      scrip: 30,
+      ownedLevels: const {Character.mio: 8},
+      squad: const [Character.mio],
+      scrip: 100,
       onLevelUp: (_, _) => presses++,
     );
-    await _showCard(tester, Character.haruto);
-    await tester.tap(_card(Character.haruto));
+    await _showCard(tester, Character.mio);
+    await tester.tap(_card(Character.mio));
     await tester.pumpAndSettle();
 
-    expect(levelUpButton(tester).onPressed, isNull);
-    expect(
-      find.text('NEEDS ${GameBalance.levelUpCost(1)} SCRIP'),
-      findsOneWidget,
-    );
+    final button = _levelUpButton(tester);
+    expect(button.onPressed, isNull);
+    expect(button.cost, isNull);
+    expect(button.label, englishL10n.commonNeedsScrip('340'));
+    expect(find.text('NEEDS 340 SCRIP'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('level-up-button')));
     await tester.pumpAndSettle();
@@ -1018,12 +1360,14 @@ void main() {
     await tester.tap(_card(Character.haruto));
     await tester.pumpAndSettle();
 
-    expect(levelUpButton(tester).onPressed, isNull);
+    final button = _levelUpButton(tester);
+    expect(button.onPressed, isNull);
+    expect(button.cost, isNull);
+    expect(button.label, englishL10n.campMaxLevelReached);
     expect(find.text('MAX LEVEL REACHED'), findsOneWidget);
-    // At the cap no price is offered and no next-level value renders.
-    expect(find.text('LEVEL UP'), findsOneWidget);
+    // At the cap the button label carries the reason, not a price.
+    expect(find.text('LEVEL UP'), findsNothing);
     expect(find.textContaining('LEVEL UP ·'), findsNothing);
-    expect(find.byKey(const ValueKey('sheet-stat-next-DAMAGE')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('level-up-button')));
     await tester.pumpAndSettle();
@@ -1049,7 +1393,12 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-    expect(levelUpButton(tester).loading, isTrue);
+    final button = _levelUpButton(tester);
+    expect(button.loading, isTrue);
+    expect(button.label, englishL10n.commonSaving);
+    expect(button.cost, isNull);
+    expect(button.onPressed, isNull);
+    expect(button.liveRegion, isTrue);
     await tester.tap(find.byKey(const ValueKey('level-up-button')));
     await tester.pump();
     expect(presses, 0);
@@ -1075,10 +1424,22 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(levelUpButton(tester).loading, isTrue);
+    final button = _levelUpButton(tester);
+    expect(button.loading, isTrue);
+    expect(button.label, englishL10n.commonSaving);
     expect(find.text('SAVING…'), findsOneWidget);
-    expect(find.bySemanticsLabel('SAVING…'), findsOneWidget);
-    expect(levelUpButton(tester).onPressed, isNull);
+    final semantics = tester.ensureSemantics();
+    try {
+      expect(find.bySemanticsLabel('SAVING…'), findsOneWidget);
+      final data = tester
+          .getSemantics(find.byKey(const ValueKey('level-up-button')))
+          .getSemanticsData();
+      expect(data.flagsCollection.isLiveRegion, isTrue);
+      expect(data.label, 'SAVING…');
+    } finally {
+      semantics.dispose();
+    }
+    expect(button.onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('level-up-button')));
     await tester.pump();
     expect(presses, 0);
@@ -1100,12 +1461,18 @@ void main() {
     await tester.pump();
 
     // The unaffordable reason is the more useful read while a write runs.
+    final button = _levelUpButton(tester);
+    expect(
+      button.label,
+      englishL10n.commonNeedsScrip('${GameBalance.levelUpCost(3)}'),
+    );
     expect(
       find.text('NEEDS ${GameBalance.levelUpCost(3)} SCRIP'),
       findsOneWidget,
     );
     expect(find.text('SAVING…'), findsNothing);
-    expect(levelUpButton(tester).loading, isFalse);
+    expect(button.loading, isFalse);
+    expect(button.liveRegion, isFalse);
   });
 
   testWidgets(
@@ -1125,9 +1492,47 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      final button = _levelUpButton(tester);
+      expect(button.label, englishL10n.campMaxLevelReached);
       expect(find.text('MAX LEVEL REACHED'), findsOneWidget);
       expect(find.text('SAVING…'), findsNothing);
-      expect(levelUpButton(tester).loading, isFalse);
+      expect(button.loading, isFalse);
+      expect(button.liveRegion, isFalse);
+    },
+  );
+
+  testWidgets(
+    'level-up button is 48 px when compact and 54 otherwise, never below 48',
+    (tester) async {
+      for (final (viewport, expected) in const [
+        (Size(390, 844), 54.0),
+        (Size(390, 740), 54.0),
+        (Size(390, 739), 48.0),
+        (Size(320, 568), 48.0),
+      ]) {
+        await _pumpCamp(
+          tester,
+          ownedLevels: const {Character.mio: 8},
+          squad: const [Character.mio],
+          scrip: 500,
+          onLevelUp: (_, _) {},
+          viewport: viewport,
+        );
+        await _showCard(tester, Character.mio);
+        await tester.tap(_card(Character.mio));
+        await tester.pumpAndSettle();
+
+        final button = _levelUpButton(tester);
+        expect(button.height, expected, reason: '$viewport');
+        final rect = tester.getRect(
+          find.byKey(const ValueKey('level-up-button')),
+        );
+        expect(rect.height, greaterThanOrEqualTo(48), reason: '$viewport');
+        expect(tester.takeException(), isNull, reason: '$viewport');
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+      }
     },
   );
 
@@ -1216,8 +1621,13 @@ void main() {
   );
 
   testWidgets('camp stays usable at 320x568 with 2x text', (tester) async {
+    final bought = <(Character, int)>[];
     await _pumpCamp(
       tester,
+      ownedLevels: const {Character.mio: 8},
+      squad: const [Character.mio],
+      scrip: 500,
+      onLevelUp: (c, l) => bought.add((c, l)),
       viewport: const Size(320, 568),
       textScaler: const TextScaler.linear(2),
     );
@@ -1227,12 +1637,30 @@ void main() {
     await tester.tap(_card(Character.mio));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-    // The pinned purchase footer stays fully on the compact surface.
-    final footerRect = tester.getRect(
-      find.byKey(const ValueKey('level-up-button')),
-    );
+
+    // The pinned purchase strip keeps the button fully on the compact
+    // surface and hit-testable without scrolling; the preview and shared
+    // parts live in the scroll region above it.
+    final button = find.byKey(const ValueKey('level-up-button'));
+    final footerRect = tester.getRect(button);
+    expect(footerRect.left, greaterThanOrEqualTo(0));
     expect(footerRect.right, lessThanOrEqualTo(320));
+    expect(footerRect.top, greaterThanOrEqualTo(0));
     expect(footerRect.bottom, lessThanOrEqualTo(568));
+    expect(
+      find.descendant(
+        of: find.byType(SingleChildScrollView),
+        matching: find.byKey(const ValueKey('character-preview')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(SingleChildScrollView), matching: button),
+      findsNothing,
+    );
+    await tester.tap(button);
+    await tester.pump();
+    expect(bought, [(Character.mio, 8)]);
     expect(tester.takeException(), isNull);
   });
 
@@ -1681,31 +2109,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(routePopped, isTrue);
   });
-
-  testWidgets(
-    'high-rank and max-level damage bars stay below full on character sheet',
-    (tester) async {
-      const owned = {
-        Character.hikari: 1,
-        Character.akane: 1,
-        Character.haruto: GameBalance.characterMaxLevel,
-      };
-      for (final character in owned.keys) {
-        await _pumpCamp(tester, ownedLevels: owned, squad: [character]);
-        await _showCard(tester, character);
-        await tester.tap(_card(character));
-        await tester.pumpAndSettle();
-
-        final bar = tester.widget<FractionallySizedBox>(
-          find.byKey(const ValueKey('sheet-stat-fill-DAMAGE')),
-        );
-        expect(bar.widthFactor, lessThan(1.0), reason: character.name);
-
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
-      }
-    },
-  );
 
   testWidgets('camp face tiles decode at display size via ResizeImage', (
     tester,

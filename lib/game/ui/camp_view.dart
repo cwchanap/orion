@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/character_text.dart';
 import '../l10n/l10n.dart';
-import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
 import 'character_detail_parts.dart';
@@ -13,23 +12,21 @@ import 'orion_atlas_sprite.dart';
 import 'orion_menu_shell.dart';
 import 'orion_primary_button.dart';
 import 'orion_scroll_view.dart';
-import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
-import 'tower_stat_scale.dart';
 
 /// Camp roster destination (HPA-922) reached from the bottom navigation —
 /// the character counterpart of the removed R&D lab, reusing its bay
-/// backdrop until HPA-926 ships final art.
+/// backdrop until HPA-926 ships final Last Hearth art.
 ///
-/// Task-6 view (artboard 10): a toolbar with the recruited count and a squad
-/// filter toggle above a fixed three-column grid of every [Character] in
-/// roster order — owned cards lead with face art, rank plate, squad marker,
-/// short name and level while locked cards read as silhouettes; tapping a
-/// locked tile explains recruitment in a dialog. Tapping an owned card opens
-/// the character sheet (artboard 11) in place; the sheet carries the
-/// committed Scrip wallet, a next-level stat preview and the single Level Up
-/// purchase action (HPA-923 task 4).
+/// Artboard 10: a toolbar with the recruited count and a squad filter toggle
+/// above a fixed three-column grid of every [Character] in roster order —
+/// owned cards lead with face art, rank plate, squad marker, short name and
+/// level while locked cards read as silhouettes; tapping a locked tile
+/// explains recruitment in a dialog. Tapping an owned card opens the
+/// character sheet (artboard 11) in place: a shell-chrome header, the
+/// animated preview, the shared identity/stat/signature parts, and the
+/// pinned gain row and Level Up purchase action (HPA-923 task 4, HPA-999).
 class CampView extends StatefulWidget {
   const CampView({
     super.key,
@@ -105,6 +102,60 @@ class _CampViewState extends State<CampView> {
     );
   }
 
+  void _showProfileDialog(Character character) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        final uiTheme = OrionUiTheme.of(context);
+        final l10n = context.l10n;
+        final media = MediaQuery.of(context);
+        final portraitHeight = media.size.height * 0.46;
+        final availableWidth = math.max(0.0, media.size.width - 80 - 48);
+        final portraitWidth = math.min(
+          portraitHeight * 1024 / 1536,
+          availableWidth,
+        );
+        final cacheWidth = math.max(
+          1,
+          (portraitWidth * media.devicePixelRatio).round(),
+        );
+        return AlertDialog(
+          key: const ValueKey('camp-profile-dialog'),
+          scrollable: true,
+          title: Text(
+            character.fullName(l10n),
+            style: OrionTypography.readout(
+              size: 18,
+              color: uiTheme.textPrimary,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              OrionAtlasSprite(
+                key: const ValueKey('camp-profile-portrait'),
+                art: OrionArt.characterPortrait(character),
+                size: Size(portraitWidth, portraitHeight),
+                cacheWidth: cacheWidth,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                character.bio(l10n),
+                style: OrionTypography.prose(
+                  context,
+                  size: 11,
+                  color: uiTheme.textMuted,
+                ),
+              ),
+            ],
+          ),
+          actions: const [CloseButton()],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
@@ -136,16 +187,21 @@ class _CampViewState extends State<CampView> {
     );
   }
 
+  /// Owned members visible under the current filter, in roster order — the
+  /// set the detail's previous/next arrows cycle through.
+  List<Character> _visibleOwnedMembers() => [
+    for (final character in Character.values)
+      if (widget.ownedLevels.containsKey(character) &&
+          (!_squadOnly || widget.squad.contains(character)))
+        character,
+  ];
+
   Widget _buildSheet(Character sheet, int sheetLevel) {
-    final owned = [
-      for (final character in Character.values)
-        if (widget.ownedLevels.containsKey(character)) character,
-    ];
-    final index = owned.indexOf(sheet);
-    final previous = owned.length > 1
-        ? owned[(index - 1) % owned.length]
-        : null;
-    final next = owned.length > 1 ? owned[(index + 1) % owned.length] : null;
+    final visible = _visibleOwnedMembers();
+    final index = visible.indexOf(sheet);
+    final canCycle = visible.length > 1 && index >= 0;
+    final previous = canCycle ? visible[(index - 1) % visible.length] : null;
+    final next = canCycle ? visible[(index + 1) % visible.length] : null;
     final levelUp = widget.onLevelUp;
     return _CharacterSheet(
       character: sheet,
@@ -154,6 +210,7 @@ class _CampViewState extends State<CampView> {
       levelUpBusy: widget.isSavingProgress,
       onLevelUp: levelUp == null ? null : () => levelUp(sheet, sheetLevel),
       onBack: () => _setSheet(null),
+      onProfile: () => _showProfileDialog(sheet),
       onPrevious: previous == null ? null : () => _setSheet(previous),
       onNext: next == null ? null : () => _setSheet(next),
     );
@@ -573,13 +630,11 @@ class _CharacterCard extends StatelessWidget {
   }
 }
 
-/// The character sheet (artboard 11): portrait hero, rank + full name +
-/// role, persistent level against the 40-level cap, the fixed signature
-/// panel, bio, and combat stat bars derived from the shared balance/stat
-/// scale — plus the committed Scrip balance, a next-level preview on the
-/// scaling channels and the single Level Up purchase action (HPA-923
-/// task 4). Mutation lives in `CampaignSave.withLevelUp`; the sheet only
-/// previews, gates and fires [onLevelUp].
+/// The character sheet (artboard 11): a shell-chrome header, the animated
+/// preview and shared identity/stat/signature parts in the scroll region,
+/// and the pinned gain row plus the single Level Up purchase action.
+/// Mutation lives in `CampaignSave.withLevelUp`; the sheet only previews,
+/// gates and fires [onLevelUp].
 class _CharacterSheet extends StatelessWidget {
   const _CharacterSheet({
     required this.character,
@@ -588,6 +643,7 @@ class _CharacterSheet extends StatelessWidget {
     required this.levelUpBusy,
     required this.onLevelUp,
     required this.onBack,
+    required this.onProfile,
     required this.onPrevious,
     required this.onNext,
   });
@@ -607,14 +663,18 @@ class _CharacterSheet extends StatelessWidget {
   final VoidCallback? onLevelUp;
 
   final VoidCallback onBack;
+  final VoidCallback onProfile;
 
-  /// Cycles to the previous/next owned member; null hides the arrow.
+  /// Cycles to the previous/next visible owned member; null hides the arrow.
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
+    final compact = MediaQuery.sizeOf(context).height < 740;
+    final gap = compact ? 8.0 : 12.0;
     final stats = GameBalance.towerStats(character.style, level: 1)
         .scaleDamageChannels(
           GameBalance.characterScalingFactor(character.rank, level),
@@ -628,15 +688,11 @@ class _CharacterSheet extends StatelessWidget {
         : GameBalance.towerStats(character.style, level: 1).scaleDamageChannels(
             GameBalance.characterScalingFactor(character.rank, level + 1),
           );
-    final scale = TowerStatScale.forType(character.style);
-    final rankColor = character.rank.orionColor(uiTheme);
-    final levelFill = (level / GameBalance.characterMaxLevel).clamp(0.0, 1.0);
     // The action is reachable only when the committed wallet covers the
     // price and a write isn't already in flight; `levelUpBusy` holds the
     // button in its loading state so a second press can't enqueue.
     final canBuy =
         onLevelUp != null && cost != null && scrip >= cost && !levelUpBusy;
-    final l10n = context.l10n;
     final gate = switch (cost) {
       null => _LevelUpGate.maxLevel,
       final price when scrip < price => _LevelUpGate.needsScrip,
@@ -645,54 +701,32 @@ class _CharacterSheet extends StatelessWidget {
       _ when levelUpBusy => _LevelUpGate.saving,
       _ => null,
     };
-    final String? disabledReason = switch (gate) {
-      null => null,
+    final buttonLabel = switch (gate) {
+      null => l10n.campLevelUp,
       _LevelUpGate.maxLevel => l10n.campMaxLevelReached,
       _LevelUpGate.needsScrip => l10n.commonNeedsScrip(grouped(cost!)),
       _LevelUpGate.saving => l10n.commonSaving,
     };
+    final (primaryMetric, primaryValue) = characterPrimaryStat(stats);
+    final nextPrimaryValue = nextStats == null
+        ? null
+        : characterPrimaryStat(nextStats).$2;
+    final statLabel = characterPrimaryStatLabel(l10n, primaryMetric);
+    final currentText = characterPrimaryStatValue(
+      l10n,
+      primaryMetric,
+      primaryValue,
+    );
+    final nextText = nextPrimaryValue == null
+        ? null
+        : characterPrimaryStatValue(l10n, primaryMetric, nextPrimaryValue);
 
     return KeyedSubtree(
       key: const ValueKey('character-sheet'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: l10n.commonBack,
-                  onPressed: onBack,
-                  icon: const Icon(Icons.chevron_left_rounded),
-                ),
-                Expanded(
-                  child: Text(
-                    l10n.campSheetTitle,
-                    textAlign: TextAlign.right,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textScaler: MediaQuery.textScalerOf(
-                      context,
-                    ).clamp(maxScaleFactor: 1.3),
-                    style: OrionTypography.microLabel(
-                      size: 10,
-                      color: uiTheme.systemViolet,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // The committed wallet — same chip the menu shell uses for
-                // medals, reading the aggregate the page publishes.
-                OrionResourceChip(
-                  icon: Icons.payments_rounded,
-                  iconColor: uiTheme.creditGold,
-                  count: grouped(scrip),
-                  semanticsLabel: l10n.commonScripSemantics(grouped(scrip)),
-                ),
-              ],
-            ),
-          ),
+          _SheetHeader(scrip: scrip, onBack: onBack, onProfile: onProfile),
           Expanded(
             child: OrionScrollView(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
@@ -705,281 +739,49 @@ class _CharacterSheet extends StatelessWidget {
                     onPrevious: onPrevious,
                     onNext: onNext,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: rankColor.withValues(alpha: .18),
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(
-                              color: rankColor.withValues(alpha: .7),
-                              width: 1.4,
-                            ),
-                          ),
-                          child: Text(
-                            character.rank.label,
-                            style: OrionTypography.readout(
-                              size: 15,
-                              color: rankColor,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              OrionTitle(
-                                character.fullName(context.l10n),
-                                size: 17,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                color: uiTheme.textPrimary,
-                              ),
-                              Text(
-                                character.role(context.l10n),
-                                maxLines: 2,
-                                style: OrionTypography.prose(
-                                  context,
-                                  size: 10,
-                                  color: uiTheme.systemCyan,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  SizedBox(height: gap),
+                  CharacterIdentityHeader(character: character),
+                  SizedBox(height: gap),
+                  CharacterStatStrip(
+                    character: character,
+                    stats: stats,
+                    valueColor: uiTheme.textPrimary,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Text(
-                        'LV $level / ${GameBalance.characterMaxLevel}',
-                        style: OrionTypography.readout(
-                          size: 12,
-                          color: uiTheme.creditGold,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: SizedBox(
-                          height: 6,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: orionPipEmpty,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor: levelFill,
-                                heightFactor: 1,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: uiTheme.creditGold,
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Drone members deal no direct damage; their power shows in
-                  // the drone-damage row below, so a zero row would only
-                  // read as a useless member.
-                  if (stats.damage > 0)
-                    _SheetStatBar(
-                      statKey: 'DAMAGE',
-                      label: l10n.inspectorStatDamage.toUpperCase(),
-                      value: number(stats.damage),
-                      next: _levelNext(stats.damage, nextStats?.damage, number),
-                      fill: scale.damageFill(stats),
-                      barFill: orionBarDamage,
-                    ),
-                  _SheetStatBar(
-                    statKey: 'FIRE',
-                    label: l10n.inspectorStatFire.toUpperCase(),
-                    value: l10n.inspectorValueSeconds(
-                      cadence(stats.fireInterval),
-                    ),
-                    fill: scale.fireFill(stats),
-                    barFill: orionBarFire,
-                  ),
-                  _SheetStatBar(
-                    statKey: 'RANGE',
-                    label: l10n.inspectorStatRange.toUpperCase(),
-                    value: number(stats.range),
-                    fill: scale.rangeFill(stats),
-                    barFill: orionBarRange,
-                  ),
-                  if (scale.secondaryMetric case final metric?)
-                    _SheetStatBar(
-                      statKey: _sheetSecondaryKey(metric),
-                      label: _sheetSecondaryLabel(l10n, metric),
-                      value: _sheetSecondaryValue(
-                        l10n,
-                        metric,
-                        metric.valueOf(stats),
-                      ),
-                      next: _levelNext(
-                        metric.valueOf(stats),
-                        nextStats == null ? null : metric.valueOf(nextStats),
-                        (value) => _sheetSecondaryValue(l10n, metric, value),
-                      ),
-                      fill: scale.secondaryFill(stats) ?? 0,
-                      barFill: orionBarSecondary,
-                    ),
-                  const SizedBox(height: 14),
-                  OrionSurface(
-                    role: OrionSurfaceRole.card,
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Builder(
-                          builder: (context) {
-                            final heading = Text(
-                              l10n.campSignatureSkill,
-                              style: OrionTypography.microLabel(
-                                size: 10,
-                                color: uiTheme.systemViolet,
-                              ),
-                            );
-                            final chip = DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: uiTheme.systemViolet.withValues(
-                                  alpha: .18,
-                                ),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: uiTheme.systemViolet.withValues(
-                                    alpha: .7,
-                                  ),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3,
-                                ),
-                                child: Text(
-                                  l10n.campBattleTier3,
-                                  maxLines: 1,
-                                  style: OrionTypography.microLabel(
-                                    size: 10,
-                                    color: uiTheme.systemViolet,
-                                  ),
-                                ),
-                              ),
-                            );
-                            if (MediaQuery.textScalerOf(context).scale(1) >
-                                1.5) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  heading,
-                                  const SizedBox(height: 4),
-                                  chip,
-                                ],
-                              );
-                            }
-                            return Row(
-                              children: [
-                                Expanded(child: heading),
-                                chip,
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          character.signatureName(context.l10n),
-                          style: OrionTypography.readout(
-                            size: 14,
-                            color: uiTheme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          character.signature.role(context.l10n),
-                          style: OrionTypography.prose(
-                            context,
-                            size: 10,
-                            color: uiTheme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    character.bio(context.l10n),
-                    style: OrionTypography.prose(
-                      context,
-                      size: 11,
-                      color: uiTheme.textMuted,
-                    ),
-                  ),
+                  SizedBox(height: gap),
+                  CharacterSignatureTile(character: character),
                 ],
               ),
             ),
           ),
-          // Pinned purchase strip (artboard 11): the price rides on the
-          // button label; a readable reason sits above it whenever the
-          // action is gated, and the loading state keeps presses
-          // single-flight.
+          // Pinned purchase strip (artboard 11): the next-level gain and the
+          // gold action stay reachable at any scroll position and text scale.
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (disabledReason != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Semantics(
-                      // A pending write is an in-flight debit, not static
-                      // copy — announce its arrival while focus sits on the
-                      // now-disabled button.
-                      liveRegion: gate == _LevelUpGate.saving,
-                      child: Text(
-                        disabledReason,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: OrionTypography.prose(
-                          context,
-                          size: 10,
-                          // A pending write is progress, not a problem —
-                          // only the unaffordable reason takes warning
-                          // colour.
-                          color: cost == null || gate == _LevelUpGate.saving
-                              ? uiTheme.textMuted
-                              : uiTheme.warningOrange,
-                        ),
-                      ),
-                    ),
-                  ),
+                _LevelGainRow(
+                  level: level,
+                  nextLevel: cost == null ? null : level + 1,
+                  statLabel: statLabel,
+                  currentText: currentText,
+                  nextText: nextText,
+                ),
+                const SizedBox(height: 8),
                 OrionPrimaryButton(
                   key: const ValueKey('level-up-button'),
-                  label: cost == null
-                      ? l10n.campLevelUp
-                      : l10n.campLevelUpCost(grouped(cost)),
-                  icon: Icons.upgrade_rounded,
+                  label: buttonLabel,
+                  icon: Icons.keyboard_double_arrow_up_rounded,
+                  cost: gate == null ? cost : null,
+                  semanticsLabel: gate == null
+                      ? l10n.campLevelUpCost(grouped(cost!))
+                      : null,
                   onPressed: canBuy ? onLevelUp : null,
-                  loading: levelUpBusy && cost != null && scrip >= cost,
-                  height: 52,
+                  loading: gate == _LevelUpGate.saving,
+                  liveRegion: gate == _LevelUpGate.saving,
+                  bevelled: true,
+                  height: compact ? 48 : 54,
                 ),
               ],
             ),
@@ -990,133 +792,60 @@ class _CharacterSheet extends StatelessWidget {
   }
 }
 
-/// Why the Level Up action is gated, when it is. Chosen from the numbers, so
-/// the wording and the colour both follow this rather than the displayed text.
-enum _LevelUpGate { maxLevel, needsScrip, saving }
-
-/// The next-level value for one channel as a '→ N' readout paired with
-/// the row's current value; null when the channel doesn't scale with
-/// persistent level (fire cadence, range, pierce/chain/slow/splash all
-/// ride at style base) or when there is no next level.
-String? _levelNext(
-  double current,
-  double? next,
-  String Function(double) format,
-) {
-  if (next == null || next <= current) return null;
-  return '→ ${format(next)}';
-}
-
-/// One combat stat row on the sheet, mirroring the Codex/inspector bars so a
-/// character's numbers read on the same scale as its deployed tower.
-class _SheetStatBar extends StatelessWidget {
-  const _SheetStatBar({
-    required this.statKey,
-    required this.label,
-    required this.value,
-    this.next,
-    required this.fill,
-    required this.barFill,
+/// Detail header in the shell chrome plate style: Back, the Camp title, the
+/// committed Scrip chip and the Profile dialog action.
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({
+    required this.scrip,
+    required this.onBack,
+    required this.onProfile,
   });
 
-  /// Stable English id used only to key the row's widgets (tests find them
-  /// by it); [label] is the localized text.
-  final String statKey;
-  final String label;
-  final String value;
-
-  /// The level+1 value ('→ 94') rendered under the current [value] — the
-  /// before→after pair the sheet previews; only channels the persistent
-  /// level factor scales carry one.
-  final String? next;
-  final double fill;
-  final Gradient barFill;
+  final int scrip;
+  final VoidCallback onBack;
+  final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final labelWidget = Text(
-      label,
-      style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
-    );
-    final valueWidget = Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          textAlign: TextAlign.end,
-          style: OrionTypography.readout(size: 12, color: uiTheme.textPrimary),
-        ),
-        if (next case final next?)
-          Text(
-            next,
-            key: ValueKey('sheet-stat-next-$statKey'),
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            style: OrionTypography.microLabel(
-              size: 10,
-              color: uiTheme.naniteGreen,
-            ),
-          ),
-      ],
-    );
-    final bar = SizedBox(
-      height: 8,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: orionPipEmpty,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            key: ValueKey('sheet-stat-fill-$statKey'),
-            widthFactor: fill,
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: barFill,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ),
-        ),
+    final l10n = context.l10n;
+    final textScaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.15);
+    return Container(
+      key: const ValueKey('camp-detail-header'),
+      decoration: const BoxDecoration(
+        gradient: orionChromePlate,
+        border: Border(bottom: BorderSide(color: orionPanelEdge)),
       ),
-    );
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: labelWidget),
-                const SizedBox(width: 8),
-                valueWidget,
-              ],
-            ),
-            const SizedBox(height: 4),
-            bar,
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
-          SizedBox(width: 78, child: labelWidget),
-          Expanded(child: bar),
-          const SizedBox(width: 10),
-          // 56 keeps the common single-value column aligned; the box may
-          // grow so a longer '→ 11.8/s' readout at intermediate a11y
-          // scales is never truncated under the 1.5x stacked threshold.
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 56),
-            child: valueWidget,
+          IconButton(
+            tooltip: l10n.commonBack,
+            onPressed: onBack,
+            icon: Icon(Icons.arrow_back_rounded, color: uiTheme.textPrimary),
+          ),
+          Expanded(
+            child: OrionTitle(
+              l10n.commonCamp,
+              size: 15,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: textScaler,
+              color: uiTheme.textPrimary,
+            ),
+          ),
+          OrionResourceChip(
+            icon: Icons.payments_rounded,
+            iconColor: uiTheme.creditGold,
+            count: grouped(scrip),
+            semanticsLabel: l10n.commonScripSemantics(grouped(scrip)),
+          ),
+          IconButton(
+            tooltip: l10n.campProfileButton,
+            onPressed: onProfile,
+            icon: Icon(Icons.person_outline_rounded, color: uiTheme.textMuted),
           ),
         ],
       ),
@@ -1124,45 +853,98 @@ class _SheetStatBar extends StatelessWidget {
   }
 }
 
-String _sheetSecondaryKey(TowerSecondaryMetric metric) => switch (metric) {
-  TowerSecondaryMetric.chainCount => 'CHAIN',
-  TowerSecondaryMetric.pierceCount => 'PIERCE',
-  TowerSecondaryMetric.slowDuration => 'SLOW',
-  TowerSecondaryMetric.splashRadius => 'SPLASH',
-  TowerSecondaryMetric.corrosionDamagePerSecond => 'CORROSION',
-  TowerSecondaryMetric.droneDamage => 'DRONE DMG',
-};
+/// The pinned next-level gain row: `Lv 8 → 9 │ Damage 35.1 → 36.4`, or
+/// `Lv 40 / 40` at the cap. Separate widgets keep the numbers language-neutral
+/// while the stat label stays one whole ARB string; the whole row is one
+/// merged semantics node.
+class _LevelGainRow extends StatelessWidget {
+  const _LevelGainRow({
+    required this.level,
+    required this.nextLevel,
+    required this.statLabel,
+    required this.currentText,
+    required this.nextText,
+  });
 
-String _sheetSecondaryLabel(
-  AppLocalizations l10n,
-  TowerSecondaryMetric metric,
-) => switch (metric) {
-  TowerSecondaryMetric.chainCount => l10n.inspectorStatChain,
-  TowerSecondaryMetric.pierceCount => l10n.inspectorStatPierce,
-  TowerSecondaryMetric.slowDuration => l10n.inspectorStatSlow,
-  TowerSecondaryMetric.splashRadius => l10n.inspectorStatSplash,
-  TowerSecondaryMetric.corrosionDamagePerSecond => l10n.inspectorStatCorrosion,
-  TowerSecondaryMetric.droneDamage => l10n.inspectorStatDroneDamage,
-}.toUpperCase();
+  final int level;
+  final int? nextLevel;
+  final String statLabel;
+  final String currentText;
+  final String? nextText;
 
-/// The metric readout for the sheet — current and next values share it so
-/// the before→after pair always carries the same units.
-String _sheetSecondaryValue(
-  AppLocalizations l10n,
-  TowerSecondaryMetric metric,
-  double rawValue,
-) {
-  final value = number(rawValue);
-  return switch (metric) {
-    TowerSecondaryMetric.slowDuration => l10n.inspectorValueSeconds(value),
-    TowerSecondaryMetric.chainCount ||
-    TowerSecondaryMetric.pierceCount ||
-    TowerSecondaryMetric.splashRadius => value,
-    TowerSecondaryMetric.corrosionDamagePerSecond =>
-      l10n.inspectorValuePerSecond(value),
-    TowerSecondaryMetric.droneDamage => value,
-  };
+  @override
+  Widget build(BuildContext context) {
+    final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
+    final hasGain = nextLevel != null && nextText != null;
+    final semanticsLabel = hasGain
+        ? l10n.campLevelGainSemantics(
+            '$level',
+            '$nextLevel',
+            statLabel,
+            currentText,
+            nextText!,
+          )
+        : l10n.campMaxLevelReached;
+    final labelStyle = OrionTypography.microLabel(
+      size: 11,
+      color: uiTheme.textMuted,
+    );
+    final valueStyle = OrionTypography.readout(
+      size: 13,
+      color: uiTheme.textPrimary,
+    );
+    final nextStyle = OrionTypography.readout(
+      size: 13,
+      color: uiTheme.naniteGreen,
+    );
+    Widget arrow() =>
+        Icon(Icons.arrow_forward_rounded, size: 15, color: uiTheme.textMuted);
+    return Semantics(
+      key: const ValueKey('camp-gain-row'),
+      container: true,
+      excludeSemantics: true,
+      label: semanticsLabel,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Lv', style: labelStyle),
+            const SizedBox(width: 4),
+            Text('$level', style: valueStyle),
+            if (hasGain) ...[
+              const SizedBox(width: 5),
+              arrow(),
+              const SizedBox(width: 5),
+              Text('$nextLevel', style: valueStyle),
+              const SizedBox(width: 8),
+              Container(width: 1, height: 14, color: orionCardEdge),
+              const SizedBox(width: 8),
+              Text(statLabel, style: labelStyle),
+              const SizedBox(width: 5),
+              Text(currentText, style: valueStyle),
+              const SizedBox(width: 5),
+              arrow(),
+              const SizedBox(width: 5),
+              Text(nextText!, style: nextStyle),
+            ] else ...[
+              const SizedBox(width: 4),
+              Text('/', style: labelStyle),
+              const SizedBox(width: 4),
+              Text('${GameBalance.characterMaxLevel}', style: valueStyle),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
+
+/// Why the Level Up action is gated, when it is. Chosen from the numbers, so
+/// the wording follows this rather than the displayed text.
+enum _LevelUpGate { maxLevel, needsScrip, saving }
 
 /// The former R&D bay backdrop (artboard 1g) is intentionally reused as the
 /// Camp backdrop until HPA-926 ships final Last Hearth art.

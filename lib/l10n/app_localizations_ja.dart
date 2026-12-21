@@ -2342,9 +2342,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get campSquadFilterLabel => '編成の仲間だけを表示';
 
   @override
-  String get campSquadTag => '編成';
-
-  @override
   String get campNotRecruited => '未加入';
 
   @override
@@ -2369,9 +2366,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get campProfileButton => 'キャラクター情報';
 
   @override
-  String get campSheetTitle => 'キャラ詳細';
-
-  @override
   String get campMaxLevelReached => '最大レベル到達';
 
   @override
@@ -2381,12 +2375,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get commonSaving => '保存中…';
-
-  @override
-  String get campSignatureSkill => '固有スキル';
-
-  @override
-  String get campBattleTier3 => '戦闘ティア3';
 
   @override
   String get campLevelUp => 'レベルアップ';
