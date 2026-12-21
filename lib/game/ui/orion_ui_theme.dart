@@ -374,6 +374,13 @@ const orionCampScrim = LinearGradient(
   stops: [0, 0.28, 0.72, 1],
 );
 
+/// Dark information panel under the Camp detail preview stage (HPA-999).
+const orionCampInfoFill = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [Color(0xFF0A1831), Color(0xFF081325)],
+);
+
 const orionScannerScrim = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,

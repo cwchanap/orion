@@ -470,6 +470,35 @@ void main() {
     }
   });
 
+  testWidgets(
+    'bevelled cut corners do not fire onPressed; centre does',
+    (t) async {
+      var taps = 0;
+      await t.pumpWidget(
+        host(
+          onPressed: () => taps++,
+          label: 'LEVEL UP',
+          cost: 340,
+          bevelled: true,
+          width: 320,
+        ),
+      );
+      final button = find.byType(OrionPrimaryButton);
+      final rect = t.getRect(button);
+      // The corner is inside the rectangular hit area but outside the radius-14
+      // bevel path (the cut runs from (0, 14) to (14, 0)).
+      final corner = rect.topLeft + const Offset(2, 2);
+      expect(rect.contains(corner), isTrue);
+      await t.tapAt(corner);
+      await t.pumpAndSettle();
+      expect(taps, 0, reason: 'a tap on the bevel cut must not fire');
+
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(taps, 1, reason: 'the centre still fires exactly once');
+    },
+  );
+
   testWidgets('no cost keeps the default rounded button and size', (t) async {
     await t.pumpWidget(host(onPressed: () {}, label: 'Deploy'));
     expect(find.text('Deploy'), findsOneWidget);
@@ -483,6 +512,14 @@ void main() {
     );
     expect(buttonEdgePainter(t).shape, isNull);
     expect(buttonShape(t), RoundedRectangleBorder(borderRadius: borderRadius));
+    expect(
+      find.descendant(
+        of: find.byType(OrionPrimaryButton),
+        matching: find.byType(ClipPath),
+      ),
+      findsNothing,
+      reason: 'the rounded path does not add a bevel hit clip',
+    );
     expect(t.getSize(find.byType(OrionPrimaryButton)).height, 60);
   });
 
@@ -530,6 +567,33 @@ void main() {
         expect(material.shape, expectedShape, reason: 'gated=$gated');
         expect(painter.shape, same(decoration.shape), reason: 'gated=$gated');
         expect(shape, same(decoration.shape), reason: 'gated=$gated');
+
+        // The interaction surface is clipped to the bevel so cut-corner taps
+        // cannot fall through to ButtonStyleButton's centre-hit retry.
+        final clip = t.widget<ClipPath>(
+          find.descendant(
+            of: find.byType(OrionPrimaryButton),
+            matching: find.byType(ClipPath),
+          ),
+        );
+        expect(clip.clipper, isA<ShapeBorderClipper>(), reason: 'gated=$gated');
+        expect(
+          (clip.clipper! as ShapeBorderClipper).shape,
+          expectedShape,
+          reason: 'gated=$gated',
+        );
+        // The shadows stay on the outer frame, outside the hit clip.
+        expect(
+          decoration.shadows,
+          contains(
+            isA<BoxShadow>().having(
+              (s) => s.offset,
+              'offset',
+              const Offset(0, 5),
+            ),
+          ),
+          reason: 'gated=$gated',
+        );
 
         // Record the real button painter's canvas clip and compare it with
         // the expected radius-14 bevel path deflated by the painter's inset.

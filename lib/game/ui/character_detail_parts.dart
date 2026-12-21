@@ -253,30 +253,41 @@ class _StatCellView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(cell.icon, size: 16, color: uiTheme.textMuted),
-          const SizedBox(height: 4),
-          Text(
-            cell.label.toUpperCase(),
-            textAlign: TextAlign.center,
-            style: OrionTypography.microLabel(
-              size: 10,
-              color: uiTheme.textMuted,
+    final compact = _isCompact(context);
+    final labelStyle = OrionTypography.microLabel(
+      size: compact ? 10 : 11,
+      color: uiTheme.textMuted,
+    );
+    return Semantics(
+      key: ValueKey('character-stat-cell-${cell.key}'),
+      container: true,
+      excludeSemantics: true,
+      label: '${cell.label} ${cell.value}',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(cell.icon, size: compact ? 19 : 24, color: uiTheme.creditGold),
+            const SizedBox(height: 4),
+            Text(
+              cell.label.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: labelStyle,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            cell.value,
-            key: ValueKey('character-stat-${cell.key}'),
-            textAlign: TextAlign.center,
-            style: OrionTypography.readout(size: 14, color: valueColor),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              cell.value,
+              key: ValueKey('character-stat-${cell.key}'),
+              textAlign: TextAlign.center,
+              style: OrionTypography.readout(
+                size: compact ? 17 : 20,
+                color: valueColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -372,11 +383,12 @@ class CharacterSignatureTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             DecoratedBox(
+              key: const ValueKey('character-signature-tier'),
               decoration: BoxDecoration(
-                color: uiTheme.systemViolet.withValues(alpha: .18),
+                color: uiTheme.creditGold.withValues(alpha: .18),
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
-                  color: uiTheme.systemViolet.withValues(alpha: .7),
+                  color: uiTheme.creditGold.withValues(alpha: .7),
                 ),
               ),
               child: Padding(
@@ -385,8 +397,8 @@ class CharacterSignatureTile extends StatelessWidget {
                   l10n.characterSignatureTier3,
                   maxLines: 1,
                   style: OrionTypography.microLabel(
-                    size: 10,
-                    color: uiTheme.systemViolet,
+                    size: 11,
+                    color: uiTheme.creditGold,
                   ),
                 ),
               ),

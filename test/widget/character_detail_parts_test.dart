@@ -330,11 +330,19 @@ void main() {
             findsOneWidget,
             reason: '${character.name} ${cell.key} label',
           );
+          final iconFinder = find.byIcon(cell.icon);
           expect(
-            find.byIcon(cell.icon),
+            iconFinder,
             findsOneWidget,
             reason: '${character.name} ${cell.key} icon',
           );
+          final icon = tester.widget<Icon>(iconFinder);
+          expect(
+            icon.color,
+            OrionUiTheme.dark.creditGold,
+            reason: '${character.name} ${cell.key} gold icon',
+          );
+          expect(icon.size, 24, reason: '${character.name} ${cell.key} size');
           final value = tester.widget<Text>(
             find.byKey(ValueKey('character-stat-${cell.key}')),
           );
@@ -405,6 +413,94 @@ void main() {
       expect(value.style!.color, valueColor);
     });
 
+    testWidgets('uses gold icons and larger readouts, compact and normal', (
+      tester,
+    ) async {
+      const character = Character.mio;
+      final stats = _scaledStats(character, 8);
+      for (final (viewport, iconSize, valueSize) in const [
+        (_productViewport, 24.0, 20.0),
+        (_compactViewport, 19.0, 17.0),
+      ]) {
+        await _pump(
+          tester,
+          CharacterStatStrip(
+            character: character,
+            stats: stats,
+            valueColor: OrionUiTheme.dark.textPrimary,
+          ),
+          viewport: viewport,
+        );
+        final icon = tester.widget<Icon>(find.byIcon(Icons.whatshot_rounded));
+        expect(icon.color, OrionUiTheme.dark.creditGold, reason: '$viewport');
+        expect(icon.size, iconSize, reason: '$viewport');
+        final value = tester.widget<Text>(
+          find.byKey(const ValueKey('character-stat-damage')),
+        );
+        expect(value.style!.fontSize, valueSize, reason: '$viewport');
+      }
+    });
+
+    testWidgets('each stat cell announces its label and value together in '
+        'reading order', (tester) async {
+      const character = Character.mio;
+      final stats = _scaledStats(character, 8);
+      const keys = ['damage', 'interval', 'range', 'splashRadius'];
+      for (final locale in const [
+        Locale('en'),
+        Locale('ja'),
+        Locale('zh', 'Hant'),
+      ]) {
+        final l10n = lookupAppLocalizations(locale);
+        final expected = [
+          '${l10n.inspectorStatDamage} ${number(stats.damage)}',
+          '${l10n.characterStatInterval} '
+              '${l10n.inspectorValueSeconds(cadence(stats.fireInterval))}',
+          '${l10n.inspectorStatRange} ${number(stats.range)}',
+          '${l10n.inspectorStatSplash} ${number(stats.splashRadius)}',
+        ];
+        final handle = tester.ensureSemantics();
+        try {
+          await _pump(
+            tester,
+            CharacterStatStrip(
+              character: character,
+              stats: stats,
+              valueColor: OrionUiTheme.dark.textPrimary,
+            ),
+            locale: locale,
+          );
+          for (final (index, key) in keys.indexed) {
+            final data = tester
+                .getSemantics(find.byKey(ValueKey('character-stat-cell-$key')))
+                .getSemanticsData();
+            expect(
+              data.label,
+              expected[index],
+              reason: '${locale.toLanguageTag()} $key',
+            );
+          }
+          final strip = find.byKey(const ValueKey('character-stat-strip'));
+          final root = tester
+              .renderObject<RenderObject>(strip)
+              .owner!
+              .semanticsOwner!
+              .rootSemanticsNode!;
+          final labels = _semanticsNodes(root)
+              .map((node) => node.getSemanticsData().label)
+              .where(expected.contains)
+              .toList();
+          expect(
+            labels,
+            expected,
+            reason: '${locale.toLanguageTag()} cell reading order',
+          );
+        } finally {
+          handle.dispose();
+        }
+      }
+    });
+
     testWidgets(
       'keeps labels and values at the requested 2x text size at narrow and '
       'normal widths',
@@ -415,6 +511,9 @@ void main() {
           englishL10n.inspectorStatCorrosion.toUpperCase(),
         );
         for (final viewport in const [_compactViewport, _productViewport]) {
+          final compact = viewport.height < 740;
+          final expectedLabelSize = compact ? 10.0 : 11.0;
+          final expectedValueSize = compact ? 17.0 : 20.0;
           await _pump(
             tester,
             CharacterStatStrip(
@@ -450,12 +549,15 @@ void main() {
             reason: '$viewport label must not be scaled down to fit',
           );
           final label = tester.widget<Text>(labelFinder);
-          expect(label.style!.fontSize, 10);
+          expect(label.style!.fontSize, expectedLabelSize);
           final labelParagraph = tester.renderObject<RenderParagraph>(
             labelFinder,
           );
           expect(labelParagraph.textScaler.scale(1), 2);
-          expect(labelParagraph.textScaler.scale(10), 20);
+          expect(
+            labelParagraph.textScaler.scale(expectedLabelSize),
+            expectedLabelSize * 2,
+          );
 
           final expectedLabel = TextPainter(
             text: labelParagraph.text,
@@ -494,12 +596,15 @@ void main() {
             reason: '$viewport value must not be scaled down to fit',
           );
           final value = tester.widget<Text>(valueFinder);
-          expect(value.style!.fontSize, 14);
+          expect(value.style!.fontSize, expectedValueSize);
           final valueParagraph = tester.renderObject<RenderParagraph>(
             valueFinder,
           );
           expect(valueParagraph.textScaler.scale(1), 2);
-          expect(valueParagraph.textScaler.scale(14), 28);
+          expect(
+            valueParagraph.textScaler.scale(expectedValueSize),
+            expectedValueSize * 2,
+          );
           final expectedValue = TextPainter(
             text: valueParagraph.text,
             textDirection: TextDirection.ltr,
@@ -532,6 +637,21 @@ void main() {
       );
       expect(icon.art, same(OrionArt.characterSignature(character)));
       expect(icon.size, const Size.square(40));
+
+      final tier = find.byKey(const ValueKey('character-signature-tier'));
+      final tierDecoration =
+          tester.widget<DecoratedBox>(tier).decoration as BoxDecoration;
+      final theme = OrionUiTheme.dark;
+      expect(tierDecoration.color, theme.creditGold.withValues(alpha: .18));
+      expect(
+        (tierDecoration.border! as Border).top.color,
+        theme.creditGold.withValues(alpha: .7),
+      );
+      final tierText = tester.widget<Text>(
+        find.text(englishL10n.characterSignatureTier3),
+      );
+      expect(tierText.style!.color, theme.creditGold);
+      expect(tierText.style!.color, isNot(theme.systemViolet));
     });
 
     testWidgets('tapping expands to show the signature effect', (tester) async {

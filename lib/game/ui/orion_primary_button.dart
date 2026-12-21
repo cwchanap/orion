@@ -184,6 +184,62 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
               ? null
               : const [],
         );
+    final button = TextButton.icon(
+      onPressed: enabled ? widget.onPressed : null,
+      statesController: _statesController,
+      style: TextButton.styleFrom(
+        minimumSize: Size.fromHeight(widget.height),
+        // Keep the requested height and 48 dp tap floor on desktop/web,
+        // where ThemeData defaults to compact density and shrinkWrap.
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        foregroundColor: spec.ink,
+        disabledForegroundColor: spec.ink,
+        shape: bevelShape ?? RoundedRectangleBorder(borderRadius: borderRadius),
+      ),
+      icon: widget.loading
+          ? SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: spec.ink,
+              ),
+            )
+          : Icon(widget.icon, size: 24),
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.label, style: labelStyle),
+            if (widget.cost case final cost?) ...[
+              const SizedBox(width: 8),
+              Container(
+                width: 1,
+                height: 16,
+                color: spec.ink.withValues(alpha: .4),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.payments_rounded, size: 16, color: spec.ink),
+              const SizedBox(width: 4),
+              Text(grouped(cost), style: labelStyle),
+            ],
+          ],
+        ),
+      ),
+    );
+    // ButtonStyleButton retries a missed child hit at its centre, so a
+    // bevel's cut corners would still fire unless the hit surface itself is
+    // clipped to the bevel. The frame's lip and glow paint outside this clip.
+    final interaction = bevelShape == null
+        ? button
+        : ClipPath(
+            clipper: ShapeBorderClipper(
+              shape: bevelShape,
+              textDirection: Directionality.maybeOf(context),
+            ),
+            child: button,
+          );
     Widget frame = AnimatedContainer(
       duration: orionMotionDuration(context, orionPressDuration),
       transform: Matrix4.translationValues(0, sink, 0),
@@ -216,52 +272,7 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
               : spec.shade,
           bottomWidth: spec.shade == null ? 0 : (pressed ? 4 : 2),
         ),
-        child: TextButton.icon(
-          onPressed: enabled ? widget.onPressed : null,
-          statesController: _statesController,
-          style: TextButton.styleFrom(
-            minimumSize: Size.fromHeight(widget.height),
-            // Keep the requested height and 48 dp tap floor on desktop/web,
-            // where ThemeData defaults to compact density and shrinkWrap.
-            visualDensity: VisualDensity.standard,
-            tapTargetSize: MaterialTapTargetSize.padded,
-            foregroundColor: spec.ink,
-            disabledForegroundColor: spec.ink,
-            shape:
-                bevelShape ??
-                RoundedRectangleBorder(borderRadius: borderRadius),
-          ),
-          icon: widget.loading
-              ? SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: spec.ink,
-                  ),
-                )
-              : Icon(widget.icon, size: 24),
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(widget.label, style: labelStyle),
-                if (widget.cost case final cost?) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 1,
-                    height: 16,
-                    color: spec.ink.withValues(alpha: .4),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.payments_rounded, size: 16, color: spec.ink),
-                  const SizedBox(width: 4),
-                  Text(grouped(cost), style: labelStyle),
-                ],
-              ],
-            ),
-          ),
-        ),
+        child: interaction,
       ),
     );
     if (!enabled) {

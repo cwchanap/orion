@@ -357,12 +357,23 @@ void main() {
       final toolbar = find.byKey(const ValueKey('camp-roster-toolbar'));
       expect(toolbar, findsOneWidget);
       expect(tester.getSize(toolbar).height, 48);
-      expect(
+      final groupsIcon = tester.widget<Icon>(
         find.descendant(
           of: toolbar,
           matching: find.byIcon(Icons.groups_rounded),
         ),
-        findsOneWidget,
+      );
+      expect(groupsIcon.color, OrionUiTheme.dark.creditGold);
+      expect(
+        tester
+            .widget<Icon>(
+              find.descendant(
+                of: toolbar,
+                matching: find.byIcon(Icons.filter_list_rounded),
+              ),
+            )
+            .color,
+        OrionUiTheme.dark.creditGold,
       );
       expect(
         find.descendant(of: toolbar, matching: find.text('2 / 12 recruited')),
@@ -383,15 +394,16 @@ void main() {
         find.byKey(const ValueKey('camp-squad-filter')),
       );
       expect(toggleRect.height, 36);
-      expect(toggleRect.right, closeTo(390 - 14 - 8, 0.01));
+      expect(toggleRect.right, closeTo(390 - 14, 0.01));
       // Standalone mode keeps its recruited-count chip semantics.
       expect(
         find.bySemanticsLabel('2 of 12 characters recruited'),
         findsOneWidget,
       );
-      final toggle = find.bySemanticsLabel('Show only squad members');
-      expect(toggle, findsOneWidget);
+      final toggle = find.byKey(const ValueKey('camp-squad-filter'));
       final data = tester.getSemantics(toggle).getSemanticsData();
+      expect(data.label, 'Show only squad members');
+      expect(data.value, 'Squad 1/6');
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.flagsCollection.isToggled, ui.Tristate.isFalse);
       expect(data.actions & SemanticsAction.tap.index, isNot(0));
@@ -656,10 +668,11 @@ void main() {
 
     final dialog = find.byType(AlertDialog);
     expect(dialog, findsOneWidget);
+    expect(tester.widget<AlertDialog>(dialog).scrollable, isTrue);
     expect(
       find.descendant(
         of: dialog,
-        matching: find.text(Character.haruto.fullName(englishL10n)),
+        matching: findOrionTitle(Character.haruto.fullName(englishL10n)),
       ),
       findsOneWidget,
     );
@@ -936,6 +949,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('NOT RECRUITED'), findsOneWidget);
+    expect(findOrionTitle(englishL10n.campNotRecruited), findsOneWidget);
+    final lockedDialog = find.byType(AlertDialog);
+    expect(tester.widget<AlertDialog>(lockedDialog).scrollable, isTrue);
     expect(
       find.text('Use a signal flare to recruit more characters.'),
       findsOneWidget,
@@ -1113,6 +1129,33 @@ void main() {
         );
         expect(stripWidget.character, Character.mio);
         expect(stripWidget.valueColor, OrionUiTheme.dark.textPrimary);
+        final panel = find.byKey(const ValueKey('camp-sheet-info-panel'));
+        expect(panel, findsOneWidget, reason: '$viewport dark info panel');
+        expect(
+          (tester.widget<DecoratedBox>(panel).decoration as BoxDecoration)
+              .gradient,
+          orionCampInfoFill,
+          reason: '$viewport dark info panel fill',
+        );
+        for (final part in [
+          preview,
+          identity,
+          strip,
+          signature,
+          find.byKey(const ValueKey('camp-gain-row')),
+          find.byKey(const ValueKey('level-up-button')),
+        ]) {
+          expect(
+            find.descendant(of: panel, matching: part),
+            findsOneWidget,
+            reason: '$viewport $part sits on the dark panel',
+          );
+        }
+        expect(
+          find.descendant(of: preview, matching: find.byType(ClipRRect)),
+          findsWidgets,
+          reason: '$viewport preview keeps its own rounded clip',
+        );
         expect(tester.takeException(), isNull, reason: '$viewport');
 
         await tester.tap(find.byTooltip('Back'));
@@ -1665,10 +1708,6 @@ void main() {
     final gainRow = find.byKey(const ValueKey('camp-gain-row'));
     expect(gainRow, findsOneWidget);
     expect(
-      find.descendant(of: gainRow, matching: find.byType(Wrap)),
-      findsNWidgets(2),
-    );
-    expect(
       find.descendant(of: gainRow, matching: find.byType(FittedBox)),
       findsNothing,
     );
@@ -1734,11 +1773,6 @@ void main() {
 
     final gainRow = find.byKey(const ValueKey('camp-gain-row'));
     expect(gainRow, findsOneWidget);
-    // Both the outer level/stat split and the stat group itself wrap.
-    expect(
-      find.descendant(of: gainRow, matching: find.byType(Wrap)),
-      findsNWidgets(2),
-    );
     expect(
       find.descendant(of: gainRow, matching: find.byType(FittedBox)),
       findsNothing,
@@ -1752,6 +1786,15 @@ void main() {
       matching: find.text(englishL10n.inspectorStatDamage),
     );
     expect(gainText, findsOneWidget);
+    final levelRect = tester.getRect(
+      find.descendant(of: gainRow, matching: find.text('Lv')),
+    );
+    final gainRect = tester.getRect(gainText);
+    expect(
+      gainRect.top,
+      greaterThan(levelRect.top),
+      reason: '3x gain row reflows onto a second line instead of overflowing',
+    );
     final paragraph = tester.renderObject<RenderParagraph>(gainText);
     expect(paragraph.textScaler.scale(1), 3.0);
     final gainFontSize = tester.widget<Text>(gainText).style!.fontSize!;
@@ -1840,6 +1883,50 @@ void main() {
         );
         expect(tester.takeException(), isNull, reason: '$viewport x$scale');
       }
+    },
+  );
+
+  testWidgets(
+    'roster keeps three columns and readable Lv 40 at 320x568 with 3x text',
+    (tester) async {
+      await _pumpCamp(
+        tester,
+        ownedLevels: const {Character.kaito: 40},
+        squad: const [Character.kaito],
+        viewport: const Size(320, 568),
+        textScaler: const TextScaler.linear(3),
+      );
+      expect(tester.takeException(), isNull);
+
+      // Owned Kaito leads, then locked Hikari and Jin fill the row.
+      final first = tester.getRect(_card(Character.kaito));
+      final second = tester.getRect(_card(Character.hikari));
+      final third = tester.getRect(_card(Character.jin));
+      expect(second.left, greaterThan(first.right));
+      expect(third.left, greaterThan(second.right));
+      expect(second.top, closeTo(first.top, 0.1));
+      expect(third.top, closeTo(first.top, 0.1));
+
+      final card = _card(Character.kaito);
+      final levelFinder = find.descendant(
+        of: card,
+        matching: find.text('Lv 40'),
+      );
+      expect(levelFinder, findsOneWidget);
+      expect(
+        find.ancestor(of: levelFinder, matching: find.byType(FittedBox)),
+        findsNothing,
+        reason: 'the level must not be scaled down to fit',
+      );
+      final levelParagraph = tester.renderObject<RenderParagraph>(levelFinder);
+      expect(levelParagraph.textScaler.scale(1), 3.0);
+      expect(levelParagraph.size.height, greaterThanOrEqualTo(30.0));
+      final levelRect = tester.getRect(levelFinder);
+      final cardRect = tester.getRect(card);
+      expect(levelRect.left, greaterThanOrEqualTo(cardRect.left));
+      expect(levelRect.right, lessThanOrEqualTo(cardRect.right));
+      expect(levelRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+      expect(tester.takeException(), isNull);
     },
   );
 
