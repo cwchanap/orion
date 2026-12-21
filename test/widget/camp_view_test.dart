@@ -1666,7 +1666,7 @@ void main() {
     expect(gainRow, findsOneWidget);
     expect(
       find.descendant(of: gainRow, matching: find.byType(Wrap)),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(
       find.descendant(of: gainRow, matching: find.byType(FittedBox)),
@@ -1703,6 +1703,78 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.descendant(of: find.byType(SingleChildScrollView), matching: button),
+      findsNothing,
+    );
+    await tester.tap(button);
+    await tester.pump();
+    expect(bought, [(Character.mio, 8)]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('gain row reflows at 320x568 with 3x text without overflow', (
+    tester,
+  ) async {
+    final bought = <(Character, int)>[];
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.mio: 8},
+      squad: const [Character.mio],
+      scrip: 500,
+      onLevelUp: (c, l) => bought.add((c, l)),
+      viewport: const Size(320, 568),
+      textScaler: const TextScaler.linear(3),
+    );
+    await _showCard(tester, Character.mio);
+    await tester.tap(_card(Character.mio));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final gainRow = find.byKey(const ValueKey('camp-gain-row'));
+    expect(gainRow, findsOneWidget);
+    // Both the outer level/stat split and the stat group itself wrap.
+    expect(
+      find.descendant(of: gainRow, matching: find.byType(Wrap)),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(of: gainRow, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: gainRow, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    final gainText = find.descendant(
+      of: gainRow,
+      matching: find.text(englishL10n.inspectorStatDamage),
+    );
+    expect(gainText, findsOneWidget);
+    final paragraph = tester.renderObject<RenderParagraph>(gainText);
+    expect(paragraph.textScaler.scale(1), 3.0);
+    final gainFontSize = tester.widget<Text>(gainText).style!.fontSize!;
+    expect(paragraph.textScaler.scale(gainFontSize), 33.0);
+    expect(paragraph.size.height, greaterThanOrEqualTo(30.0));
+
+    // Next values stay green at the larger scale.
+    for (final nextText in const ['9', '36.4']) {
+      final next = find.descendant(of: gainRow, matching: find.text(nextText));
+      expect(
+        tester.widget<Text>(next).style!.color,
+        OrionUiTheme.dark.naniteGreen,
+        reason: nextText,
+      );
+    }
+
+    // The purchase strip stays pinned and the button remains hit-testable.
+    final button = find.byKey(const ValueKey('level-up-button'));
+    final footerRect = tester.getRect(button);
+    expect(footerRect.left, greaterThanOrEqualTo(0));
+    expect(footerRect.right, lessThanOrEqualTo(320));
+    expect(footerRect.top, greaterThanOrEqualTo(0));
+    expect(footerRect.bottom, lessThanOrEqualTo(568));
     expect(
       find.descendant(of: find.byType(SingleChildScrollView), matching: button),
       findsNothing,
