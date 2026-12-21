@@ -505,33 +505,77 @@ void main() {
         expect(painter.shape, same(decoration.shape), reason: 'gated=$gated');
         expect(shape, same(decoration.shape), reason: 'gated=$gated');
 
-        // Paint the real button's painter and verify the bevel clip is
-        // applied: the top-left corner pixel is outside the bevel line
-        // (x + y = 14) but inside a rounded or rectangular clip, while the
-        // top band at the center is painted inside the clip.
-        late ByteData pixels;
-        await t.runAsync(() async {
-          const probe = Size(80, 48);
-          final recorder = ui.PictureRecorder();
-          painter.paint(Canvas(recorder), probe);
-          final image = await recorder.endRecording().toImage(80, 48);
-          pixels = (await image.toByteData(
-            format: ui.ImageByteFormat.rawRgba,
-          ))!;
-          image.dispose();
-        });
-        int alphaAt(int x, int y) => pixels.getUint8((y * 80 + x) * 4 + 3);
-        expect(
-          alphaAt(10, 0),
-          0,
-          reason: 'bevel clip must cut the corner (gated=$gated)',
-        );
-        expect(
-          alphaAt(40, 0),
-          greaterThan(0),
-          reason: 'top band must paint inside the bevel clip (gated=$gated)',
+        // Record the real button painter's canvas clip and compare it with
+        // the expected radius-14 bevel path deflated by the painter's inset.
+        const probe = Size(80, 48);
+        final canvas = _RecordingCanvas();
+        painter.paint(canvas, probe);
+        expect(canvas.clippedRRect, isNull, reason: 'gated=$gated');
+        expect(canvas.clippedPath, isNotNull, reason: 'gated=$gated');
+        expect(painter.inset, 0, reason: 'primary has no edge inset');
+        expectSamePath(
+          canvas.clippedPath!,
+          expectedShape.getOuterPath(
+            (Offset.zero & probe).deflate(painter.inset),
+          ),
         );
       }
     },
   );
+
+  test('bevel clip deflates the shape path by its inset', () {
+    const probe = Size(80, 48);
+    const inset = 4.0;
+    const shape = BeveledRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+    );
+    final canvas = _RecordingCanvas();
+    OrionInsetEdgePainter(
+      borderRadius: BorderRadius.circular(14),
+      shape: shape,
+      inset: inset,
+      topColor: const Color(0xFF000000),
+      topWidth: 20,
+    ).paint(canvas, probe);
+    expect(canvas.clippedRRect, isNull);
+    final clipped = canvas.clippedPath!;
+    expectSamePath(
+      clipped,
+      shape.getOuterPath((Offset.zero & probe).deflate(inset)),
+    );
+    // (16, 10) is inside the radius-14 path deflated by 4 (x + y = 22) but
+    // outside a radius-20 path (x + y = 28). (6, 10) is outside the deflated
+    // path but inside an undeflated radius-14 path (x + y = 14).
+    expect(clipped.contains(const Offset(16, 10)), isTrue);
+    expect(clipped.contains(const Offset(6, 10)), isFalse);
+  });
+}
+
+class _RecordingCanvas implements Canvas {
+  Path? clippedPath;
+  RRect? clippedRRect;
+
+  @override
+  void clipPath(Path path, {bool doAntiAlias = true}) {
+    clippedPath = path;
+  }
+
+  @override
+  void clipRRect(RRect rrect, {bool doAntiAlias = true}) {
+    clippedRRect = rrect;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+void expectSamePath(Path actual, Path expected) {
+  for (final (a, b) in [(actual, expected), (expected, actual)]) {
+    final difference = Path.combine(PathOperation.difference, a, b);
+    expect(
+      difference.computeMetrics().isEmpty,
+      isTrue,
+      reason: '$actual must match $expected',
+    );
+  }
 }
