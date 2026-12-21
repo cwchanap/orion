@@ -130,7 +130,9 @@ class _StatCell {
 
 /// A bordered row of 3–4 equal cells: the primary stat (Damage, or Drone dmg
 /// when direct damage is 0), Interval, Range and the style's secondary
-/// metric when it has one. Value keys are `character-stat-damage`,
+/// metric when it has one. Above 1.3× text scale the cells reflow into a
+/// single column so labels and values stay at the requested size instead of
+/// being scaled down to fit. Value keys are `character-stat-damage`,
 /// `character-stat-interval`, `character-stat-range`, and
 /// `character-stat-<TowerSecondaryMetric.name>` for the secondary or primary
 /// drone-damage cell.
@@ -189,29 +191,42 @@ class CharacterStatStrip extends StatelessWidget {
           value: _secondaryValue(l10n, secondaryMetric, stats),
         ),
     ];
+    final reflow = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final cellsView = reflow
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, cell) in cells.indexed) ...[
+                if (index > 0)
+                  const Divider(height: 1, thickness: 1, color: orionCardEdge),
+                _StatCellView(cell: cell, valueColor: valueColor),
+              ],
+            ],
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, cell) in cells.indexed) ...[
+                  if (index > 0)
+                    const VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: orionCardEdge,
+                    ),
+                  Expanded(
+                    child: _StatCellView(cell: cell, valueColor: valueColor),
+                  ),
+                ],
+              ],
+            ),
+          );
     return OrionSurface(
       key: const ValueKey('character-stat-strip'),
       role: OrionSurfaceRole.card,
       radius: 12,
       padding: EdgeInsets.zero,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, cell) in cells.indexed) ...[
-              if (index > 0)
-                const VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: orionCardEdge,
-                ),
-              Expanded(
-                child: _StatCellView(cell: cell, valueColor: valueColor),
-              ),
-            ],
-          ],
-        ),
-      ),
+      child: cellsView,
     );
   }
 }
@@ -233,26 +248,20 @@ class _StatCellView extends StatelessWidget {
         children: [
           Icon(cell.icon, size: 16, color: uiTheme.textMuted),
           const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              cell.label.toUpperCase(),
-              maxLines: 1,
-              style: OrionTypography.microLabel(
-                size: 10,
-                color: uiTheme.textMuted,
-              ),
+          Text(
+            cell.label.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: OrionTypography.microLabel(
+              size: 10,
+              color: uiTheme.textMuted,
             ),
           ),
           const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              cell.value,
-              key: ValueKey('character-stat-${cell.key}'),
-              maxLines: 1,
-              style: OrionTypography.readout(size: 14, color: valueColor),
-            ),
+          Text(
+            cell.value,
+            key: ValueKey('character-stat-${cell.key}'),
+            textAlign: TextAlign.center,
+            style: OrionTypography.readout(size: 14, color: valueColor),
           ),
         ],
       ),
