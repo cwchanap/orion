@@ -920,15 +920,15 @@ class _LevelGainRow extends StatelessWidget {
       ],
     );
     final statGroup = hasGain
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
+        ? Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 5,
+            runSpacing: 4,
             children: [
               Text(statLabel, style: labelStyle),
-              const SizedBox(width: 5),
               Text(currentText, style: valueStyle),
-              const SizedBox(width: 5),
               arrow(),
-              const SizedBox(width: 5),
               Text(nextText!, style: nextStyle),
             ],
           )
