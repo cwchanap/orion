@@ -1,13 +1,18 @@
 import 'dart:math' as math;
 
 import 'package:flame/flame.dart';
+import 'package:flame/widgets.dart' show SpriteWidget;
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show CloseButton;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/l10n/app_language.dart';
+import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/tip_text.dart';
+import 'package:orion/game/l10n/tower_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/onboarding/contextual_tips.dart';
 import 'package:orion/game/onboarding/first_mission_guide.dart';
@@ -27,8 +32,11 @@ import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
 
 /// Every main screen in Japanese and Traditional Chinese at 390x844, plus the
-/// Camp character sheet and Codex character detail flows at 320x568 in
-/// Japanese, Traditional Chinese and English.
+/// Camp roster, detail and dialog flow and Codex character detail flow at
+/// 320x568 in Japanese, Traditional Chinese and English; the Camp flow also
+/// runs at 390x844 in English. The Camp flow covers the roster, the
+/// squad-filtered roster, the expanded signature, the Profile dialog and the
+/// locked dialog.
 ///
 /// The screens are pumped through the real localization delegates and the
 /// real page, and a layout exception (an overflowing Row or Column, an
@@ -141,6 +149,9 @@ void main() {
     final l10n = screens.l10n;
 
     await tester.tap(find.byTooltip(l10n.commonCamp));
+    await tester.pumpAndSettle();
+    await _warmCampFaces(tester);
+    _expectCampArtDecoded(tester);
     await screens.check(
       tester,
       'camp roster',
@@ -153,6 +164,75 @@ void main() {
       'character sheet',
       find.byKey(const ValueKey('character-sheet')),
     );
+    _expectSignatureArtDecoded(tester);
+
+    // The signature effect is collapsed by default; expand it so its prose
+    // joins the localized layout scan.
+    final signature = find.byKey(const ValueKey('character-signature-tile'));
+    await tester.ensureVisible(signature);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Character.hikari.signatureName(l10n)));
+    await screens.check(
+      tester,
+      'detail with signature expanded',
+      find.text(Character.hikari.signature.role(l10n)),
+    );
+
+    // Profile dialog: portrait and bio in a scrollable AlertDialog.
+    await tester.tap(find.byTooltip(l10n.campProfileButton));
+    await tester.pumpAndSettle();
+    await _warmPortrait(tester, Character.hikari);
+    _expectPortraitDecoded(tester);
+    await screens.check(
+      tester,
+      'profile dialog',
+      find.byKey(const ValueKey('camp-profile-dialog')),
+    );
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('camp-profile-dialog')), findsNothing);
+
+    await tester.tap(find.byTooltip(l10n.commonBack));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+
+    // Filtered roster: only owned squad members remain.
+    await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('camp-card-akane')), findsNothing);
+    expect(find.byKey(const ValueKey('camp-card-sayo')), findsNothing);
+    await screens.check(
+      tester,
+      'filtered roster',
+      find.byKey(const ValueKey('camp-card-jin')),
+    );
+    await tester.tap(find.byKey(const ValueKey('camp-squad-filter')));
+    await tester.pumpAndSettle();
+
+    // Locked dialog: the omitted member explains recruitment, opens no sheet.
+    final locked = find.byKey(const ValueKey('camp-card-sayo'));
+    await tester.scrollUntilVisible(
+      locked,
+      250,
+      scrollable: find.descendant(
+        of: find.byType(GridView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.ensureVisible(locked);
+    await tester.pumpAndSettle();
+    await tester.tap(locked);
+    await tester.pumpAndSettle();
+    await screens.check(
+      tester,
+      'locked dialog',
+      find.text(l10n.campLockedBody),
+    );
+    expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
+    expect(find.byKey(const ValueKey('level-up-button')), findsNothing);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.campLockedBody), findsNothing);
 
     await tester.tap(find.byTooltip(l10n.menuTabFlare));
     await screens.check(
@@ -706,11 +786,17 @@ void main() {
 
     setUp(() => screens = _Screens(AppLanguage.en));
 
-    testWidgets('camp, character sheet, flare and settings (320x568)', (
-      tester,
-    ) async {
-      await runCampSheetFlow(tester, screens, compactViewport);
-    });
+    for (final size in const [viewport, compactViewport]) {
+      final sizeSuffix = size == viewport
+          ? ''
+          : ' (${size.width.toInt()}x${size.height.toInt()})';
+
+      testWidgets('camp, character sheet, flare and settings$sizeSuffix', (
+        tester,
+      ) async {
+        await runCampSheetFlow(tester, screens, size);
+      });
+    }
 
     testWidgets('codex tabs and details (320x568)', (tester) async {
       await runCodexDetailFlow(tester, screens, compactViewport);
@@ -720,14 +806,16 @@ void main() {
 
 /// The sheets the mounted game's onLoad resolves from Flame's image cache,
 /// the chibis and attack grids of the squad [_Screens.richStore] launches
-/// with, and the winter-clearing backdrop behind the character previews.
+/// with, and the Camp and winter-clearing backdrops.
 const _gameImages = [
   'reactor_rim_ui/boards/nebula.png',
   'orion_path_tiles.png',
   'orion_sprite_sheet.png',
   'orion_tower_variety_sheet.png',
   'orion_boss_sheet.png',
+  'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
   'reactor_rim_ui/backdrops/winter-clearing.png',
+  'reactor_rim_ui/signatures/signature-sheet.png',
   'characters/haruto/chibi.png',
   'characters/haruto/attack.png',
   'characters/mio/chibi.png',
@@ -737,6 +825,112 @@ const _gameImages = [
   'characters/jin/chibi.png',
   'characters/jin/attack.png',
 ];
+
+/// Primes the roster's face tiles at the cache width the grid requests.
+/// Face tiles decode through Flutter's `ImageCache` (`cacheWidth`), so each
+/// one must be precached under the test binding's real async.
+Future<void> _warmCampFaces(WidgetTester tester) async {
+  final sample = tester.widget<Image>(
+    find
+        .descendant(of: find.byType(GridView), matching: find.byType(Image))
+        .first,
+  );
+  final width = (sample.image as ResizeImage).width!;
+  final context = tester.element(
+    find.byKey(const ValueKey('camp-roster-toolbar')),
+  );
+  await tester.runAsync(() async {
+    for (final character in Character.values) {
+      await precacheImage(
+        ResizeImage(
+          AssetImage(
+            'assets/images/${OrionArt.characterFace(character).fileName}',
+          ),
+          width: width,
+        ),
+        context,
+      );
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
+/// Primes the Profile dialog's portrait at the cache width it requests.
+Future<void> _warmPortrait(WidgetTester tester, Character character) async {
+  final sample = tester.widget<Image>(
+    find.descendant(
+      of: find.byKey(const ValueKey('camp-profile-portrait')),
+      matching: find.byType(Image),
+    ),
+  );
+  final width = (sample.image as ResizeImage).width!;
+  final context = tester.element(
+    find.byKey(const ValueKey('camp-profile-dialog')),
+  );
+  await tester.runAsync(
+    () => precacheImage(
+      ResizeImage(
+        AssetImage(
+          'assets/images/${OrionArt.characterPortrait(character).fileName}',
+        ),
+        width: width,
+      ),
+      context,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The Camp backdrop loads through `Flame.images`, and every roster face
+/// decodes through Flutter's `ImageCache` (`cacheWidth`).
+void _expectCampArtDecoded(WidgetTester tester) {
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('camp-backdrop-art')),
+      matching: find.byType(SpriteWidget),
+    ),
+    findsOneWidget,
+    reason: 'the Camp backdrop must be warmed through Flame.images',
+  );
+  final faces = tester.widgetList<RawImage>(
+    find.descendant(of: find.byType(GridView), matching: find.byType(RawImage)),
+  );
+  expect(faces, isNotEmpty, reason: 'the roster grid must show face tiles');
+  expect(
+    faces.every((face) => face.image != null),
+    isTrue,
+    reason: 'every roster face must decode through the ImageCache',
+  );
+}
+
+/// The signature tile icon slices the shared signature sheet loaded through
+/// `Flame.images`.
+void _expectSignatureArtDecoded(WidgetTester tester) {
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('character-signature-tile')),
+      matching: find.byType(SpriteWidget),
+    ),
+    findsOneWidget,
+    reason: 'the signature sheet must be warmed through Flame.images',
+  );
+}
+
+/// The Profile dialog portrait decodes through Flutter's `ImageCache`
+/// (`cacheWidth`).
+void _expectPortraitDecoded(WidgetTester tester) {
+  final portrait = tester.widget<RawImage>(
+    find.descendant(
+      of: find.byKey(const ValueKey('camp-profile-portrait')),
+      matching: find.byType(RawImage),
+    ),
+  );
+  expect(
+    portrait.image,
+    isNotNull,
+    reason: 'the profile portrait must decode through the ImageCache',
+  );
+}
 
 /// Open deploy cells of the running stage, nearest the top of the board first.
 List<GridPosition> _openCells(OrionDefenseGame game) => [
