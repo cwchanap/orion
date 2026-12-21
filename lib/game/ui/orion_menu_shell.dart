@@ -21,6 +21,7 @@ class OrionMenuShell extends StatelessWidget {
     required this.child,
     this.navigationEnabled = true,
     this.settingsEnabled = true,
+    this.showTopBar = true,
     this.feedback,
   });
 
@@ -44,21 +45,27 @@ class OrionMenuShell extends StatelessWidget {
 
   final bool settingsEnabled;
 
+  /// False hides the top bar for a child that draws its own header while
+  /// keeping the top safe-area inset reserved above it.
+  final bool showTopBar;
+
   final String? feedback;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    // While the keyboard is open the shell sheds its top chrome so the child
-    // and the navigation stay reachable in the shrunken area above it.
+    // While the keyboard is open, or while a detail child with its own
+    // header asks the shell to hide its bar, the shell sheds its top chrome
+    // so the child and the navigation stay reachable in the shrunken area.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final topBarVisible = showTopBar && !keyboardOpen;
     return Scaffold(
       backgroundColor: uiTheme.voidBlack,
       body: LayoutBuilder(
         builder: (context, constraints) {
           return Column(
             children: [
-              if (!keyboardOpen)
+              if (topBarVisible)
                 _TopBar(
                   destination: destination,
                   medalEarned: medalEarned,

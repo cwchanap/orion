@@ -15,6 +15,7 @@ Widget buildShell({
   VoidCallback? onOpenSettings,
   bool navigationEnabled = true,
   bool settingsEnabled = true,
+  bool showTopBar = true,
   String? feedback,
   Widget child = const SizedBox.expand(),
 }) {
@@ -30,6 +31,7 @@ Widget buildShell({
       onOpenSettings: onOpenSettings ?? () {},
       navigationEnabled: navigationEnabled,
       settingsEnabled: settingsEnabled,
+      showTopBar: showTopBar,
       feedback: feedback,
       child: child,
     ),
@@ -483,6 +485,49 @@ void main() {
     final childRect = tester.getRect(find.byKey(const ValueKey('shell-child')));
     expect(feedbackRect.top, greaterThanOrEqualTo(44));
     expect(childRect.top, greaterThanOrEqualTo(feedbackRect.bottom));
+  });
+
+  testWidgets('showTopBar false keeps the inset spacer, feedback line and '
+      'tab bar without the top chrome', (tester) async {
+    EdgeInsets? childPadding;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 640),
+          padding: EdgeInsets.only(top: 24, bottom: 34),
+          viewPadding: EdgeInsets.only(top: 24, bottom: 34),
+        ),
+        child: buildShell(
+          showTopBar: false,
+          scrip: 1240,
+          feedback: 'Saving campaign progress…',
+          child: Builder(
+            builder: (context) {
+              childPadding = MediaQuery.paddingOf(context);
+              return const ColoredBox(
+                key: ValueKey('shell-child'),
+                color: Colors.black,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Settings'), findsNothing);
+    expect(find.text('4/15'), findsNothing);
+    expect(find.bySemanticsLabel('4 of 15 campaign medals'), findsNothing);
+    expect(find.text('1,240'), findsNothing);
+
+    final feedbackRect = tester.getRect(find.text('Saving campaign progress…'));
+    final childRect = tester.getRect(find.byKey(const ValueKey('shell-child')));
+    expect(feedbackRect.top, greaterThanOrEqualTo(24));
+    expect(childRect.top, greaterThanOrEqualTo(feedbackRect.bottom));
+    expect(childPadding!.top, 0);
+
+    for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
+      expect(find.byTooltip(tab), findsOneWidget);
+    }
   });
 
   testWidgets('top bar fits a 7+ digit Scrip chip at 320px and 1.3x text scale '

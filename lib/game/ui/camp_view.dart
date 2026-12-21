@@ -50,6 +50,7 @@ class CampView extends StatefulWidget {
     required this.scrip,
     this.isSavingProgress = false,
     this.onLevelUp,
+    this.onSheetChanged,
     this.onBack,
     this.embeddedInMenuShell = false,
   });
@@ -77,6 +78,11 @@ class CampView extends StatefulWidget {
   /// renders the action disabled (previews, read-only hosts).
   final void Function(Character character, int displayedLevel)? onLevelUp;
 
+  /// Reports the member whose sheet is open, or null on the roster. Called
+  /// from the selection handlers that change [_sheet], never from build or
+  /// dispose.
+  final ValueChanged<Character?>? onSheetChanged;
+
   final VoidCallback? onBack;
   final bool embeddedInMenuShell;
 
@@ -87,6 +93,11 @@ class CampView extends StatefulWidget {
 class _CampViewState extends State<CampView> {
   /// The character whose sheet is open — null returns to the roster grid.
   Character? _sheet;
+
+  void _setSheet(Character? sheet) {
+    setState(() => _sheet = sheet);
+    widget.onSheetChanged?.call(sheet);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +111,7 @@ class _CampViewState extends State<CampView> {
       canPop: !sheetOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && mounted) {
-          setState(() => _sheet = null);
+          _setSheet(null);
         }
       },
       child: Material(
@@ -136,11 +147,9 @@ class _CampViewState extends State<CampView> {
       scrip: widget.scrip,
       levelUpBusy: widget.isSavingProgress,
       onLevelUp: levelUp == null ? null : () => levelUp(sheet, sheetLevel),
-      onBack: () => setState(() => _sheet = null),
-      onPrevious: previous == null
-          ? null
-          : () => setState(() => _sheet = previous),
-      onNext: next == null ? null : () => setState(() => _sheet = next),
+      onBack: () => _setSheet(null),
+      onPrevious: previous == null ? null : () => _setSheet(previous),
+      onNext: next == null ? null : () => _setSheet(next),
     );
   }
 
@@ -289,9 +298,7 @@ class _CampViewState extends State<CampView> {
                     level: level,
                     inSquad: widget.squad.contains(character),
                     portraitCacheWidth: portraitCacheWidth,
-                    onTap: level == null
-                        ? null
-                        : () => setState(() => _sheet = character),
+                    onTap: level == null ? null : () => _setSheet(character),
                   );
                 },
               );
