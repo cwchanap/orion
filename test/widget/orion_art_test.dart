@@ -7,6 +7,7 @@ import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
+import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/stage_text.dart';
 
@@ -128,6 +129,45 @@ void main() {
       for (final character in Character.values)
         OrionArt.characterAttack(character),
     }, hasLength(Character.values.length));
+  });
+
+  test('every member resolves its signature sheet cell in Codex order with a '
+      'semantic signatureName label', () {
+    for (final character in Character.values) {
+      final art = OrionArt.characterSignature(character);
+      expect(
+        art.fileName,
+        'reactor_rim_ui/signatures/signature-sheet.png',
+        reason: character.name,
+      );
+      expect(
+        art.sourceRectFor(imageWidth: 724, imageHeight: 543),
+        ui.Rect.fromLTWH(
+          (character.index % 4) * 181.0,
+          (character.index ~/ 4) * 181.0,
+          181,
+          181,
+        ),
+        reason: character.name,
+      );
+      expect(
+        art.semanticLabel(englishL10n),
+        character.signatureName(englishL10n),
+        reason: character.name,
+      );
+    }
+    expect(
+      OrionArt.characterSignature(
+        Character.hikari,
+      ).sourceRectFor(imageWidth: 724, imageHeight: 543),
+      const ui.Rect.fromLTWH(0, 0, 181, 181),
+    );
+    expect(
+      OrionArt.characterSignature(
+        Character.mio,
+      ).sourceRectFor(imageWidth: 724, imageHeight: 543),
+      const ui.Rect.fromLTWH(543, 362, 181, 181),
+    );
   });
 
   test('scene backdrops resolve through OrionArt', () {

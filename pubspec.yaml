@@ -85,6 +85,7 @@ flutter:
     - assets/images/reactor_rim_ui/backdrops/
     - assets/images/reactor_rim_ui/crests/
     - assets/images/reactor_rim_ui/boards/
+    - assets/images/reactor_rim_ui/signatures/
     - assets/images/characters/hikari/
     - assets/images/characters/jin/
     - assets/images/characters/akane/
