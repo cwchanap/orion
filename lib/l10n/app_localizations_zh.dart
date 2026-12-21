@@ -2336,9 +2336,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get campSquadFilterLabel => '僅顯示小隊成員';
 
   @override
-  String get campSquadTag => '小隊';
-
-  @override
   String get campNotRecruited => '未招募';
 
   @override
@@ -2363,9 +2360,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get campProfileButton => '角色資料';
 
   @override
-  String get campSheetTitle => '角色資料';
-
-  @override
   String get campMaxLevelReached => '已達最高等級';
 
   @override
@@ -2375,12 +2369,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commonSaving => '儲存中…';
-
-  @override
-  String get campSignatureSkill => '專屬技能';
-
-  @override
-  String get campBattleTier3 => '戰鬥第 3 階';
 
   @override
   String get campLevelUp => '升級';

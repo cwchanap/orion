@@ -42,6 +42,7 @@ import 'package:orion/game/rules/game_session.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
 import 'package:orion/game/ui/acquired_run_module_control.dart';
 import 'package:orion/game/ui/camp_view.dart';
+import 'package:orion/game/ui/character_detail_parts.dart';
 import 'package:orion/game/ui/feedback_settings_sheet.dart';
 import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/flare_view.dart';
@@ -57,6 +58,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/run_module_draft_panel.dart';
 import 'package:orion/game/ui/world_map_view.dart';
+import 'package:orion/game/util/format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/orion_finders.dart';
@@ -281,6 +283,43 @@ void expectSemanticsLabel(
   } finally {
     handle.dispose();
   }
+}
+
+/// The merged screen-reader label of the Camp detail's gain row.
+String campGainRowLabel(WidgetTester tester) => tester
+    .widget<Semantics>(find.byKey(const ValueKey('camp-gain-row')))
+    .properties
+    .label!;
+
+/// The gain-row label the sheet should render for [character] at [level].
+String expectedCampGainLabel(Character character, int level) {
+  final l10n = englishL10n;
+  TowerStats statsAt(int value) =>
+      GameBalance.towerStats(character.style, level: 1).scaleDamageChannels(
+        GameBalance.characterScalingFactor(character.rank, value),
+      );
+  final (metric, current) = characterPrimaryStat(statsAt(level));
+  final (_, next) = characterPrimaryStat(statsAt(level + 1));
+  final statLabel = metric == null
+      ? l10n.inspectorStatDamage
+      : l10n.inspectorStatDroneDamage;
+  return l10n.campLevelGainSemantics(
+    '$level',
+    '${level + 1}',
+    statLabel,
+    number(current),
+    number(next),
+  );
+}
+
+OrionPrimaryButton campLevelUpButton(WidgetTester tester) => tester
+    .widget<OrionPrimaryButton>(find.byKey(const ValueKey('level-up-button')));
+
+void expectCampStat(WidgetTester tester, String metric, String value) {
+  expect(
+    tester.widget<Text>(find.byKey(ValueKey('character-stat-$metric'))).data,
+    value,
+  );
 }
 
 Future<InMemoryCampaignProgressStore> storeWithResults(
@@ -6431,6 +6470,9 @@ void main() {
         expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
         expect(find.byTooltip('Settings'), findsNothing);
         expect(find.byTooltip('Back'), findsOneWidget);
+        // The detail header carries the Camp title while the shell bar hides.
+        expect(findOrionTitle('Camp'), findsOneWidget);
+        expect(find.byTooltip('Character profile'), findsOneWidget);
 
         await tester.tap(find.byTooltip('Flare'));
         await tester.pumpAndSettle();
@@ -6500,15 +6542,26 @@ void main() {
         await openSheet(tester, Character.haruto);
 
         final sheet = find.byKey(const ValueKey('character-sheet'));
-        Finder inSheet(String text) =>
-            find.descendant(of: sheet, matching: find.text(text));
+        final l10n = englishL10n;
 
         // HPA-1284: rank-E Haruto's tier-1 laser starts at 12 and the
-        // additive 5% first step previews 12.6.
-        expect(inSheet('12'), findsOneWidget);
-        expect(inSheet('→ 12.6'), findsOneWidget);
-        // levelUpCost(1) = 60 rides on the action label.
-        expect(find.text('LEVEL UP · 60'), findsOneWidget);
+        // additive 5% first step previews 12.6 in the gain row; the stat
+        // strip carries the current damage.
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 1),
+        );
+        expectCampStat(tester, 'damage', '12');
+        // levelUpCost(1) = 60 rides on the button's semantics label.
+        expect(
+          campLevelUpButton(tester).semanticsLabel,
+          l10n.campLevelUpCost('60'),
+        );
+        expectSemanticsLabel(
+          tester,
+          l10n.campLevelUpCost('60'),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const ValueKey('level-up-button')));
         await tester.pumpAndSettle();
 
@@ -6522,7 +6575,10 @@ void main() {
         // balance, the committed 12.6 damage and the new 2→3 price all read
         // the saved profile.
         expect(sheet, findsOneWidget);
-        expect(find.text('LV 2 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 2),
+        );
         // The sheet chip and the shell's top-bar chip both read the
         // committed wallet; scope this to the sheet's own affordance.
         expect(
@@ -6532,11 +6588,10 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(inSheet('12.6'), findsOneWidget);
-        expect(inSheet('→ 13.2'), findsOneWidget);
+        expectCampStat(tester, 'damage', '12.6');
         expect(
-          find.text('LEVEL UP · ${GameBalance.levelUpCost(2)}'),
-          findsOneWidget,
+          campLevelUpButton(tester).semanticsLabel,
+          l10n.campLevelUpCost('${GameBalance.levelUpCost(2)}'),
         );
 
         // Back to the roster — the committed level shows there too.
@@ -6587,7 +6642,10 @@ void main() {
         // the pre-press state, the shell breadcrumb reports, and the page
         // did not navigate anywhere.
         expect(find.text('Could not save campaign progress.'), findsOneWidget);
-        expect(find.text('LV 4 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 4),
+        );
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('character-sheet')),
@@ -6617,7 +6675,10 @@ void main() {
         expect(store.ownedLevels[Character.haruto], 5);
         expect(store.scrip, 320);
         expect(find.text('Could not save campaign progress.'), findsNothing);
-        expect(find.text('LV 5 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 5),
+        );
 
         final reloaded = await store.load();
         expect(reloaded.ownedLevels[Character.haruto], 5);
@@ -6660,14 +6721,9 @@ void main() {
         // region, not just visible copy.
         final semanticsHandle = tester.ensureSemantics();
         try {
-          expect(
-            tester
-                .getSemantics(find.text('SAVING…'))
-                .getSemanticsData()
-                .flagsCollection
-                .isLiveRegion,
-            isTrue,
-          );
+          final data = tester.getSemantics(levelUp).getSemanticsData();
+          expect(data.flagsCollection.isLiveRegion, isTrue);
+          expect(data.label, englishL10n.commonSaving);
         } finally {
           semanticsHandle.dispose();
         }
@@ -6682,7 +6738,10 @@ void main() {
         expect(store.saveCalls, 1);
         expect(store.ownedLevels[Character.haruto], 5);
         expect(store.scrip, 320);
-        expect(find.text('LV 5 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 5),
+        );
         expect(feedback.characterLeveledUpCalls, 1);
 
         // A genuine in-place rebuild of the mounted page — the committed
@@ -6690,7 +6749,10 @@ void main() {
         // commit, not to any build.
         final cuesBeforeRebuild = feedback.cueSnapshot();
         await rebuildMountedPage(tester, host);
-        expect(find.text('LV 5 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 5),
+        );
         expect(feedback.cueSnapshot(), cuesBeforeRebuild);
       },
     );
@@ -6734,7 +6796,10 @@ void main() {
       expect(store.saveCalls, 2);
       expect(store.ownedLevels[Character.haruto], 5);
       expect(store.scrip, 320);
-      expect(find.text('LV 5 / 40'), findsOneWidget);
+      expect(
+        campGainRowLabel(tester),
+        expectedCampGainLabel(Character.haruto, 5),
+      );
       expect(feedback.characterLeveledUpCalls, 1);
     });
 
@@ -6772,21 +6837,27 @@ void main() {
         expect(store.scrip, 320);
         expect(find.text('Could not complete level up.'), findsNothing);
         expect(find.text('Could not save campaign progress.'), findsNothing);
-        expect(find.text('LV 5 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 5),
+        );
         // The rejected stale press added no cue over the committed one.
         expect(feedback.characterLeveledUpCalls, 1);
 
         // The republished price is live: a new press buys 5→6 for 220.
         expect(
-          find.text('LEVEL UP · ${GameBalance.levelUpCost(5)}'),
-          findsOneWidget,
+          campLevelUpButton(tester).semanticsLabel,
+          englishL10n.campLevelUpCost('${GameBalance.levelUpCost(5)}'),
         );
         await tester.tap(levelUp);
         await tester.pumpAndSettle();
         expect(store.saveCalls, 2);
         expect(store.ownedLevels[Character.haruto], 6);
         expect(store.scrip, 100);
-        expect(find.text('LV 6 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 6),
+        );
         expect(feedback.characterLeveledUpCalls, 2);
       },
     );
@@ -6807,12 +6878,14 @@ void main() {
         await openSheet(tester, Character.haruto);
 
         expect(
+          campLevelUpButton(tester).label,
+          englishL10n.commonNeedsScrip('${GameBalance.levelUpCost(1)}'),
+        );
+        expect(
           find.text('NEEDS ${GameBalance.levelUpCost(1)} SCRIP'),
           findsOneWidget,
         );
-        var button = tester.widget<OrionPrimaryButton>(
-          find.byKey(const ValueKey('level-up-button')),
-        );
+        var button = campLevelUpButton(tester);
         expect(button.onPressed, isNull);
         await tester.tap(find.byKey(const ValueKey('level-up-button')));
         await tester.pumpAndSettle();
@@ -6824,10 +6897,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('camp-card-mio')));
         await tester.pumpAndSettle();
-        expect(find.text('MAX LEVEL REACHED'), findsOneWidget);
-        button = tester.widget<OrionPrimaryButton>(
-          find.byKey(const ValueKey('level-up-button')),
+        expect(
+          campLevelUpButton(tester).label,
+          englishL10n.campMaxLevelReached,
         );
+        expect(find.text('MAX LEVEL REACHED'), findsOneWidget);
+        button = campLevelUpButton(tester);
         expect(button.onPressed, isNull);
         await tester.tap(find.byKey(const ValueKey('level-up-button')));
         await tester.pumpAndSettle();
@@ -6874,13 +6949,20 @@ void main() {
       // the reset to debit afterward or overwrite the breadcrumb.
       expect(find.text('Campaign reset.'), findsOneWidget);
       expect(find.text('Could not save campaign progress.'), findsNothing);
-      expect(find.text('LV 1 / 40'), findsOneWidget);
+      expect(
+        campGainRowLabel(tester),
+        expectedCampGainLabel(Character.haruto, 1),
+      );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('character-sheet')),
           matching: find.bySemanticsLabel('0 Scrip'),
         ),
         findsOneWidget,
+      );
+      expect(
+        campLevelUpButton(tester).label,
+        englishL10n.commonNeedsScrip('60'),
       );
       expect(find.text('NEEDS 60 SCRIP'), findsOneWidget);
       expect(store.saveCalls, 0);
@@ -6930,7 +7012,10 @@ void main() {
         // The failed reset keeps the committed profile; the action is
         // retryable and a purchase now writes normally.
         expect(find.text('Could not reset campaign progress.'), findsOneWidget);
-        expect(find.text('LV 4 / 40'), findsOneWidget);
+        expect(
+          campGainRowLabel(tester),
+          expectedCampGainLabel(Character.haruto, 4),
+        );
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('character-sheet')),
@@ -13048,7 +13133,10 @@ void main() {
           expect(store.saveCalls, 1);
           expect(store.ownedLevels[Character.haruto], 5);
           expect(store.scrip, 320);
-          expect(find.text('LV 5 / 40'), findsOneWidget);
+          expect(
+            campGainRowLabel(tester),
+            expectedCampGainLabel(Character.haruto, 5),
+          );
           expect(find.text('Could not save campaign progress.'), findsNothing);
           expect(cueFailures, hasLength(1));
           expect(

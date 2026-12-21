@@ -2425,9 +2425,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get campSquadFilterLabel => 'Show only squad members';
 
   @override
-  String get campSquadTag => 'SQUAD';
-
-  @override
   String get campNotRecruited => 'NOT RECRUITED';
 
   @override
@@ -2452,9 +2449,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get campProfileButton => 'Character profile';
 
   @override
-  String get campSheetTitle => 'CHARACTER SHEET';
-
-  @override
   String get campMaxLevelReached => 'MAX LEVEL REACHED';
 
   @override
@@ -2464,12 +2458,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonSaving => 'SAVING…';
-
-  @override
-  String get campSignatureSkill => 'SIGNATURE SKILL';
-
-  @override
-  String get campBattleTier3 => 'BATTLE TIER 3';
 
   @override
   String get campLevelUp => 'LEVEL UP';

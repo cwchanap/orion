@@ -22,6 +22,19 @@ import 'tower_stat_scale.dart';
     ? (null, stats.damage)
     : (TowerSecondaryMetric.droneDamage, stats.droneDamage);
 
+/// The localized label of the primary channel named by [characterPrimaryStat].
+String characterPrimaryStatLabel(
+  AppLocalizations l10n,
+  TowerSecondaryMetric? metric,
+) => metric == null ? l10n.inspectorStatDamage : _secondaryLabel(l10n, metric);
+
+/// Formats a primary-channel value with the same units as the stat strip.
+String characterPrimaryStatValue(
+  AppLocalizations l10n,
+  TowerSecondaryMetric? metric,
+  double value,
+) => metric == null ? number(value) : _formatMetricValue(l10n, metric, value);
+
 /// Horizontal face-crop focus (0 = left edge, 1 = right edge) from the Camp
 /// mockup's `--focus` percentages, in [Character.values] order.
 double characterFaceFocusX(Character character) => switch (character) {
@@ -284,8 +297,14 @@ String _secondaryValue(
   AppLocalizations l10n,
   TowerSecondaryMetric metric,
   TowerStats stats,
+) => _formatMetricValue(l10n, metric, metric.valueOf(stats));
+
+String _formatMetricValue(
+  AppLocalizations l10n,
+  TowerSecondaryMetric metric,
+  double rawValue,
 ) {
-  final value = number(metric.valueOf(stats));
+  final value = number(rawValue);
   return switch (metric) {
     TowerSecondaryMetric.slowDuration => l10n.inspectorValueSeconds(value),
     TowerSecondaryMetric.chainCount ||
