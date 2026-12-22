@@ -126,6 +126,8 @@ class CharacterIdentityHeader extends StatelessWidget {
   }
 }
 
+const _statCellHorizontalPadding = 6.0;
+
 class _StatCell {
   const _StatCell({
     required this.key,
@@ -139,13 +141,25 @@ class _StatCell {
   final IconData icon;
   final String label;
   final String value;
+
+  TextStyle labelStyle(BuildContext context) => OrionTypography.microLabel(
+    size: _isCompact(context) ? 10 : 11,
+    color: OrionUiTheme.of(context).textMuted,
+  );
+
+  TextStyle valueStyle(BuildContext context, Color color) =>
+      OrionTypography.readout(
+        size: _isCompact(context) ? 17 : 20,
+        color: color,
+      );
 }
 
 /// A bordered row of 3–4 equal cells: the primary stat (Damage, or Drone dmg
 /// when direct damage is 0), Interval, Range and the style's secondary
-/// metric when it has one. Above 1.3× text scale the cells reflow into a
-/// single column so labels and values stay at the requested size instead of
-/// being scaled down to fit. Value keys are `character-stat-damage`,
+/// metric when it has one. When the measured cell contents cannot fit the
+/// row, the cells reflow into a single column so labels and values stay at
+/// the requested size instead of being scaled down to fit. Value keys are
+/// `character-stat-damage`,
 /// `character-stat-interval`, `character-stat-range`, and
 /// `character-stat-<TowerSecondaryMetric.name>` for the secondary or primary
 /// drone-damage cell.
@@ -204,8 +218,7 @@ class CharacterStatStrip extends StatelessWidget {
           value: _secondaryValue(l10n, secondaryMetric, stats),
         ),
     ];
-    final reflow = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final cellsView = reflow
+    Widget cellsView(bool reflow) => reflow
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -239,7 +252,42 @@ class CharacterStatStrip extends StatelessWidget {
       role: OrionSurfaceRole.card,
       radius: 12,
       padding: EdgeInsets.zero,
-      child: cellsView,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final defaultStyle = DefaultTextStyle.of(context).style;
+          final textDirection = Directionality.of(context);
+          final painter = TextPainter(
+            textDirection: textDirection,
+            textScaler: scaler,
+            maxLines: 1,
+          );
+          var widest = 0.0;
+          try {
+            for (final cell in cells) {
+              for (final (text, style) in [
+                (cell.label.toUpperCase(), cell.labelStyle(context)),
+                (cell.value, cell.valueStyle(context, valueColor)),
+              ]) {
+                painter.text = TextSpan(
+                  text: text,
+                  style: defaultStyle.merge(style),
+                );
+                painter.layout();
+                if (painter.width > widest) widest = painter.width;
+              }
+            }
+          } finally {
+            painter.dispose();
+          }
+
+          final cellWidth = constraints.maxWidth.isFinite
+              ? (constraints.maxWidth - (cells.length - 1)) / cells.length
+              : double.infinity;
+          final reflow = widest > cellWidth - _statCellHorizontalPadding * 2;
+          return cellsView(reflow);
+        },
+      ),
     );
   }
 }
@@ -254,17 +302,16 @@ class _StatCellView extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final compact = _isCompact(context);
-    final labelStyle = OrionTypography.microLabel(
-      size: compact ? 10 : 11,
-      color: uiTheme.textMuted,
-    );
     return Semantics(
       key: ValueKey('character-stat-cell-${cell.key}'),
       container: true,
       excludeSemantics: true,
       label: context.l10n.characterStatCellSemantics(cell.label, cell.value),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _statCellHorizontalPadding,
+          vertical: 10,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -274,17 +321,14 @@ class _StatCellView extends StatelessWidget {
             Text(
               cell.label.toUpperCase(),
               textAlign: TextAlign.center,
-              style: labelStyle,
+              style: cell.labelStyle(context),
             ),
             const SizedBox(height: 2),
             Text(
               cell.value,
               key: ValueKey('character-stat-${cell.key}'),
               textAlign: TextAlign.center,
-              style: OrionTypography.readout(
-                size: compact ? 17 : 20,
-                color: valueColor,
-              ),
+              style: cell.valueStyle(context, valueColor),
             ),
           ],
         ),
@@ -373,7 +417,7 @@ class CharacterSignatureTile extends StatelessWidget {
             Expanded(
               child: Text(
                 character.signatureName(l10n),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: OrionTypography.readout(
                   size: 14,

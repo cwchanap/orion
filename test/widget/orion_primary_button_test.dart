@@ -467,6 +467,183 @@ void main() {
     }
   });
 
+  testWidgets('plain labels wrap at large text instead of shrinking', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      host(
+        onPressed: () {},
+        label: 'RETURN TO ROUTES',
+        width: 180,
+        textScale: 2,
+      ),
+    );
+
+    expect(t.takeException(), isNull);
+    final label = find.text('RETURN TO ROUTES');
+    expect(label, findsOneWidget);
+    expect(
+      t.widget<Text>(label).textAlign,
+      TextAlign.center,
+      reason: 'plain labels keep the button copy centered in their slot',
+    );
+    expect(
+      find.ancestor(of: label, matching: find.byType(FittedBox)),
+      findsNothing,
+      reason: 'a cost-free action must keep its full text size and wrap',
+    );
+    expect(
+      t.getSize(find.byType(OrionPrimaryButton)).height,
+      greaterThan(60),
+      reason: 'the wrapped label must grow the button rather than scale down',
+    );
+  });
+
+  testWidgets('cost labels keep one scaled line at large text', (t) async {
+    await t.pumpWidget(
+      host(
+        onPressed: () {},
+        label: 'LEVEL UP',
+        cost: 1340,
+        semanticsLabel: 'Level up for 1,340 Scrip',
+        width: 320,
+        textScale: 2,
+      ),
+    );
+
+    expect(t.takeException(), isNull);
+    expect(
+      find.ancestor(
+        of: find.text('LEVEL UP'),
+        matching: find.byType(FittedBox),
+      ),
+      findsOneWidget,
+      reason: 'the price row stays one line so its cost cannot wrap away',
+    );
+    expect(t.getSize(find.byType(OrionPrimaryButton)).height, 60);
+  });
+
+  testWidgets('cost semantics keep focus state, focus action and keyboard '
+      'activation', (t) async {
+    var taps = 0;
+    await t.pumpWidget(
+      host(
+        onPressed: () => taps++,
+        label: 'LEVEL UP',
+        cost: 340,
+        semanticsLabel: 'Level up for 340 Scrip',
+      ),
+    );
+    final handle = t.ensureSemantics();
+    try {
+      const spokenLabel = 'Level up for 340 Scrip';
+      var data = t
+          .getSemantics(find.bySemanticsLabel(spokenLabel))
+          .getSemanticsData();
+      expect(data.label, spokenLabel);
+      expect(
+        data.flagsCollection.isFocused,
+        ui.Tristate.isFalse,
+        reason: 'the merged button node must remain focusable',
+      );
+      expect(
+        data.hasAction(SemanticsAction.focus),
+        isTrue,
+        reason: 'screen readers must be able to move input focus here',
+      );
+
+      t.semantics.performAction(
+        find.semantics.byLabel(spokenLabel),
+        SemanticsAction.focus,
+      );
+      await t.pump();
+      await t.pump();
+      data = t
+          .getSemantics(find.bySemanticsLabel(spokenLabel))
+          .getSemanticsData();
+      expect(data.flagsCollection.isFocused, ui.Tristate.isTrue);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      expect(taps, 1);
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets('disabled ink clears 4.5:1 over the filtered ramps', (t) async {
+    const brightness = .85;
+    const red = .2126;
+    const green = .7152;
+    const blue = .0722;
+    final expectedFilter = ColorFilter.matrix([
+      red * brightness,
+      green * brightness,
+      blue * brightness,
+      0,
+      0,
+      red * brightness,
+      green * brightness,
+      blue * brightness,
+      0,
+      0,
+      red * brightness,
+      green * brightness,
+      blue * brightness,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+
+    ui.Color filtered(Color color) {
+      final channel =
+          ((red * color.r * 255 +
+                      green * color.g * 255 +
+                      blue * color.b * 255) *
+                  brightness)
+              .round();
+      return ui.Color.fromARGB(255, channel, channel, channel);
+    }
+
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final lighter = la > lb ? la : lb;
+      final darker = la > lb ? lb : la;
+      return (lighter + .05) / (darker + .05);
+    }
+
+    for (final (variant, ink, fill) in [
+      (OrionButtonVariant.primary, orionPrimaryInk, orionPrimaryFill),
+      (OrionButtonVariant.secondary, orionSecondaryInk, orionSecondaryFill),
+      (OrionButtonVariant.danger, orionDangerInk, orionDangerFill),
+    ]) {
+      await t.pumpWidget(host(onPressed: null, variant: variant));
+      final colorFiltered = t.widget<ColorFiltered>(
+        find.descendant(
+          of: find.byType(OrionPrimaryButton),
+          matching: find.byType(ColorFiltered),
+        ),
+      );
+      expect(
+        colorFiltered.colorFilter,
+        expectedFilter,
+        reason: '${variant.name} disabled filter brightness',
+      );
+      for (final stop in fill.colors) {
+        expect(
+          contrast(filtered(ink), filtered(stop)),
+          greaterThanOrEqualTo(4.5),
+          reason: '${variant.name} ink over filtered ramp stop $stop',
+        );
+      }
+    }
+  });
+
   testWidgets('cost button fits 320 px at 2x text and with Japanese', (
     t,
   ) async {
