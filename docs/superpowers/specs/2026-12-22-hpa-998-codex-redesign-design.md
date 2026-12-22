@@ -46,10 +46,10 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in C
 
 **Gallery**
 
-- **Tabs:** four separate rounded cards with an icon above the label. The height stays 48 at both sizes (the mockup uses 56 and 48), so the tap target and the keyboard-collapse rule do not change. Icons: `people_outline_rounded`, `pest_control_rounded` (Material has no skull), `auto_awesome_outlined` and `map_outlined`.
+- **Tabs:** four separate rounded cards with an icon above the label. The height is at least 48, and an 18 px icon over the clamped label fits inside that (the mockup uses 56 and 48), so the tap target and the keyboard-collapse rule do not change. Labels scale down to fit their card, because the Japanese `キャラクター` is wider than a 320 px screen's card at 1.15× text. Icons: `people_outline_rounded`, `pest_control_rounded` (Material has no skull), `auto_awesome_outlined` and `map_outlined`.
 - **Grid:** 14 px side padding and 8 px gaps. Tiles are about 85×186 at 390 px and 67×115 at 320 px, so the aspect ratio is about 0.46, or 0.58 when compact.
-- **Large text:** four columns hold up to 1.5× text. Above that, the existing `_tileColumns` rule reduces the count so that names stay whole, and the wider tiles use Camp's 0.79 ratio.
-- **Tile:** the Camp bevel, rank-colour edge and rank chip. The face art fills the space above a 30 px name band, so the name never covers the face. The crop uses Camp's horizontal focus values with the mockup's vertical position (35%, against Camp's 40%). The name is centred. There is no level, lock or squad marker.
+- **Large text:** the gallery shows four columns whenever every name fits. Otherwise it uses fewer, so that names stay whole, and the wider tiles use Camp's 0.79 ratio. The width is measured with the footer's real style and padding, merged with the ambient text style, instead of `_tileColumns`' fixed label style and 1.5× shortcut. The Enemies grid keeps its current rule.
+- **Tile:** the Camp bevel, rank-colour edge and rank chip. The face art fills the space above the name band, so the name never covers the face. The band is at least 30 px high and grows with the text. The crop uses Camp's horizontal focus values with the mockup's vertical position (35%, against Camp's 40%). The name is centred. There is no level, lock or squad marker. Keyboard focus draws a border on top of the art, because the ink effect is hidden behind it.
 
 **Detail**, top to bottom, in one scroll view on the Camp info panel:
 
@@ -59,21 +59,23 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in C
 4. `CharacterStatStrip` with **cyan icons and white values**, as the mockup draws it.
 5. The signature tile with a cyan `TIER 3` tag.
 6. The profile tile, with the member's face art as its icon.
-7. **Cost row:** Deploy, Tier 2 and Tier 3. Each cell has a label, the gold `Icons.hexagon` and the amount. The hexagon is the battle HUD's gold icon, while Scrip uses `payments_rounded` everywhere, so the two currencies cannot be confused. Screen readers hear "gold". The cells stack above 1.5× text.
+7. **Cost row:** Deploy, Tier 2 and Tier 3. Each cell has a label, the gold `Icons.hexagon` and the amount. The hexagon is the battle HUD's gold icon, while Scrip uses `payments_rounded` everywhere, so the two currencies cannot be confused. Screen readers hear "gold". The cells stack when their measured text does not fit, as in the stat strip, not at a fixed text scale.
 
 ## 4. Modules
 
 - **`character_detail_parts.dart`** (shared by Camp and Codex)
-  - **`CharacterFaceTile`**, extracted from Camp's `_CharacterCard`: the bevelled clip, cropped face, rank chip, rank edge, tap and semantics. Camp passes its lock, squad marker and level row as overlays and looks the same as before. Codex passes a name footer.
-  - **The portrait dialog**, moved from Camp so that both screens open the same one.
+  - **`CharacterFaceTile`**, extracted from Camp's `_CharacterCard`: the bevelled clip, cropped face, rank chip, rank edge, tap and semantics. Camp passes its lock, squad marker and level row as overlays and looks the same as before. Codex passes a name footer. It draws the focus border inside the bevel, so Camp cards gain a visible keyboard focus too. The face decodes at the tile's longer side, as Camp does today, so tall tiles stay sharp.
+  - **The portrait dialog**, moved from Camp so that both screens open the same one. Its test keys become neutral (`character-portrait-dialog`, `character-portrait-image`).
   - **`CharacterDetailHeader`**, extracted from Camp's `_SheetHeader`: Back, a title and trailing widgets.
-  - **`CharacterStatStrip`**: replace `valueColor` with `accent`, which colours the icons. Values are always `textPrimary`. HPA-999 planned cyan values for Codex, but the mockup puts the accent on the icons.
+  - **`CharacterStatStrip`**: replace `valueColor` with `accent`, which colours the icons. Values are always `textPrimary`. HPA-999 planned cyan values for Codex, but the mockup puts the accent on the icons. Its measured row-or-column layout becomes a small shared part, which the Codex cost row also uses.
   - **`CharacterSignatureTile`**: add an accent and an optional details slot. Its panel becomes a small shared expandable tile, which the Codex profile also uses.
 - **`codex_view.dart`**
-  - Replace `_selectedCharacter` with a nullable open member. Null shows the gallery. A `PopScope` and an `onDetailChanged` callback follow Camp's pattern.
+  - Replace `_selectedCharacter` with a nullable open member. Null shows the gallery. A `PopScope` and an `onDetailChanged` callback follow Camp's pattern, including its guard for an open member that is missing from the visible list. With the gallery showing, Back still calls `onBack` when `CodexView` runs without the shell.
+  - The gallery stays a `Column` of `Row`s inside the existing per-section `ListView`, not Camp's `GridView`. That keeps the scroll storage, the "no matches" row and the drag behavior as they are.
   - The query, the section scroll controllers and the storage bucket already live in the state object, so Back restores them without extra code.
-  - Delete the inline character panel, its scroll-to-reveal code, the "All signatures" list, the stat bars and the old tile. The enemy panel and its reveal code stay.
+  - Delete the inline character panel, its scroll-to-reveal code, the "All signatures" list, the stat bars with their secondary-metric helpers, and the old tile. The enemy panel and its reveal code stay.
 - **`character_preview.dart`**: delete `initialPaused` and `onPausedChanged`. They existed because the old Codex list could dispose the preview while scrolling. The new detail keeps it mounted.
+- **`orion_ui_theme.dart`**: delete the four `orionBar*` gradients, which only the stat bars use.
 - **`orion_game_page.dart`**: one "open member" field replaces `_campSheet` and serves both tabs, because only one is mounted at a time. Camp keeps its ownership guard. The Codex needs none.
 - **Strings:** new keys for the gallery tile, the level chip, the profile label, and the cost labels and semantics. Tier 2 and Tier 3 use one `Tier {tier}` key. Delete the Codex keys that lose their last use.
 
