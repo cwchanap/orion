@@ -35,7 +35,7 @@ The Characters tab becomes a portrait gallery, and a member's reference becomes 
 | Back or system back | Return to the gallery with the same query, results and scroll position. The shell top bar returns. |
 | Change shell tab | Leave Codex. Reopening it starts on an unfiltered gallery, as today. |
 | Expand the signature | Show the effect text, then the tier-three stats. |
-| Expand the profile | Show the biography, then the level-one special stats that the strip has no room for (for example slow strength or chain range), then **View portrait**. |
+| Expand the profile | Show the biography, then all level-one special stats from the existing line builder (for example slow strength or chain range), then **View portrait**. |
 | View portrait | Opens the same portrait dialog that Camp's Profile button opens. |
 
 The detail always shows level-one values. It never reads the owned level or the Scrip balance, and it has no purchase action.
@@ -55,9 +55,9 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in C
 
 1. **Header** (fixed): Back, the Codex title, and the `Lv 1` chip.
 2. `CharacterPreview` with the cyan accent.
-3. `CharacterIdentityHeader`.
+3. `CharacterIdentityHeader`. The full name and role wrap onto as many lines as they need.
 4. `CharacterStatStrip` with **cyan icons and white values**, as the mockup draws it.
-5. The signature tile with a cyan `TIER 3` tag.
+5. The signature tile with a cyan `TIER 3` tag. The signature name is always complete. When its longest word does not fit beside the tag, the tag moves below it. When it still does not fit beside the icon and chevron, the name takes a full-width row.
 6. The profile tile, with the member's face art as its icon.
 7. **Cost row:** Deploy, Tier 2 and Tier 3. Each cell has a label, the gold `Icons.hexagon` and the amount. The hexagon is the battle HUD's gold icon, while Scrip uses `payments_rounded` everywhere, so the two currencies cannot be confused. Screen readers hear "gold". The cells stack when their measured text does not fit, as in the stat strip, not at a fixed text scale.
 
@@ -68,6 +68,7 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in C
   - **The portrait dialog**, moved from Camp so that both screens open the same one. Its test keys become neutral (`character-portrait-dialog`, `character-portrait-image`).
   - **`CharacterDetailHeader`**, extracted from Camp's `_SheetHeader`: Back, a title and trailing widgets.
   - **`CharacterStatStrip`**: replace `valueColor` with `accent`, which colours the icons. Values are always `textPrimary`. HPA-999 planned cyan values for Codex, but the mockup puts the accent on the icons. Its measured row-or-column layout becomes a small shared part, which the Codex cost row also uses.
+  - **`CharacterIdentityHeader`** and **`CharacterSignatureTile`**: remove the two-line ellipsis from the name, role and signature. Without a line cap, `OrionTitle` already wraps by word and shrinks a word that is wider than the row. Camp gets the same fix, and changes only where text was cut before.
   - **`CharacterSignatureTile`**: add an accent and an optional details slot. Its panel becomes a small shared expandable tile, which the Codex profile also uses.
 - **`codex_view.dart`**
   - Replace `_selectedCharacter` with a nullable open member. Null shows the gallery. A `PopScope` and an `onDetailChanged` callback follow Camp's pattern, including its guard for an open member that is missing from the visible list. With the gallery showing, Back still calls `onBack` when `CodexView` runs without the shell.
