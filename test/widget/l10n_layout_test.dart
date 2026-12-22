@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flame/flame.dart';
 import 'package:flame/widgets.dart' show SpriteWidget;
-import 'package:material_ui/material_ui.dart' show CloseButton;
+import 'package:material_ui/material_ui.dart' show CloseButton, TextField;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
@@ -281,12 +281,60 @@ void main() {
       find.byKey(const ValueKey('codex-tile-hikari')),
     );
 
+    await tester.enterText(
+      find.byType(TextField),
+      Character.mio.displayName(l10n),
+    );
+    await screens.check(
+      tester,
+      'codex characters, filtered',
+      find.byKey(const ValueKey('codex-tile-mio')),
+    );
+    await tester.tap(findOrionTooltip(l10n.commonClear));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const ValueKey('codex-tile-hikari')));
     await screens.check(
       tester,
       'codex character detail',
       find.byKey(const ValueKey('codex-detail')),
     );
+    for (final (key, title, shows) in [
+      (
+        'character-signature-tile',
+        Character.hikari.signatureName(l10n),
+        Character.hikari.signature.role(l10n),
+      ),
+      ('codex-profile-tile', l10n.codexProfile, Character.hikari.bio(l10n)),
+    ]) {
+      final heading = find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.text(title),
+      );
+      await tester.ensureVisible(heading);
+      await tester.pumpAndSettle();
+      await tester.tap(heading);
+      await screens.check(
+        tester,
+        'codex detail, $key expanded',
+        find.text(shows),
+      );
+    }
+    final portrait = find.text(l10n.codexViewPortrait);
+    await tester.ensureVisible(portrait);
+    await tester.pumpAndSettle();
+    await tester.tap(portrait);
+    await tester.pumpAndSettle();
+    await _warmPortrait(tester, Character.hikari);
+    await screens.check(
+      tester,
+      'codex portrait dialog',
+      find.byKey(const ValueKey('character-portrait-dialog')),
+    );
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await tester.tap(findOrionTooltip(l10n.commonBack));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text(l10n.codexTabEnemies));
     await tester.pumpAndSettle();
