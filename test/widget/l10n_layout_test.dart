@@ -28,6 +28,7 @@ import 'package:orion/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/command_deck_fixtures.dart';
+import '../support/orion_finders.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
 
@@ -148,7 +149,7 @@ void main() {
     );
     final l10n = screens.l10n;
 
-    await tester.tap(find.byTooltip(l10n.commonCamp));
+    await tester.tap(findOrionTooltip(l10n.commonCamp));
     await tester.pumpAndSettle();
     await _warmCampFaces(tester);
     _expectCampArtDecoded(tester);
@@ -179,7 +180,7 @@ void main() {
     );
 
     // Profile dialog: portrait and bio in a scrollable AlertDialog.
-    await tester.tap(find.byTooltip(l10n.campProfileButton));
+    await tester.tap(findOrionTooltip(l10n.campProfileButton));
     await tester.pumpAndSettle();
     await _warmPortrait(tester, Character.hikari);
     _expectPortraitDecoded(tester);
@@ -192,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('camp-profile-dialog')), findsNothing);
 
-    await tester.tap(find.byTooltip(l10n.commonBack));
+    await tester.tap(findOrionTooltip(l10n.commonBack));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
 
@@ -234,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.campLockedBody), findsNothing);
 
-    await tester.tap(find.byTooltip(l10n.menuTabFlare));
+    await tester.tap(findOrionTooltip(l10n.menuTabFlare));
     await screens.check(
       tester,
       'signal flare',
@@ -250,7 +251,7 @@ void main() {
       find.byKey(const ValueKey('flare-draw-9')),
     );
 
-    await tester.tap(find.byTooltip(l10n.settingsTitle));
+    await tester.tap(findOrionTooltip(l10n.settingsTitle));
     await screens.check(tester, 'settings sheet', find.text(l10n.settingsDone));
     await tester.tap(find.text(l10n.settingsResetCampaign));
     await screens.check(
@@ -271,7 +272,7 @@ void main() {
     await pumpHost(tester, screens.language, screens);
     final l10n = screens.l10n;
 
-    await tester.tap(find.byTooltip(l10n.commonCodex));
+    await tester.tap(findOrionTooltip(l10n.commonCodex));
     await screens.check(
       tester,
       'codex characters',
@@ -432,19 +433,19 @@ void main() {
           find.byKey(const ValueKey('mission-board-fit')),
           settle: false,
         );
-        expect(find.byTooltip(screens.l10n.missionBoardFit), findsOneWidget);
+        expect(findOrionTooltip(screens.l10n.missionBoardFit), findsOneWidget);
         game!.resetBoardCamera();
         await tester.pump();
 
         await fixtures.tapBoardCell(tester, game!, cells.first);
-        await tester.tap(find.byTooltip(screens.l10n.chromeInspectMember));
+        await tester.tap(findOrionTooltip(screens.l10n.chromeInspectMember));
         await screens.check(
           tester,
           'member inspector',
           find.byKey(const ValueKey('tower-inspector')),
           settle: false,
         );
-        await tester.tap(find.byTooltip(screens.l10n.inspectorClose));
+        await tester.tap(findOrionTooltip(screens.l10n.inspectorClose));
         await tester.pump();
 
         game!.startWave();
@@ -602,7 +603,7 @@ void main() {
         await tester.ensureVisible(find.byKey(railYard));
         await tester.tap(find.byKey(railYard));
         await screens.checkTip(tester, ContextualTip.stageModifier);
-        await tester.tap(find.byTooltip(screens.l10n.briefingDismiss));
+        await tester.tap(findOrionTooltip(screens.l10n.briefingDismiss));
         await tester.pumpAndSettle();
 
         // A fresh host for the battle: Ember Road is unplayed there.
@@ -961,7 +962,7 @@ class _Screens {
     await tester.ensureVisible(find.byKey(emberNode));
     await tester.tap(find.byKey(emberNode));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(l10n.briefingStartMission));
+    await tester.tap(findOrionTooltip(l10n.briefingStartMission));
     await tester.pump();
     // The mounted game keeps a live ticker, so only fixed pumps from here.
     for (var i = 0; i < 4; i++) {

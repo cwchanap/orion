@@ -15,6 +15,7 @@ import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/ui/world_map_view.dart';
 
+import '../support/orion_finders.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import 'package:orion/game/l10n/l10n.dart';
@@ -218,7 +219,7 @@ void main() {
       );
       await tester.pump();
       final titleRect = tester.getRect(find.text('PATROL MAP'));
-      final codexRect = tester.getRect(find.byTooltip('Codex'));
+      final codexRect = tester.getRect(findOrionTooltip('Codex'));
       final feedbackRect = tester.getRect(
         find.text('Singularity Core is locked.'),
       );
@@ -345,7 +346,7 @@ void main() {
 
           final railControls = <Rect>[
             for (final tooltip in shellControlTooltips)
-              tester.getRect(find.byTooltip(tooltip)),
+              tester.getRect(findOrionTooltip(tooltip)),
           ];
 
           // Every header element rendered in the current state: the title,
@@ -362,12 +363,11 @@ void main() {
               tester.getRect(find.text('ALL ROUTES SECURED')),
             if (find.text('Saving campaign progress…').evaluate().isNotEmpty)
               tester.getRect(find.text('Saving campaign progress…')),
-            if (find
-                .byTooltip('Challenge Badge Earned - All side stages cleared')
-                .evaluate()
-                .isNotEmpty)
+            if (findOrionTooltip(
+              'Challenge Badge Earned - All side stages cleared',
+            ).evaluate().isNotEmpty)
               tester.getRect(
-                find.byTooltip(
+                findOrionTooltip(
                   'Challenge Badge Earned - All side stages cleared',
                 ),
               ),
@@ -463,7 +463,7 @@ void main() {
           expect(footerRect.overlaps(alphaRect), isFalse);
           final screenRect = Offset.zero & size;
           for (final tooltip in shellControlTooltips) {
-            final controlRect = tester.getRect(find.byTooltip(tooltip));
+            final controlRect = tester.getRect(findOrionTooltip(tooltip));
             expect(
               screenRect.contains(controlRect.topLeft),
               isTrue,
@@ -531,7 +531,9 @@ void main() {
           expect(find.text('CAMPAIGN COMPLETE'), findsOneWidget);
           expect(find.text('Saving campaign progress…'), findsOneWidget);
           expect(
-            find.byTooltip('Challenge Badge Earned - All side stages cleared'),
+            findOrionTooltip(
+              'Challenge Badge Earned - All side stages cleared',
+            ),
             findsNothing,
           );
           expect(
@@ -555,7 +557,9 @@ void main() {
           expect(find.text('ALL ROUTES SECURED'), findsOneWidget);
           expect(find.textContaining('OPTIONAL'), findsNothing);
           expect(
-            find.byTooltip('Challenge Badge Earned - All side stages cleared'),
+            findOrionTooltip(
+              'Challenge Badge Earned - All side stages cleared',
+            ),
             findsOneWidget,
           );
           expect(
@@ -1118,9 +1122,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(buildMap(progress: clearedCampaignProgress()));
-    expect(find.byTooltip('Clear medal'), findsNothing);
-    expect(find.byTooltip('Silver medal'), findsNothing);
-    expect(find.byTooltip('Gold medal'), findsNothing);
+    expect(findOrionTooltip('Clear medal'), findsNothing);
+    expect(findOrionTooltip('Silver medal'), findsNothing);
+    expect(findOrionTooltip('Gold medal'), findsNothing);
     expect(
       find.byKey(const ValueKey('stage-medal-outpost-alpha')),
       findsOneWidget,
@@ -1784,16 +1788,16 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Codex'));
-    await tester.tap(find.byTooltip('Camp'));
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Settings'));
 
     expect(destinations, [
       OrionMenuDestination.codex,
       OrionMenuDestination.camp,
     ]);
     expect(settings, 1);
-    expect(find.byTooltip('Reset Campaign'), findsNothing);
+    expect(findOrionTooltip('Reset Campaign'), findsNothing);
   });
 
   testWidgets('save and reset busy states disable stage and tab actions', (
@@ -1823,9 +1827,9 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey('sector-stage-outpost-alpha')),
       );
-      await tester.tap(find.byTooltip('Codex'));
-      await tester.tap(find.byTooltip('Camp'));
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Codex'));
+      await tester.tap(findOrionTooltip('Camp'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       expect(actions, 0);
     }
   });
@@ -1850,9 +1854,9 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('sector-stage-outpost-alpha')));
-    await tester.tap(find.byTooltip('Codex'));
-    await tester.tap(find.byTooltip('Camp'));
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Settings'));
 
     expect((stage, destinations, settings), (1, 2, 0));
   });
