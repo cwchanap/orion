@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flame/flame.dart';
 import 'package:flame/widgets.dart' show SpriteWidget;
-// ignore: deprecated_member_use
 import 'package:material_ui/material_ui.dart' show CloseButton;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

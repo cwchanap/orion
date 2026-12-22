@@ -198,6 +198,22 @@ void main() {
       expect(role.style!.color, theme.systemCyan);
     });
 
+    testWidgets('badge grows to hold the rank glyph at 3x text', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const CharacterIdentityHeader(character: Character.mio),
+        textScaler: const TextScaler.linear(3),
+      );
+      final badge = find.byKey(const ValueKey('character-rank-badge'));
+      final glyph = tester.getSize(
+        find.descendant(of: badge, matching: find.byType(Text)),
+      );
+      expect(tester.getSize(badge).height, greaterThanOrEqualTo(glyph.height));
+      expect(glyph.height, greaterThan(51));
+    });
+
     testWidgets('badge is 53x51 normally and 44x43 when compact', (
       tester,
     ) async {
@@ -809,6 +825,24 @@ void main() {
         greaterThan(singleLine.height * 1.5),
         reason: 'Dissolving Serum must use the second line instead of ellipsis',
       );
+    });
+
+    testWidgets('TIER 3 drops under the name at 3x text', (tester) async {
+      const character = Character.shiori;
+      await _pump(
+        tester,
+        const CharacterSignatureTile(character: character),
+        viewport: _compactViewport,
+        textScaler: const TextScaler.linear(3),
+      );
+      final name = tester.getRect(
+        find.text(character.signatureName(englishL10n)),
+      );
+      final tier = tester.getRect(
+        find.byKey(const ValueKey('character-signature-tier')),
+      );
+      expect(tier.top, greaterThanOrEqualTo(name.bottom));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('icon is 34 px when compact', (tester) async {

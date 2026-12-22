@@ -768,7 +768,6 @@ void main() {
         expect(shape, expectedShape, reason: 'gated=$gated');
         expect(material.shape, expectedShape, reason: 'gated=$gated');
         expect(painter.shape, same(decoration.shape), reason: 'gated=$gated');
-        expect(shape, same(decoration.shape), reason: 'gated=$gated');
 
         // The interaction surface is clipped to the bevel so cut-corner taps
         // cannot fall through to ButtonStyleButton's centre-hit retry.
@@ -814,6 +813,26 @@ void main() {
       }
     },
   );
+
+  testWidgets('a bordered bevel paints its edge on the frame only', (t) async {
+    await t.pumpWidget(
+      host(
+        onPressed: () {},
+        variant: OrionButtonVariant.danger,
+        bevelled: true,
+      ),
+    );
+    expect((buttonShape(t) as BeveledRectangleBorder).side, BorderSide.none);
+  });
+
+  testWidgets('gating and labelling keep the same inner button', (t) async {
+    await t.pumpWidget(host(onPressed: () {}));
+    final state = t.state(find.bySubtype<TextButton>());
+    await t.pumpWidget(host(onPressed: null, liveRegion: true));
+    expect(t.state(find.bySubtype<TextButton>()), same(state));
+    await t.pumpWidget(host(onPressed: null));
+    expect(t.state(find.bySubtype<TextButton>()), same(state));
+  });
 
   test('bevel clip deflates the shape path by its inset', () {
     const probe = Size(80, 48);

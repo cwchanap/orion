@@ -74,9 +74,10 @@ class CharacterIdentityHeader extends StatelessWidget {
       children: [
         Container(
           key: const ValueKey('character-rank-badge'),
-          width: compact ? 44 : 53,
-          height: compact ? 43 : 51,
-          alignment: Alignment.center,
+          constraints: BoxConstraints(
+            minWidth: compact ? 44 : 53,
+            minHeight: compact ? 43 : 51,
+          ),
           decoration: ShapeDecoration(
             color: rankColor.withValues(alpha: .18),
             shape: BeveledRectangleBorder(
@@ -87,11 +88,15 @@ class CharacterIdentityHeader extends StatelessWidget {
               ),
             ),
           ),
-          child: Text(
-            character.rank.label,
-            style: OrionTypography.readout(
-              size: compact ? 18 : 22,
-              color: rankColor,
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              character.rank.label,
+              style: OrionTypography.readout(
+                size: compact ? 18 : 22,
+                color: rankColor,
+              ),
             ),
           ),
         ),
@@ -392,6 +397,44 @@ class CharacterSignatureTile extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
     final compact = _isCompact(context);
+    final name = Text(
+      character.signatureName(l10n),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
+    );
+    final tier = DecoratedBox(
+      key: const ValueKey('character-signature-tier'),
+      decoration: BoxDecoration(
+        color: uiTheme.creditGold.withValues(alpha: .18),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: uiTheme.creditGold.withValues(alpha: .7)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: Text(
+          l10n.characterSignatureTier3,
+          maxLines: 1,
+          style: OrionTypography.microLabel(
+            size: 11,
+            color: uiTheme.creditGold,
+          ),
+        ),
+      ),
+    );
+    // Large text stacks the badge so it cannot squeeze the name.
+    final title = MediaQuery.textScalerOf(context).scale(1) > 1.5
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [name, const SizedBox(height: 4), tier],
+          )
+        : Row(
+            children: [
+              Expanded(child: name),
+              const SizedBox(width: 8),
+              tier,
+            ],
+          );
     return OrionSurface(
       key: const ValueKey('character-signature-tile'),
       role: OrionSurfaceRole.card,
@@ -412,43 +455,7 @@ class CharacterSignatureTile extends StatelessWidget {
             size: Size.square(compact ? 34 : 40),
           ),
         ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                character.signatureName(l10n),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: OrionTypography.readout(
-                  size: 14,
-                  color: uiTheme.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            DecoratedBox(
-              key: const ValueKey('character-signature-tier'),
-              decoration: BoxDecoration(
-                color: uiTheme.creditGold.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: uiTheme.creditGold.withValues(alpha: .7),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                child: Text(
-                  l10n.characterSignatureTier3,
-                  maxLines: 1,
-                  style: OrionTypography.microLabel(
-                    size: 11,
-                    color: uiTheme.creditGold,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        title: title,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),

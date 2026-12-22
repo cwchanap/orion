@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flame/cache.dart';
 import 'package:flame/flame.dart';
-// ignore: deprecated_member_use
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
