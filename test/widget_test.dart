@@ -6521,6 +6521,81 @@ void main() {
     });
   });
 
+  group('codex detail shell bar', () {
+    Future<void> openMember(
+      WidgetTester tester, [
+      Character member = Character.mio,
+    ]) async {
+      await tester.tap(findOrionTooltip('Codex'));
+      await tester.pumpAndSettle();
+      final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('codex-detail')), findsOneWidget);
+    }
+
+    testWidgets('opening a member hides the shell bar; Back and a tab switch '
+        'restore it', (tester) async {
+      await tester.pumpWidget(testGamePage());
+      await tester.pumpAndSettle();
+      await openMember(tester);
+      expect(findOrionTooltip('Settings'), findsNothing);
+      expect(findOrionTooltip('Back'), findsOneWidget);
+
+      await tester.tap(findOrionTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(findOrionTooltip('Settings'), findsOneWidget);
+      expect(find.byKey(const ValueKey('codex-detail')), findsNothing);
+
+      await openMember(tester);
+      await tester.tap(findOrionTooltip('Flare'));
+      await tester.pumpAndSettle();
+      expect(findOrionTooltip('Settings'), findsOneWidget);
+
+      // Reopening the tab starts on the gallery.
+      await tester.tap(findOrionTooltip('Codex'));
+      await tester.pumpAndSettle();
+      expect(findOrionTooltip('Settings'), findsOneWidget);
+      expect(find.byKey(const ValueKey('codex-detail')), findsNothing);
+    });
+
+    testWidgets('system back from a member restores the shell bar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(testGamePage());
+      await tester.pumpAndSettle();
+      await openMember(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('codex-detail')), findsNothing);
+      expect(findOrionTooltip('Settings'), findsOneWidget);
+    });
+
+    testWidgets('a level-12 member reads as level one, with nothing to buy', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: _TestCampaignProgressStore(
+            ownedLevels: const {Character.haruto: 12, Character.mio: 1},
+            squad: const [Character.haruto, Character.mio],
+            scrip: 1240,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openMember(tester, Character.haruto);
+
+      expect(find.text('Lv 1'), findsOneWidget);
+      expectCampStat(tester, 'damage', '12');
+      expect(find.byKey(const ValueKey('level-up-button')), findsNothing);
+    });
+  });
+
   group('camp level-up purchases (HPA-923 task 4)', () {
     testWidgets(
       'a press commits one atomic write, republishes the sheet and the '

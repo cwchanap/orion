@@ -329,10 +329,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
   late _ShellView _activeView = widget.startOnWorldMap
       ? _ShellView.worldMap
       : _ShellView.title;
-  // The member whose Camp detail sheet is open, reported by CampView;
-  // cleared whenever _activeView changes so the shell bar always follows the
-  // mounted view.
-  Character? _campSheet;
+  // The member whose detail is open in Camp or the Codex, reported by that
+  // view; cleared whenever _activeView changes so the shell bar always follows
+  // the mounted view.
+  Character? _openMember;
   // The injected draw seam (HPA-923 task 5): one instance per page so each
   // roll continues the sequence — a retry is always a fresh batch.
   late final math.Random _flareRandom = widget.flareRandom ?? math.Random();
@@ -858,14 +858,17 @@ class _OrionGamePageState extends State<OrionGamePage> {
     final profileMissing =
         _store == null &&
         (_activeView == _ShellView.camp || _activeView == _ShellView.flare);
-    // The same ownership guard CampView applies: if the committed roster
-    // drops the open member, both fall back to the roster and the shell bar
-    // returns together.
-    final campSheetOpen =
+    // A member detail hides the shell bar. Camp applies the same ownership
+    // guard as CampView: if the committed roster drops the open member, both
+    // fall back to the roster and the bar returns together.
+    final detailOpen =
         !profileMissing &&
-        _activeView == _ShellView.camp &&
-        _campSheet != null &&
-        _ownedLevels.containsKey(_campSheet);
+        _openMember != null &&
+        switch (_activeView) {
+          _ShellView.camp => _ownedLevels.containsKey(_openMember),
+          _ShellView.codex => true,
+          _ => false,
+        };
     final body = profileMissing
         ? _buildUnavailableProfile()
         : switch (_activeView) {
@@ -878,7 +881,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
               isSavingProgress: _isBusy,
               onLevelUp: _levelUpCharacter,
               onSheetChanged: (character) =>
-                  setState(() => _campSheet = character),
+                  setState(() => _openMember = character),
               onBack: null,
               embeddedInMenuShell: true,
             ),
@@ -886,6 +889,8 @@ class _OrionGamePageState extends State<OrionGamePage> {
               progress: _progress,
               onBack: null,
               embeddedInMenuShell: true,
+              onDetailChanged: (character) =>
+                  setState(() => _openMember = character),
             ),
             _ShellView.flare => FlareView(
               scrip: _committed.scrip,
@@ -928,7 +933,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       navigationEnabled: !_isBusy,
       settingsEnabled:
           _feedbackPreferencesLoaded && !_isSavingFeedback && !_isBusy,
-      showTopBar: !campSheetOpen,
+      showTopBar: !detailOpen,
       onDestinationSelected: _openMenuDestination,
       onOpenSettings: _feedbackPreferencesLoaded ? _openFeedbackSettings : null,
       feedback: _activeView == _ShellView.worldMap
@@ -1024,9 +1029,9 @@ class _OrionGamePageState extends State<OrionGamePage> {
       // A revealed batch belongs to the Flare screen that committed it —
       // leaving the tab dismisses it.
       _flareResult = null;
-      // A remounted Camp starts on the roster, so its detail selection never
+      // A remounted Camp or Codex starts on its grid, so the open member never
       // outlives the view that owned it.
-      _campSheet = null;
+      _openMember = null;
       _activeView = target;
     });
   }
@@ -2539,7 +2544,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       _listenToGame(game);
       _inspectedTowerId = null;
       _boardViewport = null;
-      _campSheet = null;
+      _openMember = null;
       _activeView = _ShellView.stage;
     });
 
@@ -2957,7 +2962,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     }
     setState(() {
       _listenToGame(null);
-      _campSheet = null;
+      _openMember = null;
       _activeView = _ShellView.worldMap;
     });
   }
@@ -3168,7 +3173,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         _listenToGame(null);
         if (_activeView == _ShellView.stage) {
           _activeView = _ShellView.worldMap;
-          _campSheet = null;
+          _openMember = null;
         }
         _mapFeedback = null;
         _shellFeedback = null;
