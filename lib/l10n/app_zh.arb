@@ -132,6 +132,7 @@
   "characterMioBio": "營地的廚師轉職成火箭炮手；她的集束彈在來襲者頭上炸開，宛如廚房裡竄起的火光。",
   "characterMioSignature": "廚房大火",
   "characterStatInterval": "射擊間隔",
+  "characterStatCellSemantics": "{label}：{value}",
   "characterSignatureTier3": "第 3 階",
 
   "enemyTraitArmored": "廢鐵裝甲",

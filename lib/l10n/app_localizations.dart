@@ -869,6 +869,12 @@ abstract class AppLocalizations {
   /// **'Interval'**
   String get characterStatInterval;
 
+  /// Screen-reader label for one character stat cell; {label} is the stat name and {value} its formatted value.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} {value}'**
+  String characterStatCellSemantics(String label, String value);
+
   /// No description provided for @characterSignatureTier3.
   ///
   /// In en, this message translates to:

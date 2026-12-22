@@ -397,6 +397,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get characterStatInterval => '発射間隔';
 
   @override
+  String characterStatCellSemantics(String label, String value) {
+    return '$label、$value';
+  }
+
+  @override
   String get characterSignatureTier3 => 'ティア3';
 
   @override

@@ -423,6 +423,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get characterStatInterval => 'Interval';
 
   @override
+  String characterStatCellSemantics(String label, String value) {
+    return '$label $value';
+  }
+
+  @override
   String get characterSignatureTier3 => 'TIER 3';
 
   @override
