@@ -732,12 +732,9 @@
   "codexNoMatches": "「{section}」中沒有符合的結果",
   "codexUsedBy": "使用者：{members}",
   "codexUsedByMember": "{name}（{signature}）",
-  "codexRank": "評級 {rank}",
   "codexGold": "{amount} 金幣",
   "codexMultiplier": "×{value}",
   "codexForDuration": "{amount}，持續 {duration}",
-  "codexStatFireRate": "射擊間隔",
-  "codexStatUpgradeCost": "強化費用",
   "codexStatSplashRadius": "濺射半徑",
   "codexStatArmorShred": "碎甲",
   "codexStatVsShield": "對護盾",
@@ -756,8 +753,6 @@
   "codexFieldValue": "半徑 {radius}，持續 {duration} 秒，每 {tick} 秒觸發",
   "codexDronesValue": "{count}（上限 {cap}），傷害 {damage} / {interval} 秒，壽命 {life} 秒",
   "codexPrismSplitValue": "{percent} 傷害",
-  "codexSignature": "專屬技能",
-  "codexAllSignatures": "全部專屬技能",
   "codexStageTitle": "{name}（{label}）",
   "codexStageMain": "主線 • {count} 波",
   "codexStageSide": "支線 • {count} 波",
@@ -765,5 +760,12 @@
 
   "codexStatFireInterval": "射擊間隔",
 
-  "codexSignatureOwner": "{signature} — {member}"
+  "codexTileSemantics": "{name}，評級 {rank}",
+  "codexLevelSemantics": "等級 {level} 的數值",
+  "codexProfile": "簡介",
+  "codexViewPortrait": "查看立繪",
+  "codexCostDeploy": "部署",
+  "codexCostTier": "第 {tier} 階",
+  "codexCostSemantics": "{label}：{amount} 金幣"
+
 }

@@ -20,582 +20,21 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
 import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
-import 'package:orion/game/ui/tower_stat_scale.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/util/format.dart';
+import 'package:orion/l10n/app_localizations.dart';
 
 import '../support/orion_finders.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/codex_text.dart';
+import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/enemy_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/tower_text.dart';
 
 void main() {
-  testWidgets('large-text member selection reveals its detail heading', (
-    tester,
-  ) async {
-    await loadRealFonts();
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: orionThemeData,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: const TextScaler.linear(3)),
-          child: child!,
-        ),
-        home: OrionMenuShell(
-          destination: OrionMenuDestination.codex,
-          medalEarned: 0,
-          medalTotal: 21,
-          scrip: 0,
-          onDestinationSelected: (_) {},
-          onOpenSettings: () {},
-          child: CodexView(
-            progress: CampaignProgress(),
-            embeddedInMenuShell: true,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final mioTile = find.byKey(const ValueKey('codex-tile-mio'));
-    await tester.ensureVisible(mioTile);
-    await tester.pumpAndSettle();
-    await tester.tap(mioTile);
-    await tester.pumpAndSettle();
-    final heading = find.descendant(
-      of: find.byKey(const ValueKey('codex-detail')),
-      matching: find.text('MIO'),
-    );
-    expect(heading, findsOneWidget);
-    final visibleList = tester.getRect(
-      find.byKey(const PageStorageKey<int>(0)),
-    );
-    expect(tester.getRect(heading).top, greaterThanOrEqualTo(visibleList.top));
-    expect(
-      tester.getRect(heading).bottom,
-      lessThanOrEqualTo(visibleList.bottom),
-    );
-    final damage = tester.renderObject<RenderParagraph>(
-      find
-          .descendant(
-            of: find.byKey(const ValueKey('codex-detail')),
-            matching: find.text('Damage'),
-          )
-          .first,
-    );
-    expect(
-      damage.getBoxesForSelection(
-        const TextSelection(baseOffset: 0, extentOffset: 6),
-      ),
-      hasLength(1),
-      reason: 'The visible stat must not split a word at large text sizes.',
-    );
-  });
-
-  testWidgets('signature descriptions have breathing room beside cost', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await loadRealFonts();
-    await tester.pumpWidget(
-      MaterialApp(home: CodexView(progress: CampaignProgress())),
-    );
-    await tester.pumpAndSettle();
-    final description = find.text(Character.hikari.signature.role(englishL10n));
-    final row = find
-        .ancestor(of: description, matching: find.byType(Row))
-        .first;
-    final cost = find.descendant(of: row, matching: find.text('120g'));
-    expect(
-      tester.getRect(description).right + 8,
-      lessThanOrEqualTo(tester.getRect(cost).left),
-    );
-  });
-
-  testWidgets('member detail leads with the animated preview, not a chibi', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(home: CodexView(progress: CampaignProgress())),
-    );
-    await tester.pumpAndSettle();
-    final detail = find.byKey(const ValueKey('codex-detail'));
-    final preview = find.descendant(
-      of: detail,
-      matching: find.byKey(const ValueKey('character-preview')),
-    );
-    expect(preview, findsOneWidget);
-    expect(
-      tester
-          .widget<CharacterPreview>(
-            find.descendant(
-              of: detail,
-              matching: find.byType(CharacterPreview),
-            ),
-          )
-          .character,
-      Character.hikari,
-    );
-    expect(
-      find.descendant(
-        of: detail,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is OrionAtlasSprite &&
-              identical(
-                widget.art,
-                OrionArt.characterChibi(Character.hikari),
-              ) &&
-              widget.size == const Size.square(56),
-        ),
-      ),
-      findsNothing,
-      reason: 'the animated preview replaces the 56 px header chibi',
-    );
-    final heading = find.descendant(of: detail, matching: find.text('HIKARI'));
-    expect(heading, findsOneWidget);
-    expect(
-      tester.getRect(heading).top,
-      greaterThanOrEqualTo(tester.getRect(preview).bottom),
-    );
-  });
-
-  testWidgets('shell tile selection reveals the preview band and arrows cycle '
-      'the filtered order', (tester) async {
-    await loadRealFonts();
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: orionThemeData,
-        home: OrionMenuShell(
-          destination: OrionMenuDestination.codex,
-          medalEarned: 0,
-          medalTotal: 21,
-          scrip: 0,
-          onDestinationSelected: (_) {},
-          onOpenSettings: () {},
-          child: CodexView(
-            progress: CampaignProgress(),
-            embeddedInMenuShell: true,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final detail = find.byKey(const ValueKey('codex-detail'));
-    final list = find.byKey(const PageStorageKey<int>(0));
-    final controller = tester.widget<ListView>(list).controller!;
-    CharacterPreview preview() => tester.widget<CharacterPreview>(
-      find.descendant(of: detail, matching: find.byType(CharacterPreview)),
-    );
-
-    expect(
-      find.descendant(
-        of: detail,
-        matching: find.byKey(const ValueKey('character-preview')),
-      ),
-      findsOneWidget,
-    );
-    expect(preview().character, Character.hikari);
-
-    // Scroll so the detail is only partly visible: its top is inside the
-    // viewport while the preview band runs past the bottom edge.
-    controller.jumpTo(80);
-    await tester.pump();
-    final partialViewport = tester.getRect(list);
-    final partialDetail = tester.getRect(detail);
-    expect(partialDetail.top, greaterThan(partialViewport.top));
-    expect(partialDetail.top, lessThan(partialViewport.bottom));
-    expect(partialDetail.bottom, greaterThan(partialViewport.bottom));
-    final partialHeading = tester.getRect(
-      find.descendant(of: detail, matching: find.text('HIKARI')),
-    );
-    expect(
-      partialHeading.bottom,
-      greaterThan(partialViewport.bottom),
-      reason: 'the heading must lie outside the list viewport before selection',
-    );
-
-    await tester.tap(find.byKey(const ValueKey('codex-tile-mio')));
-    await tester.pumpAndSettle();
-
-    expect(preview().character, Character.mio);
-    final heading = find.descendant(of: detail, matching: find.text('MIO'));
-    expect(heading, findsOneWidget);
-    final revealedViewport = tester.getRect(list);
-    for (final target in [
-      findOrionTooltip('Previous character'),
-      findOrionTooltip('Next character'),
-      findOrionTooltip('Pause animation'),
-      heading,
-    ]) {
-      expect(target, findsOneWidget);
-      final rect = tester.getRect(target);
-      expect(
-        rect.top,
-        greaterThanOrEqualTo(revealedViewport.top),
-        reason: '$target must sit inside the list viewport',
-      );
-      expect(
-        rect.bottom,
-        lessThanOrEqualTo(revealedViewport.bottom),
-        reason: '$target must sit inside the list viewport',
-      );
-      expect(
-        rect.left,
-        greaterThanOrEqualTo(revealedViewport.left),
-        reason: '$target must sit inside the list viewport',
-      );
-      expect(
-        rect.right,
-        lessThanOrEqualTo(revealedViewport.right),
-        reason: '$target must sit inside the list viewport',
-      );
-    }
-
-    // Tapping next with the whole band already visible must not scroll; Mio
-    // is last in roster order, so next wraps to Hikari.
-    final offsetBefore = controller.offset;
-    await tester.tap(findOrionTooltip('Next character'));
-    await tester.pumpAndSettle();
-    expect(controller.offset, offsetBefore);
-    expect(preview().character, Character.hikari);
-    expect(
-      find.descendant(of: detail, matching: find.text('HIKARI')),
-      findsOneWidget,
-    );
-
-    // Tapping another tile switches the preview to that member.
-    controller.jumpTo(0);
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('codex-tile-akane')));
-    await tester.pumpAndSettle();
-    expect(preview().character, Character.akane);
-    expect(
-      find.descendant(of: detail, matching: find.text('AKANE')),
-      findsOneWidget,
-    );
-
-    // A search query narrows next/previous to the filtered roster order.
-    await tester.enterText(find.byType(TextField), 'gunner');
-    await tester.pump();
-    expect(
-      [
-        for (final member in Character.values)
-          if (find
-              .byKey(ValueKey('codex-tile-${member.name}'))
-              .evaluate()
-              .isNotEmpty)
-            member,
-      ],
-      [Character.elena, Character.kaito, Character.sayo, Character.haruto],
-    );
-    expect(preview().character, Character.elena);
-    for (final expected in [
-      Character.kaito,
-      Character.sayo,
-      Character.haruto,
-      Character.elena, // wraps forward
-    ]) {
-      await tester.tap(findOrionTooltip('Next character'));
-      await tester.pump();
-      expect(preview().character, expected);
-    }
-    for (final expected in [
-      Character.haruto, // wraps backward
-      Character.sayo,
-    ]) {
-      await tester.tap(findOrionTooltip('Previous character'));
-      await tester.pump();
-      expect(preview().character, expected);
-    }
-
-    // A search leaving one result hides both arrows but keeps pause.
-    await tester.enterText(find.byType(TextField), 'gravity');
-    await tester.pump();
-    expect(preview().character, Character.ren);
-    expect(findOrionTooltip('Previous character'), findsNothing);
-    expect(findOrionTooltip('Next character'), findsNothing);
-    expect(findOrionTooltip('Pause animation'), findsOneWidget);
-  });
-
-  testWidgets('explicit Pause survives the detail being disposed and rebuilt', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final anyFrame = find.byWidgetPredicate(
-      (widget) =>
-          widget.key is ValueKey<String> &&
-          (widget.key! as ValueKey<String>).value.startsWith('preview-frame-'),
-    );
-    await tester.pumpWidget(
-      MaterialApp(home: CodexView(progress: CampaignProgress())),
-    );
-    await tester.pump();
-    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(findOrionTooltip('Pause animation'), findsOneWidget);
-    await tester.tap(findOrionTooltip('Pause animation'));
-    await tester.pump();
-    expect(findOrionTooltip('Play animation'), findsOneWidget);
-
-    // Scrolling through the signature index disposes the offscreen detail.
-    final list = find.byKey(const PageStorageKey<int>(0));
-    final controller = tester.widget<ListView>(list).controller!;
-    controller.jumpTo(controller.position.maxScrollExtent);
-    await tester.pump();
-    expect(
-      find.byKey(const ValueKey('codex-detail'), skipOffstage: false),
-      findsNothing,
-      reason: 'precondition: the detail left the lazy list',
-    );
-    controller.jumpTo(0);
-    await tester.pump();
-    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(findOrionTooltip('Play animation'), findsOneWidget);
-    expect(findOrionTooltip('Pause animation'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
-    expect(
-      anyFrame,
-      findsNothing,
-      reason: 'the rebuilt preview must stay paused',
-    );
-    await tester.pump(const Duration(seconds: 5));
-    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
-    expect(anyFrame, findsNothing);
-
-    // A no-matches search discards the detail and Clear rebuilds it again.
-    await tester.enterText(find.byType(TextField), 'zzzz');
-    await tester.pump();
-    expect(find.byKey(const ValueKey('codex-detail')), findsNothing);
-    await tester.tap(findOrionTooltip('Clear'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(findOrionTooltip('Play animation'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
-    expect(
-      anyFrame,
-      findsNothing,
-      reason: 'clearing the search must not resume the paused preview',
-    );
-    await tester.pump(const Duration(seconds: 5));
-    expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
-    expect(anyFrame, findsNothing);
-
-    // Leaving the section resets the preview choice to the OS default.
-    await tester.tap(find.text('Enemies'));
-    await tester.pump();
-    await tester.tap(find.text('Characters'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(findOrionTooltip('Pause animation'), findsOneWidget);
-    expect(findOrionTooltip('Play animation'), findsNothing);
-  });
-
-  testWidgets('no explicit preview choice keeps the reduced-motion default', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
-        home: CodexView(progress: CampaignProgress()),
-      ),
-    );
-    await tester.pump();
-    expect(findOrionTooltip('Play animation'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'zzzz');
-    await tester.pump();
-    await tester.tap(findOrionTooltip('Clear'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(findOrionTooltip('Play animation'), findsOneWidget);
-  });
-
-  testWidgets(
-    'filtered tile selection dismisses the keyboard and reveals the band',
-    (tester) async {
-      await loadRealFonts();
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1;
-      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: orionThemeData,
-          home: OrionMenuShell(
-            destination: OrionMenuDestination.codex,
-            medalEarned: 0,
-            medalTotal: 21,
-            scrip: 0,
-            onDestinationSelected: (_) {},
-            onOpenSettings: () {},
-            child: CodexView(
-              progress: CampaignProgress(),
-              embeddedInMenuShell: true,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final list = find.byKey(const PageStorageKey<int>(0));
-      final search = find.byType(TextField);
-      bool searchFocused() => tester
-          .widget<EditableText>(find.byType(EditableText))
-          .focusNode
-          .hasFocus;
-      await tester.enterText(search, 'gunner');
-      await tester.pump();
-      expect(searchFocused(), isTrue);
-      expect(find.byKey(const ValueKey('codex-tile-kaito')), findsOneWidget);
-      final compactViewport = tester.getRect(list);
-      final requiredBand =
-          14 +
-          CharacterPreview.stageHeight(tester.element(find.byType(CodexView))) +
-          12 +
-          MediaQuery.textScalerOf(
-            tester.element(find.byType(CodexView)),
-          ).scale(20) +
-          28;
-      expect(
-        compactViewport.height,
-        lessThan(requiredBand),
-        reason:
-            'precondition: the keyboard-reduced viewport cannot fit the band',
-      );
-
-      await tester.tap(find.byKey(const ValueKey('codex-tile-kaito')));
-      await tester.pump();
-      expect(searchFocused(), isFalse);
-
-      // The platform hides the keyboard once the field loses focus.
-      tester.view.viewInsets = FakeViewPadding.zero;
-      await tester.pumpAndSettle();
-
-      final revealedViewport = tester.getRect(list);
-      expect(
-        revealedViewport.height,
-        greaterThanOrEqualTo(requiredBand),
-        reason: 'the cleared inset leaves room for the whole preview band',
-      );
-      final detail = find.byKey(const ValueKey('codex-detail'));
-      expect(
-        tester
-            .widget<CharacterPreview>(
-              find.descendant(
-                of: detail,
-                matching: find.byType(CharacterPreview),
-              ),
-            )
-            .character,
-        Character.kaito,
-      );
-      final heading = find.descendant(of: detail, matching: find.text('KAITO'));
-      expect(heading, findsOneWidget);
-      final stage = find.byKey(const ValueKey('character-preview'));
-      expect(
-        tester.getRect(stage).top,
-        greaterThanOrEqualTo(revealedViewport.top),
-      );
-      expect(
-        tester.getRect(stage).bottom,
-        lessThanOrEqualTo(revealedViewport.bottom),
-      );
-      for (final target in [
-        findOrionTooltip('Previous character'),
-        findOrionTooltip('Next character'),
-        findOrionTooltip('Pause animation'),
-        heading,
-      ]) {
-        expect(target, findsOneWidget);
-        final rect = tester.getRect(target);
-        expect(
-          rect.top,
-          greaterThanOrEqualTo(revealedViewport.top),
-          reason: '$target must lie inside the revealed viewport',
-        );
-        expect(
-          rect.bottom,
-          lessThanOrEqualTo(revealedViewport.bottom),
-          reason: '$target must lie inside the revealed viewport',
-        );
-        expect(
-          rect.left,
-          greaterThanOrEqualTo(revealedViewport.left),
-          reason: '$target must lie inside the revealed viewport',
-        );
-        expect(
-          rect.right,
-          lessThanOrEqualTo(revealedViewport.right),
-          reason: '$target must lie inside the revealed viewport',
-        );
-      }
-    },
-  );
-
-  testWidgets('signature cards carry their owner face icon, not a chibi', (
-    tester,
-  ) async {
-    // Tall surface so the lazily-built "All signatures" cards come online.
-    tester.view.physicalSize = const Size(800, 10000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(home: CodexView(progress: CampaignProgress())),
-    );
-    await tester.pumpAndSettle();
-
-    // The default detail is Hikari, so the "All signatures" index lists the
-    // eleven other members — each card pins its owner's face at the
-    // unchanged 34x34 geometry (Jin's icon appears exactly once; the grid
-    // tile uses the 46x46 face).
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is OrionAtlasSprite &&
-            identical(widget.art, OrionArt.characterFace(Character.jin)) &&
-            widget.size == const Size.square(34),
-      ),
-      findsOneWidget,
-      reason: 'the signature index must show the owner face icon at 34x34',
-    );
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is OrionAtlasSprite &&
-            identical(widget.art, OrionArt.characterChibi(Character.jin)) &&
-            widget.size == const Size.square(34),
-      ),
-      findsNothing,
-      reason: 'signature owner icons must not fall back to chibis',
-    );
-  });
-
   testWidgets(
     'renders the four section chips and Characters content by default',
     (tester) async {
@@ -663,8 +102,8 @@ void main() {
   testWidgets('retains each section scroll offset when switching chips', (
     tester,
   ) async {
-    // Short viewport so the Towers list overflows and can actually scroll.
-    tester.view.physicalSize = const Size(360, 640);
+    // Short viewport so the gallery overflows and can actually scroll.
+    tester.view.physicalSize = const Size(360, 520);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -674,17 +113,17 @@ void main() {
       ),
     );
 
-    // Scroll Towers (section 0) to a nonzero offset.
+    // Scroll Characters (section 0) to a nonzero offset.
     await tester.drag(
       find.byKey(const PageStorageKey<int>(0)),
       const Offset(0, -300),
     );
     await tester.pumpAndSettle();
-    final towersOffset = tester
+    final charactersOffset = tester
         .widget<ListView>(find.byKey(const PageStorageKey<int>(0)))
         .controller!
         .offset;
-    expect(towersOffset, greaterThan(0));
+    expect(charactersOffset, greaterThan(0));
 
     // Enemies (section 1) begins at zero despite Characters' nonzero offset.
     await tester.tap(find.text('Enemies'));
@@ -705,7 +144,7 @@ void main() {
           .widget<ListView>(find.byKey(const PageStorageKey<int>(0)))
           .controller!
           .offset,
-      towersOffset,
+      charactersOffset,
     );
   });
 
@@ -765,96 +204,6 @@ void main() {
     }
 
     expect(tester.takeException(), isNull);
-  });
-
-  // Regression: the cadence formatter must preserve two-decimal precision for
-  // fire / field-tick / drone-attack intervals instead of collapsing them via
-  // number()'s one-decimal rounding.
-  testWidgets(
-    'Steady Volley exposes its 0.24s fire interval (not prose-only)',
-    (tester) async {
-      // Tall surface so the lazy Characters ListView builds every signature
-      // card, including Haruto's Steady Volley rows near the bottom.
-      tester.view.physicalSize = const Size(800, 10000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CodexView(progress: CampaignProgress(), onBack: () {}),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // Steady Volley's core lines (fire interval) only render on Haruto's
-      // detail signature card, so isolate him via search first.
-      await tester.enterText(find.byType(TextField), 'haruto');
-      await tester.pump();
-      // The defining benefit is the 0.24s fire interval; it must render as a
-      // numeric row, not be hidden.
-      expect(find.text('0.24s'), findsOneWidget);
-      expect(find.textContaining('Steady Volley'), findsWidgets);
-    },
-  );
-
-  testWidgets('Crushing Field tick interval renders at 0.45s', (tester) async {
-    tester.view.physicalSize = const Size(800, 10000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CodexView(progress: CampaignProgress(), onBack: () {}),
-      ),
-    );
-    await tester.pumpAndSettle();
-    // Ren's Crushing Field signature ticks at 0.45s; the Field row is a
-    // single composite value string, so match by substring. number() would
-    // have rendered 0.5s here.
-    expect(find.textContaining('0.45s'), findsWidgets);
-  });
-
-  // Regression: shield/armor damage multipliers must preserve two-decimal
-  // precision (e.g. 1.55, 1.65) instead of collapsing to one decimal via
-  // number()'s toStringAsFixed(1) rounding. The counter label follows the
-  // canonical Scrap-plated trait vocabulary (HPA-926).
-  testWidgets('Heat Sight vs Scrap-plated multiplier renders at x1.55', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 10000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CodexView(progress: CampaignProgress(), onBack: () {}),
-      ),
-    );
-    await tester.pumpAndSettle();
-    // Elena's Heat Sight signature armorDamageMultiplier is 1.55;
-    // number() would have rendered x1.6.
-    expect(find.text('x1.55'), findsWidgets);
-    // The trait counter uses the canonical trait label, not 'Armored'.
-    expect(find.text('vs Scrap-plated'), findsWidgets);
-  });
-
-  testWidgets('unplayable Overload Relay stats never leak into the codex', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 10000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CodexView(progress: CampaignProgress(), onBack: () {}),
-      ),
-    );
-    await tester.pumpAndSettle();
-    // x1.65 was Overload Relay's shieldDamageMultiplier; the variant has no
-    // playable member, so its numbers must not render anywhere.
-    expect(find.text('x1.65'), findsNothing);
-    // Kaito's playable signature is Live Wire (storm relay), which surfaces.
-    expect(find.textContaining('Live Wire'), findsWidgets);
   });
 
   // Regression: StageDefinition.rewardLabel already prefixes uncleared rewards with
@@ -1003,10 +352,8 @@ void main() {
     await tester.enterText(searchField, 'pulse');
     await tester.pump();
 
-    // Haruto's card (owner of the Steady Volley signature) is the single
-    // result.
+    // Haruto (owner of the Steady Volley signature) is the single result.
     expect(find.text('Haruto'), findsOneWidget);
-    expect(find.textContaining('Steady Volley'), findsWidgets);
     expect(find.text('Ren'), findsNothing);
   });
 
@@ -1078,89 +425,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(EnemyTrait.armored.label(englishL10n)), findsWidgets);
-  });
-
-  testWidgets('member detail shows rank, role, upgrade cost and fixed '
-      'signature', (tester) async {
-    await pumpCodex(tester);
-    final detail = find.byKey(const ValueKey('codex-detail'));
-    final hikari = CodexData.characterFor(Character.hikari);
-
-    expect(
-      find.descendant(of: detail, matching: find.text('HIKARI')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: detail,
-        matching: find.text('RANK ${Character.hikari.rank.label}'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: detail,
-        matching: find.text(Character.hikari.role(englishL10n)),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: detail, matching: find.text('Upgrade cost')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: detail, matching: find.text('${hikari.upgradeCost}')),
-      findsOneWidget,
-    );
-    // The fixed signature card names the signature and its price — no
-    // specialization picker may remain.
-    expect(
-      find.descendant(
-        of: detail,
-        matching: find.text(Character.hikari.signatureName(englishL10n)),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: detail,
-        matching: find.text('${hikari.signatureCost}g'),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('signature index cards name the owning member and cost', (
-    tester,
-  ) async {
-    await pumpCodex(tester);
-    // Default detail is Hikari; every other member's signature renders in the
-    // index as "<signatureName> — <memberName>" priced at the signature cost.
-    expect(find.text('All signatures'), findsOneWidget);
-    for (final member in Character.values.skip(1)) {
-      final entry = CodexData.characterFor(member);
-      expect(
-        find.text(
-          '${member.signatureName(englishL10n)} — ${member.displayName(englishL10n)}',
-        ),
-        findsOneWidget,
-        reason: '${member.name} signature card must name its owner',
-      );
-      expect(
-        find.text('${entry.signatureCost}g'),
-        findsWidgets,
-        reason: '${member.name} signature card must show the signature cost',
-      );
-    }
-    // The four unplayable combat variants never appear as signature cards.
-    for (final unused in [
-      'Hunter Bay',
-      'Overload Relay',
-      'Replicator Nanites',
-      'Crush Well',
-    ]) {
-      expect(find.textContaining(unused), findsNothing);
-    }
   });
 
   testWidgets('effects Used-by lines name playable members and signatures', (
@@ -1300,7 +564,7 @@ void main() {
   testWidgets('reopening the codex resets section scroll offsets', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 640);
+    tester.view.physicalSize = const Size(360, 520);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -1370,11 +634,13 @@ void main() {
   testWidgets(
     'switching tabs with an active query resets the searched section scroll offset on return',
     (tester) async {
-      await pumpCodex(tester, size: const Size(800, 600));
+      await pumpCodex(tester, size: const Size(360, 420));
 
-      // Search and scroll within the filtered results.
-      await tester.enterText(searchField, 'armor');
+      // Search and scroll within the filtered results. A broad query keeps
+      // enough tiles for the short list to scroll.
+      await tester.enterText(searchField, 'a');
       await tester.pump();
+      expect(maxExtent(tester, 0), greaterThan(0));
       await tester.drag(
         find.byKey(const PageStorageKey<int>(0)),
         const Offset(0, -300),
@@ -1756,8 +1022,9 @@ void main() {
   group('command-deck tabs, tiles and detail (HPA-699)', () {
     Finder tabText(String label) => find.text(label);
 
-    Rect tabRect(WidgetTester tester, String label) =>
-        tester.getRect(tabText(label));
+    Rect tabRect(WidgetTester tester, String label) => tester.getRect(
+      find.ancestor(of: tabText(label), matching: find.byType(InkWell)),
+    );
 
     testWidgets('the four tabs form a single segmented row', (tester) async {
       await pumpCodex(tester, size: const Size(390, 844));
@@ -1805,195 +1072,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('member entries render as face tiles in a grid', (
-      tester,
-    ) async {
-      await pumpCodex(tester, size: const Size(390, 844));
-
-      for (final member in Character.values) {
-        final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
-        expect(tile, findsOneWidget, reason: '${member.name} tile missing');
-        // The square grid tile resolves the member's own face descriptor at
-        // its unchanged 46x46 geometry.
-        expect(
-          find.descendant(
-            of: tile,
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is OrionAtlasSprite &&
-                  identical(widget.art, OrionArt.characterFace(member)) &&
-                  widget.size == const Size.square(46),
-            ),
-          ),
-          findsOneWidget,
-          reason: '${member.name} tile must show its face sprite at 46x46',
-        );
-      }
-
-      Rect labelRect(Character member) =>
-          tester.getRect(find.text(member.displayName(englishL10n)));
-      final firstRow = [
-        Character.hikari,
-        Character.jin,
-        Character.akane,
-        Character.ren,
-      ];
-      final rowTop = labelRect(firstRow.first).top;
-      for (final member in firstRow) {
-        expect(labelRect(member).top, closeTo(rowTop, 4));
-      }
-      expect(
-        labelRect(Character.elena).top,
-        greaterThan(rowTop),
-        reason: 'the fifth tile belongs to the second grid row',
-      );
-
-      for (final member in Character.values) {
-        final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
-        expect(
-          find.descendant(of: tile, matching: find.text(member.rank.label)),
-          findsOneWidget,
-          reason: '${member.name} tile needs its rank badge',
-        );
-      }
-
-      expect(find.text('Range').evaluate().length, lessThanOrEqualTo(4));
-      expect(find.text('Damage').evaluate().length, lessThanOrEqualTo(4));
-    });
-
-    testWidgets('tapping a tile swaps the detail panel to that member', (
-      tester,
-    ) async {
-      await pumpCodex(tester, size: const Size(390, 844));
-      final detail = find.byKey(const ValueKey('codex-detail'));
-      expect(detail, findsOneWidget);
-
-      for (final probe in ['Damage', 'Range']) {
-        expect(
-          find.descendant(of: detail, matching: find.text(probe)),
-          findsWidgets,
-        );
-      }
-      expect(
-        find.descendant(of: detail, matching: find.textContaining('Dawnbreak')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: detail,
-          matching: find.textContaining('Kitchen Fire'),
-        ),
-        findsNothing,
-      );
-
-      await tester.tap(find.byKey(const ValueKey('codex-tile-mio')));
-      await tester.pump();
-      expect(
-        find.descendant(of: detail, matching: find.textContaining('Dawnbreak')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: detail,
-          matching: find.textContaining('Kitchen Fire'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Hikari'), findsOneWidget);
-    });
-
-    testWidgets('the selected tile reports selected: true in semantics', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      try {
-        await pumpCodex(tester, size: const Size(390, 844));
-        bool selected(String name) => find
-            .byWidgetPredicate(
-              (widget) =>
-                  widget is Semantics &&
-                  widget.properties.selected == true &&
-                  (widget.properties.label ?? '').contains(name),
-            )
-            .evaluate()
-            .isNotEmpty;
-
-        expect(selected('Hikari'), isTrue);
-        expect(selected('Mio'), isFalse);
-
-        await tester.tap(find.byKey(const ValueKey('codex-tile-mio')));
-        await tester.pump();
-        expect(selected('Mio'), isTrue);
-        expect(selected('Hikari'), isFalse);
-      } finally {
-        semantics.dispose();
-      }
-    });
-
-    testWidgets('the detail stat rows carry scale-derived bar fills', (
-      tester,
-    ) async {
-      await pumpCodex(tester, size: const Size(390, 844));
-      final detail = find.byKey(const ValueKey('codex-detail'));
-
-      List<double> barFills() {
-        final fills = <double>[];
-        final bars = find.descendant(
-          of: detail,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is LinearProgressIndicator ||
-                widget is FractionallySizedBox,
-          ),
-        );
-        for (final element in bars.evaluate()) {
-          final widget = element.widget;
-          if (widget is LinearProgressIndicator && widget.value != null) {
-            fills.add(widget.value!);
-          }
-          if (widget is FractionallySizedBox && widget.widthFactor != null) {
-            fills.add(widget.widthFactor!);
-          }
-        }
-        return fills;
-      }
-
-      // The default detail is Hikari (first in Character.values): her
-      // catalog stats already carry S-rank damage-channel scaling, so the
-      // fills must come from the entry's resolved baseline, not raw
-      // style stats.
-      final stats = CodexData.characters
-          .firstWhere((c) => c.character == Character.hikari)
-          .baseStats;
-      final scale = TowerStatScale.forType(TowerType.laser);
-      final fills = barFills();
-      expect(
-        fills.length,
-        greaterThanOrEqualTo(3),
-        reason: 'Damage, Fire rate and Range each carry a bar',
-      );
-      expect(
-        fills,
-        contains(closeTo(scale.damageFill(stats), 0.02)),
-        reason: 'damage bar fill must come from TowerStatScale',
-      );
-      expect(fills, contains(closeTo(scale.rangeFill(stats), 0.02)));
-    });
-
-    testWidgets('tiles and detail live inside the retained section list', (
-      tester,
-    ) async {
+    testWidgets('tiles live inside the retained section list', (tester) async {
       await pumpCodex(tester, size: const Size(390, 844));
       expect(
         find.ancestor(
           of: find.byKey(const ValueKey('codex-tile-hikari')),
-          matching: find.byKey(const PageStorageKey<int>(0)),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.ancestor(
-          of: find.byKey(const ValueKey('codex-detail')),
           matching: find.byKey(const PageStorageKey<int>(0)),
         ),
         findsOneWidget,
@@ -2010,8 +1093,6 @@ void main() {
   });
 
   group('command-deck fix round 1 (HPA-699)', () {
-    final detail = find.byKey(const ValueKey('codex-detail'));
-
     Finder tileFinder(Character member) =>
         find.byKey(ValueKey('codex-tile-${member.name}'));
 
@@ -2050,52 +1131,6 @@ void main() {
         offset = line.end;
       }
       return false;
-    }
-
-    List<(String, String)> expectedSpecialtyLines(TowerStats s) {
-      final out = <(String, String)>[];
-      if (s.splashRadius > 0) {
-        out.add(('Splash radius', number(s.splashRadius)));
-      }
-      if (s.slowMultiplier < 1) {
-        out.add((
-          'Slow',
-          '${percent(1 - s.slowMultiplier)} for ${number(s.slowDuration)}s',
-        ));
-      }
-      if (s.pierceCount > 0) out.add(('Pierce', '${s.pierceCount}'));
-      if (s.chainCount > 0) {
-        out.add(('Chain', '${s.chainCount} (range ${number(s.chainRange)})'));
-      }
-      if (s.corrosionDamagePerSecond > 0) {
-        out.add((
-          'Corrosion',
-          '${number(s.corrosionDamagePerSecond)}/s for ${number(s.corrosionDuration)}s',
-        ));
-      }
-      if (s.armorShred > 0) out.add(('Armor shred', percent(s.armorShred)));
-      if (s.fieldRadius > 0) {
-        out.add((
-          'Field',
-          'r ${number(s.fieldRadius)}, ${number(s.fieldDuration)}s, tick ${cadence(s.fieldTickInterval)}s',
-        ));
-      }
-      if (s.droneCount > 0) {
-        out.add((
-          'Drones',
-          '${s.droneCount} (cap ${s.maxActiveDrones}), ${number(s.droneDamage)} dmg / ${cadence(s.droneAttackInterval)}s, ${number(s.droneLifetime)}s life',
-        ));
-      }
-      if (s.shieldDamageMultiplier != 1) {
-        out.add(('vs Shield', 'x${decimal(s.shieldDamageMultiplier)}'));
-      }
-      if (s.armorDamageMultiplier != 1) {
-        out.add(('vs Scrap-plated', 'x${decimal(s.armorDamageMultiplier)}'));
-      }
-      if (s.slowedDamageMultiplier != 1) {
-        out.add(('vs Slowed', 'x${number(s.slowedDamageMultiplier)}'));
-      }
-      return out;
     }
 
     Set<String> paintSignature(WidgetTester tester, Finder scope) {
@@ -2236,56 +1271,6 @@ void main() {
       );
     });
 
-    testWidgets('member upgrade labels stay readable at 3x', (tester) async {
-      await loadRealFonts();
-      await pumpCodex(
-        tester,
-        size: const Size(360, 640),
-        textScaler: const TextScaler.linear(3),
-      );
-      await tester.enterText(searchField, 'Mio');
-      await tester.pumpAndSettle();
-      final cost = find.descendant(
-        of: detail,
-        matching: find.text('Upgrade cost'),
-      );
-      expect(cost, findsOneWidget);
-      expect(
-        breaksInsideWord(tester, cost, const TextScaler.linear(3)),
-        isFalse,
-        reason: 'The upgrade cost label should not break inside a word.',
-      );
-    });
-
-    testWidgets('signature names and descriptions stay readable at 3x', (
-      tester,
-    ) async {
-      await loadRealFonts();
-      await pumpCodex(
-        tester,
-        size: const Size(360, 640),
-        textScaler: const TextScaler.linear(3),
-      );
-      await tester.enterText(searchField, 'Akane');
-      await tester.pumpAndSettle();
-      final title = find.descendant(
-        of: detail,
-        matching: find.text('Hearthfire'),
-      );
-      final description = find.descendant(
-        of: detail,
-        matching: find.text(Character.akane.signature.role(englishL10n)),
-      );
-      for (final text in [title, description]) {
-        expect(text, findsOneWidget);
-        expect(
-          breaksInsideWord(tester, text, const TextScaler.linear(3)),
-          isFalse,
-          reason: 'Signature text should wrap only at word boundaries.',
-        );
-      }
-    });
-
     for (final size in const [Size(390, 844), Size(360, 640)]) {
       for (final scaler in const [TextScaler.linear(1), TextScaler.linear(3)]) {
         testWidgets('every tile paints its full label at ${size.width.toInt()}x'
@@ -2326,7 +1311,7 @@ void main() {
           }
         });
 
-        testWidgets('the rank badge never overlaps tile art or label at '
+        testWidgets('the rank chip never covers the name at '
             '${size.width.toInt()}x${size.height.toInt()} text '
             'x${scaler.scale(1).round()}', (tester) async {
           await loadRealFonts();
@@ -2334,121 +1319,35 @@ void main() {
           for (final entry in CodexData.characters) {
             final tile = tileFinder(entry.character);
             await tester.ensureVisible(tile);
-            final tileRect = tester.getRect(tile);
             final badge = find.descendant(
               of: tile,
               matching: find.text(entry.character.rank.label),
             );
-            expect(
-              badge,
-              findsOneWidget,
-              reason: '${entry.character.name} tile must show its rank badge',
+            expect(badge, findsOneWidget);
+            final chip = tester.getRect(
+              find.ancestor(of: badge, matching: find.byType(Container)).first,
             );
-            final badgeRect = tester.getRect(badge);
+            final tileRect = tester.getRect(tile);
             expect(
-              tileRect.contains(badgeRect.topLeft) &&
-                  tileRect.contains(badgeRect.bottomRight),
+              tileRect.contains(chip.topLeft) &&
+                  tileRect.contains(chip.bottomRight),
               isTrue,
-              reason:
-                  'the rank badge must stay inside the '
-                  '${entry.character.name} tile bounds',
+              reason: 'the rank chip must stay inside the tile',
             );
-            final sprites = find.descendant(
-              of: tile,
-              matching: find.byType(OrionAtlasSprite),
+            final band = tester.getRect(
+              find.descendant(
+                of: tile,
+                matching: find.byKey(const ValueKey('codex-tile-band')),
+              ),
             );
-            expect(sprites, findsWidgets);
-            for (final element in sprites.evaluate()) {
-              final spriteRect = tester.getRect(find.byWidget(element.widget));
-              expect(
-                badgeRect.overlaps(spriteRect),
-                isFalse,
-                reason:
-                    'the rank badge overlays sprite space on '
-                    '${entry.character.name} '
-                    'at $size text x${scaler.scale(1).round()}',
-              );
-            }
-            final label = find.descendant(
-              of: tile,
-              matching: find.text(entry.label(englishL10n)),
-            );
-            expect(label, findsOneWidget);
             expect(
-              badgeRect.overlaps(tester.getRect(label)),
-              isFalse,
-              reason:
-                  'the rank badge overlaps the ${entry.label(englishL10n)} tile label',
+              band.top,
+              greaterThanOrEqualTo(chip.bottom),
+              reason: '${entry.character.name}: the name band reaches the chip',
             );
           }
         });
       }
-
-      testWidgets('the detail header keeps its title and cost whole at '
-          '${size.width.toInt()}x${size.height.toInt()} 3x text', (
-        tester,
-      ) async {
-        await loadRealFonts();
-        await pumpCodex(
-          tester,
-          size: size,
-          textScaler: const TextScaler.linear(3),
-        );
-        for (final entry in CodexData.characters) {
-          // Query the fullName: a bare displayName like "Rin" is a substring
-          // of Hikari's "Dawnbringer" epithet and would not isolate her tile.
-          await tester.enterText(
-            searchField,
-            entry.character.fullName(englishL10n),
-          );
-          await tester.pump();
-          expect(
-            tileFinder(entry.character),
-            findsOneWidget,
-            reason: 'search must isolate the ${entry.character.name} tile',
-          );
-          expect(detail, findsOneWidget);
-          final title = find.descendant(
-            of: detail,
-            matching: find.text(entry.label(englishL10n).toUpperCase()),
-          );
-          expect(
-            title,
-            findsOneWidget,
-            reason: 'the detail must headline ${entry.label(englishL10n)}',
-          );
-          expect(
-            tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
-            isFalse,
-            reason:
-                'the ${entry.label(englishL10n)} detail title truncates at $size 3x',
-          );
-          expect(
-            breaksInsideWord(tester, title, const TextScaler.linear(3)),
-            isFalse,
-            reason:
-                'the ${entry.label(englishL10n)} detail header splits the name '
-                'mid-word at $size 3x — wrap at spaces only',
-          );
-          final cost = find.descendant(
-            of: detail,
-            matching: find.text('${entry.baseStats.cost}g'),
-          );
-          expect(
-            cost,
-            findsOneWidget,
-            reason:
-                'the detail must show the real ${entry.label(englishL10n)} cost',
-          );
-          expect(
-            tester.renderObject<RenderParagraph>(cost).didExceedMaxLines,
-            isFalse,
-            reason:
-                'the ${entry.label(englishL10n)} detail cost truncates at $size 3x',
-          );
-        }
-        expect(tester.takeException(), isNull);
-      });
 
       testWidgets('every tab keeps a 48dp target at '
           '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
@@ -2548,7 +1447,7 @@ void main() {
       try {
         await pumpCodex(tester, size: const Size(390, 844));
         final sectionChecks = <String, Pattern>{
-          'Characters': 'Dawnbreak',
+          'Characters': 'Hikari',
           'Enemies': 'Standard fodder',
           'Effects': 'Chain Lightning',
           'Stages': 'Ember Road',
@@ -2672,7 +1571,7 @@ void main() {
                     find.byWidgetPredicate(
                       (widget) =>
                           widget is Semantics &&
-                          widget.properties.label == 'Akane',
+                          widget.properties.label == 'Akane, rank A',
                     ),
                   )
                   .getSemanticsData()
@@ -2703,64 +1602,6 @@ void main() {
       } finally {
         handle.dispose();
       }
-    });
-
-    testWidgets('the detail reports upgrade cost and every base specialty '
-        'metric', (tester) async {
-      await pumpCodex(tester);
-      final missing = <String>[];
-      for (final entry in CodexData.characters) {
-        // Query the fullName for the same Dawnbringer/Rin substring reason.
-        await tester.enterText(
-          searchField,
-          entry.character.fullName(englishL10n),
-        );
-        await tester.pump();
-        expect(
-          tileFinder(entry.character),
-          findsOneWidget,
-          reason: 'search must isolate the ${entry.character.name} tile',
-        );
-        expect(detail, findsOneWidget);
-        if (find
-            .descendant(of: detail, matching: find.text('Upgrade cost'))
-            .evaluate()
-            .isEmpty) {
-          missing.add('${entry.label(englishL10n)}: "Upgrade cost" label');
-        }
-        if (find
-            .descendant(of: detail, matching: find.text('${entry.upgradeCost}'))
-            .evaluate()
-            .isEmpty) {
-          missing.add(
-            '${entry.label(englishL10n)}: "${entry.upgradeCost}" upgrade cost value',
-          );
-        }
-        for (final (key, value) in expectedSpecialtyLines(entry.baseStats)) {
-          if (find
-              .descendant(of: detail, matching: find.text(key))
-              .evaluate()
-              .isEmpty) {
-            missing.add('${entry.label(englishL10n)}: "$key" metric label');
-          }
-          if (find
-              .descendant(of: detail, matching: find.text(value))
-              .evaluate()
-              .isEmpty) {
-            missing.add(
-              '${entry.label(englishL10n)}: "$value" ($key) metric value',
-            );
-          }
-        }
-      }
-      expect(
-        missing,
-        isEmpty,
-        reason:
-            'the member detail dropped metrics the codex card showed — '
-            'upgradeCost and the live _specialtyLines values from '
-            'GameBalance: $missing',
-      );
     });
 
     testWidgets('enemy entries render as sprite tiles backed by existing art', (
@@ -2967,6 +1808,673 @@ void main() {
     );
   });
 
+  group('gallery and member detail (HPA-998)', () {
+    List<(String, String)> expectedSpecialtyLines(TowerStats s) {
+      final out = <(String, String)>[];
+      if (s.splashRadius > 0) {
+        out.add(('Splash radius', number(s.splashRadius)));
+      }
+      if (s.slowMultiplier < 1) {
+        out.add((
+          'Slow',
+          '${percent(1 - s.slowMultiplier)} for ${number(s.slowDuration)}s',
+        ));
+      }
+      if (s.pierceCount > 0) out.add(('Pierce', '${s.pierceCount}'));
+      if (s.chainCount > 0) {
+        out.add(('Chain', '${s.chainCount} (range ${number(s.chainRange)})'));
+      }
+      if (s.corrosionDamagePerSecond > 0) {
+        out.add((
+          'Corrosion',
+          '${number(s.corrosionDamagePerSecond)}/s for ${number(s.corrosionDuration)}s',
+        ));
+      }
+      if (s.armorShred > 0) out.add(('Armor shred', percent(s.armorShred)));
+      if (s.fieldRadius > 0) {
+        out.add((
+          'Field',
+          'r ${number(s.fieldRadius)}, ${number(s.fieldDuration)}s, tick ${cadence(s.fieldTickInterval)}s',
+        ));
+      }
+      if (s.droneCount > 0) {
+        out.add((
+          'Drones',
+          '${s.droneCount} (cap ${s.maxActiveDrones}), ${number(s.droneDamage)} dmg / ${cadence(s.droneAttackInterval)}s, ${number(s.droneLifetime)}s life',
+        ));
+      }
+      if (s.shieldDamageMultiplier != 1) {
+        out.add(('vs Shield', 'x${decimal(s.shieldDamageMultiplier)}'));
+      }
+      if (s.armorDamageMultiplier != 1) {
+        out.add(('vs Scrap-plated', 'x${decimal(s.armorDamageMultiplier)}'));
+      }
+      if (s.slowedDamageMultiplier != 1) {
+        out.add(('vs Slowed', 'x${number(s.slowedDamageMultiplier)}'));
+      }
+      return out;
+    }
+
+    final detail = find.byKey(const ValueKey('codex-detail'));
+    final signatureTile = find.byKey(
+      const ValueKey('character-signature-tile'),
+    );
+    final profileTile = find.byKey(const ValueKey('codex-profile-tile'));
+
+    Finder tile(Character member) =>
+        find.byKey(ValueKey('codex-tile-${member.name}'));
+
+    Finder within(Finder scope, Finder matching) =>
+        find.descendant(of: scope, matching: matching);
+
+    Character shown(WidgetTester tester) => tester
+        .widget<CharacterPreview>(within(detail, find.byType(CharacterPreview)))
+        .character;
+
+    Future<void> pumpShell(
+      WidgetTester tester, {
+      required Size size,
+      AppLanguage language = AppLanguage.en,
+      double textScale = 1,
+      bool reducedMotion = false,
+      ValueChanged<Character?>? onDetailChanged,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: language.locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: orionThemeData.copyWith(
+            textTheme: orionThemeData.textTheme.apply(
+              fontFamilyFallback: const [cjkMetricsFamily],
+            ),
+          ),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reducedMotion,
+            ),
+            child: child!,
+          ),
+          home: OrionMenuShell(
+            destination: OrionMenuDestination.codex,
+            medalEarned: 0,
+            medalTotal: 21,
+            scrip: 1240,
+            onDestinationSelected: (_) {},
+            onOpenSettings: () {},
+            child: CodexView(
+              progress: CampaignProgress(),
+              embeddedInMenuShell: true,
+              onDetailChanged: onDetailChanged,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapShown(WidgetTester tester, Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> open(WidgetTester tester, Character member) =>
+        tapShown(tester, tile(member));
+
+    Future<void> goBack(WidgetTester tester, [String tooltip = 'Back']) =>
+        tapShown(tester, findOrionTooltip(tooltip));
+
+    Future<void> expand(WidgetTester tester, Finder panel, String title) =>
+        tapShown(tester, within(panel, find.text(title)));
+
+    /// No paragraph under [scope] is cut off, leaves the screen or splits a
+    /// Latin word.
+    void expectWholeText(WidgetTester tester, Finder scope, String at) {
+      final screen = tester.view.physicalSize.width;
+      final latinWord = RegExp(r'[A-Za-z][A-Za-z.]+');
+      for (final element in within(scope, find.byType(RichText)).evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        final text = paragraph.text.toPlainText();
+        expect(
+          paragraph.didExceedMaxLines,
+          isFalse,
+          reason: '"$text" is cut off at $at',
+        );
+        final left = paragraph.localToGlobal(Offset.zero).dx;
+        final right = paragraph
+            .localToGlobal(Offset(paragraph.size.width, 0))
+            .dx;
+        expect(
+          left >= -0.5 && right <= screen + 0.5,
+          isTrue,
+          reason: '"$text" leaves the screen at $at ($left..$right)',
+        );
+        for (final match in latinWord.allMatches(text)) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: match.start, extentOffset: match.end),
+          );
+          expect(
+            boxes.map((box) => box.top.round()).toSet().length,
+            lessThanOrEqualTo(1),
+            reason: '"${match[0]}" in "$text" breaks at $at',
+          );
+        }
+      }
+    }
+
+    testWidgets('all twelve members show as four columns of face tiles', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        for (final language in AppLanguage.values) {
+          for (final size in const [Size(390, 844), Size(320, 568)]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await pumpShell(tester, size: size, language: language);
+            final l10n = lookupAppLocalizations(language.locale);
+            final at = '${language.name} ${size.width.toInt()}';
+            final rects = <Rect>[];
+            for (final member in Character.values) {
+              expect(tile(member), findsOneWidget, reason: '$member at $at');
+              rects.add(tester.getRect(tile(member)));
+              expect(
+                find.bySemanticsLabel(
+                  l10n.codexTileSemantics(
+                    member.displayName(l10n),
+                    member.rank.label,
+                  ),
+                ),
+                findsOneWidget,
+                reason: '$member at $at',
+              );
+            }
+            // Four to a row, in roster order.
+            for (var i = 0; i < rects.length; i++) {
+              expect(rects[i].top, rects[i - i % 4].top, reason: at);
+              if (i % 4 > 0) {
+                expect(rects[i].left, greaterThan(rects[i - 1].right));
+              }
+              if (i >= 4) {
+                expect(rects[i].top, greaterThan(rects[i - 4].bottom));
+              }
+            }
+            expect(
+              rects.first.width / rects.first.height,
+              closeTo(size.height < 740 ? 0.58 : 0.46, 0.01),
+              reason: at,
+            );
+            expect(find.textContaining('Lv'), findsNothing);
+            expect(find.byIcon(Icons.lock_rounded), findsNothing);
+            expect(detail, findsNothing, reason: 'nothing is preselected');
+          }
+        }
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    for (final language in AppLanguage.values) {
+      for (final size in const [Size(390, 844), Size(320, 568)]) {
+        testWidgets('${language.name} gallery names stay whole at large text '
+            'on ${size.width.toInt()}', (tester) async {
+          await loadRealFonts();
+          await loadCjkMetricsFont();
+          final l10n = lookupAppLocalizations(language.locale);
+          for (final scale in const [1.5, 2.0, 3.0]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await pumpShell(
+              tester,
+              size: size,
+              language: language,
+              textScale: scale,
+            );
+            for (final member in Character.values) {
+              final name = member.displayName(l10n);
+              final label = within(tile(member), find.text(name));
+              final paragraph = tester.renderObject<RenderParagraph>(label);
+              final boxes = paragraph.getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: name.length),
+              );
+              expect(paragraph.didExceedMaxLines, isFalse, reason: name);
+              expect(
+                boxes.map((box) => box.top.round()).toSet(),
+                hasLength(1),
+                reason: '$name is split at x$scale',
+              );
+              final band = tester.getRect(
+                within(
+                  tile(member),
+                  find.byKey(const ValueKey('codex-tile-band')),
+                ),
+              );
+              expect(band.height, greaterThanOrEqualTo(30));
+              expect(
+                tester.getRect(label).bottom,
+                lessThanOrEqualTo(band.bottom),
+                reason: '$name leaves its band at x$scale',
+              );
+            }
+          }
+        });
+      }
+
+      testWidgets('${language.name} tabs keep whole labels and a 48 px row at '
+          '320 wide', (tester) async {
+        await loadRealFonts();
+        await loadCjkMetricsFont();
+        final l10n = lookupAppLocalizations(language.locale);
+        await pumpShell(
+          tester,
+          size: const Size(320, 568),
+          language: language,
+          textScale: 1.15,
+        );
+        for (final label in [
+          l10n.codexTabCharacters,
+          l10n.codexTabEnemies,
+          l10n.codexTabEffects,
+          l10n.codexTabStages,
+        ]) {
+          final text = find.text(label);
+          final card = find.ancestor(of: text, matching: find.byType(InkWell));
+          final paragraph = tester.renderObject<RenderParagraph>(text);
+          expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+          final cardRect = tester.getRect(card);
+          final textRect = tester.getRect(text);
+          expect(cardRect.height, 48, reason: label);
+          expect(textRect.left, greaterThanOrEqualTo(cardRect.left));
+          expect(textRect.right, lessThanOrEqualTo(cardRect.right));
+        }
+        for (final icon in const [
+          Icons.people_outline_rounded,
+          Icons.pest_control_rounded,
+          Icons.auto_awesome_outlined,
+          Icons.map_outlined,
+        ]) {
+          expect(find.byIcon(icon), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('the last gallery row scrolls clear of the tab bar', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: const Size(320, 568));
+      final list = find.byKey(const PageStorageKey<int>(0));
+      final controller = tester.widget<ListView>(list).controller!;
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(tile(Character.mio)).bottom,
+        lessThan(tester.getRect(list).bottom),
+      );
+      expect(
+        tester.getRect(list).bottom,
+        lessThanOrEqualTo(tester.getRect(findOrionTooltip('Camp')).top),
+      );
+    });
+
+    testWidgets('tapping a tile closes the keyboard and opens the detail', (
+      tester,
+    ) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await pumpShell(tester, size: const Size(320, 568));
+      await tester.enterText(find.byType(TextField), 'gunner');
+      await tester.pumpAndSettle();
+      expect(searchFocused(tester), isTrue);
+
+      final target = tile(Character.kaito);
+      await tester.ensureVisible(target);
+      await tester.pump();
+      await tester.tap(target);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+
+      expect(shown(tester), Character.kaito);
+      expect(tile(Character.kaito), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('the detail leads with the preview and reads at level one', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpShell(tester, size: const Size(390, 844));
+        await open(tester, Character.hikari);
+
+        final preview = within(
+          detail,
+          find.byKey(const ValueKey('character-preview')),
+        );
+        expect(preview, findsOneWidget);
+        expect(
+          tester
+              .widget<CharacterPreview>(
+                within(detail, find.byType(CharacterPreview)),
+              )
+              .accent,
+          OrionUiTheme.of(tester.element(detail)).systemCyan,
+        );
+        final name = within(
+          detail,
+          findOrionTitle(Character.hikari.fullName(englishL10n)),
+        );
+        expect(
+          tester.getRect(name).top,
+          greaterThanOrEqualTo(tester.getRect(preview).bottom),
+        );
+        expect(
+          within(detail, find.text(Character.hikari.role(englishL10n))),
+          findsOneWidget,
+        );
+        expect(within(detail, findOrionTitle('Codex')), findsOneWidget);
+        expect(within(detail, find.text('Lv 1')), findsOneWidget);
+        expect(find.bySemanticsLabel('Level 1 values'), findsOneWidget);
+        expect(find.byKey(const ValueKey('level-up-button')), findsNothing);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('costs and stats come from CodexData', (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpShell(tester, size: const Size(390, 844));
+        for (final member in [
+          Character.hikari, // direct damage
+          Character.tetsuo, // drones
+          Character.ren, // gravity field
+        ]) {
+          await open(tester, member);
+          final entry = CodexData.characterFor(member);
+          final stats = entry.baseStats;
+          final damageKey = stats.damage > 0 ? 'damage' : 'droneDamage';
+          String value(String key) => tester
+              .widget<Text>(
+                within(detail, find.byKey(ValueKey('character-stat-$key'))),
+              )
+              .data!;
+          expect(
+            value(damageKey),
+            number(stats.damage > 0 ? stats.damage : stats.droneDamage),
+          );
+          expect(value('interval'), '${cadence(stats.fireInterval)}s');
+          expect(value('range'), number(stats.range));
+          for (final (key, label, amount) in [
+            ('deploy', 'Deploy', entry.deployCost),
+            ('tier2', 'Tier 2', entry.upgradeCost),
+            ('tier3', 'Tier 3', entry.signatureCost),
+          ]) {
+            final cell = find.byKey(ValueKey('codex-cost-$key'));
+            expect(within(cell, find.text('$amount')), findsOneWidget);
+            expect(within(cell, find.byIcon(Icons.hexagon)), findsOneWidget);
+            expect(
+              find.bySemanticsLabel('$label: $amount gold'),
+              findsOneWidget,
+            );
+          }
+          await goBack(tester);
+        }
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('every profile shows the bio and level-one specials', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: const Size(390, 844));
+      for (final entry in CodexData.characters) {
+        final member = entry.character;
+        await open(tester, member);
+        await expand(tester, profileTile, 'Profile');
+        expect(
+          within(profileTile, find.text(member.bio(englishL10n))),
+          findsOneWidget,
+          reason: '$member',
+        );
+        for (final (key, value) in expectedSpecialtyLines(entry.baseStats)) {
+          expect(
+            within(profileTile, find.text(key)),
+            findsOneWidget,
+            reason: '$member $key',
+          );
+          expect(
+            within(profileTile, find.text(value)),
+            findsWidgets,
+            reason: '$member $key $value',
+          );
+        }
+        await goBack(tester);
+      }
+    });
+
+    testWidgets('signatures expand to their effect and tier-three stats', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: const Size(390, 844));
+      Future<void> check(Character member, List<Pattern> expected) async {
+        await open(tester, member);
+        expect(within(signatureTile, find.text('TIER 3')), findsOneWidget);
+        expect(
+          within(signatureTile, find.text(member.signature.role(englishL10n))),
+          findsNothing,
+          reason: '$member signature starts collapsed',
+        );
+        await expand(tester, signatureTile, member.signatureName(englishL10n));
+        expect(
+          within(signatureTile, find.text(member.signature.role(englishL10n))),
+          findsOneWidget,
+        );
+        for (final value in expected) {
+          expect(
+            within(signatureTile, find.textContaining(value)),
+            findsWidgets,
+            reason: '$member $value',
+          );
+        }
+        await goBack(tester);
+      }
+
+      await check(Character.haruto, ['0.24s']);
+      await check(Character.ren, ['0.45s']);
+      await check(Character.elena, ['x1.55', 'vs Scrap-plated']);
+
+      // x1.65 was Overload Relay's shield multiplier. The variant has no
+      // playable member, so it must not surface on Kaito's page.
+      await open(tester, Character.kaito);
+      await expand(
+        tester,
+        signatureTile,
+        Character.kaito.signatureName(englishL10n),
+      );
+      await expand(tester, profileTile, 'Profile');
+      expect(find.textContaining('Live Wire'), findsWidgets);
+      expect(find.textContaining('x1.65'), findsNothing);
+    });
+
+    testWidgets('View portrait opens the shared portrait dialog', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: const Size(390, 844));
+      await open(tester, Character.hikari);
+      await expand(tester, profileTile, 'Profile');
+      await tapShown(tester, find.text('View portrait'));
+      expect(
+        find.byKey(const ValueKey('character-portrait-dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('character-portrait-dialog')),
+        findsNothing,
+      );
+      expect(shown(tester), Character.hikari);
+    });
+
+    testWidgets('arrows cycle the search results and report the open member', (
+      tester,
+    ) async {
+      final opened = <Character?>[];
+      await pumpShell(
+        tester,
+        size: const Size(390, 844),
+        onDetailChanged: opened.add,
+      );
+      await tester.enterText(find.byType(TextField), 'gunner');
+      await tester.pumpAndSettle();
+      expect(
+        [
+          for (final member in Character.values)
+            if (tile(member).evaluate().isNotEmpty) member,
+        ],
+        [Character.elena, Character.kaito, Character.sayo, Character.haruto],
+      );
+
+      await open(tester, Character.elena);
+      for (final (arrow, expected) in [
+        ('Next character', Character.kaito),
+        ('Next character', Character.sayo),
+        ('Next character', Character.haruto),
+        ('Next character', Character.elena), // wraps forward
+        ('Previous character', Character.haruto), // wraps backward
+      ]) {
+        await tapShown(tester, findOrionTooltip(arrow));
+        expect(shown(tester), expected);
+      }
+      await goBack(tester);
+      expect(opened, [
+        Character.elena,
+        Character.kaito,
+        Character.sayo,
+        Character.haruto,
+        Character.elena,
+        Character.haruto,
+        null,
+      ]);
+
+      // One result: no arrows, but the pause control stays.
+      await tester.enterText(find.byType(TextField), 'gravity');
+      await tester.pumpAndSettle();
+      await open(tester, Character.ren);
+      expect(findOrionTooltip('Previous character'), findsNothing);
+      expect(findOrionTooltip('Next character'), findsNothing);
+      expect(findOrionTooltip('Pause animation'), findsOneWidget);
+    });
+
+    testWidgets('Back and system back restore the query, results and scroll', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: const Size(320, 480));
+      await tester.enterText(find.byType(TextField), 'a');
+      await tester.pumpAndSettle();
+      List<Character> results() => [
+        for (final member in Character.values)
+          if (tile(member).evaluate().isNotEmpty) member,
+      ];
+      final expected = results();
+      final list = find.byKey(const PageStorageKey<int>(0));
+      var controller = tester.widget<ListView>(list).controller!;
+      expect(controller.position.maxScrollExtent, greaterThan(0));
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final offset = controller.offset;
+
+      Future<void> expectRestored() async {
+        expect(detail, findsNothing);
+        expect(queryText(tester), 'a');
+        expect(searchFocused(tester), isFalse);
+        expect(results(), expected);
+        controller = tester.widget<ListView>(list).controller!;
+        expect(controller.offset, offset);
+      }
+
+      await tester.tap(tile(expected.last));
+      await tester.pumpAndSettle();
+      expect(shown(tester), expected.last);
+      await tester.tap(findOrionTooltip('Back'));
+      await tester.pumpAndSettle();
+      await expectRestored();
+
+      await tester.tap(tile(expected.last));
+      await tester.pumpAndSettle();
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      await expectRestored();
+    });
+
+    testWidgets('gallery Back still leaves a standalone Codex', (tester) async {
+      var left = 0;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CodexView(progress: CampaignProgress(), onBack: () => left++),
+        ),
+      );
+      await tester.tap(tile(Character.hikari));
+      await tester.pumpAndSettle();
+      await tester.tap(findOrionTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(left, 0, reason: 'detail Back returns to the gallery');
+      expect(detail, findsNothing);
+      await tester.tap(findOrionTooltip('Back'));
+      expect(left, 1);
+    });
+
+    testWidgets('reduced motion opens the preview paused', (tester) async {
+      await pumpShell(tester, size: const Size(390, 844), reducedMotion: true);
+      await open(tester, Character.hikari);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
+    });
+
+    for (final language in AppLanguage.values) {
+      testWidgets('${language.name} detail text stays whole at 320x568 with '
+          'both tiles open', (tester) async {
+        await loadRealFonts();
+        await loadCjkMetricsFont();
+        final l10n = lookupAppLocalizations(language.locale);
+        for (final scale in const [1.5, 2.0, 3.0]) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await pumpShell(
+            tester,
+            size: const Size(320, 568),
+            language: language,
+            textScale: scale,
+          );
+          await open(tester, Character.hikari);
+          await expand(
+            tester,
+            signatureTile,
+            Character.hikari.signatureName(l10n),
+          );
+          await expand(tester, profileTile, l10n.codexProfile);
+          for (final member in Character.values) {
+            expect(shown(tester), member);
+            expect(
+              within(profileTile, find.text(member.bio(l10n))),
+              findsOneWidget,
+              reason: 'the tiles stay open across members',
+            );
+            expectWholeText(tester, detail, '${language.name} $member x$scale');
+            await tapShown(tester, findOrionTooltip(l10n.characterPreviewNext));
+          }
+        }
+      });
+    }
+  });
+
   testWidgets('capture codex command-deck fixtures', (tester) async {
     await loadRealFonts();
     OrionArtDescriptor.resetSpriteCache();
@@ -3016,13 +2524,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // A prior Characters selection leaves that list scrolled to the revealed
-      // detail; return it to the top so the next scene can tap a tile. The
-      // Enemies list keeps its offset so its trailing grid stays built in the
-      // compact captures.
-      final charactersList = find.byKey(const PageStorageKey<int>(0));
-      if (charactersList.evaluate().isNotEmpty) {
-        tester.widget<ListView>(charactersList).controller?.jumpTo(0);
+      // The Codex state survives a repump: leave an open member so the next
+      // scene starts on the gallery.
+      final back = findOrionTooltip('Back');
+      if (back.evaluate().isNotEmpty) {
+        await tester.tap(back);
         await tester.pumpAndSettle();
       }
       await tester.runAsync(
@@ -3040,79 +2546,48 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await pumpScene(const Size(390, 844));
-    // Grid tiles decode through the bounded cacheWidth path, so there is no
-    // SpriteWidget to await — prime each tile's own Image provider, then
-    // confirm the tile renders its Image before the capture. Do this before
-    // selecting a tile, because the reveal scrolls the grid offscreen.
-    final codexContext = tester.element(find.byType(CodexView));
-    for (final member in Character.values) {
-      final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
-      final image = tester.widget<Image>(
-        find.descendant(of: tile, matching: find.byType(Image)),
-      );
-      await tester.runAsync(() => precacheImage(image.image, codexContext));
-    }
-    await tester.pumpAndSettle();
-    // Flutter builds each tile Image's RawImage with a null image before the
-    // decode completes — the Image widget existing proves nothing; require
-    // every tile's decoded face image before the capture.
-    for (final member in Character.values) {
-      final tileFaces = find.descendant(
-        of: find.byKey(ValueKey('codex-tile-${member.name}')),
-        matching: find.byType(RawImage),
-      );
-      for (var attempt = 0; attempt < 20; attempt += 1) {
-        final faces = tester.widgetList<RawImage>(tileFaces);
-        if (faces.isNotEmpty && faces.every((face) => face.image != null)) {
-          break;
-        }
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    for (final (size, textScaler, suffix) in const [
+      (Size(390, 844), null, ''),
+      (Size(360, 640), null, '-compact'),
+      (Size(360, 640), TextScaler.linear(3), '-large-text'),
+    ]) {
+      await pumpScene(size, textScaler: textScaler);
+      // Tile faces decode through the bounded cacheWidth path, so there is no
+      // SpriteWidget to await: prime each tile's Image provider and require
+      // its decoded image before the capture.
+      final codexContext = tester.element(find.byType(CodexView));
+      for (final member in Character.values) {
+        final tile = find.byKey(ValueKey('codex-tile-${member.name}'));
+        final image = tester.widget<Image>(
+          find.descendant(of: tile, matching: find.byType(Image)),
         );
+        await tester.runAsync(() => precacheImage(image.image, codexContext));
         await tester.pumpAndSettle();
+        final faces = tester.widgetList<RawImage>(
+          find.descendant(of: tile, matching: find.byType(RawImage)),
+        );
+        expect(
+          faces.isNotEmpty && faces.every((face) => face.image != null),
+          isTrue,
+          reason: '${member.name} face must decode before the capture',
+        );
       }
-      final faces = tester.widgetList<RawImage>(tileFaces);
-      expect(
-        faces,
-        isNotEmpty,
-        reason:
-            '${member.displayName(englishL10n)} face must render before the capture.',
+      await tester.runAsync(
+        () => captureReactorRimFixture(
+          boundaryKey,
+          'fixture-codex-gallery$suffix.png',
+        ),
       );
-      expect(
-        faces.every((face) => face.image != null),
-        isTrue,
-        reason:
-            '${member.displayName(englishL10n)} face must decode before the capture.',
+
+      await tapTile(const ValueKey('codex-tile-hikari'));
+      expect(find.byKey(const ValueKey('codex-detail')), findsOneWidget);
+      await tester.runAsync(
+        () => captureReactorRimFixture(
+          boundaryKey,
+          'fixture-codex-characters$suffix.png',
+        ),
       );
     }
-    await tapTile(const ValueKey('codex-tile-hikari'));
-    expect(find.byKey(const ValueKey('codex-detail')), findsOneWidget);
-    await tester.runAsync(
-      () =>
-          captureReactorRimFixture(boundaryKey, 'fixture-codex-characters.png'),
-    );
-
-    await pumpScene(const Size(360, 640));
-    await tapTile(const ValueKey('codex-tile-hikari'));
-    await tester.runAsync(
-      () => captureReactorRimFixture(
-        boundaryKey,
-        'fixture-codex-characters-compact.png',
-      ),
-    );
-
-    await pumpScene(
-      const Size(360, 640),
-      textScaler: const TextScaler.linear(3),
-    );
-    await tapTile(const ValueKey('codex-tile-hikari'));
-    await tester.runAsync(
-      () => captureReactorRimFixture(
-        boundaryKey,
-        'fixture-codex-characters-large-text.png',
-      ),
-    );
 
     await pumpScene(const Size(390, 844));
     await tester.tap(find.text('Enemies'));

@@ -2632,11 +2632,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String codexRank(String rank) {
-    return 'RANK $rank';
-  }
-
-  @override
   String codexGold(int amount) {
     return '${amount}g';
   }
@@ -2650,12 +2645,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String codexForDuration(String amount, String duration) {
     return '$amount for $duration';
   }
-
-  @override
-  String get codexStatFireRate => 'Fire rate';
-
-  @override
-  String get codexStatUpgradeCost => 'Upgrade cost';
 
   @override
   String get codexStatSplashRadius => 'Splash radius';
@@ -2726,12 +2715,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get codexSignature => 'Signature';
-
-  @override
-  String get codexAllSignatures => 'All signatures';
-
-  @override
   String codexStageTitle(String name, String label) {
     return '$name ($label)';
   }
@@ -2753,7 +2736,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codexStatFireInterval => 'Fire interval';
 
   @override
-  String codexSignatureOwner(String signature, String member) {
-    return '$signature — $member';
+  String codexTileSemantics(String name, String rank) {
+    return '$name, rank $rank';
+  }
+
+  @override
+  String codexLevelSemantics(int level) {
+    return 'Level $level values';
+  }
+
+  @override
+  String get codexProfile => 'Profile';
+
+  @override
+  String get codexViewPortrait => 'View portrait';
+
+  @override
+  String get codexCostDeploy => 'Deploy';
+
+  @override
+  String codexCostTier(int tier) {
+    return 'Tier $tier';
+  }
+
+  @override
+  String codexCostSemantics(String label, int amount) {
+    return '$label: $amount gold';
   }
 }

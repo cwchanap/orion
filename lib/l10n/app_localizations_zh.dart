@@ -2538,11 +2538,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String codexRank(String rank) {
-    return '評級 $rank';
-  }
-
-  @override
   String codexGold(int amount) {
     return '$amount 金幣';
   }
@@ -2556,12 +2551,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String codexForDuration(String amount, String duration) {
     return '$amount，持續 $duration';
   }
-
-  @override
-  String get codexStatFireRate => '射擊間隔';
-
-  @override
-  String get codexStatUpgradeCost => '強化費用';
 
   @override
   String get codexStatSplashRadius => '濺射半徑';
@@ -2632,12 +2621,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get codexSignature => '專屬技能';
-
-  @override
-  String get codexAllSignatures => '全部專屬技能';
-
-  @override
   String codexStageTitle(String name, String label) {
     return '$name（$label）';
   }
@@ -2659,8 +2642,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get codexStatFireInterval => '射擊間隔';
 
   @override
-  String codexSignatureOwner(String signature, String member) {
-    return '$signature — $member';
+  String codexTileSemantics(String name, String rank) {
+    return '$name，評級 $rank';
+  }
+
+  @override
+  String codexLevelSemantics(int level) {
+    return '等級 $level 的數值';
+  }
+
+  @override
+  String get codexProfile => '簡介';
+
+  @override
+  String get codexViewPortrait => '查看立繪';
+
+  @override
+  String get codexCostDeploy => '部署';
+
+  @override
+  String codexCostTier(int tier) {
+    return '第 $tier 階';
+  }
+
+  @override
+  String codexCostSemantics(String label, int amount) {
+    return '$label：$amount 金幣';
   }
 }
 

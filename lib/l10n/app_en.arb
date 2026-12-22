@@ -917,16 +917,12 @@
   "@codexUsedBy": {"placeholders": {"members": {"type": "String"}}, "description": "{members} lists the members, joined with the list separator."},
   "codexUsedByMember": "{name} ({signature})",
   "@codexUsedByMember": {"placeholders": {"name": {"type": "String"}, "signature": {"type": "String"}}, "description": "A member with the signature skill that uses this effect."},
-  "codexRank": "RANK {rank}",
-  "@codexRank": {"placeholders": {"rank": {"type": "String"}}},
   "codexGold": "{amount}g",
   "@codexGold": {"placeholders": {"amount": {"type": "int"}}, "description": "A gold amount with its short unit."},
   "codexMultiplier": "x{value}",
   "@codexMultiplier": {"placeholders": {"value": {"type": "String"}}},
   "codexForDuration": "{amount} for {duration}",
   "@codexForDuration": {"placeholders": {"amount": {"type": "String"}, "duration": {"type": "String"}}, "description": "An effect strength that lasts a while, such as 45% for 2s."},
-  "codexStatFireRate": "Fire rate",
-  "codexStatUpgradeCost": "Upgrade cost",
   "codexStatSplashRadius": "Splash radius",
   "codexStatArmorShred": "Armor shred",
   "codexStatVsShield": "vs Shield",
@@ -949,8 +945,6 @@
   "@codexDronesValue": {"placeholders": {"count": {"type": "int"}, "cap": {"type": "int"}, "damage": {"type": "String"}, "interval": {"type": "String"}, "life": {"type": "String"}}},
   "codexPrismSplitValue": "{percent} dmg",
   "@codexPrismSplitValue": {"placeholders": {"percent": {"type": "String"}}},
-  "codexSignature": "Signature",
-  "codexAllSignatures": "All signatures",
   "codexStageTitle": "{name} ({label})",
   "@codexStageTitle": {"placeholders": {"name": {"type": "String"}, "label": {"type": "String"}}, "description": "Stage name with its short map label."},
   "codexStageMain": "Main • {count} waves",
@@ -961,6 +955,17 @@
 
   "codexStatFireInterval": "Fire interval",
 
-  "codexSignatureOwner": "{signature} — {member}",
-  "@codexSignatureOwner": {"placeholders": {"signature": {"type": "String"}, "member": {"type": "String"}}, "description": "Signature skill name followed by the member who carries it."}
+  "codexTileSemantics": "{name}, rank {rank}",
+  "@codexTileSemantics": {"placeholders": {"name": {"type": "String"}, "rank": {"type": "String"}}, "description": "Gallery tile announced to screen readers."},
+  "codexLevelSemantics": "Level {level} values",
+  "@codexLevelSemantics": {"placeholders": {"level": {"type": "int"}}, "description": "The level chip on the Codex detail header."},
+  "codexProfile": "Profile",
+  "codexViewPortrait": "View portrait",
+  "codexCostDeploy": "Deploy",
+  "@codexCostDeploy": {"description": "Battle-gold cost of deploying a member."},
+  "codexCostTier": "Tier {tier}",
+  "@codexCostTier": {"placeholders": {"tier": {"type": "int"}}, "description": "Battle-gold cost of upgrading a member to this tier."},
+  "codexCostSemantics": "{label}: {amount} gold",
+  "@codexCostSemantics": {"placeholders": {"label": {"type": "String"}, "amount": {"type": "int"}}, "description": "One cost cell announced to screen readers."}
+
 }

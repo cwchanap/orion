@@ -11,15 +11,15 @@ import '../l10n/enemy_text.dart';
 import '../l10n/l10n.dart';
 import '../l10n/stage_modifier_text.dart';
 import '../l10n/stage_text.dart';
-import '../l10n/tower_text.dart';
 import '../models/game_models.dart';
 import '../util/format.dart';
+import 'character_detail_parts.dart';
 import 'character_preview.dart';
 import 'orion_atlas_sprite.dart';
+import 'orion_scroll_view.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
-import 'tower_stat_scale.dart';
 
 class CodexView extends StatefulWidget {
   const CodexView({
@@ -27,6 +27,7 @@ class CodexView extends StatefulWidget {
     required this.progress,
     this.onBack,
     this.embeddedInMenuShell = false,
+    this.onDetailChanged,
   });
 
   final CampaignProgress progress;
@@ -34,9 +35,16 @@ class CodexView extends StatefulWidget {
   final VoidCallback? onBack;
   final bool embeddedInMenuShell;
 
+  /// Reports the member whose detail is open, or null on the gallery. Called
+  /// from the handlers that change it, never from build or dispose.
+  final ValueChanged<Character?>? onDetailChanged;
+
   @override
   State<CodexView> createState() => _CodexViewState();
 }
+
+/// Side padding of a gallery tile's name band.
+const _tileBandPadding = 4.0;
 
 /// The Codex tabs, in display order; the active one is tracked by index.
 enum _CodexSection {
@@ -52,6 +60,14 @@ enum _CodexSection {
     stages => l10n.codexTabStages,
   };
 
+  IconData get icon => switch (this) {
+    characters => Icons.people_outline_rounded,
+    // Material has no skull.
+    enemies => Icons.pest_control_rounded,
+    effects => Icons.auto_awesome_outlined,
+    stages => Icons.map_outlined,
+  };
+
   String searchLabel(AppLocalizations l10n) => switch (this) {
     characters => l10n.codexSearchCharacters,
     enemies => l10n.codexSearchEnemies,
@@ -63,10 +79,10 @@ enum _CodexSection {
 class _CodexViewState extends State<CodexView> {
   int _section = 0;
   static const _sections = _CodexSection.values;
-  Character? _selectedCharacter;
+
+  /// The member whose detail is open — null shows the gallery.
+  Character? _openMember;
   EnemyArchetype? _selectedEnemy;
-  bool? _previewPaused;
-  final _characterGridKey = GlobalKey();
   final _enemyGridKey = GlobalKey();
   final _enemyDetailKey = GlobalKey();
 
@@ -114,7 +130,6 @@ class _CodexViewState extends State<CodexView> {
     }
     setState(() {
       _section = index;
-      _previewPaused = null;
       _searchController.clear();
     });
   }
@@ -128,51 +143,21 @@ class _CodexViewState extends State<CodexView> {
     if (controller.hasClients) controller.jumpTo(0);
   }
 
-  void _selectCharacter(Character character) {
+  void _setOpenMember(Character? member) {
     if (_searchFocusNode.hasFocus) {
       _searchFocusNode.unfocus();
     }
-    setState(() => _selectedCharacter = character);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _section != 0 || _selectedCharacter != character) {
-        return;
-      }
-      final controller = _scrollControllers[0];
-      final grid = _characterGridKey.currentContext?.findRenderObject();
-      if (!controller.hasClients || grid is! RenderBox || !grid.hasSize) return;
-      final viewport = RenderAbstractViewport.maybeOf(grid);
-      if (viewport == null) return;
-      final position = controller.position;
-      final detailTop =
-          viewport.getOffsetToReveal(grid, 0).offset + grid.size.height + 12;
-      // The stage, its gap and the heading must all be visible, not just the
-      // heading that used to lead the detail card.
-      final bandHeight =
-          14 +
-          CharacterPreview.stageHeight(context) +
-          12 +
-          MediaQuery.textScalerOf(context).scale(20) +
-          28;
-      if (detailTop >= position.pixels &&
-          detailTop + bandHeight <=
-              position.pixels + position.viewportDimension) {
-        return;
-      }
-      final target = detailTop.clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-      final duration = orionMotionDuration(
-        context,
-        const Duration(milliseconds: 220),
-      );
-      if (duration == Duration.zero) {
-        controller.jumpTo(target);
-      } else {
-        controller.animateTo(target, duration: duration, curve: Curves.easeOut);
-      }
-    });
+    setState(() => _openMember = member);
+    widget.onDetailChanged?.call(member);
   }
+
+  /// The members matching the query, in roster order: the gallery's tiles and
+  /// the set the detail's arrows cycle.
+  List<CodexCharacterEntry> _visibleCharacters() => [
+    for (final entry in CodexData.characters)
+      if (codexMatches(_searchController.text, entry.searchTerms(context.l10n)))
+        entry,
+  ];
 
   void _selectEnemy(EnemyArchetype enemy) {
     setState(() => _selectedEnemy = enemy);
@@ -233,188 +218,184 @@ class _CodexViewState extends State<CodexView> {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    return Material(
-      color: uiTheme.voidBlack,
-      child: Stack(
-        children: [
-          const Positioned.fill(child: _CodexBackdrop()),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, layoutConstraints) {
-                // A Material drag handle is a ~48px root-overlay target
-                // anchored ~40px below the caret. In full chrome the field
-                // sits below the section chips, so the handle needs ~148px
-                // of slot height to stay inside the shell child area; under
-                // a keyboard-reduced viewport it would otherwise hang over
-                // the tab bar and steal its taps. Collapsed chrome drops
-                // the chip row and densifies the field so the caret sits
-                // near the slot's top — the handles stay fully inside the
-                // child area, visible and draggable.
-                final collapsedChrome =
-                    widget.embeddedInMenuShell &&
-                    layoutConstraints.maxHeight < 148;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Compact chrome follows the app convention of clamping
-                    // text scale; result cards below keep scaling fully. At
-                    // keyboard-reduced heights the chrome cannot fit whole, so
-                    // it scrolls inside its own slot rather than overflowing
-                    // the column; at normal heights it takes exactly its
-                    // natural height.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: math.max(0, layoutConstraints.maxHeight - 8),
-                      ),
-                      child: SingleChildScrollView(
-                        child: MediaQuery.withClampedTextScaling(
-                          maxScaleFactor: 1.15,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final open = _openMember;
+    return PopScope(
+      canPop: open == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted) _setOpenMember(null);
+      },
+      child: Material(
+        color: uiTheme.voidBlack,
+        child: Stack(
+          children: [
+            const Positioned.fill(child: _CodexBackdrop()),
+            SafeArea(child: open == null ? _gallery() : _detail(open)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _gallery() {
+    final uiTheme = OrionUiTheme.of(context);
+    return LayoutBuilder(
+      builder: (context, layoutConstraints) {
+        // A Material drag handle is a ~48px root-overlay target
+        // anchored ~40px below the caret. In full chrome the field
+        // sits below the section chips, so the handle needs ~148px
+        // of slot height to stay inside the shell child area; under
+        // a keyboard-reduced viewport it would otherwise hang over
+        // the tab bar and steal its taps. Collapsed chrome drops
+        // the chip row and densifies the field so the caret sits
+        // near the slot's top — the handles stay fully inside the
+        // child area, visible and draggable.
+        final collapsedChrome =
+            widget.embeddedInMenuShell && layoutConstraints.maxHeight < 148;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Compact chrome follows the app convention of clamping
+            // text scale; result cards below keep scaling fully. At
+            // keyboard-reduced heights the chrome cannot fit whole, so
+            // it scrolls inside its own slot rather than overflowing
+            // the column; at normal heights it takes exactly its
+            // natural height.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, layoutConstraints.maxHeight - 8),
+              ),
+              child: SingleChildScrollView(
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!widget.embeddedInMenuShell)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
                             children: [
-                              if (!widget.embeddedInMenuShell)
-                                Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Row(
-                                    children: [
-                                      if (widget.onBack != null)
-                                        IconButton(
-                                          tooltip: context.l10n.commonBack,
-                                          onPressed: widget.onBack,
-                                          icon: const Icon(Icons.arrow_back),
-                                        ),
-                                      const SizedBox(width: 8),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            context.l10n.menuKickerCodex,
-                                            style: OrionTypography.microLabel(
-                                              size: 10,
-                                              color: uiTheme.textMuted,
-                                            ),
-                                          ),
-                                          OrionTitle(
-                                            context.l10n.commonCodex,
-                                            size: 19,
-                                            color: uiTheme.textPrimary,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                              if (widget.onBack != null)
+                                IconButton(
+                                  tooltip: context.l10n.commonBack,
+                                  onPressed: widget.onBack,
+                                  icon: const Icon(Icons.arrow_back),
                                 ),
-                              // The chips join the field's tap region: mouse/stylus (and
-                              // web touch) taps outside a TextField unfocus it on
-                              // pointer-down, which would run before _selectSection's
-                              // re-tap guard and steal focus from a no-op chip re-tap.
-                              // Collapsed chrome omits the row entirely rather
-                              // than stacking it below the field: field-only
-                              // content cannot scroll, so the caret stays at
-                              // the slot's top where its handles clear the
-                              // tab bar.
-                              if (!collapsedChrome)
-                                TextFieldTapRegion(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: orionChipFill,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: orionShelfEdge,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(4),
-                                        child: Row(
-                                          children: [
-                                            for (
-                                              var i = 0;
-                                              i < _sections.length;
-                                              i++
-                                            )
-                                              Expanded(
-                                                child: _CodexTab(
-                                                  label: _sections[i].tabLabel(
-                                                    context.l10n,
-                                                  ),
-                                                  selected: _section == i,
-                                                  onTap: () =>
-                                                      _selectSection(i),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    context.l10n.menuKickerCodex,
+                                    style: OrionTypography.microLabel(
+                                      size: 10,
+                                      color: uiTheme.textMuted,
                                     ),
                                   ),
-                                ),
-                              Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  8,
-                                  collapsedChrome ? 0 : 8,
-                                  8,
-                                  0,
-                                ),
-                                child: TextField(
-                                  controller: _searchController,
-                                  focusNode: _searchFocusNode,
-                                  onChanged: (_) => _applySearchUpdate(),
-                                  decoration: InputDecoration(
-                                    isDense: collapsedChrome,
-                                    prefixIcon: const Icon(Icons.search),
-                                    labelText: _sections[_section].searchLabel(
-                                      context.l10n,
-                                    ),
-                                    suffixIcon: _searchController.text.isEmpty
-                                        ? null
-                                        : IconButton(
-                                            tooltip: context.l10n.commonClear,
-                                            onPressed: () {
-                                              _searchController.clear();
-                                              _applySearchUpdate();
-                                            },
-                                            icon: const Icon(Icons.clear),
-                                          ),
+                                  OrionTitle(
+                                    context.l10n.commonCodex,
+                                    size: 19,
+                                    color: uiTheme.textPrimary,
                                   ),
-                                ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      // A user drag (dragDetails != null) unfocuses the search field
-                      // immediately — on a clamping list with zero scroll extent the
-                      // built-in onDrag dismissal never sees a scroll update.
-                      child: PageStorage(
-                        bucket: _pageStorageBucket,
-                        child: NotificationListener<ScrollStartNotification>(
-                          onNotification: (notification) {
-                            if (notification.dragDetails != null) {
-                              FocusScope.of(context).unfocus();
-                            }
-                            return false;
-                          },
-                          child: _body(),
+                      // The chips join the field's tap region: mouse/stylus (and
+                      // web touch) taps outside a TextField unfocus it on
+                      // pointer-down, which would run before _selectSection's
+                      // re-tap guard and steal focus from a no-op chip re-tap.
+                      // Collapsed chrome omits the row entirely rather
+                      // than stacking it below the field: field-only
+                      // content cannot scroll, so the caret stays at
+                      // the slot's top where its handles clear the
+                      // tab bar.
+                      if (!collapsedChrome)
+                        TextFieldTapRegion(
+                          child: Padding(
+                            // Keeps the cards clear of the shell's top bar.
+                            padding: EdgeInsets.fromLTRB(
+                              8,
+                              widget.embeddedInMenuShell ? 8 : 0,
+                              8,
+                              0,
+                            ),
+                            child: Row(
+                              spacing: 6,
+                              children: [
+                                for (var i = 0; i < _sections.length; i++)
+                                  Expanded(
+                                    child: _CodexTab(
+                                      icon: _sections[i].icon,
+                                      label: _sections[i].tabLabel(
+                                        context.l10n,
+                                      ),
+                                      selected: _section == i,
+                                      onTap: () => _selectSection(i),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          8,
+                          collapsedChrome ? 0 : 8,
+                          8,
+                          0,
+                        ),
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          onChanged: (_) => _applySearchUpdate(),
+                          decoration: InputDecoration(
+                            isDense: collapsedChrome,
+                            prefixIcon: const Icon(Icons.search),
+                            labelText: _sections[_section].searchLabel(
+                              context.l10n,
+                            ),
+                            suffixIcon: _searchController.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: context.l10n.commonClear,
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      _applySearchUpdate();
+                                    },
+                                    icon: const Icon(Icons.clear),
+                                  ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 8),
+            Expanded(
+              // A user drag (dragDetails != null) unfocuses the search field
+              // immediately — on a clamping list with zero scroll extent the
+              // built-in onDrag dismissal never sees a scroll update.
+              child: PageStorage(
+                bucket: _pageStorageBucket,
+                child: NotificationListener<ScrollStartNotification>(
+                  onNotification: (notification) {
+                    if (notification.dragDetails != null) {
+                      FocusScope.of(context).unfocus();
+                    }
+                    return false;
+                  },
+                  child: _body(),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -425,23 +406,8 @@ class _CodexViewState extends State<CodexView> {
     List<Widget> children;
     switch (_section) {
       case 0:
-        final characters = CodexData.characters
-            .where((c) => codexMatches(query, c.searchTerms(l10n)))
-            .toList();
-        if (characters.isEmpty) {
-          children = const [];
-          break;
-        }
-        final detail = characters.firstWhere(
-          (c) => c.character == _selectedCharacter,
-          orElse: () => characters.first,
-        );
-        children = [
-          _characterGrid(characters, detail.character),
-          const SizedBox(height: 12),
-          _characterDetail(detail, characters),
-          ..._signatureIndex(characters, detail),
-        ];
+        final characters = _visibleCharacters();
+        children = [if (characters.isNotEmpty) _characterGrid(characters)];
       case 1:
         final traits = CodexData.traits
             .where((tr) => codexMatches(query, tr.codexSearchTerms(l10n)))
@@ -572,44 +538,51 @@ class _CodexViewState extends State<CodexView> {
     );
   }
 
-  Widget _characterGrid(
-    List<CodexCharacterEntry> characters,
-    Character detailCharacter,
-  ) {
+  Widget _characterGrid(List<CodexCharacterEntry> characters) {
+    const gap = 8.0;
+    final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
+    final compact = MediaQuery.sizeOf(context).height < 740;
+    final nameStyle = OrionTypography.readout(
+      size: 13,
+      color: uiTheme.textPrimary,
+    );
+    // Every member's name, so the columns do not change while searching.
+    final widestName = _widestWord([
+      for (final member in Character.values) member.displayName(l10n),
+    ], nameStyle);
     return Padding(
-      key: _characterGridKey,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = _tileColumns(constraints.maxWidth, [
-            for (final c in characters) c.label(context.l10n),
-          ]);
+          // Four across whenever every name fits its band whole; otherwise
+          // fewer, wider tiles in Camp's shape.
+          final columns =
+              ((constraints.maxWidth + gap) /
+                      (widestName + _tileBandPadding * 2 + gap))
+                  .floor()
+                  .clamp(1, 4);
+          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          final ratio = columns < 4
+              ? 0.79
+              : compact
+              ? 0.58
+              : 0.46;
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var row = 0; row < characters.length; row += columns) ...[
-                if (row > 0) const SizedBox(height: 8),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var col = 0; col < columns; col++) ...[
-                        if (col > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: row + col < characters.length
-                              ? _CodexTile(
-                                  entry: characters[row + col],
-                                  selected:
-                                      characters[row + col].character ==
-                                      detailCharacter,
-                                  onSelect: () => _selectCharacter(
-                                    characters[row + col].character,
-                                  ),
-                                )
-                              : const SizedBox(height: 92),
-                        ),
-                      ],
-                    ],
-                  ),
+                if (row > 0) const SizedBox(height: gap),
+                Row(
+                  spacing: gap,
+                  children: [
+                    for (final entry in characters.skip(row).take(columns))
+                      SizedBox(
+                        width: width,
+                        height: width / ratio,
+                        child: _characterTile(entry.character, nameStyle),
+                      ),
+                  ],
                 ),
               ],
             ],
@@ -617,6 +590,53 @@ class _CodexViewState extends State<CodexView> {
         },
       ),
     );
+  }
+
+  Widget _characterTile(Character character, TextStyle nameStyle) {
+    final l10n = context.l10n;
+    final name = character.displayName(l10n);
+    return CharacterFaceTile(
+      key: ValueKey('codex-tile-${character.name}'),
+      character: character,
+      semanticsLabel: l10n.codexTileSemantics(name, character.rank.label),
+      onTap: () => _setOpenMember(character),
+      // The mockup crops a little higher than Camp: 35% against 40%.
+      faceAlignmentY: -0.3,
+      footer: Container(
+        key: const ValueKey('codex-tile-band'),
+        constraints: const BoxConstraints(minHeight: 30),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _tileBandPadding,
+          vertical: 4,
+        ),
+        alignment: Alignment.center,
+        child: Text(name, textAlign: TextAlign.center, style: nameStyle),
+      ),
+    );
+  }
+
+  /// The width of the widest space-separated word in [labels] as it is drawn
+  /// here: [style] merged with the ambient text style, at the ambient scale.
+  double _widestWord(List<String> labels, TextStyle style) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final merged = DefaultTextStyle.of(context).style.merge(style);
+    var widest = 0.0;
+    try {
+      for (final label in labels) {
+        for (final word in label.split(' ')) {
+          painter
+            ..text = TextSpan(text: word, style: merged)
+            ..layout();
+          widest = math.max(widest, painter.width);
+        }
+      }
+    } finally {
+      painter.dispose();
+    }
+    return widest;
   }
 
   Widget _enemyGrid(List<CodexEnemyEntry> enemies, EnemyArchetype detailType) {
@@ -689,374 +709,212 @@ class _CodexViewState extends State<CodexView> {
     return ((maxWidth + gap) / (tile + gap)).floor().clamp(1, 4);
   }
 
-  Widget _characterDetail(
-    CodexCharacterEntry t,
-    List<CodexCharacterEntry> characters,
-  ) {
+  Widget _detail(Character member) {
     final uiTheme = OrionUiTheme.of(context);
-    final stats = t.baseStats;
-    final scale = TowerStatScale.forType(t.character.style);
-    final secondaryFill = scale.secondaryFill(stats);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final rankColor = t.character.rank.orionColor(uiTheme);
-    final index = characters.indexWhere((c) => c.character == t.character);
-    final previous = characters.length > 1
-        ? characters[(index - 1) % characters.length]
-        : null;
-    final next = characters.length > 1
-        ? characters[(index + 1) % characters.length]
-        : null;
-    final heading = Text(
-      t.label(context.l10n).toUpperCase(),
-      style: OrionTypography.readout(size: 20, color: uiTheme.textPrimary),
-    );
-    final rankLine = Row(
-      mainAxisSize: MainAxisSize.min,
+    final entry = CodexData.characterFor(member);
+    final visible = _visibleCharacters();
+    final index = visible.indexWhere((c) => c.character == member);
+    final canCycle = visible.length > 1 && index >= 0;
+    final previous = canCycle ? visible[(index - 1) % visible.length] : null;
+    final next = canCycle ? visible[(index + 1) % visible.length] : null;
+    final signatureStats = entry.signature.specializedStats;
+    final gap = MediaQuery.sizeOf(context).height < 740 ? 8.0 : 12.0;
+    return Column(
+      key: const ValueKey('codex-detail'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: rankColor.withValues(alpha: .18),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: rankColor.withValues(alpha: .7)),
-          ),
-          child: Text(
-            context.l10n.codexRank(t.character.rank.label),
-            style: OrionTypography.microLabel(size: 10, color: rankColor),
-          ),
+        CharacterDetailHeader(
+          title: context.l10n.commonCodex,
+          onBack: () => _setOpenMember(null),
+          actions: [_levelChip()],
         ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            t.character.role(context.l10n),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 2,
-            style: OrionTypography.prose(
-              context,
-              size: 10,
-              color: uiTheme.textMuted,
+        Expanded(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(gradient: orionCampInfoFill),
+            child: OrionScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CharacterPreview(
+                    character: member,
+                    accent: uiTheme.systemCyan,
+                    onPrevious: previous == null
+                        ? null
+                        : () => _setOpenMember(previous.character),
+                    onNext: next == null
+                        ? null
+                        : () => _setOpenMember(next.character),
+                  ),
+                  SizedBox(height: gap),
+                  CharacterIdentityHeader(character: member),
+                  SizedBox(height: gap),
+                  CharacterStatStrip(
+                    character: member,
+                    stats: entry.baseStats,
+                    accent: uiTheme.systemCyan,
+                  ),
+                  SizedBox(height: gap),
+                  CharacterSignatureTile(
+                    character: member,
+                    accent: uiTheme.systemCyan,
+                    details: [
+                      const SizedBox(height: 8),
+                      for (final (key, value) in [
+                        ..._specializationCoreLines(signatureStats),
+                        ..._specialtyLines(signatureStats),
+                      ])
+                        _line(key, value),
+                    ],
+                  ),
+                  SizedBox(height: gap),
+                  _profileTile(entry),
+                  SizedBox(height: gap),
+                  _costRow(entry),
+                ],
+              ),
             ),
           ),
         ),
       ],
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: OrionSurface(
-        role: OrionSurfaceRole.sheet,
-        key: const ValueKey('codex-detail'),
-        radius: 18,
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CharacterPreview(
-              character: t.character,
-              accent: uiTheme.systemCyan,
-              initialPaused: _previewPaused,
-              onPausedChanged: (paused) =>
-                  setState(() => _previewPaused = paused),
-              onPrevious: previous == null
-                  ? null
-                  : () => _selectCharacter(previous.character),
-              onNext: next == null
-                  ? null
-                  : () => _selectCharacter(next.character),
-            ),
-            const SizedBox(height: 12),
-            if (largeText) ...[
-              heading,
-              const SizedBox(height: 4),
-              rankLine,
-              const SizedBox(height: 8),
-            ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!largeText) ...[
-                        heading,
-                        const SizedBox(height: 4),
-                        rankLine,
-                      ],
-                      const SizedBox(height: 4),
-                      Text(
-                        t.character.fullName(context.l10n),
-                        style: OrionTypography.microLabel(
-                          size: 10,
-                          color: uiTheme.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  context.l10n.codexGold(stats.cost),
-                  style: OrionTypography.readout(
-                    size: 14,
-                    color: uiTheme.creditGold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              t.character.bio(context.l10n),
-              style: OrionTypography.prose(
-                context,
-                size: 10,
-                color: uiTheme.textMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Damage / Fire interval only when meaningful (drone bay has damage 0).
-            if (stats.damage > 0)
-              _statBar(
-                context.l10n.inspectorStatDamage,
-                number(stats.damage),
-                scale.damageFill(stats),
-                orionBarDamage,
-              ),
-            _statBar(
-              context.l10n.codexStatFireRate,
-              context.l10n.inspectorValueSeconds(cadence(stats.fireInterval)),
-              scale.fireFill(stats),
-              orionBarFire,
-            ),
-            _statBar(
-              context.l10n.inspectorStatRange,
-              number(stats.range),
-              scale.rangeFill(stats),
-              orionBarRange,
-            ),
-            if (secondaryFill != null)
-              _statBar(
-                _secondaryLabel(context.l10n, scale.secondaryMetric!),
-                _secondaryValue(context.l10n, scale.secondaryMetric!, stats),
-                secondaryFill,
-                orionBarSecondary,
-              ),
-            const SizedBox(height: 8),
-            _line(context.l10n.codexStatUpgradeCost, '${t.upgradeCost}'),
-            for (final (k, v) in _specialtyLines(stats)) _line(k, v),
-            const SizedBox(height: 12),
-            Text(
-              context.l10n.codexSignature,
-              style: OrionTypography.microLabel(
-                size: 10,
-                color: uiTheme.textMuted,
-              ),
-            ),
-            _signatureCard(
-              t,
-              t.signature,
-              includeCoreLines: true,
-              showOwner: false,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
-  List<Widget> _signatureIndex(
-    List<CodexCharacterEntry> characters,
-    CodexCharacterEntry detail,
-  ) {
+  /// The detail always shows level-one values, never the owned level.
+  Widget _levelChip() {
     final uiTheme = OrionUiTheme.of(context);
-    final others = [
-      for (final c in characters)
-        if (c.character != detail.character) c,
-    ];
-    if (others.isEmpty) return const [];
-    return [
-      const SizedBox(height: 12),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
-          context.l10n.codexAllSignatures,
-          style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
-        ),
-      ),
-      for (final c in others)
-        _signatureCard(c, c.signature, includeCoreLines: false),
-    ];
-  }
-
-  Widget _signatureCard(
-    CodexCharacterEntry t,
-    CodexSignatureEntry signature, {
-    required bool includeCoreLines,
-    bool showOwner = true,
-  }) {
-    final uiTheme = OrionUiTheme.of(context);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final art = OrionAtlasSprite(
-      art: OrionArt.characterFace(t.character),
-      size: const Size.square(34),
-      cacheWidth: 112,
-    );
-    final cost = Text(
-      context.l10n.codexGold(t.signatureCost),
-      style: OrionTypography.readout(size: 14, color: uiTheme.creditGold),
-    );
-    final title = Text(
-      showOwner
-          ? context.l10n.codexSignatureOwner(
-              t.character.signatureName(context.l10n),
-              t.label(context.l10n),
-            )
-          : t.character.signatureName(context.l10n),
-      style: OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
-    );
-    final description = Text(
-      signature.specialization.role(context.l10n),
-      style: OrionTypography.prose(context, size: 10, color: uiTheme.textMuted),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: OrionSurface(
-        role: OrionSurfaceRole.card,
-        radius: 12,
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (largeText) ...[
-              Row(children: [art, const Spacer(), cost]),
-              const SizedBox(height: 8),
-              title,
-              description,
-            ] else
-              Row(
-                children: [
-                  art,
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [title, description],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  cost,
-                ],
-              ),
-            if (includeCoreLines)
-              for (final (k, v) in _specializationCoreLines(
-                signature.specializedStats,
-              ))
-                _line(k, v),
-            for (final (k, v) in _specialtyLines(signature.specializedStats))
-              _line(k, v),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _statBar(String label, String value, double fill, Gradient barFill) {
-    final uiTheme = OrionUiTheme.of(context);
-    final labelWidget = Text(
-      label,
-      style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
-    );
-    final valueWidget = Text(
-      value,
-      textAlign: TextAlign.end,
-      style: OrionTypography.readout(size: 12, color: uiTheme.textPrimary),
-    );
-    final bar = SizedBox(
-      height: 8,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: orionPipEmpty,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: fill,
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: barFill,
-                borderRadius: BorderRadius.circular(4),
-              ),
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: context.l10n.codexLevelSemantics(1),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: Container(
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: orionChipFill,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: orionPanelEdge, width: 1.5),
+          ),
+          child: Text(
+            'Lv 1',
+            style: OrionTypography.readout(
+              size: 14,
+              color: uiTheme.textPrimary,
             ),
           ),
         ),
       ),
     );
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: labelWidget),
-                const SizedBox(width: 8),
-                valueWidget,
-              ],
-            ),
-            const SizedBox(height: 4),
-            bar,
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(width: 78, child: labelWidget),
-          Expanded(child: bar),
-          const SizedBox(width: 10),
-          SizedBox(width: 44, child: valueWidget),
-        ],
+  }
+
+  Widget _profileTile(CodexCharacterEntry entry) {
+    final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
+    final member = entry.character;
+    return CharacterExpandableTile(
+      key: const ValueKey('codex-profile-tile'),
+      iconBuilder: (size) => OrionAtlasSprite(
+        art: OrionArt.characterFace(member),
+        size: Size.square(size),
+        cacheWidth: 112,
       ),
+      title: l10n.codexProfile,
+      children: [
+        Text(
+          member.bio(l10n),
+          style: OrionTypography.prose(
+            context,
+            size: 10,
+            color: uiTheme.textMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final (key, value) in _specialtyLines(entry.baseStats))
+          _line(key, value),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => showCharacterPortraitDialog(context, member),
+            icon: const Icon(Icons.person_outline_rounded),
+            label: Text(l10n.codexViewPortrait),
+          ),
+        ),
+      ],
     );
   }
 
-  static String _secondaryLabel(
-    AppLocalizations l10n,
-    TowerSecondaryMetric metric,
-  ) => switch (metric) {
-    TowerSecondaryMetric.chainCount => l10n.inspectorStatChain,
-    TowerSecondaryMetric.pierceCount => l10n.inspectorStatPierce,
-    TowerSecondaryMetric.slowDuration => l10n.inspectorStatSlow,
-    TowerSecondaryMetric.splashRadius => l10n.inspectorStatSplash,
-    TowerSecondaryMetric.corrosionDamagePerSecond =>
-      l10n.inspectorStatCorrosion,
-    TowerSecondaryMetric.droneDamage => l10n.inspectorStatDroneDamage,
-  };
+  /// Battle-gold prices. The hexagon is the battle HUD's gold icon, so they
+  /// cannot be read as Scrip.
+  Widget _costRow(CodexCharacterEntry entry) {
+    final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
+    final compact = MediaQuery.sizeOf(context).height < 740;
+    final labelStyle = OrionTypography.microLabel(
+      size: compact ? 10 : 11,
+      color: uiTheme.textMuted,
+    );
+    final amountStyle = OrionTypography.readout(
+      size: compact ? 17 : 20,
+      color: uiTheme.creditGold,
+    );
+    const iconSize = 16.0;
+    const iconGap = 4.0;
+    final costs = [
+      ('deploy', l10n.codexCostDeploy, entry.deployCost),
+      ('tier2', l10n.codexCostTier(2), entry.upgradeCost),
+      ('tier3', l10n.codexCostTier(3), entry.signatureCost),
+    ];
+    return CharacterCellRow(
+      key: const ValueKey('codex-cost-row'),
+      lines: [
+        for (final (_, label, amount) in costs) ...[
+          (label.toUpperCase(), labelStyle, 0),
+          ('$amount', amountStyle, iconSize + iconGap),
+        ],
+      ],
+      cells: [
+        for (final (key, label, amount) in costs)
+          Semantics(
+            key: ValueKey('codex-cost-$key'),
+            container: true,
+            excludeSemantics: true,
+            label: l10n.codexCostSemantics(label, amount),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: characterCellPadding,
+                vertical: 10,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: labelStyle,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: iconGap,
+                    children: [
+                      Icon(
+                        Icons.hexagon,
+                        size: iconSize,
+                        color: uiTheme.creditGold,
+                      ),
+                      Text('$amount', style: amountStyle),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
-  static String _secondaryValue(
-    AppLocalizations l10n,
-    TowerSecondaryMetric metric,
-    TowerStats s,
-  ) => switch (metric) {
-    TowerSecondaryMetric.chainCount => '${s.chainCount}',
-    TowerSecondaryMetric.pierceCount => '${s.pierceCount}',
-    TowerSecondaryMetric.slowDuration => l10n.inspectorValueSeconds(
-      number(s.slowDuration),
-    ),
-    TowerSecondaryMetric.splashRadius => number(s.splashRadius),
-    TowerSecondaryMetric.corrosionDamagePerSecond =>
-      l10n.inspectorValuePerSecond(number(s.corrosionDamagePerSecond)),
-    TowerSecondaryMetric.droneDamage => number(s.droneDamage),
-  };
-
-  // Core stats for a specialization card. Range always renders; Damage and
   // Fire interval render when meaningful (drone bay has damage 0). These are
   // the values a specialization's defining benefit often lives in (e.g. Pulse
   // Laser's 0.24s fire interval), which _specialtyLines omits.
@@ -1403,11 +1261,13 @@ class _CodexBackdrop extends StatelessWidget {
 
 class _CodexTab extends StatefulWidget {
   const _CodexTab({
+    required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
+  final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -1422,10 +1282,12 @@ class _CodexTabState extends State<_CodexTab> {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
+    final compact = MediaQuery.sizeOf(context).height < 740;
+    final foreground = widget.selected ? orionSecondaryInk : uiTheme.textMuted;
     return InkWell(
       onFocusChange: (focused) => setState(() => _focused = focused),
       onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: Semantics(
         button: true,
         selected: widget.selected,
@@ -1434,11 +1296,13 @@ class _CodexTabState extends State<_CodexTab> {
         child: ExcludeSemantics(
           child: DecoratedBox(
             decoration: BoxDecoration(
+              color: widget.selected ? null : orionChipFill,
               gradient: widget.selected ? orionSecondaryFill : null,
-              borderRadius: BorderRadius.circular(10),
-              border: _focused
-                  ? Border.all(color: uiTheme.systemCyan, width: 1.5)
-                  : null,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _focused ? uiTheme.textPrimary : orionShelfEdge,
+                width: 1.5,
+              ),
               boxShadow: widget.selected
                   ? const [
                       BoxShadow(color: orionSecondaryLip, offset: Offset(0, 3)),
@@ -1446,18 +1310,26 @@ class _CodexTabState extends State<_CodexTab> {
                   : null,
             ),
             child: SizedBox(
-              height: 48,
-              child: Center(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: OrionTypography.microLabel(
-                    size: 10,
-                    color: widget.selected
-                        ? orionSecondaryInk
-                        : uiTheme.textMuted,
-                  ).copyWith(shadows: widget.selected ? const [] : null),
+              height: compact ? 48 : 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(widget.icon, size: 18, color: foreground),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        style: OrionTypography.microLabel(
+                          size: 10,
+                          color: foreground,
+                        ).copyWith(shadows: widget.selected ? const [] : null),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1552,61 +1424,6 @@ class _CodexCardTileState extends State<_CodexCardTile> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CodexTile extends StatelessWidget {
-  const _CodexTile({
-    required this.entry,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final CodexCharacterEntry entry;
-  final bool selected;
-  final VoidCallback onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
-    final rankColor = entry.character.rank.orionColor(uiTheme);
-    return _CodexCardTile(
-      tileKey: ValueKey('codex-tile-${entry.character.name}'),
-      label: entry.label(context.l10n),
-      selected: selected,
-      onSelect: onSelect,
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              entry.character.rank.label,
-              style: OrionTypography.microLabel(size: 10, color: rankColor),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: OrionAtlasSprite(
-              art: OrionArt.characterFace(entry.character),
-              size: const Size.square(46),
-              cacheWidth: 112,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            entry.label(context.l10n),
-            textAlign: TextAlign.center,
-            style: OrionTypography.microLabel(
-              size: 10,
-              color: selected ? uiTheme.systemCyan : uiTheme.textMuted,
-            ),
-          ),
-        ],
       ),
     );
   }
