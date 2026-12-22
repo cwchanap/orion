@@ -688,7 +688,7 @@ void main() {
     await tester.tap(findOrionTooltip('Character profile'));
     await tester.pumpAndSettle();
     final size = tester.getSize(
-      find.byKey(const ValueKey('camp-profile-portrait')),
+      find.byKey(const ValueKey('character-portrait-image')),
     );
     expect(size.height, closeTo(size.width * 1536 / 1024, .5));
   });
@@ -1085,7 +1085,7 @@ void main() {
         expect(strip.stats.damage, closeTo(stats.damage, 1e-9));
         expect(strip.stats.range, closeTo(stats.range, 1e-9));
         expect(strip.stats.pierceCount, stats.pierceCount);
-        expect(strip.valueColor, OrionUiTheme.dark.textPrimary);
+        expect(strip.accent, OrionUiTheme.dark.creditGold);
         expect(
           tester
               .widget<Text>(find.byKey(const ValueKey('character-stat-damage')))
@@ -1171,7 +1171,7 @@ void main() {
           find.byType(CharacterStatStrip),
         );
         expect(stripWidget.character, Character.mio);
-        expect(stripWidget.valueColor, OrionUiTheme.dark.textPrimary);
+        expect(stripWidget.accent, OrionUiTheme.dark.creditGold);
         final panel = find.byKey(const ValueKey('camp-sheet-info-panel'));
         expect(panel, findsOneWidget, reason: '$viewport dark info panel');
         expect(

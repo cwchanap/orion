@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
@@ -17,6 +18,7 @@ import '../support/orion_finders.dart';
 import '../support/real_fonts.dart';
 
 const _productViewport = Size(390, 844);
+final _gold = OrionUiTheme.dark.creditGold;
 const _compactViewport = Size(320, 568);
 
 /// One member per combat style, so every style's strip and primary channel
@@ -101,6 +103,35 @@ IconData _secondaryIcon(TowerSecondaryMetric metric) => switch (metric) {
   TowerSecondaryMetric.chainCount => Icons.bolt_rounded,
   TowerSecondaryMetric.droneDamage => Icons.rss_feed_rounded,
 };
+
+/// Every paragraph under [within] is drawn in full: no line cap is hit, no
+/// word is split over two lines, and nothing runs past the screen edge.
+void _expectWholeText(WidgetTester tester, Finder within) {
+  final screen = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  final paragraphs = tester.renderObjectList<RenderParagraph>(
+    find.descendant(of: within, matching: find.byType(RichText)),
+  );
+  expect(paragraphs, isNotEmpty);
+  for (final paragraph in paragraphs) {
+    final text = paragraph.text.toPlainText();
+    expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+    for (final word in RegExp(r'\S+').allMatches(text)) {
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(lines, hasLength(1), reason: '"${word[0]}" in "$text" breaks');
+    }
+    final rect = MatrixUtils.transformRect(
+      paragraph.getTransformTo(null),
+      Offset.zero & paragraph.size,
+    );
+    expect(rect.left, greaterThanOrEqualTo(-.01), reason: text);
+    expect(rect.right, lessThanOrEqualTo(screen + .01), reason: text);
+  }
+}
 
 Iterable<SemanticsNode> _semanticsNodes(SemanticsNode root) sync* {
   yield root;
@@ -316,7 +347,7 @@ void main() {
           CharacterStatStrip(
             character: character,
             stats: stats,
-            valueColor: valueColor,
+            accent: OrionUiTheme.dark.creditGold,
           ),
         );
         expect(
@@ -412,22 +443,34 @@ void main() {
       }
     });
 
-    testWidgets('applies the caller value colour', (tester) async {
+    testWidgets('icons take the accent and values stay primary', (
+      tester,
+    ) async {
       const character = Character.mio;
       final stats = _scaledStats(character, 8);
-      final valueColor = OrionUiTheme.dark.systemCyan;
-      await _pump(
-        tester,
-        CharacterStatStrip(
-          character: character,
-          stats: stats,
-          valueColor: valueColor,
-        ),
-      );
-      final value = tester.widget<Text>(
-        find.byKey(const ValueKey('character-stat-damage')),
-      );
-      expect(value.style!.color, valueColor);
+      for (final accent in [
+        OrionUiTheme.dark.systemCyan,
+        OrionUiTheme.dark.creditGold,
+      ]) {
+        await _pump(
+          tester,
+          CharacterStatStrip(
+            character: character,
+            stats: stats,
+            accent: accent,
+          ),
+        );
+        final strip = find.byKey(const ValueKey('character-stat-strip'));
+        for (final icon in tester.widgetList<Icon>(
+          find.descendant(of: strip, matching: find.byType(Icon)),
+        )) {
+          expect(icon.color, accent);
+        }
+        final value = tester.widget<Text>(
+          find.byKey(const ValueKey('character-stat-damage')),
+        );
+        expect(value.style!.color, OrionUiTheme.dark.textPrimary);
+      }
     });
 
     testWidgets('uses gold icons and larger readouts, compact and normal', (
@@ -444,7 +487,7 @@ void main() {
           CharacterStatStrip(
             character: character,
             stats: stats,
-            valueColor: OrionUiTheme.dark.textPrimary,
+            accent: OrionUiTheme.dark.creditGold,
           ),
           viewport: viewport,
         );
@@ -499,7 +542,7 @@ void main() {
             CharacterStatStrip(
               character: character,
               stats: stats,
-              valueColor: OrionUiTheme.dark.textPrimary,
+              accent: OrionUiTheme.dark.creditGold,
             ),
             locale: locale,
           );
@@ -552,7 +595,7 @@ void main() {
             CharacterStatStrip(
               character: character,
               stats: stats,
-              valueColor: OrionUiTheme.dark.textPrimary,
+              accent: OrionUiTheme.dark.creditGold,
             ),
             viewport: viewport,
             textScaler: const TextScaler.linear(2),
@@ -667,7 +710,7 @@ void main() {
           CharacterStatStrip(
             character: character,
             stats: _scaledStats(character, 8),
-            valueColor: OrionUiTheme.dark.textPrimary,
+            accent: OrionUiTheme.dark.creditGold,
           ),
           viewport: viewport,
         );
@@ -718,7 +761,10 @@ void main() {
       tester,
     ) async {
       const character = Character.haruto;
-      await _pump(tester, const CharacterSignatureTile(character: character));
+      await _pump(
+        tester,
+        CharacterSignatureTile(character: character, accent: _gold),
+      );
       final tile = find.byKey(const ValueKey('character-signature-tile'));
       expect(tile, findsOneWidget);
       expect(find.text(character.signatureName(englishL10n)), findsOneWidget);
@@ -748,7 +794,10 @@ void main() {
 
     testWidgets('tapping expands to show the signature effect', (tester) async {
       const character = Character.haruto;
-      await _pump(tester, const CharacterSignatureTile(character: character));
+      await _pump(
+        tester,
+        CharacterSignatureTile(character: character, accent: _gold),
+      );
       await tester.tap(find.text(character.signatureName(englishL10n)));
       await tester.pumpAndSettle();
       expect(find.text(character.signature.role(englishL10n)), findsOneWidget);
@@ -761,7 +810,10 @@ void main() {
       final name = character.signatureName(englishL10n);
       final handle = tester.ensureSemantics();
       try {
-        await _pump(tester, const CharacterSignatureTile(character: character));
+        await _pump(
+          tester,
+          CharacterSignatureTile(character: character, accent: _gold),
+        );
         final collapsed = tester
             .getSemantics(find.text(name))
             .getSemanticsData();
@@ -800,19 +852,14 @@ void main() {
       const character = Character.shiori;
       await _pump(
         tester,
-        const CharacterSignatureTile(character: character),
+        CharacterSignatureTile(character: character, accent: _gold),
         viewport: _compactViewport,
       );
 
       final nameFinder = find.text(character.signatureName(englishL10n));
       expect(nameFinder, findsOneWidget);
-      expect(tester.widget<Text>(nameFinder).maxLines, 2);
+      expect(tester.widget<Text>(nameFinder).maxLines, isNull);
       final paragraph = tester.renderObject<RenderParagraph>(nameFinder);
-      expect(
-        paragraph.didExceedMaxLines,
-        isFalse,
-        reason: 'the full signature name must stay readable',
-      );
       final singleLine = TextPainter(
         text: paragraph.text,
         textDirection: TextDirection.ltr,
@@ -825,13 +872,82 @@ void main() {
         greaterThan(singleLine.height * 1.5),
         reason: 'Dissolving Serum must use the second line instead of ellipsis',
       );
+      _expectWholeText(tester, find.byType(CharacterSignatureTile));
+    });
+
+    testWidgets('tints the TIER 3 tag with the accent', (tester) async {
+      final cyan = OrionUiTheme.dark.systemCyan;
+      await _pump(
+        tester,
+        CharacterSignatureTile(character: Character.haruto, accent: cyan),
+      );
+      final tier = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('character-signature-tier')),
+      );
+      expect(
+        (tier.decoration as BoxDecoration).color,
+        cyan.withValues(alpha: .18),
+      );
+      final text = tester.widget<Text>(
+        find.text(englishL10n.characterSignatureTier3),
+      );
+      expect(text.style!.color, cyan);
+    });
+
+    testWidgets('shows the extra details under the effect', (tester) async {
+      const character = Character.haruto;
+      await _pump(
+        tester,
+        CharacterSignatureTile(
+          character: character,
+          accent: _gold,
+          details: const [Text('detail line')],
+        ),
+      );
+      expect(find.text('detail line'), findsNothing);
+      await tester.tap(find.text(character.signatureName(englishL10n)));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('detail line')).top,
+        greaterThanOrEqualTo(
+          tester
+              .getRect(find.text(character.signature.role(englishL10n)))
+              .bottom,
+        ),
+      );
+    });
+
+    testWidgets('a name that cannot sit beside the icon takes a full row', (
+      tester,
+    ) async {
+      await loadRealFonts();
+      const character = Character.shiori;
+      await _pump(
+        tester,
+        CharacterSignatureTile(character: character, accent: _gold),
+        viewport: _compactViewport,
+        textScaler: const TextScaler.linear(3),
+      );
+      final tile = find.byType(CharacterSignatureTile);
+      final icon = tester.getRect(
+        find.descendant(of: tile, matching: find.byType(OrionAtlasSprite)),
+      );
+      final name = tester.getRect(
+        find.text(character.signatureName(englishL10n)),
+      );
+      expect(name.top, greaterThanOrEqualTo(icon.bottom));
+      expect(name.left, lessThanOrEqualTo(icon.left + .5));
+      _expectWholeText(tester, tile);
+      await tester.tap(find.text(character.signatureName(englishL10n)));
+      await tester.pumpAndSettle();
+      expect(find.text(character.signature.role(englishL10n)), findsOneWidget);
     });
 
     testWidgets('TIER 3 drops under the name at 3x text', (tester) async {
       const character = Character.shiori;
       await _pump(
         tester,
-        const CharacterSignatureTile(character: character),
+        CharacterSignatureTile(character: character, accent: _gold),
         viewport: _compactViewport,
         textScaler: const TextScaler.linear(3),
       );
@@ -849,7 +965,7 @@ void main() {
       const character = Character.haruto;
       await _pump(
         tester,
-        const CharacterSignatureTile(character: character),
+        CharacterSignatureTile(character: character, accent: _gold),
         viewport: _compactViewport,
       );
       final icon = tester.widget<OrionAtlasSprite>(
@@ -879,10 +995,10 @@ void main() {
                 CharacterStatStrip(
                   character: character,
                   stats: stats,
-                  valueColor: OrionUiTheme.dark.textPrimary,
+                  accent: OrionUiTheme.dark.creditGold,
                 ),
                 const SizedBox(height: 12),
-                const CharacterSignatureTile(character: character),
+                CharacterSignatureTile(character: character, accent: _gold),
               ],
             ),
           ),
@@ -942,10 +1058,10 @@ void main() {
               CharacterStatStrip(
                 character: character,
                 stats: stats,
-                valueColor: OrionUiTheme.dark.textPrimary,
+                accent: OrionUiTheme.dark.creditGold,
               ),
               const SizedBox(height: 12),
-              CharacterSignatureTile(character: character),
+              CharacterSignatureTile(character: character, accent: _gold),
             ],
           ),
         ),
@@ -954,5 +1070,192 @@ void main() {
       );
       expect(tester.takeException(), isNull, reason: character.name);
     }
+  });
+
+  testWidgets('long names, roles and signatures are never cut at 320 wide', (
+    tester,
+  ) async {
+    await loadRealFonts();
+    for (final scale in const [1.0, 1.5, 2.0, 3.0]) {
+      for (final (character, child) in [
+        (Character.hikari, 'identity'),
+        (Character.jin, 'identity'),
+        (Character.shiori, 'signature'),
+        (Character.hikari, 'signature'),
+      ]) {
+        await _pump(
+          tester,
+          SingleChildScrollView(
+            key: ValueKey('$scale ${character.name} $child'),
+            child: child == 'identity'
+                ? CharacterIdentityHeader(character: character)
+                : CharacterSignatureTile(character: character, accent: _gold),
+          ),
+          viewport: _compactViewport,
+          textScaler: TextScaler.linear(scale),
+        );
+        expect(tester.takeException(), isNull);
+        _expectWholeText(tester, find.byType(SingleChildScrollView));
+      }
+    }
+  });
+
+  group('CharacterFaceTile', () {
+    Widget tile({
+      Widget? footer,
+      List<Widget> overlays = const [],
+      bool dimmed = false,
+      double faceAlignmentY = -0.2,
+      VoidCallback? onTap,
+    }) => Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: 80,
+        height: 180,
+        child: CharacterFaceTile(
+          character: Character.hikari,
+          semanticsLabel: 'Hikari tile',
+          onTap: onTap ?? () {},
+          footer: footer,
+          overlays: overlays,
+          dimmed: dimmed,
+          faceAlignmentY: faceAlignmentY,
+        ),
+      ),
+    );
+
+    testWidgets('decodes the face at the longer side and crops by focus', (
+      tester,
+    ) async {
+      await _pump(tester, tile(faceAlignmentY: -0.3));
+      final face = tester.widget<OrionAtlasSprite>(
+        find.byType(OrionAtlasSprite),
+      );
+      expect(face.art, same(OrionArt.characterFace(Character.hikari)));
+      expect(face.cacheWidth, 180);
+      expect(face.fit, BoxFit.cover);
+      expect(
+        face.alignment,
+        Alignment(2 * characterFaceFocusX(Character.hikari) - 1, -0.3),
+      );
+      expect(find.text(Character.hikari.rank.label), findsOneWidget);
+    });
+
+    testWidgets('keeps the face above a footer', (tester) async {
+      await _pump(
+        tester,
+        tile(footer: const SizedBox(key: ValueKey('footer'), height: 40)),
+      );
+      expect(
+        tester.getRect(find.byType(OrionAtlasSprite)).bottom,
+        tester.getRect(find.byKey(const ValueKey('footer'))).top,
+      );
+    });
+
+    testWidgets('draws overlays over the full face and dims on request', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        tile(
+          dimmed: true,
+          overlays: const [Center(child: Icon(Icons.lock_outline_rounded))],
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(OrionAtlasSprite)),
+        tester.getSize(find.byType(CharacterFaceTile)),
+      );
+      expect(find.byType(ColorFiltered), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+    });
+
+    testWidgets('is one labelled button that paints a focus border', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      await _pump(tester, tile(onTap: () => taps++));
+      final data = tester
+          .getSemantics(find.byType(CharacterFaceTile))
+          .getSemanticsData();
+      expect(data.label, 'Hikari tile');
+      expect(data.flagsCollection.isButton, isTrue);
+      handle.dispose();
+
+      const border = ValueKey('character-face-tile-focus');
+      expect(find.byKey(border), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(find.byKey(border), findsOneWidget);
+      // Painted after the face, so the art cannot hide it.
+      final order = tester
+          .widgetList(
+            find.descendant(
+              of: find.byType(CharacterFaceTile),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is OrionAtlasSprite || widget.key == border,
+              ),
+            ),
+          )
+          .toList();
+      expect(order.first, isA<OrionAtlasSprite>());
+      expect(order.last.key, border);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(taps, 1);
+    });
+  });
+
+  testWidgets('detail header holds Back, a title and trailing widgets', (
+    tester,
+  ) async {
+    var backs = 0;
+    await _pump(
+      tester,
+      CharacterDetailHeader(
+        title: 'Codex',
+        onBack: () => backs++,
+        actions: const [Text('Lv 1')],
+      ),
+    );
+    expect(findOrionTitle('Codex'), findsOneWidget);
+    expect(find.text('Lv 1'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Back'));
+    expect(backs, 1);
+  });
+
+  testWidgets('the portrait dialog shows the full name, portrait and bio', (
+    tester,
+  ) async {
+    const character = Character.haruto;
+    await _pump(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showCharacterPortraitDialog(context, character),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey('character-portrait-dialog'));
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: findOrionTitle(character.fullName(englishL10n)),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(character.bio(englishL10n)), findsOneWidget);
+    final portrait = tester.getSize(
+      find.byKey(const ValueKey('character-portrait-image')),
+    );
+    expect(portrait.height, closeTo(portrait.width * 1536 / 1024, .5));
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
   });
 }

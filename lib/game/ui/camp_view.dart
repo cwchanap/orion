@@ -117,58 +117,6 @@ class _CampViewState extends State<CampView> {
     );
   }
 
-  void _showProfileDialog(Character character) {
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        final uiTheme = OrionUiTheme.of(context);
-        final l10n = context.l10n;
-        final media = MediaQuery.of(context);
-        final portraitHeight = media.size.height * 0.46;
-        final availableWidth = math.max(0.0, media.size.width - 80 - 48);
-        final portraitWidth = math.min(
-          portraitHeight * 1024 / 1536,
-          availableWidth,
-        );
-        final cacheWidth = math.max(
-          1,
-          (portraitWidth * media.devicePixelRatio).round(),
-        );
-        return AlertDialog(
-          key: const ValueKey('camp-profile-dialog'),
-          scrollable: true,
-          title: OrionTitle(
-            character.fullName(l10n),
-            size: 18,
-            color: uiTheme.textPrimary,
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              OrionAtlasSprite(
-                key: const ValueKey('camp-profile-portrait'),
-                art: OrionArt.characterPortrait(character),
-                size: Size(portraitWidth, portraitWidth * 1536 / 1024),
-                cacheWidth: cacheWidth,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                character.bio(l10n),
-                style: OrionTypography.prose(
-                  context,
-                  size: 11,
-                  color: uiTheme.textMuted,
-                ),
-              ),
-            ],
-          ),
-          actions: const [CloseButton()],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
@@ -223,7 +171,7 @@ class _CampViewState extends State<CampView> {
       levelUpBusy: widget.isSavingProgress,
       onLevelUp: levelUp == null ? null : () => levelUp(sheet, sheetLevel),
       onBack: () => _setSheet(null),
-      onProfile: () => _showProfileDialog(sheet),
+      onProfile: () => showCharacterPortraitDialog(context, sheet),
       onPrevious: previous == null ? null : () => _setSheet(previous),
       onNext: next == null ? null : () => _setSheet(next),
     );
@@ -480,12 +428,6 @@ class _CampViewState extends State<CampView> {
                       baseTileHeight: baseTileHeight,
                       uiTheme: uiTheme,
                     );
-              final faceCacheWidth = math.max(
-                1,
-                (math.max(tileWidth, tileHeight) *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-              );
               return GridView.builder(
                 padding: const EdgeInsets.fromLTRB(inset, 10, inset, 18),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -504,7 +446,6 @@ class _CampViewState extends State<CampView> {
                     character: character,
                     level: level,
                     inSquad: widget.squad.contains(character),
-                    faceCacheWidth: faceCacheWidth,
                     onTap: level == null
                         ? _showLockedDialog
                         : () => _setSheet(character),
@@ -546,229 +487,146 @@ class _CharacterCard extends StatelessWidget {
     required this.character,
     required this.level,
     required this.inSquad,
-    required this.faceCacheWidth,
     required this.onTap,
   });
 
   final Character character;
   final int? level;
   final bool inSquad;
-  final int faceCacheWidth;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
     final owned = level != null;
-    final rankColor = character.rank.orionColor(uiTheme);
-    final bevel = BeveledRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
-    );
-    final face = OrionAtlasSprite(
-      art: OrionArt.characterFace(character),
-      cacheWidth: faceCacheWidth,
-      fit: BoxFit.cover,
-      alignment: Alignment(2 * characterFaceFocusX(character) - 1, -0.2),
-    );
     final name = character.displayName(l10n);
     final label = !owned
         ? l10n.campCardLockedSemantics(character.rank.label)
         : inSquad
         ? l10n.campCardSquadSemantics(name, character.rank.label, level!)
         : l10n.campCardSemantics(name, character.rank.label, level!);
-    return Semantics(
-      label: label,
-      button: true,
+    return CharacterFaceTile(
+      key: ValueKey('camp-card-${character.name}'),
+      character: character,
+      semanticsLabel: label,
+      dimmed: !owned,
       onTap: onTap,
-      excludeSemantics: true,
-      child: DecoratedBox(
-        key: ValueKey('camp-card-${character.name}'),
-        decoration: ShapeDecoration(color: uiTheme.sheetBlack, shape: bevel),
-        child: ClipPath(
-          clipper: ShapeBorderClipper(shape: bevel),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onTap,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (owned)
-                    face
-                  else
-                    Opacity(
-                      opacity: 0.55,
-                      child: ColorFiltered(
-                        colorFilter: orionLockedPortraitFilter,
-                        child: face,
-                      ),
-                    ),
-                  if (!owned)
-                    Center(
-                      child: Icon(
-                        Icons.lock_outline_rounded,
-                        size: 30,
-                        color: uiTheme.textMuted,
-                      ),
-                    ),
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 22,
-                        minHeight: 22,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: ShapeDecoration(
-                        color: uiTheme.orionTileRankPlate,
-                        shape: BeveledRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      child: Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: Text(
-                          character.rank.label,
-                          style: OrionTypography.microLabel(
-                            size: 11,
-                            color: rankColor,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (owned && inSquad)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        key: ValueKey('camp-card-squad-${character.name}'),
-                        width: 22,
-                        height: 22,
-                        alignment: Alignment.center,
-                        decoration: ShapeDecoration(
-                          color: uiTheme.orionSquadMarker,
-                          shape: BeveledRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.groups_rounded,
-                          size: 14,
-                          color: uiTheme.voidBlack,
-                        ),
-                      ),
-                    ),
-                  if (owned)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              uiTheme.voidBlack.withValues(alpha: 0.95),
-                              uiTheme.voidBlack,
-                            ],
-                          ),
-                        ),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final levelText = 'Lv $level';
-                            final nameStyle = OrionTypography.readout(
-                              size: 13,
-                              color: uiTheme.textPrimary,
-                            );
-                            final levelStyle = OrionTypography.microLabel(
-                              size: 10,
-                              color: uiTheme.creditGold,
-                            );
-                            final nameWidget = Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: nameStyle,
-                            );
-                            final levelWidget = Text(
-                              levelText,
-                              maxLines: 1,
-                              style: levelStyle,
-                            );
-                            final scaler = MediaQuery.textScalerOf(context);
-                            final textDirection = Directionality.of(context);
-                            final defaultStyle = DefaultTextStyle.of(
-                              context,
-                            ).style;
-                            Size measure(String text, TextStyle style) =>
-                                _measureSingleLineText(
-                                  text,
-                                  style,
-                                  defaultStyle: defaultStyle,
-                                  textScaler: scaler,
-                                  textDirection: textDirection,
-                                );
-
-                            final nameWidth = measure(name, nameStyle).width;
-                            final levelWidth = measure(
-                              levelText,
-                              levelStyle,
-                            ).width;
-                            const gap = 4.0;
-                            final stacked =
-                                nameWidth + gap + levelWidth >
-                                constraints.maxWidth - 16;
-                            if (stacked) {
-                              return Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    nameWidget,
-                                    const SizedBox(height: 2),
-                                    levelWidget,
-                                  ],
-                                ),
-                              );
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                              child: Row(
-                                children: [
-                                  Expanded(child: nameWidget),
-                                  const SizedBox(width: gap),
-                                  levelWidget,
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          shape: BeveledRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: rankColor, width: 1.3),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+      overlays: [
+        if (!owned)
+          Center(
+            child: Icon(
+              Icons.lock_outline_rounded,
+              size: 30,
+              color: uiTheme.textMuted,
+            ),
+          ),
+        if (owned && inSquad)
+          Positioned(
+            top: 6,
+            right: 6,
+            child: Container(
+              key: ValueKey('camp-card-squad-${character.name}'),
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: uiTheme.orionSquadMarker,
+                shape: BeveledRectangleBorder(
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              child: Icon(
+                Icons.groups_rounded,
+                size: 14,
+                color: uiTheme.voidBlack,
               ),
             ),
           ),
-        ),
-      ),
+        if (owned)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    uiTheme.voidBlack.withValues(alpha: 0.95),
+                    uiTheme.voidBlack,
+                  ],
+                ),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final levelText = 'Lv $level';
+                  final nameStyle = OrionTypography.readout(
+                    size: 13,
+                    color: uiTheme.textPrimary,
+                  );
+                  final levelStyle = OrionTypography.microLabel(
+                    size: 10,
+                    color: uiTheme.creditGold,
+                  );
+                  final nameWidget = Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: nameStyle,
+                  );
+                  final levelWidget = Text(
+                    levelText,
+                    maxLines: 1,
+                    style: levelStyle,
+                  );
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final textDirection = Directionality.of(context);
+                  final defaultStyle = DefaultTextStyle.of(context).style;
+                  Size measure(String text, TextStyle style) =>
+                      _measureSingleLineText(
+                        text,
+                        style,
+                        defaultStyle: defaultStyle,
+                        textScaler: scaler,
+                        textDirection: textDirection,
+                      );
+
+                  final nameWidth = measure(name, nameStyle).width;
+                  final levelWidth = measure(levelText, levelStyle).width;
+                  const gap = 4.0;
+                  final stacked =
+                      nameWidth + gap + levelWidth > constraints.maxWidth - 16;
+                  if (stacked) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          nameWidget,
+                          const SizedBox(height: 2),
+                          levelWidget,
+                        ],
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: nameWidget),
+                        const SizedBox(width: gap),
+                        levelWidget,
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -869,7 +727,27 @@ class _CharacterSheet extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SheetHeader(scrip: scrip, onBack: onBack, onProfile: onProfile),
+          CharacterDetailHeader(
+            key: const ValueKey('camp-detail-header'),
+            title: l10n.commonCamp,
+            onBack: onBack,
+            actions: [
+              OrionResourceChip(
+                icon: Icons.payments_rounded,
+                iconColor: uiTheme.creditGold,
+                count: grouped(scrip),
+                semanticsLabel: l10n.commonScripSemantics(grouped(scrip)),
+              ),
+              IconButton(
+                tooltip: l10n.campProfileButton,
+                onPressed: onProfile,
+                icon: Icon(
+                  Icons.person_outline_rounded,
+                  color: uiTheme.textMuted,
+                ),
+              ),
+            ],
+          ),
           Expanded(
             child: DecoratedBox(
               key: const ValueKey('camp-sheet-info-panel'),
@@ -895,10 +773,13 @@ class _CharacterSheet extends StatelessWidget {
                           CharacterStatStrip(
                             character: character,
                             stats: stats,
-                            valueColor: uiTheme.textPrimary,
+                            accent: uiTheme.creditGold,
                           ),
                           SizedBox(height: gap),
-                          CharacterSignatureTile(character: character),
+                          CharacterSignatureTile(
+                            character: character,
+                            accent: uiTheme.creditGold,
+                          ),
                         ],
                       ),
                     ),
@@ -940,67 +821,6 @@ class _CharacterSheet extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Detail header in the shell chrome plate style: Back, the Camp title, the
-/// committed Scrip chip and the Profile dialog action.
-class _SheetHeader extends StatelessWidget {
-  const _SheetHeader({
-    required this.scrip,
-    required this.onBack,
-    required this.onProfile,
-  });
-
-  final int scrip;
-  final VoidCallback onBack;
-  final VoidCallback onProfile;
-
-  @override
-  Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
-    final l10n = context.l10n;
-    final textScaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: 1.15);
-    return Container(
-      key: const ValueKey('camp-detail-header'),
-      decoration: const BoxDecoration(
-        gradient: orionChromePlate,
-        border: Border(bottom: BorderSide(color: orionPanelEdge)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: l10n.commonBack,
-            onPressed: onBack,
-            icon: Icon(Icons.arrow_back_rounded, color: uiTheme.textPrimary),
-          ),
-          Expanded(
-            child: OrionTitle(
-              l10n.commonCamp,
-              size: 15,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textScaler: textScaler,
-              color: uiTheme.textPrimary,
-            ),
-          ),
-          OrionResourceChip(
-            icon: Icons.payments_rounded,
-            iconColor: uiTheme.creditGold,
-            count: grouped(scrip),
-            semanticsLabel: l10n.commonScripSemantics(grouped(scrip)),
-          ),
-          IconButton(
-            tooltip: l10n.campProfileButton,
-            onPressed: onProfile,
-            icon: Icon(Icons.person_outline_rounded, color: uiTheme.textMuted),
           ),
         ],
       ),
