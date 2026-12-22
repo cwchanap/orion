@@ -11,53 +11,66 @@
 - Add new strings to all three ARB files together and run `flutter gen-l10n`.
 - Write or update the tests of each step before its code.
 
+**Risks to check early**
+
+- The focus border must show on top of the face art.
+- `キャラクター` must fit its tab at 320 px.
+- The tab row must stay 48 px high, because the keyboard-open layout collapses the chrome below 148 px.
+
 ## 1. Shared parts
 
-- [ ] Extract `CharacterFaceTile`, `CharacterDetailHeader` and the portrait dialog from Camp, and move Camp onto them. Camp must look and behave the same: its tests pass with no changed expectations, apart from the strip parameter below.
-- [ ] Change `CharacterStatStrip` from `valueColor` to `accent`. Camp passes gold and keeps its current look.
+- [ ] Extract `CharacterFaceTile`, `CharacterDetailHeader` and the portrait dialog from Camp, and move Camp onto them. Camp must look and behave the same, apart from a new visible keyboard focus. Its tests change only for the strip parameter and the renamed portrait keys (`camp_view_test.dart`, `l10n_layout_test.dart`).
+- [ ] Change `CharacterStatStrip` from `valueColor` to `accent`. Camp passes gold and keeps its current look. Extract its measured row-or-column layout for the cost row.
 - [ ] Give `CharacterSignatureTile` an accent and a details slot, on top of a shared expandable tile.
-- [ ] Cover the new options in `character_detail_parts_test.dart`: footer and overlay tiles, cyan and gold accents, and expanded details.
+- [ ] Cover the new options in `character_detail_parts_test.dart`: footer and overlay tiles, the focus border over the art, the face decode size of a tall tile, cyan and gold accents, and expanded details.
 
 ## 2. Strings
 
 - [ ] Add the gallery tile semantics, level chip semantics, `Profile`, `View portrait`, `Deploy`, `Tier {tier}` and cost semantics keys. Follow `GLOSSARY.md` for gold, tier and deploy (a member).
-- [ ] After step 4, delete the keys with no remaining use. Expected: `codexRank`, `codexStatFireRate`, `codexStatUpgradeCost`, `codexSignature`, `codexAllSignatures` and `codexSignatureOwner`. Keep `codexGold` and `codexStatFireInterval`, which are still used.
+- [ ] After step 3, delete the keys with no remaining use. Expected: `codexRank`, `codexStatFireRate`, `codexStatUpgradeCost`, `codexSignature`, `codexAllSignatures` and `codexSignatureOwner`. Keep `codexGold` and `codexStatFireInterval`, which are still used.
 
-## 3. Gallery
+## 3. Gallery and detail
+
+The gallery and the detail replace the old grid and panel together. Run the Codex tests once both are in, so that no temporary selected state is needed.
+
+**Gallery**
 
 - [ ] Restyle the section tabs with icons. Keep their selection, focus and keyboard behavior.
-- [ ] Replace the character grid with the four-column gallery of face tiles.
+- [ ] Replace the character grid with the four-column gallery of face tiles, inside the same `ListView`.
 - [ ] Tests:
   - All 12 members show in `Character.values` order for a profile that owns only the two starters.
-  - There are four columns at both sizes, and names stay whole at 2× and 3× text.
+  - There are four columns at both sizes at default text in every language. At 1.5×, 2× and 3× text, names stay whole and the name band does not cover the rank chip.
+  - A focused tile paints a visible change.
+  - At 320 px and 1.15× text, no tab label is cut in any language, and the tab row is still 48 px high.
   - The last row scrolls fully above the tab bar at 320 × 568.
   - The existing search, tab, scroll-offset and keyboard tests still hold.
 
-## 4. Detail
+**Detail**
 
 - [ ] Add the open-member state, `PopScope`, `onDetailChanged` and the detail screen, in the spec's order.
 - [ ] Put the tier-three stat lines in the signature tile, and the biography, level-one special lines and View portrait button in the profile tile. Reuse the existing line builders.
 - [ ] Add the battle-gold cost row.
-- [ ] Delete the inline panel, its reveal code, the signature list, the stat bars and the two unused `CharacterPreview` parameters.
+- [ ] Delete the inline panel, its reveal code, the signature list, the stat bars, their `_secondary*` helpers and `orionBar*` gradients, and the two unused `CharacterPreview` parameters.
 - [ ] Tests:
   - The arrows cycle the filtered results, wrap, and hide for a single result.
-  - Back and system back restore the query, results and scroll offset. The search field does not take focus again.
+  - Back and system back restore the query, results and scroll offset. The search field does not take focus again. Without the shell, Back in the gallery still calls `onBack`.
   - Costs and stats equal the `CodexData` entry for a direct-damage, a drone and a gravity member.
-  - Replace the tests for the removed panel, reveal, pause memory, stat bars and signature list. Keep the checks on real values (for example Steady Volley 0.24 s, Crushing Field 0.45 s and Heat Sight ×1.55) by opening the member and expanding the signature.
+  - The detail at 320 × 568 with both tiles expanded has no overflow at 1.5×, 2× and 3× text, in every language.
+  - Replace the tests for the removed panel, selected state, reveal, pause memory, stat bars and signature list. Keep the checks on real values (for example Steady Volley 0.24 s, Crushing Field 0.45 s and Heat Sight ×1.55) by opening the member and expanding the signature.
   - Leave the Enemies, Effects and Stages tests unchanged.
 
-## 5. Page wiring
+## 4. Page wiring
 
 - [ ] Replace `_campSheet` with one open-member field for both tabs, cleared wherever the shell view changes.
 - [ ] Page tests: the shell bar hides in the Codex detail and returns on Back and on a tab change. The Camp tests still pass. A member at level 12 in Camp shows level-one values in the Codex, with no Level Up action.
 
-## 6. Layout, languages and gates
+## 5. Layout, languages and gates
 
-- [ ] Extend `l10n_layout_test.dart` with the gallery, a filtered gallery, and the detail with both tiles expanded, in both sizes and all languages. Update the Codex capture fixtures.
+- [ ] Extend `l10n_layout_test.dart` with the gallery, a filtered gallery, and the detail with both tiles expanded, in both sizes and all languages. Change the Codex capture fixture to capture the gallery and the detail as separate scenes, with Back between them.
 - [ ] `flutter gen-l10n`, `dart format --output=none --set-exit-if-changed lib test integration_test`, `flutter analyze`, `flutter test` and `flutter build web --release --no-web-resources-cdn` all pass on the Flutter version CI pins.
 - [ ] The diff contains no binary file and no `.dvc` change.
 
-## 7. E2E acceptance (browser MCP, web only)
+## 6. E2E acceptance (browser MCP, web only)
 
 Serve the release web build and drive it through Playwright MCP at 390 × 844 and 320 × 568, with touch and Flutter's accessibility tree enabled. Seed a v4 profile that owns Hikari at level 12, Haruto and Mio, with 1,240 Scrip.
 
