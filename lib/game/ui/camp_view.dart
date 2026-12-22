@@ -674,7 +674,7 @@ class _CharacterSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
-    final compact = MediaQuery.sizeOf(context).height < 740;
+    final compact = isCompactViewport(context);
     final gap = compact ? 8.0 : 12.0;
     final stats = GameBalance.towerStats(character.style, level: 1)
         .scaleDamageChannels(
