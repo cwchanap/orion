@@ -56,7 +56,7 @@ double characterFaceFocusX(Character character) => switch (character) {
 
 /// The mockup's container breakpoint: a viewport under 740 logical pixels is
 /// compact.
-bool _isCompact(BuildContext context) =>
+bool isCompactViewport(BuildContext context) =>
     MediaQuery.sizeOf(context).height < 740;
 
 /// The roster card shared by Camp and the Codex gallery: a bevelled face-art
@@ -95,7 +95,14 @@ class CharacterFaceTile extends StatefulWidget {
 }
 
 class _CharacterFaceTileState extends State<CharacterFaceTile> {
+  final _focusNode = FocusNode();
   bool _focused = false;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +130,7 @@ class _CharacterFaceTileState extends State<CharacterFaceTile> {
       // The InkWell's own focus semantics are excluded below.
       focusable: true,
       focused: _focused,
+      onFocus: _focusNode.requestFocus,
       onTap: widget.onTap,
       excludeSemantics: true,
       child: DecoratedBox(
@@ -132,6 +140,7 @@ class _CharacterFaceTileState extends State<CharacterFaceTile> {
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
+              focusNode: _focusNode,
               onTap: widget.onTap,
               onFocusChange: (focused) => setState(() => _focused = focused),
               child: LayoutBuilder(
@@ -333,7 +342,7 @@ class CharacterIdentityHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
-    final compact = _isCompact(context);
+    final compact = isCompactViewport(context);
     final rankColor = character.rank.orionColor(uiTheme);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -493,12 +502,12 @@ class _StatCell {
   final String value;
 
   TextStyle labelStyle(BuildContext context) => OrionTypography.microLabel(
-    size: _isCompact(context) ? 10 : 11,
+    size: isCompactViewport(context) ? 10 : 11,
     color: OrionUiTheme.of(context).textMuted,
   );
 
   TextStyle valueStyle(BuildContext context) => OrionTypography.readout(
-    size: _isCompact(context) ? 17 : 20,
+    size: isCompactViewport(context) ? 17 : 20,
     color: OrionUiTheme.of(context).textPrimary,
   );
 }
@@ -588,7 +597,7 @@ class _StatCellView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = _isCompact(context);
+    final compact = isCompactViewport(context);
     return Semantics(
       key: ValueKey('character-stat-cell-${cell.key}'),
       container: true,
@@ -705,7 +714,7 @@ class _CharacterExpandableTileState extends State<CharacterExpandableTile> {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final compact = _isCompact(context);
+    final compact = isCompactViewport(context);
     final iconSize = compact ? 34.0 : 40.0;
     final icon = ExcludeSemantics(child: widget.iconBuilder(iconSize));
     return OrionSurface(

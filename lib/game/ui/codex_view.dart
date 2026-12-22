@@ -46,6 +46,9 @@ class CodexView extends StatefulWidget {
 /// Side padding of a gallery tile's name band.
 const _tileBandPadding = 4.0;
 
+/// Stops gallery tiles from growing into cropped faces on wide windows.
+const _tileMaxHeight = 240.0;
+
 /// The Codex tabs, in display order; the active one is tracked by index.
 enum _CodexSection {
   characters,
@@ -542,7 +545,7 @@ class _CodexViewState extends State<CodexView> {
     const gap = 8.0;
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
-    final compact = MediaQuery.sizeOf(context).height < 740;
+    final compact = isCompactViewport(context);
     final nameStyle = OrionTypography.readout(
       size: 13,
       color: uiTheme.textPrimary,
@@ -579,7 +582,7 @@ class _CodexViewState extends State<CodexView> {
                     for (final entry in characters.skip(row).take(columns))
                       SizedBox(
                         width: width,
-                        height: width / ratio,
+                        height: math.min(width / ratio, _tileMaxHeight),
                         child: _characterTile(entry.character, nameStyle),
                       ),
                   ],
@@ -718,7 +721,7 @@ class _CodexViewState extends State<CodexView> {
     final previous = canCycle ? visible[(index - 1) % visible.length] : null;
     final next = canCycle ? visible[(index + 1) % visible.length] : null;
     final signatureStats = entry.signature.specializedStats;
-    final gap = MediaQuery.sizeOf(context).height < 740 ? 8.0 : 12.0;
+    final gap = isCompactViewport(context) ? 8.0 : 12.0;
     return Column(
       key: const ValueKey('codex-detail'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -850,7 +853,7 @@ class _CodexViewState extends State<CodexView> {
   Widget _costRow(CodexCharacterEntry entry) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
-    final compact = MediaQuery.sizeOf(context).height < 740;
+    final compact = isCompactViewport(context);
     final labelStyle = OrionTypography.microLabel(
       size: compact ? 10 : 11,
       color: uiTheme.textMuted,
@@ -1282,7 +1285,7 @@ class _CodexTabState extends State<_CodexTab> {
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final compact = MediaQuery.sizeOf(context).height < 740;
+    final compact = isCompactViewport(context);
     final foreground = widget.selected ? orionSecondaryInk : uiTheme.textMuted;
     return InkWell(
       onFocusChange: (focused) => setState(() => _focused = focused),
@@ -1340,44 +1343,89 @@ class _CodexTabState extends State<_CodexTab> {
   }
 }
 
-class _CodexCardTile extends StatefulWidget {
-  const _CodexCardTile({
-    required this.tileKey,
-    required this.label,
+class _EnemyTile extends StatefulWidget {
+  const _EnemyTile({
+    required this.entry,
     required this.selected,
     required this.onSelect,
-    required this.padding,
-    required this.child,
   });
 
-  final Key tileKey;
-  final String label;
+  final CodexEnemyEntry entry;
   final bool selected;
   final VoidCallback onSelect;
-  final EdgeInsetsGeometry padding;
-  final Widget child;
 
   @override
-  State<_CodexCardTile> createState() => _CodexCardTileState();
+  State<_EnemyTile> createState() => _EnemyTileState();
 }
 
-class _CodexCardTileState extends State<_CodexCardTile> {
+class _EnemyTileState extends State<_EnemyTile> {
   bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final selected = widget.selected;
     final uiTheme = OrionUiTheme.of(context);
+    final traitArts = [
+      for (final tr in entry.traits) OrionArt.trait(tr),
+    ].nonNulls.toList();
+    // A tile is about 70 logical pixels wide inside its padding: seven
+    // full-width characters ("精鋭ウォーカー") need the extra few pixels.
+    final padding = EdgeInsets.symmetric(
+      horizontal: OrionTypography.isCjk(context) ? 4 : 8,
+      vertical: 8,
+    );
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: OrionAtlasSprite(
+            art: OrionArt.previewGroup(
+              WavePreviewGroup(
+                enemyCount: 1,
+                archetype: entry.archetype,
+                traits: entry.traits.toSet(),
+              ),
+            ),
+            size: const Size.square(46),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          entry.label(context.l10n),
+          textAlign: TextAlign.center,
+          style: OrionTypography.prose(
+            context,
+            size: 10,
+            color: selected ? uiTheme.systemCyan : uiTheme.textMuted,
+          ),
+        ),
+        if (traitArts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 4,
+              children: [
+                for (final art in traitArts)
+                  OrionAtlasSprite(art: art, size: const Size.square(14)),
+              ],
+            ),
+          ),
+      ],
+    );
     return InkWell(
       onFocusChange: (focused) => setState(() => _focused = focused),
       onTap: widget.onSelect,
       borderRadius: BorderRadius.circular(12),
       child: Semantics(
         button: true,
-        selected: widget.selected,
-        label: widget.label,
+        selected: selected,
+        label: entry.label(context.l10n),
         child: ExcludeSemantics(
           child: ConstrainedBox(
-            key: widget.tileKey,
+            key: ValueKey('codex-enemy-tile-${entry.archetype.name}'),
             constraints: const BoxConstraints(minHeight: 92),
             child: Stack(
               children: [
@@ -1389,7 +1437,7 @@ class _CodexCardTileState extends State<_CodexCardTile> {
                     child: SizedBox.expand(),
                   ),
                 ),
-                if (widget.selected)
+                if (selected)
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -1419,83 +1467,11 @@ class _CodexCardTileState extends State<_CodexCardTile> {
                       ),
                     ),
                   ),
-                Padding(padding: widget.padding, child: widget.child),
+                Padding(padding: padding, child: content),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _EnemyTile extends StatelessWidget {
-  const _EnemyTile({
-    required this.entry,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final CodexEnemyEntry entry;
-  final bool selected;
-  final VoidCallback onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
-    final traitArts = [
-      for (final tr in entry.traits) OrionArt.trait(tr),
-    ].nonNulls.toList();
-    return _CodexCardTile(
-      tileKey: ValueKey('codex-enemy-tile-${entry.archetype.name}'),
-      label: entry.label(context.l10n),
-      selected: selected,
-      onSelect: onSelect,
-      // A tile is about 70 logical pixels wide inside its padding: seven
-      // full-width characters ("精鋭ウォーカー") need the extra few pixels.
-      padding: EdgeInsets.symmetric(
-        horizontal: OrionTypography.isCjk(context) ? 4 : 8,
-        vertical: 8,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: OrionAtlasSprite(
-              art: OrionArt.previewGroup(
-                WavePreviewGroup(
-                  enemyCount: 1,
-                  archetype: entry.archetype,
-                  traits: entry.traits.toSet(),
-                ),
-              ),
-              size: const Size.square(46),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            entry.label(context.l10n),
-            textAlign: TextAlign.center,
-            style: OrionTypography.prose(
-              context,
-              size: 10,
-              color: selected ? uiTheme.systemCyan : uiTheme.textMuted,
-            ),
-          ),
-          if (traitArts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 4,
-                children: [
-                  for (final art in traitArts)
-                    OrionAtlasSprite(art: art, size: const Size.square(14)),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

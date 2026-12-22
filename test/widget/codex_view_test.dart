@@ -1968,6 +1968,32 @@ void main() {
       }
     }
 
+    testWidgets('tiles stop growing on wide windows', (tester) async {
+      await pumpShell(tester, size: const Size(844, 390));
+
+      expect(tester.getSize(tile(Character.hikari)).height, 240);
+    });
+
+    testWidgets('assistive technology can focus a gallery tile', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await pumpShell(tester, size: const Size(390, 844));
+        final akane = find.semantics.byLabel('Akane, rank A');
+
+        tester.semantics.performAction(akane, SemanticsAction.focus);
+        await tester.pumpAndSettle();
+
+        expect(
+          akane.evaluate().single.flagsCollection.isFocused,
+          Tristate.isTrue,
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets('all twelve members show as four columns of face tiles', (
       tester,
     ) async {
@@ -2010,7 +2036,7 @@ void main() {
               reason: at,
             );
             expect(find.textContaining('Lv'), findsNothing);
-            expect(find.byIcon(Icons.lock_rounded), findsNothing);
+            expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
             expect(detail, findsNothing, reason: 'nothing is preselected');
           }
         }
@@ -2489,6 +2515,7 @@ void main() {
     });
 
     final boundaryKey = GlobalKey();
+    var detailOpen = false;
 
     Future<void> pumpScene(Size size, {TextScaler? textScaler}) async {
       tester.view.physicalSize = size;
@@ -2508,16 +2535,21 @@ void main() {
                     ).copyWith(textScaler: textScaler),
                     child: child!,
                   ),
-            home: OrionMenuShell(
-              destination: OrionMenuDestination.codex,
-              medalEarned: 0,
-              medalTotal: 21,
-              scrip: 0,
-              onDestinationSelected: (_) {},
-              onOpenSettings: () {},
-              child: CodexView(
-                progress: CampaignProgress(),
-                embeddedInMenuShell: true,
+            home: StatefulBuilder(
+              builder: (context, setState) => OrionMenuShell(
+                destination: OrionMenuDestination.codex,
+                medalEarned: 0,
+                medalTotal: 21,
+                scrip: 0,
+                showTopBar: !detailOpen,
+                onDestinationSelected: (_) {},
+                onOpenSettings: () {},
+                child: CodexView(
+                  progress: CampaignProgress(),
+                  embeddedInMenuShell: true,
+                  onDetailChanged: (member) =>
+                      setState(() => detailOpen = member != null),
+                ),
               ),
             ),
           ),

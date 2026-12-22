@@ -15,7 +15,7 @@
 
 - The focus border must show on top of the face art.
 - `キャラクター` must fit its tab at 320 px.
-- The tab row must stay 48 px high, because the keyboard-open layout collapses the chrome below 148 px.
+- The tab row must stay 48 px high on compact viewports (under 740), because the keyboard-open layout collapses the chrome below 148 px.
 
 ## 1. Shared parts
 
@@ -89,7 +89,7 @@ Serve the release web build and drive it through Playwright MCP at 390 × 844 an
   - The detail has no purchase action. The stored profile is identical before and after the whole run.
 - [ ] **AC4 · Visual parity.**
   - Compare the gallery and Hikari's detail with the four attached mockups, and with the Codex screens in `Last-Hearth.html`.
-  - Expected differences: the shell bars, the visible search field, 48 px tabs, the preview height, the enemies icon, the added stat lines, and the Enemies, Effects and Stages content (spec §1, §3 and §5). Any other layout or styling difference is a failure.
+  - Expected differences: the shell bars, the visible search field, 48 px tabs on compact viewports, the preview height, the enemies icon, the added stat lines, and the Enemies, Effects and Stages content (spec §1, §3 and §5). Any other layout or styling difference is a failure.
 - [ ] **AC5 · Languages and accessibility.**
   - Repeat the gallery and the expanded detail in English, Japanese and Traditional Chinese. No text is clipped or ends in an ellipsis. Judge this from the screenshots, not from the accessibility snapshot.
   - The accessibility snapshot names every tile, tab, stat, cost, arrow and expandable tile in the active language, and every control is reachable by tap.
