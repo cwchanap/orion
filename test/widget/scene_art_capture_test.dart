@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flame/flame.dart';
 import 'package:flame/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_boss_sheet.dart';
 import 'package:orion/game/models/game_models.dart';

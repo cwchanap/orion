@@ -41,6 +41,8 @@ dependencies:
   flame_audio: ^2.12.2
   intl: any # the version flutter_localizations pins
   shared_preferences: ^2.5.5
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:

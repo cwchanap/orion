@@ -4,7 +4,7 @@ import 'package:flame/flame.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +23,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_stat_scale.dart';
 import 'package:orion/game/util/format.dart';
 
+import '../support/orion_finders.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import 'package:orion/game/l10n/character_text.dart';
@@ -238,9 +239,9 @@ void main() {
     expect(heading, findsOneWidget);
     final revealedViewport = tester.getRect(list);
     for (final target in [
-      find.byTooltip('Previous character'),
-      find.byTooltip('Next character'),
-      find.byTooltip('Pause animation'),
+      findOrionTooltip('Previous character'),
+      findOrionTooltip('Next character'),
+      findOrionTooltip('Pause animation'),
       heading,
     ]) {
       expect(target, findsOneWidget);
@@ -270,7 +271,7 @@ void main() {
     // Tapping next with the whole band already visible must not scroll; Mio
     // is last in roster order, so next wraps to Hikari.
     final offsetBefore = controller.offset;
-    await tester.tap(find.byTooltip('Next character'));
+    await tester.tap(findOrionTooltip('Next character'));
     await tester.pumpAndSettle();
     expect(controller.offset, offsetBefore);
     expect(preview().character, Character.hikari);
@@ -311,7 +312,7 @@ void main() {
       Character.haruto,
       Character.elena, // wraps forward
     ]) {
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pump();
       expect(preview().character, expected);
     }
@@ -319,7 +320,7 @@ void main() {
       Character.haruto, // wraps backward
       Character.sayo,
     ]) {
-      await tester.tap(find.byTooltip('Previous character'));
+      await tester.tap(findOrionTooltip('Previous character'));
       await tester.pump();
       expect(preview().character, expected);
     }
@@ -328,9 +329,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'gravity');
     await tester.pump();
     expect(preview().character, Character.ren);
-    expect(find.byTooltip('Previous character'), findsNothing);
-    expect(find.byTooltip('Next character'), findsNothing);
-    expect(find.byTooltip('Pause animation'), findsOneWidget);
+    expect(findOrionTooltip('Previous character'), findsNothing);
+    expect(findOrionTooltip('Next character'), findsNothing);
+    expect(findOrionTooltip('Pause animation'), findsOneWidget);
   });
 
   testWidgets('explicit Pause survives the detail being disposed and rebuilt', (
@@ -349,10 +350,10 @@ void main() {
     );
     await tester.pump();
     expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(find.byTooltip('Pause animation'), findsOneWidget);
-    await tester.tap(find.byTooltip('Pause animation'));
+    expect(findOrionTooltip('Pause animation'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Pause animation'));
     await tester.pump();
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
 
     // Scrolling through the signature index disposes the offscreen detail.
     final list = find.byKey(const PageStorageKey<int>(0));
@@ -367,8 +368,8 @@ void main() {
     controller.jumpTo(0);
     await tester.pump();
     expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(find.byTooltip('Play animation'), findsOneWidget);
-    expect(find.byTooltip('Pause animation'), findsNothing);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Pause animation'), findsNothing);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
     expect(
@@ -384,10 +385,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'zzzz');
     await tester.pump();
     expect(find.byKey(const ValueKey('codex-detail')), findsNothing);
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(findOrionTooltip('Clear'));
     await tester.pump();
     expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('preview-rest')), findsOneWidget);
     expect(
@@ -405,8 +406,8 @@ void main() {
     await tester.tap(find.text('Characters'));
     await tester.pump();
     expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(find.byTooltip('Pause animation'), findsOneWidget);
-    expect(find.byTooltip('Play animation'), findsNothing);
+    expect(findOrionTooltip('Pause animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsNothing);
   });
 
   testWidgets('no explicit preview choice keeps the reduced-motion default', (
@@ -425,14 +426,14 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'zzzz');
     await tester.pump();
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(findOrionTooltip('Clear'));
     await tester.pump();
     expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
   });
 
   testWidgets(
@@ -526,9 +527,9 @@ void main() {
         lessThanOrEqualTo(revealedViewport.bottom),
       );
       for (final target in [
-        find.byTooltip('Previous character'),
-        find.byTooltip('Next character'),
-        find.byTooltip('Pause animation'),
+        findOrionTooltip('Previous character'),
+        findOrionTooltip('Next character'),
+        findOrionTooltip('Pause animation'),
         heading,
       ]) {
         expect(target, findsOneWidget);
@@ -718,7 +719,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(findOrionTooltip('Back'));
     expect(pressed, isTrue);
   });
 
@@ -739,8 +740,8 @@ void main() {
         ),
       ),
     );
-    expect(find.byTooltip('Codex'), findsOneWidget);
-    await tester.tap(find.byTooltip('Codex'));
+    expect(findOrionTooltip('Codex'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Codex'));
     expect(selected, [OrionMenuDestination.codex]);
   });
 
@@ -1058,7 +1059,7 @@ void main() {
     expect(find.text('Walkers'), findsNothing);
 
     // Enemy-only hit: the card stays, glossary and divider go.
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(findOrionTooltip('Clear'));
     await tester.pump();
     await tester.enterText(searchField, 'bruiser');
     await tester.pump();
@@ -1067,7 +1068,7 @@ void main() {
     expect(find.text(EnemyTrait.armored.label(englishL10n)), findsNothing);
 
     // Both groups hit: the divider shows iff both sets are nonempty.
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(findOrionTooltip('Clear'));
     await tester.pump();
     await tester.enterText(searchField, 'plated');
     await tester.pump();
@@ -1265,13 +1266,13 @@ void main() {
     await tester.pump();
     expect(find.text('Hikari'), findsNothing);
 
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(findOrionTooltip('Clear'));
     await tester.pump();
 
     expect(queryText(tester), '');
     expect(find.text('Hikari'), findsOneWidget);
     // The optional Clear action disappears once the field is empty.
-    expect(find.byTooltip('Clear'), findsNothing);
+    expect(findOrionTooltip('Clear'), findsNothing);
   });
 
   testWidgets('changing the query resets the active section scroll offset', (
@@ -1328,7 +1329,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sectionController(tester, 0).offset, greaterThan(0));
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(findOrionTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open Codex'));
     await tester.pumpAndSettle();
@@ -1506,7 +1507,7 @@ void main() {
       expect(find.bySemanticsLabel('No matches in Characters'), findsOneWidget);
 
       // The Clear tooltip is usable and restores the list.
-      await tester.tap(find.byTooltip('Clear'));
+      await tester.tap(findOrionTooltip('Clear'));
       await tester.pump();
       expect(find.text('Hikari'), findsOneWidget);
 
@@ -1564,7 +1565,7 @@ void main() {
 
     // The handle must be genuinely displayed — a real, non-empty gesture
     // target — yet sit entirely above the shell's tab bar.
-    final tabs = tester.getRect(find.byTooltip('Patrol Map'));
+    final tabs = tester.getRect(findOrionTooltip('Patrol Map'));
     final handleRects = [
       for (final target in tester.widgetList<RawGestureDetector>(
         find.descendant(
@@ -1608,7 +1609,7 @@ void main() {
           'the tab bar must remain above the keyboard, not overflow '
           'below it: $tabs',
     );
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(selected, [OrionMenuDestination.sectors]);
     expect(tester.takeException(), isNull);
   });
@@ -1673,7 +1674,7 @@ void main() {
     expect(searchFocused(tester), isFalse);
 
     // Ordinary scrollable result list, still with the keyboard up.
-    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(findOrionTooltip('Clear'));
     await tester.pump();
     expect(maxExtent(tester, 2), greaterThan(0));
     await tester.tap(searchField);

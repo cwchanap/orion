@@ -45,10 +45,7 @@ void main() {
     final app = widgetsApp(tester);
     expect(app.title, 'Last Hearth');
     expect(app.supportedLocales, AppLocalizations.supportedLocales);
-    expect(
-      app.localizationsDelegates,
-      containsAll(AppLocalizations.localizationsDelegates),
-    );
+    expect(app.localizationsDelegates, containsAll(appLocalizationsDelegates));
     await disposeApp(tester);
   });
 

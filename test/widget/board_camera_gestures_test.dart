@@ -2,7 +2,7 @@ import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerScrollEvent, kLongPressTimeout;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/tower_component.dart';
@@ -20,6 +20,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_inspector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 
@@ -44,8 +45,8 @@ Future<void> _startStage(WidgetTester tester) async {
   await tester.ensureVisible(find.text('Ember'));
   await tester.tap(find.text('Ember'));
   await tester.pumpAndSettle();
-  expect(find.byTooltip('Start Mission'), findsOneWidget);
-  await tester.tap(find.byTooltip('Start Mission'));
+  expect(findOrionTooltip('Start Mission'), findsOneWidget);
+  await tester.tap(findOrionTooltip('Start Mission'));
   await tester.pump();
 }
 
@@ -719,7 +720,7 @@ void main() {
 
     await holdAndExpectInspector();
     // Close the modal inspector before continuing at zoom.
-    final close = find.byTooltip('Close inspector');
+    final close = findOrionTooltip('Close inspector');
     if (close.evaluate().isNotEmpty) {
       await tester.tap(close);
       await tester.pump();

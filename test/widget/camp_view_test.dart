@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -506,7 +506,7 @@ void main() {
 
     // Detail header: Back, Camp title, Scrip chip and Profile action.
     expect(
-      find.descendant(of: sheet, matching: find.byTooltip('Back')),
+      find.descendant(of: sheet, matching: findOrionTooltip('Back')),
       findsOneWidget,
     );
     expect(
@@ -525,7 +525,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: sheet, matching: find.byTooltip('Character profile')),
+      find.descendant(
+        of: sheet,
+        matching: findOrionTooltip('Character profile'),
+      ),
       findsOneWidget,
     );
     expect(
@@ -612,7 +615,7 @@ void main() {
     expect(levelUp.cost, isNull);
     expect(levelUp.semanticsLabel, isNull);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(findOrionTooltip('Back'));
     await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(_card(Character.haruto), findsOneWidget);
@@ -633,7 +636,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(findOrionTooltip('Back'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
@@ -663,7 +666,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Character profile'));
+    await tester.tap(findOrionTooltip('Character profile'));
     await tester.pumpAndSettle();
 
     final dialog = find.byType(AlertDialog);
@@ -775,22 +778,22 @@ void main() {
       }
 
       expectMember(Character.shiori);
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pumpAndSettle();
       expectMember(Character.haruto);
       await tester.tap(find.byKey(const ValueKey('level-up-button')));
       await tester.pump();
       expect(bought, [(Character.haruto, 1)]);
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pumpAndSettle();
       expectMember(Character.mio);
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pumpAndSettle();
       expectMember(Character.shiori);
-      await tester.tap(find.byTooltip('Previous character'));
+      await tester.tap(findOrionTooltip('Previous character'));
       await tester.pumpAndSettle();
       expectMember(Character.mio);
-      await tester.tap(find.byTooltip('Previous character'));
+      await tester.tap(findOrionTooltip('Previous character'));
       await tester.pumpAndSettle();
       expectMember(Character.haruto);
     },
@@ -825,13 +828,13 @@ void main() {
           .character;
 
       expect(character(), Character.sayo);
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pumpAndSettle();
       expect(character(), Character.haruto);
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pumpAndSettle();
       expect(character(), Character.sayo);
-      await tester.tap(find.byTooltip('Previous character'));
+      await tester.tap(findOrionTooltip('Previous character'));
       await tester.pumpAndSettle();
       expect(character(), Character.haruto);
     },
@@ -852,15 +855,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(changes, [Character.haruto]);
 
-    await tester.tap(find.byTooltip('Next character'));
+    await tester.tap(findOrionTooltip('Next character'));
     await tester.pumpAndSettle();
     expect(changes, [Character.haruto, Character.mio]);
 
-    await tester.tap(find.byTooltip('Previous character'));
+    await tester.tap(findOrionTooltip('Previous character'));
     await tester.pumpAndSettle();
     expect(changes, [Character.haruto, Character.mio, Character.haruto]);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(findOrionTooltip('Back'));
     await tester.pumpAndSettle();
     expect(changes, [Character.haruto, Character.mio, Character.haruto, null]);
 
@@ -898,9 +901,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-      expect(find.byTooltip('Previous character'), findsNothing);
-      expect(find.byTooltip('Next character'), findsNothing);
-      expect(find.byTooltip('Pause animation'), findsOneWidget);
+      expect(findOrionTooltip('Previous character'), findsNothing);
+      expect(findOrionTooltip('Next character'), findsNothing);
+      expect(findOrionTooltip('Pause animation'), findsOneWidget);
     },
   );
 
@@ -919,9 +922,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('character-preview')), findsOneWidget);
-      expect(find.byTooltip('Previous character'), findsNothing);
-      expect(find.byTooltip('Next character'), findsNothing);
-      expect(find.byTooltip('Pause animation'), findsOneWidget);
+      expect(findOrionTooltip('Previous character'), findsNothing);
+      expect(findOrionTooltip('Next character'), findsNothing);
+      expect(findOrionTooltip('Pause animation'), findsOneWidget);
     },
   );
 
@@ -1072,7 +1075,7 @@ void main() {
           number(stats.pierceCount.toDouble()),
         );
 
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(findOrionTooltip('Back'));
         await tester.pumpAndSettle();
       }
     },
@@ -1158,7 +1161,7 @@ void main() {
         );
         expect(tester.takeException(), isNull, reason: '$viewport');
 
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(findOrionTooltip('Back'));
         await tester.pumpAndSettle();
       }
     },
@@ -1595,7 +1598,7 @@ void main() {
         expect(rect.height, greaterThanOrEqualTo(48), reason: '$viewport');
         expect(tester.takeException(), isNull, reason: '$viewport');
 
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(findOrionTooltip('Back'));
         await tester.pumpAndSettle();
       }
     },
@@ -1678,7 +1681,7 @@ void main() {
       expect(find.text('Steady Volley'), findsOneWidget);
       expect(find.text('DAMAGE'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(findOrionTooltip('Back'));
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
       expect(tester.takeException(), isNull);

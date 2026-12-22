@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/l10n/character_text.dart';
@@ -51,7 +51,7 @@ Future<void> _pump(
     MaterialApp(
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       theme: orionThemeData,
       builder: (context, content) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),

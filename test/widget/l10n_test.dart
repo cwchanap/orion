@@ -20,7 +20,7 @@ void main() {
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: withDelegates
-            ? AppLocalizations.localizationsDelegates
+            ? appLocalizationsDelegates
             : null,
         builder: (context, _) {
           found = context.l10n;

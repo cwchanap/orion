@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../util/format.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';

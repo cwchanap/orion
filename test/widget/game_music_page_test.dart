@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
@@ -14,6 +14,7 @@ import 'package:orion/game/ui/orion_game_page.dart';
 import 'package:orion/game/ui/feedback_settings_sheet.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/orion_finders.dart';
 
 import '../widget_test.dart' as harness;
 
@@ -201,7 +202,7 @@ void main() {
       );
       await tester.pump();
       expect(player.calls.last, 'stop');
-      await tester.tap(find.byTooltip('Retry'));
+      await tester.tap(findOrionTooltip('Retry'));
       await tester.pump();
       expect(player.calls.last, 'play:music_build.wav');
 
@@ -221,7 +222,7 @@ void main() {
       secondGame.returnToMap();
       await tester.pump();
       expect(player.calls.last, 'play:music_map.wav');
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reset Campaign'));
       await tester.pumpAndSettle();
@@ -328,7 +329,7 @@ Future<void> _unmountPage(WidgetTester tester) async {
 }
 
 Future<void> _openSettings(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Settings'));
+  await tester.tap(findOrionTooltip('Settings'));
   await tester.pumpAndSettle();
 }
 
