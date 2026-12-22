@@ -6,6 +6,8 @@ import 'package:orion/game/ui/orion_menu_shell.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 
+import '../support/orion_finders.dart';
+
 Widget buildShell({
   OrionMenuDestination destination = OrionMenuDestination.sectors,
   int medalEarned = 4,
@@ -65,7 +67,7 @@ void main() {
     await tester.pumpWidget(buildShell(destination: OrionMenuDestination.camp));
     final icon = tester.widget<Icon>(
       find.descendant(
-        of: find.byTooltip('Camp'),
+        of: findOrionTooltip('Camp'),
         matching: find.byIcon(Icons.groups_rounded),
       ),
     );
@@ -78,7 +80,7 @@ void main() {
     );
     final icon = tester.widget<Icon>(
       find.descendant(
-        of: find.byTooltip('Flare'),
+        of: findOrionTooltip('Flare'),
         matching: find.byIcon(Icons.local_fire_department_rounded),
       ),
     );
@@ -101,7 +103,7 @@ void main() {
     expect(find.bySemanticsLabel('4 of 15 campaign medals'), findsOneWidget);
     expect(find.bySemanticsLabel('7 research points'), findsNothing);
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     expect(settingsTaps, 1);
   });
 
@@ -129,7 +131,7 @@ void main() {
     );
 
     final inkWell = find.descendant(
-      of: find.byTooltip('Settings'),
+      of: findOrionTooltip('Settings'),
       matching: find.byType(InkWell),
     );
     final rect = tester.getRect(inkWell);
@@ -155,7 +157,7 @@ void main() {
 
     final rect = tester.getRect(
       find.descendant(
-        of: find.byTooltip('Settings'),
+        of: findOrionTooltip('Settings'),
         matching: find.byType(InkWell),
       ),
     );
@@ -175,7 +177,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final rect = tester.getRect(
       find.descendant(
-        of: find.byTooltip('Settings'),
+        of: findOrionTooltip('Settings'),
         matching: find.byType(InkWell),
       ),
     );
@@ -207,21 +209,21 @@ void main() {
     );
 
     for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
-      expect(find.byTooltip(tab), findsOneWidget);
+      expect(findOrionTooltip(tab), findsOneWidget);
     }
 
     // The approved tab order is Map / Camp / Flare / Codex left to right.
     var previousLeft = -1.0;
     for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
-      final left = tester.getRect(find.byTooltip(tab)).left;
+      final left = tester.getRect(findOrionTooltip(tab)).left;
       expect(left, greaterThan(previousLeft), reason: 'tab $tab order');
       previousLeft = left;
     }
 
-    await tester.tap(find.byTooltip('Codex'));
-    await tester.tap(find.byTooltip('Flare'));
-    await tester.tap(find.byTooltip('Camp'));
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Flare'));
+    await tester.tap(findOrionTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(selected, [
       OrionMenuDestination.codex,
       OrionMenuDestination.flare,
@@ -233,7 +235,7 @@ void main() {
       tester
           .widget<Semantics>(
             find.ancestor(
-              of: find.byTooltip('Patrol Map'),
+              of: findOrionTooltip('Patrol Map'),
               matching: find.byWidgetPredicate(
                 (widget) =>
                     widget is Semantics && widget.properties.selected != null,
@@ -258,10 +260,10 @@ void main() {
     );
 
     for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
-      await tester.tap(find.byTooltip(tab));
+      await tester.tap(findOrionTooltip(tab));
       final semantics = tester.widget<Semantics>(
         find.ancestor(
-          of: find.byTooltip(tab),
+          of: findOrionTooltip(tab),
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is Semantics && widget.properties.selected != null,
@@ -272,7 +274,7 @@ void main() {
     }
     expect(selected, isEmpty);
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     expect(settingsTaps, 1);
   });
 
@@ -286,11 +288,11 @@ void main() {
     // hover copy cannot drift from the visible destination titles.
     expect(find.text('Map'), findsOneWidget);
     expect(find.text('Patrol Map'), findsNothing);
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
     final semantics = tester
         .widget<Semantics>(
           find.ancestor(
-            of: find.byTooltip('Patrol Map'),
+            of: findOrionTooltip('Patrol Map'),
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is Semantics && widget.properties.label != null,
@@ -300,9 +302,9 @@ void main() {
         .properties;
     expect(semantics.label, 'Patrol Map');
     // The other tabs keep label == tooltip == visible text.
-    expect(find.byTooltip('Camp'), findsOneWidget);
-    expect(find.byTooltip('Flare'), findsOneWidget);
-    expect(find.byTooltip('Codex'), findsOneWidget);
+    expect(findOrionTooltip('Camp'), findsOneWidget);
+    expect(findOrionTooltip('Flare'), findsOneWidget);
+    expect(findOrionTooltip('Codex'), findsOneWidget);
   });
 
   testWidgets('settingsEnabled false disables only the gear', (tester) async {
@@ -316,10 +318,10 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     expect(settingsTaps, 0);
 
-    await tester.tap(find.byTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Codex'));
     expect(selected, [OrionMenuDestination.codex]);
   });
 
@@ -335,7 +337,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
-      final rect = tester.getRect(find.byTooltip(tab));
+      final rect = tester.getRect(findOrionTooltip(tab));
       expect(rect.left, greaterThanOrEqualTo(0), reason: 'tab $tab');
       expect(rect.right, lessThanOrEqualTo(320), reason: 'tab $tab');
     }
@@ -454,8 +456,8 @@ void main() {
 
     expect(find.text('Saving campaign progress…'), findsOneWidget);
     final feedbackRect = tester.getRect(find.text('Saving campaign progress…'));
-    final gearRect = tester.getRect(find.byTooltip('Settings'));
-    final tabRect = tester.getRect(find.byTooltip('Patrol Map'));
+    final gearRect = tester.getRect(findOrionTooltip('Settings'));
+    final tabRect = tester.getRect(findOrionTooltip('Patrol Map'));
     final childRect = tester.getRect(find.byKey(const ValueKey('shell-child')));
 
     expect(feedbackRect.top, greaterThanOrEqualTo(gearRect.bottom));
@@ -484,7 +486,7 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Settings'), findsNothing);
+    expect(findOrionTooltip('Settings'), findsNothing);
     final feedbackRect = tester.getRect(find.text('Saving campaign progress…'));
     final childRect = tester.getRect(find.byKey(const ValueKey('shell-child')));
     expect(feedbackRect.top, greaterThanOrEqualTo(44));
@@ -518,7 +520,7 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Settings'), findsNothing);
+    expect(findOrionTooltip('Settings'), findsNothing);
     expect(find.text('4/15'), findsNothing);
     expect(find.bySemanticsLabel('4 of 15 campaign medals'), findsNothing);
     expect(find.text('1,240'), findsNothing);
@@ -530,7 +532,7 @@ void main() {
     expect(childPadding!.top, 0);
 
     for (final tab in const ['Patrol Map', 'Camp', 'Flare', 'Codex']) {
-      expect(find.byTooltip(tab), findsOneWidget);
+      expect(findOrionTooltip(tab), findsOneWidget);
     }
   });
 
@@ -560,7 +562,7 @@ void main() {
     expect(find.text('12,345,678'), findsOneWidget);
     expect(find.bySemanticsLabel('12,345,678 Scrip'), findsOneWidget);
     final chipRect = tester.getRect(find.bySemanticsLabel('12,345,678 Scrip'));
-    final gearRect = tester.getRect(find.byTooltip('Settings'));
+    final gearRect = tester.getRect(findOrionTooltip('Settings'));
     expect(chipRect.right, lessThanOrEqualTo(gearRect.left));
     expect(gearRect.right, lessThanOrEqualTo(320));
   });

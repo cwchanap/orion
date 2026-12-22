@@ -6,6 +6,8 @@ import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/game/ui/orion_game_page.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
+import '../support/orion_finders.dart';
+
 void main() {
   testWidgets('feedback fallback opens settings with defaults', (tester) async {
     final previousStore = SharedPreferencesStorePlatform.instance;
@@ -26,7 +28,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
 
     expect(

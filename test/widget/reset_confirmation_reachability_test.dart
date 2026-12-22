@@ -133,7 +133,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await openDialogFromOpenSheet();
 
@@ -262,7 +262,7 @@ void main() {
     );
 
     // Real Reset: confirmation path completes with no exception.
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await openDialogFromOpenSheet();
     expect(tester.takeException(), isNull);
@@ -325,7 +325,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reset Campaign'));
       await tester.pumpAndSettle();

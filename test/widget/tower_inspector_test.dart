@@ -18,6 +18,7 @@ import 'package:orion/game/ui/tower_stat_scale.dart';
 import 'package:orion/game/util/format.dart';
 
 import '../support/command_deck_fixtures.dart';
+import '../support/orion_finders.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 import 'package:orion/game/l10n/app_language.dart';
@@ -1353,7 +1354,7 @@ void main() {
       );
 
       final sellRect = tester.getRect(find.byKey(const ValueKey('tower-sell')));
-      final closeRect = tester.getRect(find.byTooltip('Close inspector'));
+      final closeRect = tester.getRect(findOrionTooltip('Close inspector'));
       for (final rect in [sellRect, closeRect]) {
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.top, greaterThanOrEqualTo(0));
@@ -1372,7 +1373,7 @@ void main() {
       await hold.up();
       expect(sells, 1);
 
-      await tester.tap(find.byTooltip('Close inspector'));
+      await tester.tap(findOrionTooltip('Close inspector'));
       expect(closes, 1);
     });
 
@@ -1419,15 +1420,15 @@ void main() {
       // semantics must carry the canonical labels, never 'shielded' or
       // 'armored'.
       expect(
-        find.byTooltip('Target Ice-shelled enemies first'),
+        findOrionTooltip('Target Ice-shelled enemies first'),
         findsOneWidget,
       );
       expect(
-        find.byTooltip('Target Scrap-plated enemies first'),
+        findOrionTooltip('Target Scrap-plated enemies first'),
         findsOneWidget,
       );
-      expect(find.byTooltip('Target shielded enemies first'), findsNothing);
-      expect(find.byTooltip('Target armored enemies first'), findsNothing);
+      expect(findOrionTooltip('Target shielded enemies first'), findsNothing);
+      expect(findOrionTooltip('Target armored enemies first'), findsNothing);
       expect(find.bySemanticsLabel('Ice-shelled'), findsOneWidget);
       expect(find.bySemanticsLabel('Scrap-plated'), findsOneWidget);
     });
@@ -2019,7 +2020,7 @@ void main() {
           await tester.pump();
           expect(targetingCalls, [TowerTargetingMode.armored]);
 
-          final close = find.byTooltip('Close inspector');
+          final close = findOrionTooltip('Close inspector');
           final sell = find.byKey(const ValueKey('tower-sell'));
           final upgrade = find.byKey(const ValueKey('tower-upgrade'));
           if (!chromeScrolls) {
@@ -2237,7 +2238,7 @@ void main() {
           final viewport = tester.getRect(
             find.byKey(const ValueKey('tower-inspector-scroll')),
           );
-          final close = find.byTooltip('Close inspector');
+          final close = findOrionTooltip('Close inspector');
           await scrollFullyIntoView(tester, close);
           expectInside(tester.getRect(close), viewport, 'the close action');
           await tester.tap(close);
@@ -2719,7 +2720,7 @@ void main() {
         findsOneWidget,
       );
       for (final finder in [
-        find.byTooltip('Close inspector'),
+        findOrionTooltip('Close inspector'),
         find.byKey(const ValueKey('tower-sell')),
       ]) {
         final rect = tester.getRect(finder);
