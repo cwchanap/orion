@@ -476,22 +476,6 @@ const orionHexLockBadge = Color(0xFF0E1822);
 
 const orionHexCheckInk = Color(0xFF17122E);
 
-const orionBarDamage = LinearGradient(
-  colors: [Color(0xFFFF5D6C), Color(0xFFFF8A9A)],
-);
-
-const orionBarFire = LinearGradient(
-  colors: [Color(0xFFFFB534), Color(0xFFFFE08A)],
-);
-
-const orionBarRange = LinearGradient(
-  colors: [Color(0xFF13B8E6), Color(0xFF46E6FF)],
-);
-
-const orionBarSecondary = LinearGradient(
-  colors: [Color(0xFF7A5CE6), Color(0xFFD5C7FF)],
-);
-
 /// Shared rank → theme accent used by Camp, the battle dock and the Codex.
 extension CharacterRankOrionColor on CharacterRank {
   Color orionColor(OrionUiTheme theme) => switch (this) {

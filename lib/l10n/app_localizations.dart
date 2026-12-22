@@ -4264,12 +4264,6 @@ abstract class AppLocalizations {
   /// **'{name} ({signature})'**
   String codexUsedByMember(String name, String signature);
 
-  /// No description provided for @codexRank.
-  ///
-  /// In en, this message translates to:
-  /// **'RANK {rank}'**
-  String codexRank(String rank);
-
   /// A gold amount with its short unit.
   ///
   /// In en, this message translates to:
@@ -4287,18 +4281,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} for {duration}'**
   String codexForDuration(String amount, String duration);
-
-  /// No description provided for @codexStatFireRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Fire rate'**
-  String get codexStatFireRate;
-
-  /// No description provided for @codexStatUpgradeCost.
-  ///
-  /// In en, this message translates to:
-  /// **'Upgrade cost'**
-  String get codexStatUpgradeCost;
 
   /// No description provided for @codexStatSplashRadius.
   ///
@@ -4414,18 +4396,6 @@ abstract class AppLocalizations {
   /// **'{percent} dmg'**
   String codexPrismSplitValue(String percent);
 
-  /// No description provided for @codexSignature.
-  ///
-  /// In en, this message translates to:
-  /// **'Signature'**
-  String get codexSignature;
-
-  /// No description provided for @codexAllSignatures.
-  ///
-  /// In en, this message translates to:
-  /// **'All signatures'**
-  String get codexAllSignatures;
-
   /// Stage name with its short map label.
   ///
   /// In en, this message translates to:
@@ -4456,11 +4426,47 @@ abstract class AppLocalizations {
   /// **'Fire interval'**
   String get codexStatFireInterval;
 
-  /// Signature skill name followed by the member who carries it.
+  /// Gallery tile announced to screen readers.
   ///
   /// In en, this message translates to:
-  /// **'{signature} — {member}'**
-  String codexSignatureOwner(String signature, String member);
+  /// **'{name}, rank {rank}'**
+  String codexTileSemantics(String name, String rank);
+
+  /// The level chip on the Codex detail header.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level} values'**
+  String codexLevelSemantics(int level);
+
+  /// No description provided for @codexProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get codexProfile;
+
+  /// No description provided for @codexViewPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'View portrait'**
+  String get codexViewPortrait;
+
+  /// Battle-gold cost of deploying a member.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy'**
+  String get codexCostDeploy;
+
+  /// Battle-gold cost of upgrading a member to this tier.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier {tier}'**
+  String codexCostTier(int tier);
+
+  /// One cost cell announced to screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {amount} gold'**
+  String codexCostSemantics(String label, int amount);
 }
 
 class _AppLocalizationsDelegate

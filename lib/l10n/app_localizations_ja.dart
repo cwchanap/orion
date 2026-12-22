@@ -2545,11 +2545,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String codexRank(String rank) {
-    return 'ランク $rank';
-  }
-
-  @override
   String codexGold(int amount) {
     return '${amount}G';
   }
@@ -2563,12 +2558,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String codexForDuration(String amount, String duration) {
     return '$amount（$duration）';
   }
-
-  @override
-  String get codexStatFireRate => '発射間隔';
-
-  @override
-  String get codexStatUpgradeCost => '強化コスト';
 
   @override
   String get codexStatSplashRadius => '爆風半径';
@@ -2639,12 +2628,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get codexSignature => '固有スキル';
-
-  @override
-  String get codexAllSignatures => 'すべての固有スキル';
-
-  @override
   String codexStageTitle(String name, String label) {
     return '$name（$label）';
   }
@@ -2666,7 +2649,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get codexStatFireInterval => '発射間隔';
 
   @override
-  String codexSignatureOwner(String signature, String member) {
-    return '$signature — $member';
+  String codexTileSemantics(String name, String rank) {
+    return '$name、ランク$rank';
+  }
+
+  @override
+  String codexLevelSemantics(int level) {
+    return 'レベル$levelの数値';
+  }
+
+  @override
+  String get codexProfile => 'プロフィール';
+
+  @override
+  String get codexViewPortrait => '立ち絵を見る';
+
+  @override
+  String get codexCostDeploy => '配置';
+
+  @override
+  String codexCostTier(int tier) {
+    return 'ティア$tier';
+  }
+
+  @override
+  String codexCostSemantics(String label, int amount) {
+    return '$label：$amountゴールド';
   }
 }

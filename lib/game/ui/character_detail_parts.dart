@@ -120,6 +120,9 @@ class _CharacterFaceTileState extends State<CharacterFaceTile> {
     return Semantics(
       label: widget.semanticsLabel,
       button: true,
+      // The InkWell's own focus semantics are excluded below.
+      focusable: true,
+      focused: _focused,
       onTap: widget.onTap,
       excludeSemantics: true,
       child: DecoratedBox(

@@ -732,12 +732,9 @@
   "codexNoMatches": "{section}に該当するものがありません",
   "codexUsedBy": "使用者：{members}",
   "codexUsedByMember": "{name}（{signature}）",
-  "codexRank": "ランク {rank}",
   "codexGold": "{amount}G",
   "codexMultiplier": "×{value}",
   "codexForDuration": "{amount}（{duration}）",
-  "codexStatFireRate": "発射間隔",
-  "codexStatUpgradeCost": "強化コスト",
   "codexStatSplashRadius": "爆風半径",
   "codexStatArmorShred": "装甲削り",
   "codexStatVsShield": "対シールド",
@@ -756,8 +753,6 @@
   "codexFieldValue": "半径 {radius}、{duration}秒、{tick}秒ごと",
   "codexDronesValue": "{count}機（上限{cap}）、ダメージ{damage} / {interval}秒、寿命{life}秒",
   "codexPrismSplitValue": "{percent}ダメージ",
-  "codexSignature": "固有スキル",
-  "codexAllSignatures": "すべての固有スキル",
   "codexStageTitle": "{name}（{label}）",
   "codexStageMain": "メイン • {count}ウェーブ",
   "codexStageSide": "サブ • {count}ウェーブ",
@@ -765,5 +760,12 @@
 
   "codexStatFireInterval": "発射間隔",
 
-  "codexSignatureOwner": "{signature} — {member}"
+  "codexTileSemantics": "{name}、ランク{rank}",
+  "codexLevelSemantics": "レベル{level}の数値",
+  "codexProfile": "プロフィール",
+  "codexViewPortrait": "立ち絵を見る",
+  "codexCostDeploy": "配置",
+  "codexCostTier": "ティア{tier}",
+  "codexCostSemantics": "{label}：{amount}ゴールド"
+
 }
