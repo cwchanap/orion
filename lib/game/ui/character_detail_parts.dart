@@ -385,6 +385,11 @@ class CharacterIdentityHeader extends StatelessWidget {
                 character.fullName(l10n),
                 size: 17,
                 color: uiTheme.textPrimary,
+                // OrionTitle shrinks a single word onto one line. An unspaced
+                // Chinese or Japanese name is one word, so let it wrap.
+                overflow: OrionTypography.isCjk(context)
+                    ? TextOverflow.visible
+                    : null,
               ),
               Text(
                 character.role(l10n),
@@ -723,10 +728,12 @@ class _CharacterExpandableTileState extends State<CharacterExpandableTile> {
       padding: EdgeInsets.zero,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          // The spacing is explicit so that what is measured is what is drawn:
+          // ListTile would otherwise add its own 0.5 to the title only.
           final titleStyle = OrionTypography.readout(
             size: 14,
             color: uiTheme.textPrimary,
-          );
+          ).copyWith(letterSpacing: 0.5);
           final tagStyle = OrionTypography.microLabel(
             size: 11,
             color: widget.accent ?? uiTheme.textMuted,
