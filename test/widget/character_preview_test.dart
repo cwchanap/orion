@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flame/cache.dart';
 import 'package:flame/flame.dart';
 // ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 import 'package:flutter/services.dart'
@@ -14,6 +14,7 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/attack_animation.dart';
 import 'package:orion/game/ui/character_preview.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import '../support/orion_finders.dart';
 
 /// HPA-1000 character preview regression suite.
 ///
@@ -370,7 +371,7 @@ void main() {
     _expectFrame(tester, 1);
     await tester.pump(Duration(milliseconds: 4 * _frameMs));
     _expectFrame(tester, 5);
-    await tester.tap(find.byTooltip('Pause animation'));
+    await tester.tap(findOrionTooltip('Pause animation'));
     await tester.pump();
     _expectRest(tester, reason: 'Pause returns to rest');
     _expectPaintedRest(tester, reason: 'first pump after Pause');
@@ -484,18 +485,18 @@ void main() {
     await tester.pump(Duration(milliseconds: 2 * _frameMs));
     _expectFrame(tester, 3);
 
-    await tester.tap(find.byTooltip('Pause animation'));
+    await tester.tap(findOrionTooltip('Pause animation'));
     await tester.pump();
     _expectRest(tester, reason: 'Pause shows rest');
-    expect(find.byTooltip('Play animation'), findsOneWidget);
-    expect(find.byTooltip('Pause animation'), findsNothing);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Pause animation'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
     _expectRest(tester, reason: 'paused preview shows no frame for 5 s');
 
-    await tester.tap(find.byTooltip('Play animation'));
+    await tester.tap(findOrionTooltip('Play animation'));
     await tester.pump();
     _expectFrame(tester, 1, reason: 'Play shows F1 immediately');
-    expect(find.byTooltip('Pause animation'), findsOneWidget);
+    expect(findOrionTooltip('Pause animation'), findsOneWidget);
     await tester.pump(Duration(milliseconds: 16 * _frameMs));
     _expectRest(tester);
     await tester.pump(_loopDelay);
@@ -521,7 +522,7 @@ void main() {
       isEmpty,
       reason: 'a reduced-motion mount must not schedule a timer',
     );
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
     await tester.pump();
     await tester.pump();
     _expectRest(tester);
@@ -533,14 +534,14 @@ void main() {
     await tester.tapAt(tester.getCenter(_rest()));
     await tester.pump();
     _expectFrame(tester, 1, reason: 'a tap plays from F1 while paused');
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
     await tester.pump(Duration(milliseconds: 15 * _frameMs));
     _expectFrame(tester, 16);
     await tester.pump(Duration(milliseconds: _frameMs));
     _expectRest(tester, reason: 'the one pass returns to rest');
     await tester.pump(const Duration(seconds: 3));
     _expectRest(tester, reason: 'one pass does not loop while paused');
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
   });
 
   group('cold grid load', () {
@@ -590,9 +591,9 @@ void main() {
 
       await tester.tapAt(tester.getCenter(_rest()));
       await tester.pump();
-      await tester.tap(find.byTooltip('Pause animation'));
+      await tester.tap(findOrionTooltip('Pause animation'));
       await tester.pump();
-      expect(find.byTooltip('Play animation'), findsOneWidget);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
 
       gate.complete();
       await tester.pump();
@@ -611,7 +612,7 @@ void main() {
         tester,
         reason: 'Pause clears a replay requested before the load completed',
       );
-      expect(find.byTooltip('Play animation'), findsOneWidget);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
     });
 
     testWidgets('Pause then tap before load plays one pass and stays paused', (
@@ -620,9 +621,9 @@ void main() {
       final gate = await _installGatedAttackLoad(tester);
       await _pumpPreview(tester);
       await tester.pump();
-      await tester.tap(find.byTooltip('Pause animation'));
+      await tester.tap(findOrionTooltip('Pause animation'));
       await tester.pump();
-      expect(find.byTooltip('Play animation'), findsOneWidget);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
 
       await tester.tapAt(tester.getCenter(_rest()));
       await tester.pump();
@@ -632,14 +633,14 @@ void main() {
       await tester.pump();
       await tester.pump();
       _expectFrame(tester, 1, reason: 'the paused tap plays as soon as loaded');
-      expect(find.byTooltip('Play animation'), findsOneWidget);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
       await tester.pump(Duration(milliseconds: 15 * _frameMs));
       _expectFrame(tester, 16);
       await tester.pump(Duration(milliseconds: _frameMs));
       _expectRest(tester, reason: 'the one pass returns to rest');
       await tester.pump(const Duration(seconds: 3));
       _expectRest(tester, reason: 'still paused: no loop timer');
-      expect(find.byTooltip('Play animation'), findsOneWidget);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
     });
 
     testWidgets('Play while paused before load plays F1 as soon as it loads', (
@@ -648,13 +649,13 @@ void main() {
       final gate = await _installGatedAttackLoad(tester);
       await _pumpPreview(tester);
       await tester.pump();
-      await tester.tap(find.byTooltip('Pause animation'));
+      await tester.tap(findOrionTooltip('Pause animation'));
       await tester.pump();
-      expect(find.byTooltip('Play animation'), findsOneWidget);
+      expect(findOrionTooltip('Play animation'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Play animation'));
+      await tester.tap(findOrionTooltip('Play animation'));
       await tester.pump();
-      expect(find.byTooltip('Pause animation'), findsOneWidget);
+      expect(findOrionTooltip('Pause animation'), findsOneWidget);
       _expectRest(tester, reason: 'Play before load waits for the grid');
 
       gate.complete();
@@ -672,22 +673,22 @@ void main() {
     await tester.pump();
     await tester.pump(_entryDelay);
     _expectFrame(tester, 1);
-    await tester.tap(find.byTooltip('Pause animation'));
+    await tester.tap(findOrionTooltip('Pause animation'));
     await tester.pump();
     _expectRest(tester, reason: 'Pause shows rest');
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
 
     await tester.pumpWidget(_host(character: Character.haruto));
     await tester.pump();
     _expectRest(tester, reason: 'the switch keeps the paused rest pose');
-    expect(find.byTooltip('Play animation'), findsOneWidget);
-    expect(find.byTooltip('Pause animation'), findsNothing);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Pause animation'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
     _expectRest(
       tester,
       reason: 'the paused state is kept while the view stays mounted',
     );
-    expect(find.byTooltip('Play animation'), findsOneWidget);
+    expect(findOrionTooltip('Play animation'), findsOneWidget);
   });
 
   testWidgets('changing character mid-attack shows the new rest, then F1', (
@@ -872,7 +873,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
       _expectRest(tester, reason: 'replay is a no-op after a failed load');
-      expect(find.byTooltip('Pause animation'), findsOneWidget);
+      expect(findOrionTooltip('Pause animation'), findsOneWidget);
     },
   );
 
@@ -930,17 +931,17 @@ void main() {
       expect(find.bySemanticsLabel('Next character'), findsOneWidget);
       expect(find.bySemanticsLabel('Pause animation'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Previous character'));
-      await tester.tap(find.byTooltip('Next character'));
+      await tester.tap(findOrionTooltip('Previous character'));
+      await tester.tap(findOrionTooltip('Next character'));
       await tester.pump();
       expect(previousTaps, 1);
       expect(nextTaps, 1);
 
-      await tester.tap(find.byTooltip('Pause animation'));
+      await tester.tap(findOrionTooltip('Pause animation'));
       await tester.pump();
       expect(find.bySemanticsLabel('Play animation'), findsOneWidget);
       expect(find.bySemanticsLabel('Pause animation'), findsNothing);
-      await tester.tap(find.byTooltip('Play animation'));
+      await tester.tap(findOrionTooltip('Play animation'));
       await tester.pump();
       expect(find.bySemanticsLabel('Pause animation'), findsOneWidget);
       expect(find.bySemanticsLabel('Play animation'), findsNothing);

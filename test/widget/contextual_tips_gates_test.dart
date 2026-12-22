@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/campaign_progress_store.dart';
@@ -12,6 +12,7 @@ import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/orion_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../widget_test.dart' as harness;
 
@@ -346,7 +347,7 @@ void main() {
     );
     expect(find.text(_bossCopy), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     await tester.pump();
     await tester.pump();
 
@@ -488,7 +489,7 @@ void main() {
     // Back to the world map and open Settings → Replay Tutorial.
     await tester.tap(find.byKey(const ValueKey('world-map-action')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replay Tutorial'));
     await tester.pumpAndSettle();
@@ -588,7 +589,7 @@ void main() {
     // Open Settings → Replay Tutorial while the ack write is in flight.
     await tester.tap(find.byKey(const ValueKey('world-map-action')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replay Tutorial'));
     await tester.pump();
@@ -625,7 +626,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replay Tutorial'));
     await tester.pumpAndSettle();
@@ -665,7 +666,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Replay Tutorial'));
       await tester.pumpAndSettle();
@@ -724,7 +725,7 @@ void main() {
         expect(
           tester
               .getRect(bubble)
-              .intersect(tester.getRect(find.byTooltip('Start Wave'))),
+              .intersect(tester.getRect(findOrionTooltip('Start Wave'))),
           isEmpty,
         );
       },
@@ -755,7 +756,7 @@ void main() {
         );
 
         expect(find.text(signatureCopy), findsOneWidget);
-        final signatureUpgrade = find.byTooltip('Upgrade 210');
+        final signatureUpgrade = findOrionTooltip('Upgrade 210');
         expect(signatureUpgrade, findsOneWidget);
         expect(
           tester.getRect(bubble).intersect(tester.getRect(signatureUpgrade)),
@@ -765,7 +766,7 @@ void main() {
         expect(
           tester
               .getRect(bubble)
-              .intersect(tester.getRect(find.byTooltip('Start Wave'))),
+              .intersect(tester.getRect(findOrionTooltip('Start Wave'))),
           isEmpty,
           reason: 'a bottom-row radial tip must never cover the Wave pill',
         );
@@ -800,7 +801,7 @@ void main() {
 
         expect(find.text(signatureCopy), findsNothing);
         expect(find.text(targetingCopy), findsOneWidget);
-        final button = find.byTooltip('Targeting: First. Change targeting');
+        final button = findOrionTooltip('Targeting: First. Change targeting');
         expect(button, findsOneWidget);
         expect(
           tester.getRect(bubble).intersect(tester.getRect(button)),
@@ -810,7 +811,7 @@ void main() {
         expect(
           tester
               .getRect(bubble)
-              .intersect(tester.getRect(find.byTooltip('Start Wave'))),
+              .intersect(tester.getRect(findOrionTooltip('Start Wave'))),
           isEmpty,
         );
       },
@@ -842,7 +843,7 @@ void main() {
       expect(find.text(targetingCopy), findsOneWidget);
       final bubbleRect = tester.getRect(bubble);
       final targeting = tester.getRect(
-        find.byTooltip('Targeting: First. Change targeting'),
+        findOrionTooltip('Targeting: First. Change targeting'),
       );
       expect(
         bubbleRect.top,
@@ -852,7 +853,9 @@ void main() {
             'sit over the Inspect/Salvage row above it',
       );
       expect(
-        bubbleRect.intersect(tester.getRect(find.byTooltip('Inspect member'))),
+        bubbleRect.intersect(
+          tester.getRect(findOrionTooltip('Inspect member')),
+        ),
         isEmpty,
       );
       expect(
@@ -913,9 +916,9 @@ void main() {
       await _project(tester, game, withSelection());
       expect(find.text(targetingCopy), findsOneWidget);
       // The idle bar is live with the selection, so Wave is startable.
-      expect(find.byTooltip('Start Wave'), findsOneWidget);
+      expect(findOrionTooltip('Start Wave'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await tester.pump();
       await tester.pump();
 
@@ -967,7 +970,7 @@ void main() {
 
       // Opening the inspector through the radial's Inspect action must
       // yield the tip to the modal.
-      await tester.tap(find.byTooltip('Inspect member'));
+      await tester.tap(findOrionTooltip('Inspect member'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
       await tester.pump();
@@ -1095,11 +1098,11 @@ void main() {
       await tester.ensureVisible(find.text(mapLabel));
       await tester.tap(find.text(mapLabel));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Start Mission'), findsOneWidget);
+      expect(findOrionTooltip('Start Mission'), findsOneWidget);
     }
 
     Future<void> dismissBriefing(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Dismiss'));
+      await tester.tap(findOrionTooltip('Dismiss'));
       await tester.pumpAndSettle();
     }
 
@@ -1116,12 +1119,12 @@ void main() {
         reason: 'the bubble must place against the modifier tile\u2019s edges',
       );
       expect(
-        bubbleRect.intersect(tester.getRect(find.byTooltip('Start Mission'))),
+        bubbleRect.intersect(tester.getRect(findOrionTooltip('Start Mission'))),
         isEmpty,
         reason: 'the bubble must leave Start Mission tappable',
       );
       expect(
-        bubbleRect.intersect(tester.getRect(find.byTooltip('Dismiss'))),
+        bubbleRect.intersect(tester.getRect(findOrionTooltip('Dismiss'))),
         isEmpty,
         reason: 'the bubble must leave the dismiss control tappable',
       );
@@ -1176,7 +1179,7 @@ void main() {
 
       // Launch without Got it: starting the mission is not an
       // acknowledgement either.
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pump();
       await tester.pump();
       expect(await store.loadSeenTips(), isEmpty);
@@ -1287,7 +1290,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text(modifierCopy), findsNothing);
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);

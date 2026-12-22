@@ -1,7 +1,7 @@
 import 'package:flame_audio/flame_audio.dart' show AudioPlayer;
 import 'package:flutter/foundation.dart'
     show LicenseEntryWithLineBreaks, LicenseRegistry, debugPrint;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,7 +125,7 @@ class _OrionAppState extends State<OrionApp> with WidgetsBindingObserver {
       theme: orionThemeData,
       locale: language.locale,
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       home: OrionGamePage(onLanguageChanged: _setLanguage),
     );
   }

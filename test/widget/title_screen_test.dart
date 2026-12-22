@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flame/flame.dart';
 import 'package:flame/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
@@ -90,7 +90,7 @@ class _DelayedTitleFeedbackStore implements FeedbackPreferencesStore {
 InkWell _settingsInkWell(WidgetTester tester) {
   return tester.widget<InkWell>(
     find.descendant(
-      of: find.byTooltip('Settings'),
+      of: findOrionTooltip('Settings'),
       matching: find.byType(InkWell),
     ),
   );
@@ -248,7 +248,7 @@ void main() {
         for (final tooltip in ['Routes', 'Camp', 'Codex', 'Settings'])
           tester.getRect(
             find.descendant(
-              of: find.byTooltip(tooltip),
+              of: findOrionTooltip(tooltip),
               matching: find.byType(InkWell),
             ),
           ),
@@ -284,7 +284,7 @@ void main() {
 
       expect(find.byType(OrionTitleView), findsOneWidget);
       expect(find.text('PATROL MAP'), findsNothing);
-      expect(find.byTooltip('Start Wave'), findsNothing);
+      expect(findOrionTooltip('Start Wave'), findsNothing);
     });
 
     testWidgets('Continue opens the briefing for the fresh-campaign '
@@ -318,7 +318,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Start Mission'), findsOneWidget);
+      expect(findOrionTooltip('Start Mission'), findsOneWidget);
       expect(createdGame, isNull);
     });
 
@@ -366,7 +366,7 @@ void main() {
     testWidgets('the Routes shortcut opens the patrol map', (tester) async {
       await tester.pumpWidget(titleGamePage());
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Routes'));
+      await tester.tap(findOrionTooltip('Routes'));
       await tester.pumpAndSettle();
       expect(find.text('PATROL MAP'), findsOneWidget);
     });
@@ -374,7 +374,7 @@ void main() {
     testWidgets('the Camp shortcut opens the camp roster', (tester) async {
       await tester.pumpWidget(titleGamePage());
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Camp'));
+      await tester.tap(findOrionTooltip('Camp'));
       await tester.pumpAndSettle();
       expect(findOrionTitle('Camp'), findsOneWidget);
     });
@@ -382,7 +382,7 @@ void main() {
     testWidgets('the Codex shortcut opens the codex', (tester) async {
       await tester.pumpWidget(titleGamePage());
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Codex'));
+      await tester.tap(findOrionTooltip('Codex'));
       await tester.pumpAndSettle();
       expect(findOrionTitle('Codex'), findsOneWidget);
     });
@@ -396,7 +396,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(
         find.widgetWithText(SwitchListTile, 'Sound Effects'),
@@ -437,7 +437,7 @@ void main() {
         of: title,
         matching: find.byType(Scrollable),
       );
-      final shortcut = find.byTooltip('Settings');
+      final shortcut = findOrionTooltip('Settings');
       final viewport = tester.getRect(scrollable);
       final bounds = tester.getRect(shortcut);
       if (bounds.bottom > viewport.bottom) {
@@ -470,7 +470,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final settings = find.byTooltip('Settings');
+      final settings = findOrionTooltip('Settings');
       await tester.ensureVisible(settings);
       await tester.pumpAndSettle();
       await tester.tap(settings);
@@ -570,17 +570,17 @@ void main() {
 
         expectMedals();
 
-        await tester.tap(find.byTooltip('Routes'));
+        await tester.tap(findOrionTooltip('Routes'));
         await tester.pumpAndSettle();
         expect(find.text('PATROL MAP'), findsOneWidget);
         expectMedals();
 
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
         expect(findOrionTitle('Camp'), findsOneWidget);
         expectMedals();
 
-        await tester.tap(find.byTooltip('Codex'));
+        await tester.tap(findOrionTooltip('Codex'));
         await tester.pumpAndSettle();
         expect(findOrionTitle('Codex'), findsOneWidget);
         expectMedals();
@@ -610,7 +610,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(find.byTooltip('Routes'));
+        await tester.tap(findOrionTooltip('Routes'));
         await tester.pumpAndSettle();
         expect(find.text('17/21'), findsOneWidget);
         expect(
@@ -635,7 +635,7 @@ void main() {
       for (final tooltip in const ['Routes', 'Camp', 'Codex', 'Settings']) {
         final rect = tester.getRect(
           find.descendant(
-            of: find.byTooltip(tooltip),
+            of: findOrionTooltip(tooltip),
             matching: find.byType(InkWell),
           ),
         );
@@ -660,7 +660,7 @@ void main() {
 
       Rect inkRect(String tooltip) => tester.getRect(
         find.descendant(
-          of: find.byTooltip(tooltip),
+          of: findOrionTooltip(tooltip),
           matching: find.byType(InkWell),
         ),
       );
@@ -689,7 +689,7 @@ void main() {
       await tester.pumpWidget(titleGamePage(feedbackPreferencesStore: store));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
       await tester.pumpAndSettle();
@@ -698,7 +698,7 @@ void main() {
 
       final rect = tester.getRect(
         find.descendant(
-          of: find.byTooltip('Settings'),
+          of: findOrionTooltip('Settings'),
           matching: find.byType(InkWell),
         ),
       );
@@ -725,7 +725,7 @@ void main() {
       await tester.pumpWidget(titleGamePage(feedbackPreferencesStore: store));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
       await tester.pumpAndSettle();

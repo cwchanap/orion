@@ -8,7 +8,7 @@ import 'package:flame/flame.dart';
 import 'package:flame/game.dart';
 import 'package:flame/widgets.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_tower_variety_sheet.dart';
@@ -134,7 +134,7 @@ Widget languageHostPage(
       theme: theme ?? orionThemeData,
       locale: language.locale,
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       home: OrionGamePage(
         startOnWorldMap: startOnWorldMap,
         progressStore: progressStore,
@@ -154,7 +154,7 @@ Widget languageHostPage(
 }
 
 Future<void> openResetCampaignDialog(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Settings'));
+  await tester.tap(findOrionTooltip('Settings'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Reset Campaign'));
   await tester.pumpAndSettle();
@@ -178,7 +178,7 @@ Future<void> openSheet(
     }
   }
 
-  await tester.tap(find.byTooltip('Camp'));
+  await tester.tap(findOrionTooltip('Camp'));
   await advance();
   final card = find.byKey(ValueKey('camp-card-${character.name}'));
   await tester.scrollUntilVisible(
@@ -198,7 +198,7 @@ Future<void> openSheet(
 
 /// Opens the Flare tab on the running page.
 Future<void> openFlare(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Flare'));
+  await tester.tap(findOrionTooltip('Flare'));
   await tester.pumpAndSettle();
   expect(findOrionTitle('Signal Flare'), findsOneWidget);
 }
@@ -256,9 +256,9 @@ Future<void> startStageFromBriefing(
   await tester.ensureVisible(find.text(mapLabel));
   await tester.tap(find.text(mapLabel));
   await tester.pumpAndSettle();
-  expect(find.byTooltip(actionLabel), findsOneWidget);
+  expect(findOrionTooltip(actionLabel), findsOneWidget);
   final completionsBefore = drainCompletions?.length ?? 0;
-  await tester.tap(find.byTooltip(actionLabel));
+  await tester.tap(findOrionTooltip(actionLabel));
   await tester.pump();
   if (drainCompletions != null) {
     await _pumpUntil(tester, () => drainCompletions.length > completionsBefore);
@@ -601,13 +601,13 @@ void main() {
       // *underneath* the briefing, so asserting it alone would pass on a
       // capture of the briefing sheet. The briefing being gone is the check.
       expect(
-        find.byTooltip('Start Mission'),
+        findOrionTooltip('Start Mission'),
         findsNothing,
         reason: 'the briefing route is still over the scene',
       );
       expect(find.bySubtype<GameWidget>(), findsOneWidget);
       expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
-      expect(find.byTooltip('Start Wave'), findsOneWidget);
+      expect(findOrionTooltip('Start Wave'), findsOneWidget);
 
       // The rail's cards render an empty box until their card art resolves,
       // so capturing straight away photographs text-only cards. Dock cards
@@ -679,7 +679,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(game!.stateNotifier.value.selectedTower, isNotNull);
-      expect(find.byTooltip('Inspect member'), findsOneWidget);
+      expect(findOrionTooltip('Inspect member'), findsOneWidget);
       expect(
         game!.children.whereType<BoardComponent>().single.selectedRange,
         game!.stateNotifier.value.selectedTowerStats!.range,
@@ -706,7 +706,7 @@ void main() {
           ),
         );
       }
-      await tester.tap(find.byTooltip('Inspect member'));
+      await tester.tap(findOrionTooltip('Inspect member'));
       await tester.pump();
       expect(find.byType(TowerInspector), findsOneWidget);
       await tester.runAsync(
@@ -746,7 +746,7 @@ void main() {
 
     expect(find.text('PATROL MAP'), findsOneWidget);
     expect(find.text('Ember'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsNothing);
+    expect(findOrionTooltip('Start Wave'), findsNothing);
   });
 
   testWidgets('unlocked stage opens briefing before game creation', (
@@ -771,7 +771,7 @@ void main() {
     expect(find.text('No environmental modifiers'), findsOneWidget);
     expect(createdGame, isNull);
 
-    await tester.tap(find.byTooltip('Start Mission'));
+    await tester.tap(findOrionTooltip('Start Mission'));
     await tester.pump();
     expect(createdGame?.stage.id, 'outpost-alpha');
   });
@@ -796,9 +796,9 @@ void main() {
 
     await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Replay Mission'), findsOneWidget);
+    expect(findOrionTooltip('Replay Mission'), findsOneWidget);
     expect(find.text('Best: Silver • 14 hearth health'), findsOneWidget);
-    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.tap(findOrionTooltip('Dismiss'));
     await tester.pumpAndSettle();
     expect(createdGame, isNull);
   });
@@ -826,7 +826,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byTooltip('Replay Mission'), findsOneWidget);
+    expect(findOrionTooltip('Replay Mission'), findsOneWidget);
     expect(find.byType(OrionAtlasSprite), findsWidgets);
   });
 
@@ -870,9 +870,9 @@ void main() {
           findsOneWidget,
         );
       }
-      await tester.ensureVisible(find.byTooltip('Dismiss'));
+      await tester.ensureVisible(findOrionTooltip('Dismiss'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Dismiss'));
+      await tester.tap(findOrionTooltip('Dismiss'));
       await tester.pumpAndSettle();
     }
   });
@@ -892,10 +892,10 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Cold Heart'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byTooltip('Replay Mission'));
+    await tester.ensureVisible(findOrionTooltip('Replay Mission'));
     await tester.pump();
 
-    expect(find.byTooltip('Replay Mission'), findsOneWidget);
+    expect(findOrionTooltip('Replay Mission'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -936,7 +936,7 @@ void main() {
         await tester.pump();
         expect(findOrionTitle('Ember Road'), findsOneWidget);
 
-        final action = find.byTooltip('Start Mission');
+        final action = findOrionTooltip('Start Mission');
         await tester.ensureVisible(action);
         await tester.pump();
         final actionRect = tester.getRect(action);
@@ -971,7 +971,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Cold Heart'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Replay Mission'));
+    await tester.tap(findOrionTooltip('Replay Mission'));
     await tester.pump();
 
     expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
@@ -982,7 +982,7 @@ void main() {
     );
     expect(find.textContaining('Environment:'), findsNothing);
 
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -1062,7 +1062,7 @@ void main() {
     await startStageFromBriefing(tester);
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Ember Road'), findsOneWidget);
+    expect(findOrionTooltip('Ember Road'), findsOneWidget);
     expect(find.byKey(const ValueKey('mission-status-hud')), findsOneWidget);
     expectSemanticsLabel(tester, 'Hearth 20 of 20', findsOneWidget);
     expectSemanticsLabel(tester, 'Gold 150', findsOneWidget);
@@ -1072,7 +1072,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Next Wave'), findsNothing);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
   });
 
   testWidgets('long-press drag commits placement through the page', (
@@ -1256,7 +1256,7 @@ void main() {
     expect(game!.snapshot.selectedCell, isNull);
 
     // The explicit close action returns to the board.
-    await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+    await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-collapsed')),
@@ -1281,7 +1281,7 @@ void main() {
 
     // Pacing lives inside the idle dock while nothing is selected.
     expect(find.byKey(const ValueKey('command-dock-idle')), findsOneWidget);
-    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(findOrionTooltip('Pause'), findsOneWidget);
     expect(find.text('1x'), findsOneWidget);
 
     game!.stateNotifier.value = commandDeckSnapshot(
@@ -1289,7 +1289,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byTooltip('Pause'), findsNothing);
+    expect(findOrionTooltip('Pause'), findsNothing);
     expect(find.text('1x'), findsNothing);
     expect(find.byKey(const ValueKey('command-dock-build')), findsOneWidget);
 
@@ -1307,10 +1307,10 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(findOrionTooltip('Pause'), findsOneWidget);
     expect(find.text('1x'), findsOneWidget);
-    expect(find.byTooltip('Inspect member'), findsOneWidget);
-    await tester.tap(find.byTooltip('Inspect member'));
+    expect(findOrionTooltip('Inspect member'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Inspect member'));
     await tester.pump();
     expect(find.byKey(const ValueKey('tower-inspector')), findsOneWidget);
   });
@@ -1328,29 +1328,29 @@ void main() {
 
     // Pacing lives inside the idle dock: pause must be reachable while an
     // auto-start countdown runs, and countdowns run during the build phase.
-    expect(find.byTooltip('Pause'), findsOneWidget);
-    expect(find.byTooltip('Game speed'), findsOneWidget);
+    expect(findOrionTooltip('Pause'), findsOneWidget);
+    expect(findOrionTooltip('Game speed'), findsOneWidget);
     expect(find.text('1x'), findsOneWidget);
-    expect(find.byTooltip('Auto-start waves'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Auto-start waves'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
 
     // Speed cycles during the build phase, and every multiplier is still
     // reachable: 1x -> 2x -> 3x -> 1x.
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await tester.pump();
     expect(game!.speedMultiplier, 2.0);
     expect(find.text('2x'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await tester.pump();
     expect(game!.speedMultiplier, 3.0);
     expect(find.text('3x'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await tester.pump();
     expect(game!.speedMultiplier, 1.0);
     expect(find.text('1x'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
 
     game!.stateNotifier.value = commandDeckSnapshot(
       phase: GamePhase.wave,
@@ -1362,9 +1362,9 @@ void main() {
     // through to the board; the acquired-module details control stays
     // interactive (it collapses on selection) and pacing stays interactive
     // inside the idle dock in the bottom command chrome.
-    expect(find.byTooltip('Pause'), findsOneWidget);
-    expect(find.byTooltip('Game speed'), findsOneWidget);
-    expect(find.byTooltip('Auto-start waves'), findsOneWidget);
+    expect(findOrionTooltip('Pause'), findsOneWidget);
+    expect(findOrionTooltip('Game speed'), findsOneWidget);
+    expect(findOrionTooltip('Auto-start waves'), findsOneWidget);
     final gameRect = tester.getRect(find.bySubtype<GameWidget>());
     final safeAreaRect = tester.getRect(
       find
@@ -1419,7 +1419,7 @@ void main() {
       }
 
       // Mission-control coordinates recorded while the dock is reachable.
-      final startWaveCenter = tester.getCenter(find.byTooltip('Start Wave'));
+      final startWaveCenter = tester.getCenter(findOrionTooltip('Start Wave'));
       final scannerCenter = tester.getCenter(
         find.byKey(const ValueKey('next-wave-scanner-collapsed')),
       );
@@ -1562,9 +1562,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('The Cold Heart is locked.'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsNothing);
-    expect(find.byTooltip('Start Mission'), findsNothing);
-    expect(find.byTooltip('Replay Mission'), findsNothing);
+    expect(findOrionTooltip('Start Wave'), findsNothing);
+    expect(findOrionTooltip('Start Mission'), findsNothing);
+    expect(findOrionTooltip('Replay Mission'), findsNothing);
     expect(createdGame, isNull);
   });
 
@@ -1591,15 +1591,15 @@ void main() {
       closeTo(alphaTopBefore, 0.01),
     );
 
-    await tester.tap(find.byTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Codex'));
     await tester.pumpAndSettle();
     expect(find.text('The Cold Heart is locked.'), findsNothing);
 
-    await tester.tap(find.byTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Camp'));
     await tester.pumpAndSettle();
     expect(find.text('The Cold Heart is locked.'), findsNothing);
 
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     await tester.pumpAndSettle();
     expect(find.text('The Cold Heart is locked.'), findsOneWidget);
   });
@@ -1665,7 +1665,7 @@ void main() {
       RegExp(r'The Cold Heart.*Locked'),
       findsOneWidget,
     );
-    expect(find.byTooltip('Start Wave'), findsNothing);
+    expect(findOrionTooltip('Start Wave'), findsNothing);
   });
 
   testWidgets('reset campaign wipes the Scrip wallet with the profile', (
@@ -1739,7 +1739,7 @@ void main() {
     expect(find.text('PATROL MAP'), findsOneWidget);
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
     expect(find.text('Ember'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsNothing);
+    expect(findOrionTooltip('Start Wave'), findsNothing);
   });
 
   testWidgets(
@@ -1836,14 +1836,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Saved.'), findsOneWidget);
-    expect(find.byTooltip('Replay Mission'), findsOneWidget);
+    expect(findOrionTooltip('Replay Mission'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Replay Mission'));
+    await tester.tap(findOrionTooltip('Replay Mission'));
     await tester.pumpAndSettle();
 
     // The mission report is gone and the stage is back in build phase.
     expect(find.text('Saved.'), findsNothing);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
     expect(game!.snapshot.phase, GamePhase.build);
   });
 
@@ -1912,7 +1912,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Blueprint recovered: Watch Training'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Replay Mission'));
+      await tester.tap(findOrionTooltip('Replay Mission'));
       await tester.pumpAndSettle();
 
       expect(identical(game, firstAttemptGame), isTrue);
@@ -1920,7 +1920,7 @@ void main() {
         firstAttemptGame.availableRunModules,
         contains(RunModuleId.relayCalibration),
       );
-      expect(find.byTooltip('Start Wave'), findsOneWidget);
+      expect(findOrionTooltip('Start Wave'), findsOneWidget);
     },
   );
 
@@ -1960,7 +1960,7 @@ void main() {
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Replay Mission'));
+      await tester.tap(findOrionTooltip('Replay Mission'));
       await tester.pumpAndSettle();
 
       expect(
@@ -2024,10 +2024,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Blueprint not recovered'), findsOneWidget);
-    expect(find.byTooltip('Retry Save'), findsOneWidget);
+    expect(findOrionTooltip('Retry Save'), findsOneWidget);
     store.failOnSaveIndices.clear();
 
-    await tester.tap(find.byTooltip('Retry Save'));
+    await tester.tap(findOrionTooltip('Retry Save'));
     await _pumpUntil(tester, () => store.saveCompletions.length > 1);
     store.saveCompletions[1].complete();
     await tester.pumpAndSettle();
@@ -2164,7 +2164,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip('Replay Mission'));
+      await tester.tap(findOrionTooltip('Replay Mission'));
       await tester.pumpAndSettle();
 
       expect(identical(game, firstAttemptGame), isTrue);
@@ -2172,7 +2172,7 @@ void main() {
         firstAttemptGame.availableRunModules,
         contains(RunModuleId.relayArc),
       );
-      expect(find.byTooltip('Start Wave'), findsOneWidget);
+      expect(findOrionTooltip('Start Wave'), findsOneWidget);
     },
   );
 
@@ -2221,10 +2221,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Blueprint not recovered'), findsOneWidget);
-      expect(find.byTooltip('Retry Save'), findsOneWidget);
+      expect(findOrionTooltip('Retry Save'), findsOneWidget);
       store.failOnSaveIndices.clear();
 
-      await tester.tap(find.byTooltip('Retry Save'));
+      await tester.tap(findOrionTooltip('Retry Save'));
       await _pumpUntil(tester, () => store.saveCompletions.length > 1);
       store.saveCompletions[1].complete();
       await tester.pumpAndSettle();
@@ -2318,7 +2318,7 @@ void main() {
       );
       expect(game!.availableRunModules, contains(RunModuleId.relayArc));
 
-      await tester.tap(find.byTooltip('Patrol Map').last);
+      await tester.tap(findOrionTooltip('Patrol Map').last);
       await tester.pumpAndSettle();
 
       await openResetCampaignDialog(tester);
@@ -2388,7 +2388,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.progress.resultFor('outpost-alpha'), expectedResult);
-    await tester.tap(find.byTooltip('Patrol Map').last);
+    await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     await startStageFromBriefing(
@@ -2484,11 +2484,11 @@ void main() {
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Retry Save'), findsOneWidget);
+    expect(findOrionTooltip('Retry Save'), findsOneWidget);
     expect(store.saveCalls, 1);
     store.failOnSaveIndices.clear();
 
-    await tester.tap(find.byTooltip('Retry Save'));
+    await tester.tap(findOrionTooltip('Retry Save'));
     await _pumpUntil(tester, () => store.saveCompletions.length > 1);
     store.saveCompletions[1].complete();
     await tester.pumpAndSettle();
@@ -2596,12 +2596,12 @@ void main() {
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Retry Save'), findsOneWidget);
+    expect(findOrionTooltip('Retry Save'), findsOneWidget);
     expect(store.scrip, 0);
     expect(feedback.scripGainedCalls, 0);
 
     store.failOnSaveIndices.clear();
-    await tester.tap(find.byTooltip('Retry Save'));
+    await tester.tap(findOrionTooltip('Retry Save'));
     await _pumpUntil(tester, () => store.saveCompletions.length > 1);
     store.saveCompletions[1].complete();
     await tester.pumpAndSettle();
@@ -2673,14 +2673,14 @@ void main() {
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Retry Save'), findsOneWidget);
+    expect(findOrionTooltip('Retry Save'), findsOneWidget);
     expect(store.saveCalls, 1);
     store.failOnSaveIndices.clear();
 
     // Both taps happen before the first retry completion. The save-state
     // guard must collapse them into one additional queued write — and the
     // wallet must credit the captured award exactly once.
-    final retryButton = find.byTooltip('Retry Save');
+    final retryButton = findOrionTooltip('Retry Save');
     await tester.tap(retryButton);
     await tester.tap(retryButton);
     await _pumpUntil(tester, () => store.saveCompletions.length > 1);
@@ -2775,14 +2775,14 @@ void main() {
     // First loss → Retry.
     await publishLoss(tester, game!);
     expect(find.text('MISSION FAILED'), findsOneWidget);
-    await tester.tap(find.byTooltip('Retry'));
+    await tester.tap(findOrionTooltip('Retry'));
     await tester.pumpAndSettle();
     expect(game!.snapshot.phase, GamePhase.build);
 
     // Second loss → Retry. Previously crashed on `_missionStageId!`.
     await publishLoss(tester, game!);
     expect(find.text('MISSION FAILED'), findsOneWidget);
-    await tester.tap(find.byTooltip('Retry'));
+    await tester.tap(findOrionTooltip('Retry'));
     await tester.pumpAndSettle();
     expect(game!.snapshot.phase, GamePhase.build);
     expect(store.saveCalls, 0);
@@ -2808,7 +2808,7 @@ void main() {
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
     await publishLoss(tester, game!);
-    final retryButton = find.byTooltip('Retry');
+    final retryButton = findOrionTooltip('Retry');
     expect(retryButton, findsOneWidget);
 
     // Both taps land before the report rebuilds.
@@ -2872,11 +2872,11 @@ void main() {
     expect(find.byKey(const ValueKey('command-dock-build')), findsOneWidget);
 
     expect(
-      find.byTooltip('Patrol Map'),
+      findOrionTooltip('Patrol Map'),
       findsWidgets,
       reason: 'selecting a build cell must not hide the only map exit',
     );
-    await tester.tap(find.byTooltip('Patrol Map').last);
+    await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
     expect(find.text('PATROL MAP'), findsOneWidget);
   });
@@ -2915,7 +2915,7 @@ void main() {
       handle.dispose();
     }
 
-    final chip = find.byTooltip('Patrol Map');
+    final chip = findOrionTooltip('Patrol Map');
     if (chip.evaluate().isNotEmpty) {
       await tester.tap(chip.last, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -2960,7 +2960,7 @@ void main() {
       handle.dispose();
     }
 
-    final chip = find.byTooltip('Patrol Map');
+    final chip = findOrionTooltip('Patrol Map');
     if (chip.evaluate().isNotEmpty) {
       await tester.tap(chip.last, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -3029,7 +3029,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+    await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
     await tester.pumpAndSettle();
 
     expect(find.text('PATROL MAP'), findsOneWidget);
@@ -3112,19 +3112,19 @@ void main() {
     await tester.ensureVisible(find.text('Rail Yard'));
     await tester.tap(find.text('Rail Yard'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Start Mission'), findsOneWidget);
-    expect(find.byTooltip('Endless'), findsNothing);
+    expect(findOrionTooltip('Start Mission'), findsOneWidget);
+    expect(findOrionTooltip('Endless'), findsNothing);
     expect(find.text('No endless run yet'), findsNothing);
     expect(find.textContaining('Endless best:'), findsNothing);
-    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.tap(findOrionTooltip('Dismiss'));
     await tester.pumpAndSettle();
 
     // The committed Alpha clear offers Endless and surfaces the saved best.
     await tester.ensureVisible(find.text('Ember'));
     await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Replay Mission'), findsOneWidget);
-    expect(find.byTooltip('Endless'), findsOneWidget);
+    expect(findOrionTooltip('Replay Mission'), findsOneWidget);
+    expect(findOrionTooltip('Endless'), findsOneWidget);
     expect(find.text('Endless best: 3 waves'), findsOneWidget);
   });
 
@@ -3202,7 +3202,7 @@ void main() {
     expect(find.text('Survived 7 waves'), findsOneWidget);
 
     // Replay keeps the endless mode and recaptures the committed best.
-    await tester.tap(find.byTooltip('Replay Endless'));
+    await tester.tap(findOrionTooltip('Replay Endless'));
     await tester.pumpAndSettle();
     expect(game!.mode, RunMode.endless);
     expect(game!.snapshot.phase, GamePhase.build);
@@ -3299,8 +3299,8 @@ void main() {
     await tester.ensureVisible(find.text('Ember'));
     await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Start Mission'), findsOneWidget);
-    expect(find.byTooltip('Endless'), findsNothing);
+    expect(findOrionTooltip('Start Mission'), findsOneWidget);
+    expect(findOrionTooltip('Endless'), findsNothing);
     expect(find.textContaining('Endless best:'), findsNothing);
   });
 
@@ -3339,7 +3339,7 @@ void main() {
       expect(reportActionOnPressed(tester, 'Replay Endless'), isNotNull);
       expect(reportActionOnPressed(tester, 'Patrol Map'), isNotNull);
 
-      await tester.tap(find.byTooltip('Replay Endless'));
+      await tester.tap(findOrionTooltip('Replay Endless'));
       await tester.pumpAndSettle();
       expect(game!.snapshot.phase, GamePhase.build);
       expect(game!.snapshot.isEndless, isTrue);
@@ -3385,11 +3385,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
-      expect(find.byTooltip('Retry Save'), findsOneWidget);
-      expect(find.byTooltip('Patrol Map (Unsaved)'), findsOneWidget);
+      expect(findOrionTooltip('Retry Save'), findsOneWidget);
+      expect(findOrionTooltip('Patrol Map (Unsaved)'), findsOneWidget);
       expect(store.progress.endlessBestFor('outpost-alpha'), isNull);
 
-      await tester.tap(find.byTooltip('Retry Save'));
+      await tester.tap(findOrionTooltip('Retry Save'));
       await _pumpUntil(tester, () => store.saveCompletions.length > 1);
       store.saveCompletions[1].complete();
       await tester.pumpAndSettle();
@@ -3436,7 +3436,7 @@ void main() {
 
     expect(find.text('Save failed — best 4 waves kept.'), findsOneWidget);
     expect(find.text('Save failed — progress unchanged.'), findsNothing);
-    expect(find.byTooltip('Retry Save'), findsOneWidget);
+    expect(findOrionTooltip('Retry Save'), findsOneWidget);
     expect(store.progress.endlessBestFor('outpost-alpha'), 4);
   });
 
@@ -3468,14 +3468,14 @@ void main() {
       await tester.pump();
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Retry Save'), findsOneWidget);
+      expect(findOrionTooltip('Retry Save'), findsOneWidget);
 
       // Two activations before the retry's rebuild: the second must not
       // queue a duplicate of the same score. Without a guard it sits in
       // the serialized queue behind the first retry, then its configured
       // failure flips the committed record's report back to failed.
-      await tester.tap(find.byTooltip('Retry Save'));
-      await tester.tap(find.byTooltip('Retry Save'));
+      await tester.tap(findOrionTooltip('Retry Save'));
+      await tester.tap(findOrionTooltip('Retry Save'));
       await _pumpUntil(tester, () => store.saveCompletions.length > 1);
 
       store.saveCompletions.last.complete();
@@ -3520,7 +3520,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+    await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
     await tester.pumpAndSettle();
 
     expect(find.text('PATROL MAP'), findsOneWidget);
@@ -3563,7 +3563,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Save failed — best 4 waves kept.'), findsOneWidget);
-      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+      await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
 
       expect(find.text('PATROL MAP'), findsOneWidget);
@@ -3597,7 +3597,7 @@ void main() {
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
 
       // Tapping the in-game World Map button while save is in flight.
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
 
       expect(find.text('PATROL MAP'), findsNothing);
@@ -3610,7 +3610,7 @@ void main() {
       store.saveCompletions[0].complete();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       expect(find.text('PATROL MAP'), findsOneWidget);
     },
@@ -3735,7 +3735,7 @@ void main() {
       await tester.pump();
       expect(find.text('Survived 0 waves'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Replay Endless'));
+      await tester.tap(findOrionTooltip('Replay Endless'));
       await tester.pumpAndSettle();
       expect(game!.snapshot.phase, GamePhase.build);
       expect(game!.snapshot.isEndless, isTrue);
@@ -3793,7 +3793,7 @@ void main() {
       await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
       expect(find.text('No endless run yet'), findsOneWidget);
-      expect(find.byTooltip('Endless'), findsOneWidget);
+      expect(findOrionTooltip('Endless'), findsOneWidget);
     },
   );
 
@@ -3867,9 +3867,9 @@ void main() {
     await publishLoss(tester, game!);
     await tester.pump();
     expect(find.text('MISSION FAILED'), findsOneWidget);
-    expect(find.byTooltip('Retry'), findsOneWidget);
+    expect(findOrionTooltip('Retry'), findsOneWidget);
     expect(find.text('Patrol Map'), findsOneWidget);
-    expect(find.byTooltip('Retry Save'), findsNothing);
+    expect(findOrionTooltip('Retry Save'), findsNothing);
     expect(find.text('Saved.'), findsNothing);
     expect(find.text('Best result already saved.'), findsNothing);
   });
@@ -4288,14 +4288,14 @@ void main() {
 
     // The bottom tabs are inert while the reset is in flight — Camp cannot
     // be reached.
-    await tester.tap(find.byTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Camp'));
     await tester.pumpAndSettle();
     expect(findOrionTitle('Camp'), findsNothing);
     expect(find.text('PATROL MAP'), findsOneWidget);
 
     final settingsGear = tester.widget<InkWell>(
       find.descendant(
-        of: find.byTooltip('Settings'),
+        of: findOrionTooltip('Settings'),
         matching: find.byType(InkWell),
       ),
     );
@@ -4668,7 +4668,7 @@ void main() {
       expect(store.progress.resultFor('outpost-alpha'), savedBest);
 
       store.failOnSaveIndices.clear();
-      await tester.tap(find.byTooltip('Retry Save'));
+      await tester.tap(findOrionTooltip('Retry Save'));
       await _pumpUntil(tester, () => store.saveCompletions.length > 1);
       store.saveCompletions[1].complete();
       await tester.pumpAndSettle();
@@ -4728,7 +4728,7 @@ void main() {
         expect(store.progress.resultFor('outpost-alpha'), savedBest);
 
         store.failOnSaveIndices.clear();
-        await tester.tap(find.byTooltip('Retry Save'));
+        await tester.tap(findOrionTooltip('Retry Save'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 1);
         store.saveCompletions[1].complete();
         await tester.pumpAndSettle();
@@ -4765,7 +4765,7 @@ void main() {
       expect(store.scrip, 150);
 
       // The same-stage replay at Clear pays less — medal scales the award.
-      await tester.tap(find.byTooltip('Replay Mission'));
+      await tester.tap(findOrionTooltip('Replay Mission'));
       await tester.pumpAndSettle();
       await publishVictory(
         tester,
@@ -4828,7 +4828,7 @@ void main() {
         expect(store.progress.resultFor('outpost-alpha'), savedBest);
 
         store.failOnSaveIndices.clear();
-        await tester.tap(find.byTooltip('Retry Save'));
+        await tester.tap(findOrionTooltip('Retry Save'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 1);
         store.saveCompletions[1].complete();
         await tester.pumpAndSettle();
@@ -4905,7 +4905,7 @@ void main() {
 
         // Replay recaptures the committed result, so firstClear is false:
         // this win pays only the Gold replay award (150), never 1050 again.
-        await tester.tap(find.byTooltip('Replay Mission'));
+        await tester.tap(findOrionTooltip('Replay Mission'));
         await tester.pumpAndSettle();
         await publishVictory(
           tester,
@@ -4950,7 +4950,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(store.scrip, 1050);
 
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pumpAndSettle();
         await openResetCampaignDialog(tester);
         await tester.tap(find.widgetWithText(TextButton, 'Reset'));
@@ -5171,7 +5171,7 @@ void main() {
 
         // Silver replay at 99 gold: 125 + floor(9.9) = 134; the Gold best is
         // retained and the new attempt recomputes from this run's gold.
-        await tester.tap(find.byTooltip('Replay Mission'));
+        await tester.tap(findOrionTooltip('Replay Mission'));
         await tester.pumpAndSettle();
         await publishVictory(
           tester,
@@ -5200,7 +5200,7 @@ void main() {
 
         // Clear replay at 0 gold: the 100 base plus an explicit +0 row —
         // every victory shows it, and nothing stale survives the replay.
-        await tester.tap(find.byTooltip('Replay Mission'));
+        await tester.tap(findOrionTooltip('Replay Mission'));
         await tester.pumpAndSettle();
         await publishVictory(
           tester,
@@ -5311,7 +5311,7 @@ void main() {
 
         // A repeated retry still fails: the identical captured breakdown is
         // retried, never recomputed from live gold or the saved best.
-        await tester.tap(find.byTooltip('Retry Save'));
+        await tester.tap(findOrionTooltip('Retry Save'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 1);
         store.saveCompletions[1].complete();
         await tester.pumpAndSettle();
@@ -5329,7 +5329,7 @@ void main() {
 
         // The later retry commits exactly the captured 1,150 once.
         store.failOnSaveIndices.clear();
-        await tester.tap(find.byTooltip('Retry Save'));
+        await tester.tap(findOrionTooltip('Retry Save'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 2);
         store.saveCompletions[2].complete();
         await tester.pumpAndSettle();
@@ -5382,7 +5382,7 @@ void main() {
         expect(find.text('Scrip not credited'), findsOneWidget);
         expect(store.scrip, 500);
 
-        await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+        await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
         await tester.pumpAndSettle();
 
         expect(
@@ -5442,7 +5442,7 @@ void main() {
     // reset.
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Patrol Map').last);
+    await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     await openResetCampaignDialog(tester);
@@ -5472,7 +5472,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Codex'));
     await tester.pumpAndSettle();
     expect(findOrionTitle('Codex'), findsOneWidget);
 
@@ -5495,7 +5495,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Codex'));
+    await tester.tap(findOrionTooltip('Codex'));
     await tester.pumpAndSettle();
     expect(findOrionTitle('Codex'), findsOneWidget);
 
@@ -5527,7 +5527,7 @@ void main() {
     await tester.pump();
 
     // While the reset is in flight, Title Settings must remain disabled.
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pump();
     expect(find.text('Reset Campaign'), findsNothing);
 
@@ -5587,7 +5587,7 @@ void main() {
     // Drain the pending save first.
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Patrol Map').last);
+    await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     await openResetCampaignDialog(tester);
@@ -5656,13 +5656,13 @@ void main() {
 
     await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Start Mission'), findsNothing);
-    expect(find.byTooltip('Replay Mission'), findsNothing);
+    expect(findOrionTooltip('Start Mission'), findsNothing);
+    expect(findOrionTooltip('Replay Mission'), findsNothing);
     expect(createdGame, isNull);
 
     final settingsGear = tester.widget<InkWell>(
       find.descendant(
-        of: find.byTooltip('Settings'),
+        of: findOrionTooltip('Settings'),
         matching: find.byType(InkWell),
       ),
     );
@@ -5717,7 +5717,7 @@ void main() {
       expect(find.text('Retry Save'), findsOneWidget);
 
       // Returning to the map leaves the unsaved breadcrumb.
-      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+      await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
 
       expect(
@@ -5770,12 +5770,12 @@ void main() {
     expect(find.text('Save failed — progress unchanged.'), findsOneWidget);
 
     // The retry (save index 2) succeeds.
-    await tester.tap(find.byTooltip('Retry Save'));
+    await tester.tap(findOrionTooltip('Retry Save'));
     await tester.pumpAndSettle();
     expect(find.text('Saved.'), findsOneWidget);
 
     // Returning to the map shows no stale failure breadcrumb.
-    await tester.tap(find.byTooltip('Patrol Map').last);
+    await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
     expect(find.text('PATROL MAP'), findsOneWidget);
@@ -5813,7 +5813,7 @@ void main() {
     await tester.ensureVisible(find.text('Ember'));
     await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Start Mission'));
+    await tester.tap(findOrionTooltip('Start Mission'));
     await tester.pumpAndSettle();
 
     expect(
@@ -5854,7 +5854,7 @@ void main() {
     await tester.ensureVisible(find.text('Ember'));
     await tester.tap(find.text('Ember'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Start Mission'));
+    await tester.tap(findOrionTooltip('Start Mission'));
     await tester.pump();
     await tester.pump();
 
@@ -5887,7 +5887,7 @@ void main() {
 
     // The economy tabs would otherwise read the empty profile as dead
     // packs — the unavailable state carries the retry instead.
-    await tester.tap(find.byTooltip('Flare'));
+    await tester.tap(findOrionTooltip('Flare'));
     await tester.pumpAndSettle();
     expect(find.text('CAMPAIGN PROGRESS UNAVAILABLE'), findsOneWidget);
     expect(find.byKey(const ValueKey('flare-fire-1')), findsNothing);
@@ -5921,7 +5921,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Flare'));
+      await tester.tap(findOrionTooltip('Flare'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
@@ -5935,7 +5935,7 @@ void main() {
             .navigationEnabled,
         isFalse,
       );
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
       expect(findOrionTitle('Signal Flare'), findsOneWidget);
 
@@ -5992,14 +5992,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Flare'));
+      await tester.tap(findOrionTooltip('Flare'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
       await tester.pumpAndSettle();
 
       expect(guideStore.completed, isTrue);
 
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
 
@@ -6034,7 +6034,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Flare'));
+    await tester.tap(findOrionTooltip('Flare'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
     await tester.pumpAndSettle();
@@ -6042,7 +6042,7 @@ void main() {
     // The recovered false is honored: nothing inferred, nothing written.
     expect(guideStore.completed, isFalse);
 
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     await tester.pumpAndSettle();
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
     await tester.pump();
@@ -6082,7 +6082,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Flare'));
+      await tester.tap(findOrionTooltip('Flare'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
       await tester.pumpAndSettle();
@@ -6092,7 +6092,7 @@ void main() {
       // than staying suppressed by a flag nobody could read.
       expect(guideStore.completed, isFalse);
 
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
       await tester.pump();
@@ -6132,12 +6132,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Flare'));
+    await tester.tap(findOrionTooltip('Flare'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     await tester.pumpAndSettle();
     await startStageFromBriefing(tester, actionLabel: 'Replay Mission');
     await tester.pump();
@@ -6173,7 +6173,7 @@ void main() {
       await tester.ensureVisible(find.text('Ember'));
       await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
       expect(store.saveCalls, 0);
@@ -6230,7 +6230,7 @@ void main() {
 
       // Mutate tutorial state mid-session and poison the backing stores in
       // memory to verify Launch retry does not re-read guide/seenTips/feedback.
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Replay Tutorial'));
       await tester.pumpAndSettle();
@@ -6249,7 +6249,7 @@ void main() {
       await tester.ensureVisible(find.text('Ember'));
       await tester.tap(find.text('Ember'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
       expect(loadAttempts, 2);
@@ -6277,7 +6277,7 @@ void main() {
         find.byKey(const ValueKey('briefing-squad-token-sayo')),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Replay Mission'));
+      await tester.tap(findOrionTooltip('Replay Mission'));
       await tester.pump();
       await tester.pump();
       expect(game, isNotNull);
@@ -6328,7 +6328,7 @@ void main() {
 
       // Launch parks on the pending recovery; another route covering the
       // briefing keeps the mismatch pop from dismissing it.
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pump();
       expect(loadAttempts, 2);
       unawaited(
@@ -6352,7 +6352,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
       expect(realStore.saveCalls, 0);
@@ -6435,23 +6435,23 @@ void main() {
     await tester.pumpAndSettle();
 
     // Wired callback → button is visible and tappable.
-    expect(find.byTooltip('Camp'), findsOneWidget);
+    expect(findOrionTooltip('Camp'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Camp'));
     await tester.pumpAndSettle();
 
     // CampView is now rendered: its header appears and the world-map
     // header is replaced.
     expect(findOrionTitle('Camp'), findsOneWidget);
     expect(find.text('PATROL MAP'), findsNothing);
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
     // The two starters render as owned squad members.
     expect(find.byKey(const ValueKey('camp-card-haruto')), findsOneWidget);
     expect(find.byKey(const ValueKey('camp-card-mio')), findsOneWidget);
 
     // The Map tab returns the player to the world map.
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     await tester.pumpAndSettle();
 
     expect(find.text('PATROL MAP'), findsOneWidget);
@@ -6468,20 +6468,20 @@ void main() {
         await openSheet(tester, Character.haruto);
 
         expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-        expect(find.byTooltip('Settings'), findsNothing);
-        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(findOrionTooltip('Settings'), findsNothing);
+        expect(findOrionTooltip('Back'), findsOneWidget);
         // The detail header carries the Camp title while the shell bar hides.
         expect(findOrionTitle('Camp'), findsOneWidget);
-        expect(find.byTooltip('Character profile'), findsOneWidget);
+        expect(findOrionTooltip('Character profile'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('Flare'));
+        await tester.tap(findOrionTooltip('Flare'));
         await tester.pumpAndSettle();
-        expect(find.byTooltip('Settings'), findsOneWidget);
+        expect(findOrionTooltip('Settings'), findsOneWidget);
         expect(findOrionTitle('Signal Flare'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
-        expect(find.byTooltip('Settings'), findsOneWidget);
+        expect(findOrionTooltip('Settings'), findsOneWidget);
         expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
         expect(find.byKey(const ValueKey('camp-card-haruto')), findsOneWidget);
       },
@@ -6493,13 +6493,13 @@ void main() {
       await tester.pumpWidget(testGamePage());
       await tester.pumpAndSettle();
       await openSheet(tester, Character.haruto);
-      expect(find.byTooltip('Settings'), findsNothing);
+      expect(findOrionTooltip('Settings'), findsNothing);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
-      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(findOrionTooltip('Settings'), findsOneWidget);
     });
 
     testWidgets('a missing profile keeps the shell bar on the unavailable '
@@ -6512,12 +6512,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Camp'));
+      await tester.tap(findOrionTooltip('Camp'));
       await tester.pumpAndSettle();
 
       expect(find.text('CAMPAIGN PROGRESS UNAVAILABLE'), findsOneWidget);
-      expect(find.byTooltip('Settings'), findsOneWidget);
-      expect(find.byTooltip('Back'), findsNothing);
+      expect(findOrionTooltip('Settings'), findsOneWidget);
+      expect(findOrionTooltip('Back'), findsNothing);
     });
   });
 
@@ -6595,7 +6595,7 @@ void main() {
         );
 
         // Back to the roster — the committed level shows there too.
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(findOrionTooltip('Back'));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
@@ -6607,7 +6607,7 @@ void main() {
 
         // The raised persistent level reaches battle: a launched run reads
         // the committed profile for its squad levels.
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pumpAndSettle();
         await startStageFromBriefing(tester);
         expect(game!.snapshot.squadLevels[Character.haruto], 2);
@@ -6654,7 +6654,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(findOrionTooltip('Back'), findsOneWidget);
         expect(store.ownedLevels[Character.haruto], 4);
         expect(store.scrip, 500);
         expect(store.saveCalls, 1);
@@ -6893,7 +6893,7 @@ void main() {
 
         // Back to the roster and open the capped member: the cap reason
         // replaces the price and stays off the write path as well.
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(findOrionTooltip('Back'));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('camp-card-mio')));
         await tester.pumpAndSettle();
@@ -6923,7 +6923,7 @@ void main() {
       );
       await tester.pumpWidget(testGamePage(progressStore: store));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Camp'));
+      await tester.tap(findOrionTooltip('Camp'));
       await tester.pumpAndSettle();
 
       // Settings lives in the roster's shell bar: start the delayed reset
@@ -6982,7 +6982,7 @@ void main() {
         );
         await tester.pumpWidget(testGamePage(progressStore: store));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
 
         // Settings lives in the roster's shell bar: start the delayed reset
@@ -7052,7 +7052,7 @@ void main() {
         );
         await tester.pumpWidget(testGamePage(progressStore: store));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
 
         await openResetCampaignDialog(tester);
@@ -7063,7 +7063,7 @@ void main() {
         // Open the non-starter detail while the wipe is still pending.
         await openSheet(tester, Character.sayo, settle: false);
         expect(find.byKey(const ValueKey('character-sheet')), findsOneWidget);
-        expect(find.byTooltip('Settings'), findsNothing);
+        expect(findOrionTooltip('Settings'), findsNothing);
 
         store.resetCompletions.single.complete();
         await tester.pumpAndSettle();
@@ -7073,7 +7073,7 @@ void main() {
         expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
         expect(find.byKey(const ValueKey('character-sheet')), findsNothing);
         expect(find.byKey(const ValueKey('camp-card-haruto')), findsOneWidget);
-        expect(find.byTooltip('Settings'), findsOneWidget);
+        expect(findOrionTooltip('Settings'), findsOneWidget);
         expect(find.text('Campaign reset.'), findsOneWidget);
       },
     );
@@ -7163,7 +7163,7 @@ void main() {
 
         // Returning to Flare shows the fire screen again — the revealed
         // batch does not linger across destinations.
-        await tester.tap(find.byTooltip('Flare'));
+        await tester.tap(findOrionTooltip('Flare'));
         await tester.pumpAndSettle();
         expect(find.text('WHO ANSWERS'), findsOneWidget);
         expect(find.text('1 FLARE FIRED'), findsNothing);
@@ -7757,7 +7757,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Camp: unaffordable level-up reports "Not enough Scrip.".
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
         final campView = tester.widget<CampView>(find.byType(CampView));
         campView.onLevelUp!(Character.mio, 1);
@@ -7772,7 +7772,7 @@ void main() {
         expect(find.text('Could not save campaign progress.'), findsNothing);
 
         // Flare: unaffordable pack reports "Not enough Scrip.".
-        await tester.tap(find.byTooltip('Flare'));
+        await tester.tap(findOrionTooltip('Flare'));
         await tester.pumpAndSettle();
         final flareView = tester.widget<FlareView>(find.byType(FlareView));
         flareView.onFire!(1);
@@ -7801,7 +7801,7 @@ void main() {
       await tester.pumpAndSettle();
       await openFlare(tester);
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
       await tester.pump();
@@ -7872,7 +7872,7 @@ void main() {
       expect(store.squad, CampaignSave.starterSquad);
 
       // The briefing's squad picker now offers sayo among owned members.
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Ember'));
       await tester.tap(find.text('Ember'));
@@ -8438,7 +8438,7 @@ void main() {
         autoStartCountdownRemaining: snapshot.autoStartCountdownRemaining,
       );
       await tester.pump();
-      await tester.tap(find.byTooltip('Inspect member'));
+      await tester.tap(findOrionTooltip('Inspect member'));
       await tester.pump();
 
       for (final mode in TowerTargetingMode.values) {
@@ -8492,7 +8492,7 @@ void main() {
       autoStartCountdownRemaining: snapshot.autoStartCountdownRemaining,
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Inspect member'));
+    await tester.tap(findOrionTooltip('Inspect member'));
     await tester.pump();
 
     final firstCell = tester.widget<InkWell>(
@@ -8545,7 +8545,7 @@ void main() {
       autoStartCountdownRemaining: snapshot.autoStartCountdownRemaining,
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Inspect member'));
+    await tester.tap(findOrionTooltip('Inspect member'));
     await tester.pump();
 
     // The game session has no real selected member, so retargeting reports
@@ -8603,7 +8603,7 @@ void main() {
       autoStartCountdownRemaining: snapshot.autoStartCountdownRemaining,
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Inspect member'));
+    await tester.tap(findOrionTooltip('Inspect member'));
     await tester.pump();
 
     // The narrow-width branch renders the targeting picker; the "Targeting"
@@ -8991,7 +8991,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
 
       SwitchListTile soundSwitch() => tester.widget<SwitchListTile>(
@@ -9018,7 +9018,7 @@ void main() {
       );
 
       // Reopening Settings shows the effective saved state.
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(soundSwitch().value, isFalse);
       expect(hapticsSwitch().value, isFalse);
@@ -9041,7 +9041,7 @@ void main() {
     await tester.pumpWidget(languageHostPage(changes));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Sound Effects'), findsOneWidget);
     expect(chipBorder('English'), 2);
@@ -9062,7 +9062,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FeedbackSettingsSheet), findsNothing);
     // The title's own Settings button speaks Japanese too.
-    await tester.tap(find.byTooltip('設定'));
+    await tester.tap(findOrionTooltip('設定'));
     await tester.pumpAndSettle();
     expect(chipBorder('日本語'), 2);
 
@@ -9091,7 +9091,7 @@ void main() {
     expect(find.text('Campaign reset.'), findsOneWidget);
 
     // Switching the language keeps the notice but says it in the new one.
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('日本語'));
     await tester.pumpAndSettle();
@@ -9101,7 +9101,7 @@ void main() {
     expect(find.text('Campaign reset.'), findsNothing);
     expect(find.text('キャンペーンをリセットしました。'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('設定'));
+    await tester.tap(findOrionTooltip('設定'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('繁體中文'));
     await tester.pumpAndSettle();
@@ -9150,7 +9150,7 @@ void main() {
     final changes = <AppLanguage>[];
     await tester.pumpWidget(languageHostPage(changes));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     expectScrim('Scrim');
 
@@ -9189,7 +9189,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
     await tester.pump();
@@ -9198,7 +9198,7 @@ void main() {
 
     // Effective values stay unchanged; the failure surfaces as a breadcrumb.
     expect(find.text('Could not save feedback settings.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     final soundSwitch = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, 'Sound Effects'),
@@ -9223,7 +9223,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
     await tester.pump();
@@ -9234,7 +9234,7 @@ void main() {
     // prior effective value is untouched.
     InkWell settingsGear() => tester.widget<InkWell>(
       find.descendant(
-        of: find.byTooltip('Settings'),
+        of: findOrionTooltip('Settings'),
         matching: find.byType(InkWell),
       ),
     );
@@ -9253,7 +9253,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(settingsGear().onTap, isNotNull);
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     final soundSwitch = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, 'Sound Effects'),
@@ -9342,7 +9342,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Haptics'));
       await tester.pump();
@@ -9389,7 +9389,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Haptics'));
       await tester.pump();
@@ -9420,7 +9420,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Haptics'));
       await tester.pump();
@@ -9457,7 +9457,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(
       tester
@@ -9494,7 +9494,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // First save fails -> the breadcrumb appears on the world map.
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
     await tester.pump();
@@ -9504,7 +9504,7 @@ void main() {
 
     // Second save succeeds -> the matching breadcrumb is cleared.
     feedbackStore.failSave = false;
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
     await tester.pump();
@@ -9674,15 +9674,15 @@ void main() {
       await tester.tap(find.text('Ember'));
       await tester.pump();
       expect(findOrionTitle('Ember Road'), findsOneWidget);
-      expect(find.byTooltip('Start Mission'), findsOneWidget);
+      expect(findOrionTooltip('Start Mission'), findsOneWidget);
 
       // Dismiss without starting the mission.
-      await tester.tap(find.byTooltip('Dismiss'));
+      await tester.tap(findOrionTooltip('Dismiss'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Start Mission'), findsNothing);
+      expect(findOrionTooltip('Start Mission'), findsNothing);
 
       // The Settings sheet is also visible immediately.
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pump();
       expect(find.text('Follows system • On'), findsOneWidget);
 
@@ -9713,7 +9713,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(findOrionTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Follows system • Off'), findsOneWidget);
 
@@ -9755,7 +9755,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // While Wave 1 is active no guide shows at all.
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     await tester.pump();
     await tester.pump();
     expect(game.snapshot.phase, GamePhase.wave);
@@ -9781,14 +9781,14 @@ void main() {
       find.text('Tap a deployed member, then Upgrade between waves.'),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip('Upgrade 70'));
+    await tester.tap(findOrionTooltip('Upgrade 70'));
     await tester.pump();
     await tester.pump();
     expect(game.snapshot.placedTowers.single.level, 2);
     expect(find.byType(FirstMissionGuideCallout), findsNothing);
 
     // Wave 2 ends in the first module draft: the salvage lesson.
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     await tester.pump();
     await advanceUntil(
       tester,
@@ -9880,12 +9880,12 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tapBoardCell(tester, game, const GridPosition(2, 2));
-      await tester.tap(find.byTooltip('Upgrade 70'));
+      await tester.tap(findOrionTooltip('Upgrade 70'));
       await tester.pump();
       await tester.pump();
       expect(game.snapshot.placedTowers.single.level, 2);
 
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await tester.pump();
       await advanceUntil(
         tester,
@@ -9945,7 +9945,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tower-card-haruto')));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await tester.pump();
       await advanceUntil(
         tester,
@@ -10048,7 +10048,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tower-card-haruto')));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await tester.pump();
       await advanceUntil(
         tester,
@@ -10056,7 +10056,7 @@ void main() {
         (snapshot) =>
             snapshot.phase == GamePhase.build && snapshot.waveNumber == 2,
       );
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await tester.pump();
       await advanceUntil(
         tester,
@@ -10214,7 +10214,7 @@ void main() {
       expect(find.text('Got it'), findsOneWidget);
 
       // Starting the wave instead of tapping Got it still completes.
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await tester.pump();
       await tester.pump();
       expect(guideStore.completed, isTrue);
@@ -10284,7 +10284,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replay Tutorial'));
     await tester.pumpAndSettle();
@@ -10483,7 +10483,7 @@ void main() {
     await tester.pumpWidget(testGamePage(firstMissionGuideStore: guideStore));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(findOrionTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replay Tutorial'));
     await tester.pumpAndSettle();
@@ -12250,7 +12250,7 @@ void main() {
       WidgetTester tester, {
       String actionLabel = 'Start Mission',
     }) async {
-      await tester.tap(find.byTooltip(actionLabel));
+      await tester.tap(findOrionTooltip(actionLabel));
       for (var i = 0; i < 4; i++) {
         await tester.pump();
       }
@@ -12319,7 +12319,7 @@ void main() {
 
       await openBriefing(tester);
       await pickSquadMember(tester, Character.sayo);
-      await tester.tap(find.byTooltip('Dismiss'));
+      await tester.tap(findOrionTooltip('Dismiss'));
       await tester.pumpAndSettle();
 
       expect(store.saveCalls, 0);
@@ -12431,7 +12431,7 @@ void main() {
 
         await openBriefing(tester);
         await pickSquadMember(tester, Character.mio);
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
         // The save completer can be created during the tap's microtask drain,
         // before any frame rebuilds the dirty sheet.
@@ -12441,8 +12441,8 @@ void main() {
         // a second tap must not enqueue another write.
         expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
         expect(find.text('Saving squad…'), findsOneWidget);
-        await tester.tap(find.byTooltip('Start Mission'));
-        await tester.tap(find.byTooltip('Dismiss'));
+        await tester.tap(findOrionTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Dismiss'));
         await tester.pump();
         expect(store.saveCompletions, hasLength(1));
         expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
@@ -12458,7 +12458,7 @@ void main() {
         await Navigator.maybePop(sheetContext);
         await tester.pump();
         await tester.fling(
-          find.byTooltip('Dismiss'),
+          findOrionTooltip('Dismiss'),
           const Offset(0, 300),
           1200,
         );
@@ -12691,7 +12691,7 @@ void main() {
         // Write A: the launch-time squad draft commits through the queue.
         await openBriefing(tester);
         await pickSquadMember(tester, Character.sayo);
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
         store.saveCompletions[0].complete();
         for (var i = 0; i < 4; i++) {
@@ -12763,9 +12763,9 @@ void main() {
 
         // Views read the committed aggregate only: Camp still shows sayo
         // owned at Lv 3 but never shows its squad marker.
-        await tester.tap(find.byTooltip('Dismiss'));
+        await tester.tap(findOrionTooltip('Dismiss'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
 
         final sayoCard = find.byKey(const ValueKey('camp-card-sayo'));
@@ -12828,7 +12828,7 @@ void main() {
         // setter ran between the commit and this build.
         game!.returnToMap();
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Camp'));
+        await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
 
         final sayoCard = find.byKey(const ValueKey('camp-card-sayo'));
@@ -12880,7 +12880,7 @@ void main() {
 
       // The failed write offered exit; committed progress still locks
       // Frozen Rail Yard — the uncommitted win never advanced the aggregate.
-      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+      await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Rail Yard'));
       await tester.tap(find.text('Rail Yard'));
@@ -12952,7 +12952,7 @@ void main() {
         expect(store.progress.resultFor('outpost-alpha'), victory);
         expect(store.scrip, 1550);
 
-        await tester.tap(find.byTooltip('Patrol Map').last);
+        await tester.tap(findOrionTooltip('Patrol Map').last);
         await tester.pumpAndSettle();
 
         // Write 2 — the squad draft — fails: nothing from it may advance.
@@ -13185,7 +13185,7 @@ void main() {
           expect(store.scrip, 450);
           expect(find.text('Saved.'), findsOneWidget);
           expect(find.text('Save failed — progress unchanged.'), findsNothing);
-          expect(find.byTooltip('Retry Save'), findsNothing);
+          expect(findOrionTooltip('Retry Save'), findsNothing);
           // The throw also cannot corrupt or skip persistence: the result
           // on disk is the expected new replay result, not the seeded one.
           expect(
@@ -13326,7 +13326,7 @@ void main() {
         final damageBefore = game.snapshot.selectedTowerStats!.damage;
 
         // Radial LV+ debits gold and levels the member at once.
-        await tester.tap(find.byTooltip('LV+ 100'));
+        await tester.tap(findOrionTooltip('LV+ 100'));
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
         await tester.pump();
         await tester.pump();
@@ -13369,7 +13369,7 @@ void main() {
         // Inspector LV+ buys the next level through the open sheet; the
         // saved toast renders above the sheet, in view, without covering
         // controls — and only once.
-        await tester.tap(find.byTooltip('Inspect member'));
+        await tester.tap(findOrionTooltip('Inspect member'));
         await tester.pump();
         await tester.pump();
         expect(find.byType(TowerInspector), findsOneWidget);
@@ -13428,7 +13428,7 @@ void main() {
         playWaves: false,
       );
       await selectHaruto(tester, game);
-      await tester.tap(find.byTooltip('Inspect member'));
+      await tester.tap(findOrionTooltip('Inspect member'));
       await tester.pump();
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('tower-level-up')));
@@ -13496,7 +13496,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await selectHaruto(tester, mounted);
-      await tester.tap(find.byTooltip('LV+ 100'));
+      await tester.tap(findOrionTooltip('LV+ 100'));
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
       await tester.pump();
       await tester.pump();
@@ -13516,7 +13516,7 @@ void main() {
       expect(store.progress.endlessBestFor('outpost-alpha'), 1);
       expect(store.ownedLevels[Character.haruto], 1);
 
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
       await tester.pump();
       expect(find.text('PATROL MAP'), findsOneWidget);
@@ -13580,7 +13580,7 @@ void main() {
 
         // The next build-phase level purchase commits levels only.
         await selectHaruto(tester, mounted);
-        await tester.tap(find.byTooltip('LV+ 100'));
+        await tester.tap(findOrionTooltip('LV+ 100'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 1);
         await tester.pump();
         await tester.pump();
@@ -13594,7 +13594,7 @@ void main() {
         // The unsaved Endless progress still warns on the map. The exit
         // path re-derives the endless-specific notice from the failed
         // save state; the level commit must not have cleared it.
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         await tester.pump();
         expect(find.text('PATROL MAP'), findsOneWidget);
@@ -13614,7 +13614,7 @@ void main() {
         );
         // A: Haruto LV1->2 fails to persist but counts for this battle.
         await selectHaruto(tester, game);
-        await tester.tap(find.byTooltip('LV+ 100'));
+        await tester.tap(findOrionTooltip('LV+ 100'));
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
         await tester.pump();
         await tester.pump();
@@ -13622,7 +13622,7 @@ void main() {
         game.handleBoardTap(game.boardCellCenter(const GridPosition(0, 2)));
         await tester.pump();
         await tester.pump();
-        await tester.tap(find.byTooltip('LV+ 100'));
+        await tester.tap(findOrionTooltip('LV+ 100'));
         await tester.pump();
         await tester.pump();
         // B queues behind the still-pending A: settle A (it fails) first,
@@ -13639,7 +13639,7 @@ void main() {
         expect(store.ownedLevels, {Character.haruto: 2, Character.mio: 2});
         // Same-member higher floor through the same transform.
         await selectHaruto(tester, game);
-        await tester.tap(find.byTooltip('LV+ 200'));
+        await tester.tap(findOrionTooltip('LV+ 200'));
         await _pumpUntil(tester, () => store.saveCompletions.length > 2);
         await tester.pump();
         await tester.pump();
@@ -13656,7 +13656,7 @@ void main() {
         expect(find.text(savedToast('Haruto', 3)), findsOneWidget);
         // Back on the map the healed breadcrumb is gone; unrelated
         // notices still surface.
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         await tester.pump();
         expect(find.text('PATROL MAP'), findsOneWidget);
@@ -13721,14 +13721,14 @@ void main() {
         await tester.pump();
         await tester.pump();
         // 180 - 50 deploy leaves exactly the LV1->2 price.
-        await tester.tap(find.byTooltip('LV+ 100'));
+        await tester.tap(findOrionTooltip('LV+ 100'));
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
         await tester.pump();
         await tester.pump();
         expect(mounted.snapshot.squadLevels[Character.haruto], 2);
         expect(store.saveCalls, 1);
         // Leave with the write pending.
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         await tester.pump();
         expect(find.text('PATROL MAP'), findsOneWidget);
@@ -13740,7 +13740,7 @@ void main() {
         await tester.tap(find.text('Ember'));
         await tester.pumpAndSettle();
         expect(find.text('PATROL MAP'), findsOneWidget);
-        expect(find.byTooltip('Start Mission'), findsNothing);
+        expect(findOrionTooltip('Start Mission'), findsNothing);
         expect(find.text('Saving campaign progress\u2026'), findsOneWidget);
         // The commit drains silently on the map: durable level lands, the
         // busy indicator clears, and no battle toast appears.
@@ -13755,7 +13755,7 @@ void main() {
         // The squad is unchanged, so no launch write queues — fixed pumps.
         await tester.tap(find.text('Ember'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         for (var i = 0; i < 6; i++) {
           await tester.pump();
         }

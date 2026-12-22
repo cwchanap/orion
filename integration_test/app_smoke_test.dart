@@ -13,6 +13,8 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/main.dart';
 
+import '../test/support/orion_finders.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -41,8 +43,8 @@ void main() {
       await tester.pumpWidget(const OrionApp(initialLanguage: AppLanguage.en));
     });
 
-    await _pumpUntil(tester, () => tester.any(find.byTooltip('Routes')));
-    await tester.tap(find.byTooltip('Routes'));
+    await _pumpUntil(tester, () => tester.any(findOrionTooltip('Routes')));
+    await tester.tap(findOrionTooltip('Routes'));
 
     // 1. Patrol Map is showing with the first route ("Ember").
     await _pumpUntil(tester, () => tester.any(find.text('PATROL MAP')));
@@ -54,7 +56,10 @@ void main() {
     await tester.tap(find.text('Ember'));
     // The launch action renders "DEPLOY" (artboard 1b); its Tooltip and
     // Semantics label keep the readable "Start Mission" copy.
-    await _pumpUntil(tester, () => tester.any(find.byTooltip('Start Mission')));
+    await _pumpUntil(
+      tester,
+      () => tester.any(findOrionTooltip('Start Mission')),
+    );
     // The briefing is a full-height modal sheet (scene 1b): its entrance
     // animation only advances with real frames, and until it settles the
     // bottom action row is still below the screen edge. Let it finish in
@@ -63,31 +68,34 @@ void main() {
     expect(find.bySemanticsLabel('Ember Road'), findsOneWidget);
     expect(find.bySemanticsLabel('Standard Conditions'), findsOneWidget);
     expect(find.text('No environmental modifiers'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('Dismiss'));
+    await tester.ensureVisible(findOrionTooltip('Dismiss'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.tap(findOrionTooltip('Dismiss'));
     // The modal sheet slides out over an animation window during which the
     // map is already visible beneath it; wait for the sheet to leave too.
     await _pumpUntil(
       tester,
       () =>
           tester.any(find.text('PATROL MAP')) &&
-          !tester.any(find.byTooltip('Start Mission')),
+          !tester.any(findOrionTooltip('Start Mission')),
     );
     expect(find.text('Ember'), findsOneWidget);
 
     // 3. Re-enter and start for real.
     await tester.tap(find.text('Ember'));
-    await _pumpUntil(tester, () => tester.any(find.byTooltip('Start Mission')));
+    await _pumpUntil(
+      tester,
+      () => tester.any(findOrionTooltip('Start Mission')),
+    );
     await _settleSheetEntrance(tester);
-    await tester.ensureVisible(find.byTooltip('Start Mission'));
+    await tester.ensureVisible(findOrionTooltip('Start Mission'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Start Mission'));
+    await tester.tap(findOrionTooltip('Start Mission'));
     // The phase chip displays caps copy ("BUILD"); the readable label rides
     // on its Semantics ("Outpost Alpha. Wave 1 of 8, Build").
     await _pumpUntil(tester, () => tester.any(find.text('BUILD')));
     expect(find.text('BUILD'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
     await _pumpUntil(tester, () {
       final game =
           (tester.state(find.bySubtype<GameWidget>())
@@ -244,13 +252,13 @@ void main() {
     expect(find.byKey(const ValueKey('command-dock-idle')), findsOneWidget);
     // Speed is one cycling button (1x -> 2x -> 3x -> 1x), not segments: tap
     // it once per step and confirm the multiplier lands on the live game.
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await _pumpUntil(tester, () => game.speedMultiplier == 2);
     await tester.pump();
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await _pumpUntil(tester, () => game.speedMultiplier == 3);
     await tester.pump();
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await _pumpUntil(tester, () => game.speedMultiplier == 1);
     await tester.pump();
     for (final cell in const [
@@ -303,12 +311,12 @@ void main() {
     await _tapUntil(
       tester,
       () => tester.tapAt(_cellCenter(tester, targetCell)),
-      () => tester.any(find.byTooltip('Inspect member')),
+      () => tester.any(findOrionTooltip('Inspect member')),
       timeoutMessage:
           'Tapping the placed tower at (0,0) did not open the radial '
           'tower actions within the timeout.',
     );
-    await tester.tap(find.byTooltip('Inspect member'));
+    await tester.tap(findOrionTooltip('Inspect member'));
     await _pumpUntil(
       tester,
       () => tester.any(find.byKey(const ValueKey('tower-inspector'))),
@@ -327,7 +335,7 @@ void main() {
 
     // 9. Close the inspector, then deselect the tower so the idle dock's
     //    pacing controls are unobstructed; toggle auto-start on and off.
-    await tester.tap(find.byTooltip('Close inspector'));
+    await tester.tap(findOrionTooltip('Close inspector'));
     await _pumpUntil(
       tester,
       () => !tester.any(find.byKey(const ValueKey('tower-inspector'))),
@@ -340,10 +348,10 @@ void main() {
           game.stateNotifier.value.selectedTower == null,
       timeoutMessage: 'Could not deselect the tower after inspection.',
     );
-    await tester.tap(find.byTooltip('Auto-start waves'));
+    await tester.tap(findOrionTooltip('Auto-start waves'));
     await _pumpUntil(tester, () => game.autoStartEnabled);
     await tester.pump();
-    await tester.tap(find.byTooltip('Auto-start waves'));
+    await tester.tap(findOrionTooltip('Auto-start waves'));
     await _pumpUntil(tester, () => !game.autoStartEnabled);
     await tester.pump();
 
@@ -355,7 +363,7 @@ void main() {
       () =>
           tester.any(find.byKey(const ValueKey('next-wave-scanner-expanded'))),
     );
-    await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+    await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
     await _pumpUntil(
       tester,
       () =>
@@ -370,25 +378,25 @@ void main() {
     //     Active, pause/resume both hit the live loop, and the wave clears
     //     back into the build phase (two towers cannot lose wave 1: eight
     //     leaking drones deal at most 8 of 20 base damage).
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await _pumpUntil(tester, () => game.speedMultiplier == 3);
     await tester.pump();
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     await _pumpUntil(tester, () => tester.any(find.text('WAVE ACTIVE')));
     expect(find.text('WAVE ACTIVE'), findsOneWidget);
     expect(find.text('BUILD'), findsNothing);
     expect(find.textContaining('Environment:'), findsNothing);
     await _tapUntil(
       tester,
-      () => tester.tap(find.byTooltip('Pause')),
+      () => tester.tap(findOrionTooltip('Pause')),
       () => game.isPaused,
       timeoutMessage: 'Tapping Pause did not pause the active wave.',
     );
-    expect(find.byTooltip('Resume'), findsOneWidget);
+    expect(findOrionTooltip('Resume'), findsOneWidget);
     expect(find.text('PAUSED'), findsOneWidget);
-    await tester.tap(find.byTooltip('Resume'));
+    await tester.tap(findOrionTooltip('Resume'));
     await _pumpUntil(tester, () => !game.isPaused);
     // The tap flips the game field synchronously, but the HUD label only
     // updates on the next rendered frame.
@@ -421,7 +429,7 @@ void main() {
     //     the roster state is asserted on the cards' semantics. Haruto and
     //     Mio close the roster order and the grid builds lazily, so scroll
     //     their cards into view before asserting.
-    await tester.tap(find.byTooltip('Camp'));
+    await tester.tap(findOrionTooltip('Camp'));
     await _pumpUntil(
       tester,
       () => tester.any(find.byKey(const ValueKey('camp-card-hikari'))),
@@ -451,18 +459,21 @@ void main() {
       find.bySemanticsLabel(RegExp('^Mio, rank E, level 1, squad member')),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     await _pumpUntil(tester, () => tester.any(find.text('PATROL MAP')));
 
     // 14. Mission Report representative action path: run a fresh defense
     //     with no towers, let leaked waves extinguish the Hearth, and
     //     return to the map from the loss report.
     await tester.tap(find.text('Ember'));
-    await _pumpUntil(tester, () => tester.any(find.byTooltip('Start Mission')));
+    await _pumpUntil(
+      tester,
+      () => tester.any(findOrionTooltip('Start Mission')),
+    );
     await _settleSheetEntrance(tester);
-    await tester.ensureVisible(find.byTooltip('Start Mission'));
+    await tester.ensureVisible(findOrionTooltip('Start Mission'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Start Mission'));
+    await tester.tap(findOrionTooltip('Start Mission'));
     await _pumpUntil(tester, () => tester.any(find.text('BUILD')));
     await _pumpUntil(tester, () {
       final lossRunGame =
@@ -476,9 +487,9 @@ void main() {
         (tester.state(find.bySubtype<GameWidget>())
                 as GameWidgetState<OrionDefenseGame>)
             .currentGame;
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Game speed'));
     await _pumpUntil(tester, () => lossRunGame.speedMultiplier == 3);
     await tester.pump();
 
@@ -486,7 +497,7 @@ void main() {
     // Module draft; take the first offer and keep starting waves — every
     // enemy leaks with no towers up, so the Hearth (20 hp) is destroyed
     // within a few waves and the loss report appears.
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     await _pumpUntil(tester, () => tester.any(find.text('WAVE ACTIVE')));
     while (!lossRunGame.stateNotifier.value.isEnded) {
       await _runUntil(
@@ -499,7 +510,7 @@ void main() {
         break;
       }
       await _takeFirstDraftOffer(tester, lossRunGame);
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       await _pumpUntil(tester, () => tester.any(find.text('WAVE ACTIVE')));
     }
     expect(lossRunGame.stateNotifier.value.phase, GamePhase.lost);
@@ -640,7 +651,7 @@ Future<void> _settleSheetEntrance(WidgetTester tester) async {
     final deadline = DateTime.now().add(const Duration(seconds: 10));
     Rect? previous;
     while (DateTime.now().isBefore(deadline)) {
-      final action = find.byTooltip('Start Mission');
+      final action = findOrionTooltip('Start Mission');
       if (tester.any(action)) {
         final rect = tester.getRect(action);
         final onScreen =
@@ -656,7 +667,7 @@ Future<void> _settleSheetEntrance(WidgetTester tester) async {
       await tester.pump();
     }
   });
-  if (!tester.any(find.byTooltip('Start Mission'))) {
+  if (!tester.any(findOrionTooltip('Start Mission'))) {
     fail('Briefing sheet action row never settled on-screen.');
   }
   await tester.pump();

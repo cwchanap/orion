@@ -1,7 +1,7 @@
 import 'dart:ui' show SemanticsFlags, Tristate;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +16,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_typography.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/ui/run_module_draft_panel.dart';
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/module_text.dart';
@@ -164,8 +165,8 @@ void main() {
       await tester.tap(speedLabel('1x'));
       expect(speed, 1.0);
 
-      await tester.tap(find.byTooltip('Pause'));
-      await tester.tap(find.byTooltip('Auto-start waves'));
+      await tester.tap(findOrionTooltip('Pause'));
+      await tester.tap(findOrionTooltip('Auto-start waves'));
       expect((pauseTaps, autoTaps), (1, 1));
     },
   );
@@ -234,7 +235,7 @@ void main() {
     );
 
     // Countdowns run during GamePhase.build, so pausing must work there.
-    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(findOrionTooltip('Pause'));
     expect(pauseTaps, 1);
     expect(find.text('5s'), findsOneWidget);
   });
@@ -283,7 +284,7 @@ void main() {
       'Pause',
       'Game speed',
       'Auto-start waves',
-    ].map((tooltip) => tester.getSize(find.byTooltip(tooltip))).toList();
+    ].map((tooltip) => tester.getSize(findOrionTooltip(tooltip))).toList();
     for (final size in sizes) {
       expect(
         size.height,
@@ -304,7 +305,7 @@ void main() {
           tester
                   .widget<Material>(
                     find.descendant(
-                      of: find.byTooltip(tooltip),
+                      of: findOrionTooltip(tooltip),
                       matching: find.byType(Material),
                     ),
                   )
@@ -332,7 +333,7 @@ void main() {
     // Material type.
     const minimumHitTarget = 48.0;
     for (final tooltip in ['Pause', 'Game speed', 'Auto-start waves']) {
-      final rect = tester.getRect(find.byTooltip(tooltip));
+      final rect = tester.getRect(findOrionTooltip(tooltip));
       expect(
         rect.width,
         greaterThanOrEqualTo(minimumHitTarget),
@@ -397,7 +398,7 @@ void main() {
     expect(backgroundTaps, 1);
     await tester.tap(find.byKey(const ValueKey('top-flow-gap')));
     expect(backgroundTaps, 2);
-    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(findOrionTooltip('Pause'));
     expect(backgroundTaps, 2);
     // The controls shrink-wrap: space just beside them belongs to the board.
     final pacing = tester.getRect(find.byType(MissionPacingControls));
@@ -555,7 +556,7 @@ void main() {
           MaterialApp(
             locale: language.locale,
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
@@ -584,7 +585,7 @@ void main() {
         );
 
         // The snapshot really carries the long name.
-        expect(find.byTooltip(longest.name(l10n)), findsOneWidget);
+        expect(findOrionTooltip(longest.name(l10n)), findsOneWidget);
         for (final key in [
           'mission-status-base',
           'mission-status-stage',
@@ -701,7 +702,7 @@ void main() {
         expect(status.right, lessThanOrEqualTo(modules.left));
         expect(modules.right, lessThanOrEqualTo(scanner.left));
         for (final finder in [
-          find.byTooltip('Expand next-wave scanner'),
+          findOrionTooltip('Expand next-wave scanner'),
           find.textContaining(
             runModuleDefinition(RunModuleId.heavyCaliber).title(englishL10n),
           ),

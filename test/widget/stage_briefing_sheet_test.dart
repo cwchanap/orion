@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flame/flame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -114,7 +114,7 @@ Future<void> _expectActionWithinViewport(
   Size viewport, {
   String actionTooltip = 'Start Mission',
 }) async {
-  final action = find.byTooltip(actionTooltip);
+  final action = findOrionTooltip(actionTooltip);
   expect(action, findsOneWidget);
   // ensureVisible performs a zero-duration jump whose geometry only lands on
   // the next frame; measuring without the pump reads the pre-scroll rect.
@@ -131,7 +131,7 @@ Future<void> _expectActionWithinViewport(
 /// the tree with a clean Navigator (identical widget shape would otherwise
 /// update in place and keep the old modal route open).
 Future<void> _dismissBriefing(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Dismiss'));
+  await tester.tap(findOrionTooltip('Dismiss'));
   await tester.pumpAndSettle();
 }
 
@@ -145,7 +145,7 @@ Future<void> _openSquadPicker(WidgetTester tester) async {
 InkWell _launchInkWell(WidgetTester tester, String tooltip) =>
     tester.widget<InkWell>(
       find.descendant(
-        of: find.byTooltip(tooltip),
+        of: findOrionTooltip(tooltip),
         matching: find.byType(InkWell),
       ),
     );
@@ -582,11 +582,11 @@ void main() {
         stage: OrionCampaign.stageOne,
       );
 
-      expect(find.byTooltip('Start Mission'), findsOneWidget);
-      expect(find.byTooltip('Replay Mission'), findsNothing);
-      expect(find.byTooltip('Endless'), findsNothing);
+      expect(findOrionTooltip('Start Mission'), findsOneWidget);
+      expect(findOrionTooltip('Replay Mission'), findsNothing);
+      expect(findOrionTooltip('Endless'), findsNothing);
 
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
       expect(recorder.popped, RunMode.mission);
     },
@@ -599,10 +599,10 @@ void main() {
       result: const StageResult(medal: StageMedal.clear, bestBaseHealth: 5),
     );
 
-    expect(find.byTooltip('Replay Mission'), findsOneWidget);
-    expect(find.byTooltip('Start Mission'), findsNothing);
+    expect(findOrionTooltip('Replay Mission'), findsOneWidget);
+    expect(findOrionTooltip('Start Mission'), findsNothing);
 
-    await tester.tap(find.byTooltip('Replay Mission'));
+    await tester.tap(findOrionTooltip('Replay Mission'));
     await tester.pumpAndSettle();
     expect(recorder.popped, RunMode.mission);
   });
@@ -610,7 +610,7 @@ void main() {
   testWidgets('dismiss pops null without a cast error', (tester) async {
     final recorder = await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
 
-    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.tap(findOrionTooltip('Dismiss'));
     await tester.pumpAndSettle();
     // The modal is typed RunMode: a bool pop would throw a runtime cast
     // error and leave the recorder unset.
@@ -631,7 +631,7 @@ void main() {
         await _expectActionWithinViewport(tester, viewport);
         expect(tester.takeException(), isNull);
 
-        await tester.tap(find.byTooltip('Dismiss'));
+        await tester.tap(findOrionTooltip('Dismiss'));
         await tester.pumpAndSettle();
       }
     },
@@ -751,7 +751,7 @@ void main() {
     expect(
       tester
           .getRect(heading)
-          .overlaps(tester.getRect(find.byTooltip('Dismiss'))),
+          .overlaps(tester.getRect(findOrionTooltip('Dismiss'))),
       isFalse,
     );
   });
@@ -821,12 +821,12 @@ void main() {
     final initial = tester
         .getRect(
           find.descendant(
-            of: find.byTooltip('Endless'),
+            of: findOrionTooltip('Endless'),
             matching: find.text('ENDLESS'),
           ),
         )
         .height;
-    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.tap(findOrionTooltip('Dismiss'));
     await tester.pumpAndSettle();
     await _pumpBriefing(
       tester,
@@ -836,17 +836,17 @@ void main() {
       textScaler: const TextScaler.linear(1.2),
     );
     final intermediate = find.descendant(
-      of: find.byTooltip('Endless'),
+      of: findOrionTooltip('Endless'),
       matching: find.text('ENDLESS'),
     );
     expect(tester.getRect(intermediate).height, greaterThan(initial * 1.1));
     for (final tooltip in ['Replay Mission', 'Endless']) {
       expect(
-        tester.getRect(find.byTooltip(tooltip)).height,
+        tester.getRect(findOrionTooltip(tooltip)).height,
         greaterThanOrEqualTo(48),
       );
     }
-    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.tap(findOrionTooltip('Dismiss'));
     await tester.pumpAndSettle();
     await _pumpBriefing(
       tester,
@@ -855,7 +855,7 @@ void main() {
       viewport: viewport,
       textScaler: const TextScaler.linear(3),
     );
-    final action = find.byTooltip('Endless');
+    final action = findOrionTooltip('Endless');
     final label = find.descendant(of: action, matching: find.text('ENDLESS'));
     expect(tester.getRect(label).height, greaterThan(initial * 2.3));
     final scroll = find.descendant(
@@ -894,7 +894,7 @@ void main() {
         viewport: const Size(320, 568),
         textScaler: const TextScaler.linear(3),
       );
-      await tester.tap(find.byTooltip(tooltip));
+      await tester.tap(findOrionTooltip(tooltip));
       await tester.pumpAndSettle();
       expect(recorder.popped, expected);
       expect(tester.takeException(), isNull);
@@ -968,8 +968,8 @@ void main() {
       disableAnimations: true,
     );
 
-    expect(find.byTooltip('Start Mission'), findsOneWidget);
-    await tester.tap(find.byTooltip('Start Mission'));
+    expect(findOrionTooltip('Start Mission'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Start Mission'));
     await tester.pumpAndSettle();
     expect(recorder.popped, RunMode.mission);
   });
@@ -980,7 +980,7 @@ void main() {
     ) async {
       await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
 
-      expect(find.byTooltip('Endless'), findsNothing);
+      expect(findOrionTooltip('Endless'), findsNothing);
       expect(find.text('ENDLESS'), findsNothing);
       expect(find.text('No endless run yet'), findsNothing);
       expect(find.textContaining('Endless best:'), findsNothing);
@@ -996,9 +996,9 @@ void main() {
         );
 
         expect(find.text('No endless run yet'), findsOneWidget);
-        expect(find.byTooltip('Endless'), findsOneWidget);
+        expect(findOrionTooltip('Endless'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('Endless'));
+        await tester.tap(findOrionTooltip('Endless'));
         await tester.pumpAndSettle();
         expect(recorder.popped, RunMode.endless);
         expect(tester.takeException(), isNull);
@@ -1018,7 +1018,7 @@ void main() {
         expect(find.text('Endless best: 17 waves'), findsOneWidget);
         expect(find.text('No endless run yet'), findsNothing);
 
-        await tester.tap(find.byTooltip('Endless'));
+        await tester.tap(findOrionTooltip('Endless'));
         await tester.pumpAndSettle();
         expect(recorder.popped, RunMode.endless);
       },
@@ -1043,7 +1043,7 @@ void main() {
       await _pumpBriefing(tester, stage: OrionCampaign.stageOne);
       expect(
         find.descendant(
-          of: find.byTooltip('Start Mission'),
+          of: findOrionTooltip('Start Mission'),
           matching: find.text('DEPLOY'),
         ),
         findsOneWidget,
@@ -1057,14 +1057,14 @@ void main() {
       );
       expect(
         find.descendant(
-          of: find.byTooltip('Replay Mission'),
+          of: findOrionTooltip('Replay Mission'),
           matching: find.text('REPLAY'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: find.byTooltip('Endless'),
+          of: findOrionTooltip('Endless'),
           matching: find.text('ENDLESS'),
         ),
         findsOneWidget,
@@ -1121,7 +1121,7 @@ void main() {
           viewport,
           actionTooltip: 'Endless',
         );
-        await tester.tap(find.byTooltip('Replay Mission'));
+        await tester.tap(findOrionTooltip('Replay Mission'));
         await tester.pumpAndSettle();
         expect(firstRecorder.popped, RunMode.mission);
 
@@ -1143,7 +1143,7 @@ void main() {
           viewport,
           actionTooltip: 'Endless',
         );
-        await tester.tap(find.byTooltip('Endless'));
+        await tester.tap(findOrionTooltip('Endless'));
         await tester.pumpAndSettle();
         expect(secondRecorder.popped, RunMode.endless);
         expect(tester.takeException(), isNull);
@@ -1341,7 +1341,7 @@ void main() {
         expect(recorder.launches, isEmpty);
 
         // Cancel pops null and performs no write at all.
-        await tester.tap(find.byTooltip('Dismiss'));
+        await tester.tap(findOrionTooltip('Dismiss'));
         await tester.pumpAndSettle();
         expect(recorder.popped, isNull);
         expect(recorder.launches, isEmpty);
@@ -1363,7 +1363,7 @@ void main() {
           findsOneWidget,
         );
         expect(_launchInkWell(tester, 'Start Mission').onTap, isNull);
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(recorder.launches, isEmpty);
         expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
@@ -1438,7 +1438,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('briefing-squad-pick-sayo')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
       expect(recorder.launches, hasLength(1));
@@ -1462,7 +1462,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
         expect(recorder.launches, hasLength(1));
         expect(find.text('Saving squad…'), findsOneWidget);
@@ -1479,7 +1479,7 @@ void main() {
 
         // A second tap while saving must not queue a second write, and the
         // route must not be poppable while the save is in flight.
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
         expect(recorder.launches, hasLength(1));
         final sheetContext = tester.element(find.byType(StageBriefingSheet));
@@ -1519,13 +1519,13 @@ void main() {
         expect(sheetRect.top, greaterThan(0));
         final scrimTap = Offset(sheetRect.center.dx, sheetRect.top / 2);
 
-        await tester.ensureVisible(find.byTooltip('Start Mission'));
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.ensureVisible(findOrionTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         // No pump: the save is already in flight but the sheet has not
         // rebuilt once, so every dismissal surface still holds its pre-launch
         // wiring — the IconButton's stale callback, the system back path and
         // the barrier's real dismiss inputs must all be vetoed synchronously.
-        await tester.tap(find.byTooltip('Dismiss'));
+        await tester.tap(findOrionTooltip('Dismiss'));
         await tester.binding.handlePopRoute();
         await tester.tapAt(scrimTap);
         await _dismissBarrierViaSemantics(tester);
@@ -1566,7 +1566,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
 
         // Cover the briefing with a pushed route while the save is in
@@ -1617,7 +1617,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
 
         final sheetContext = tester.element(find.byType(StageBriefingSheet));
@@ -1652,7 +1652,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(tester.binding.hasScheduledFrame, isFalse);
         expect(find.text('Saving squad…'), findsOneWidget);
@@ -1688,7 +1688,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         final sheetContext = tester.element(find.byType(StageBriefingSheet));
         unawaited(
@@ -1735,7 +1735,7 @@ void main() {
         onLaunch: (mode, draft) => gate.future,
       );
 
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
       final sheetContext = tester.element(find.byType(StageBriefingSheet));
       final navigator = Navigator.of(sheetContext);
@@ -1783,7 +1783,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         final sheetContext = tester.element(find.byType(StageBriefingSheet));
         final navigator = Navigator.of(sheetContext);
@@ -1816,7 +1816,7 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
 
         final sheetContext = tester.element(find.byType(StageBriefingSheet));
@@ -1866,14 +1866,14 @@ void main() {
           onLaunch: (mode, draft) => gate.future,
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
         expect(find.text('Saving squad…'), findsOneWidget);
 
         // The bottom-sheet drag path pops the route directly — a fling on
         // the launch chrome must not strand the save or the retry surface.
         await tester.fling(
-          find.byTooltip('Start Mission'),
+          findOrionTooltip('Start Mission'),
           const Offset(0, 300),
           1200,
         );
@@ -1903,10 +1903,10 @@ void main() {
           },
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pump();
         await tester.fling(
-          find.byTooltip('Start Mission'),
+          findOrionTooltip('Start Mission'),
           const Offset(0, 300),
           1200,
         );
@@ -1925,7 +1925,7 @@ void main() {
         expect(recorder.popped, isNull);
 
         // The surviving retry surface launches on the second attempt.
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(attempts, 2);
         expect(recorder.popped, RunMode.mission);
@@ -1949,7 +1949,7 @@ void main() {
         },
       );
 
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
       // The throw lands on the same failure path as a clean `false`: the
@@ -1974,7 +1974,7 @@ void main() {
         isNotNull,
       );
 
-      await tester.tap(find.byTooltip('Start Mission'));
+      await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
       expect(attempts, 2);
       expect(recorder.popped, RunMode.mission);
@@ -1998,7 +1998,7 @@ void main() {
           },
         );
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
 
         expect(attempts, 1);
@@ -2012,7 +2012,7 @@ void main() {
         );
         expect(_launchInkWell(tester, 'Start Mission').onTap, isNotNull);
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(attempts, 2);
         expect(recorder.popped, RunMode.mission);
@@ -2079,7 +2079,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(attempts, 1);
         expect(recorder.popped, isNull);
@@ -2097,7 +2097,7 @@ void main() {
         );
         expect(_launchInkWell(tester, 'Start Mission').onTap, isNotNull);
 
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(attempts, 2);
         expect(recorder.launches, hasLength(2));
@@ -2124,7 +2124,7 @@ void main() {
           squad: const [Character.mio, Character.haruto],
         );
 
-        await tester.tap(find.byTooltip(tooltip));
+        await tester.tap(findOrionTooltip(tooltip));
         await tester.pumpAndSettle();
 
         expect(recorder.launches, hasLength(1));

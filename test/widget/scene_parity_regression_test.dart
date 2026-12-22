@@ -1,3 +1,4 @@
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
@@ -5,7 +6,7 @@ import '../widget_test.dart' as fixtures;
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/tower_text.dart';
 import 'package:flame/flame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -186,7 +187,7 @@ void main() {
     placeAndSelect();
     await tester.pump();
     await tester.pump();
-    await tester.tap(find.byTooltip('Inspect member'));
+    await tester.tap(findOrionTooltip('Inspect member'));
     await tester.pump();
     expect(find.byType(TowerInspector), findsOneWidget);
     game!.stateNotifier.value = commandDeckSnapshot(
@@ -195,7 +196,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.byTooltip('Retry'));
+    await tester.tap(findOrionTooltip('Retry'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(game!.snapshot.phase, GamePhase.build);
@@ -373,7 +374,7 @@ void main() {
     autoFocus.requestFocus();
     await tester.pump();
     expect(autoFocus.hasFocus, isTrue);
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(find.byType(WaveScannerScene), findsOneWidget);
     expect(autoFocus.hasFocus, isFalse);
@@ -388,7 +389,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WaveScannerScene), findsNothing);
     expect(autoFocus.hasFocus, isTrue);
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     for (var i = 0; i < 12; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -399,7 +400,7 @@ void main() {
         reason: 'Traversal must stay in the scanner.',
       );
     }
-    await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+    await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
     await tester.pumpAndSettle();
     expect(autoFocus.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -447,7 +448,7 @@ void main() {
           findsOneWidget,
         );
         await tester.tap(
-          find.byTooltip(
+          findOrionTooltip(
             'Targeting: ${mode.label(englishL10n)}. Change targeting',
           ),
         );
@@ -498,7 +499,7 @@ void main() {
         ),
       ),
     );
-    final targetingButton = find.byTooltip(
+    final targetingButton = findOrionTooltip(
       'Targeting: First. Change targeting',
     );
     expect(targetingButton, findsOneWidget);
@@ -508,7 +509,7 @@ void main() {
       findsOneWidget,
     );
     // …and never the upgrade surface or its own separate anchor.
-    final upgradeSurface = find.byTooltip(
+    final upgradeSurface = findOrionTooltip(
       'Upgrade ${GameBalance.towerStats(TowerType.laser, level: 1).upgradeCost}',
     );
     expect(upgradeSurface, findsOneWidget);
@@ -564,15 +565,15 @@ void main() {
           ),
         );
         if (level == 2) {
-          expect(find.byTooltip('Upgrade 120'), findsOneWidget);
-          await tester.tap(find.byTooltip('Upgrade 120'));
+          expect(findOrionTooltip('Upgrade 120'), findsOneWidget);
+          await tester.tap(findOrionTooltip('Upgrade 120'));
           expect(inspected, 1);
         } else {
           // A max-level tower cannot upgrade; the action must not
           // advertise it. The badge is inert — inspect stays dedicated below.
-          expect(find.byTooltip('Upgrade 120'), findsNothing);
-          expect(find.byTooltip('Max level'), findsOneWidget);
-          await tester.tap(find.byTooltip('Max level'));
+          expect(findOrionTooltip('Upgrade 120'), findsNothing);
+          expect(findOrionTooltip('Max level'), findsOneWidget);
+          await tester.tap(findOrionTooltip('Max level'));
           expect(inspected, 0);
         }
       }
@@ -697,7 +698,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       final dock = tester.getRect(find.byType(MissionCommandDock));
-      final target = find.byTooltip('Targeting: First. Change targeting');
+      final target = findOrionTooltip('Targeting: First. Change targeting');
       final targetRect = tester.getRect(target);
       await tester.runAsync(
         () => captureReactorRimFixture(
@@ -729,8 +730,8 @@ void main() {
         3,
         viewport: const Size(320, 568),
       );
-      final target = find.byTooltip('Targeting: First. Change targeting');
-      await tester.drag(find.byTooltip('Upgrade 70'), const Offset(0, -140));
+      final target = findOrionTooltip('Targeting: First. Change targeting');
+      await tester.drag(findOrionTooltip('Upgrade 70'), const Offset(0, -140));
       await tester.pump();
       final targetRect = tester.getRect(target);
       final dock = tester.getRect(find.byType(MissionCommandDock));
@@ -742,7 +743,7 @@ void main() {
         TowerTargetingMode.strongest,
       );
       final changedTarget = tester.getRect(
-        find.byTooltip('Targeting: Strongest. Change targeting'),
+        findOrionTooltip('Targeting: Strongest. Change targeting'),
       );
       expect(changedTarget.bottom, lessThanOrEqualTo(dock.top));
       expect(changedTarget.left, greaterThanOrEqualTo(8));
@@ -788,7 +789,7 @@ void main() {
         reason: 'Traversal must stay inside the inspector.',
       );
     }
-    await tester.tap(find.byTooltip('Close inspector'));
+    await tester.tap(findOrionTooltip('Close inspector'));
     await tester.pump();
     expect(find.byType(TowerInspector), findsNothing);
     expect(FocusManager.instance.primaryFocus, same(previousFocus));
@@ -922,7 +923,7 @@ void main() {
         );
 
         // Launch still works beside the new section.
-        await tester.tap(find.byTooltip('Start Mission'));
+        await tester.tap(findOrionTooltip('Start Mission'));
         await tester.pumpAndSettle();
         expect(game!.snapshot.phase, GamePhase.build);
 
@@ -932,7 +933,7 @@ void main() {
           result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pumpAndSettle();
 
         // Reopen the briefing: the committed clear claims the first-clear

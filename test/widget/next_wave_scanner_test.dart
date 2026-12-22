@@ -1,5 +1,5 @@
 import 'package:flame/flame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
 import 'package:orion/game/assets/game_tower_variety_sheet.dart';
@@ -9,6 +9,7 @@ import 'package:orion/game/ui/next_wave_scanner.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_surface.dart';
 
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
@@ -105,7 +106,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -155,7 +156,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
       expect(interceptedPositions, isEmpty);
       expect(
@@ -190,7 +191,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -249,7 +250,7 @@ void main() {
   ) async {
     final preview = commandDeckPreview();
     await tester.pumpWidget(scannerHost(preview));
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -313,7 +314,7 @@ void main() {
       }
 
       await tester.pumpWidget(host(collapseRequested: false));
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
       final formerExpandedRect = tester.getRect(
         find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -391,7 +392,7 @@ void main() {
       ],
     );
     await tester.pumpWidget(scannerHost(bossPreview));
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Brood Mother'), findsOneWidget);
@@ -419,7 +420,7 @@ void main() {
     // The boss card must stay scoped to what the previewed wave actually
     // brings — the Gatebreaker belongs to the stage finale, not wave 4.
     await tester.pumpWidget(scannerHost(representativePreview()));
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('12 Scrap-plated Walkers'), findsOneWidget);
@@ -440,7 +441,7 @@ void main() {
       ],
     );
     await tester.pumpWidget(scannerHost(armoredPreview));
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
     final mappedTrait = find.bySemanticsLabel('Scrap-plated trait');
@@ -487,7 +488,7 @@ void main() {
         recommendedTowerTypes: const [TowerType.laser, TowerType.rocket],
       );
       await tester.pumpWidget(scannerHost(preview));
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
 
       final frame = tester.getRect(
@@ -533,7 +534,7 @@ void main() {
           modifierTitles: const ['Ion Storm'],
         ),
       );
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
 
       // Group rows stay individually identifiable.
@@ -625,7 +626,7 @@ void main() {
       ],
     );
     await tester.pumpWidget(scannerHost(armoredPreview));
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
     final badge = find.bySemanticsLabel('Scrap-plated trait');
@@ -664,7 +665,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
 
     await tester.runAsync(
@@ -720,7 +721,7 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.byTooltip('Expand next-wave scanner'));
+        await tester.tap(findOrionTooltip('Expand next-wave scanner'));
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel('Next wave 12'), findsOneWidget);
         expect(
@@ -746,7 +747,7 @@ void main() {
             commandDeckPreview(missionWaveTotal: null, waveNumber: 12),
           ),
         );
-        await tester.tap(find.byTooltip('Expand next-wave scanner'));
+        await tester.tap(findOrionTooltip('Expand next-wave scanner'));
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel(RegExp('Enemies.*health')), findsNothing);
 
@@ -774,11 +775,11 @@ void main() {
     (tester) async {
       await tester.pumpWidget(scannerHost(commandDeckPreview()));
       expect(find.byType(OrionSurface), findsWidgets);
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
       expect(find.byType(WaveScannerScene), findsOneWidget);
       expect(find.byType(OrionSurface), findsWidgets);
-      await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+      await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
       await tester.pump();
       expect(find.byType(WaveScannerScene), findsNothing);
     },
@@ -789,14 +790,14 @@ void main() {
     await tester.pumpWidget(
       scannerHost(commandDeckPreview(), disableAnimations: true),
     );
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pump();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
 
-    await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+    await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
     await tester.pump();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-collapsed')),
@@ -817,7 +818,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp('of 8')), findsNothing);

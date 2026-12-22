@@ -24,7 +24,7 @@ import 'package:flutter/gestures.dart'
         ScaleGestureRecognizer,
         ScaleStartDetails,
         ScaleUpdateDetails;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../assets/game_boss_sheet.dart';

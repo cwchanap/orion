@@ -1,7 +1,7 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
@@ -17,6 +17,7 @@ import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
@@ -1086,21 +1087,21 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('command-dock-idle')), findsOneWidget);
-    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(findOrionTooltip('Pause'), findsOneWidget);
     // One speed button showing the current speed, not three segments.
-    expect(find.byTooltip('Game speed'), findsOneWidget);
+    expect(findOrionTooltip('Game speed'), findsOneWidget);
     expect(find.text('1x'), findsOneWidget);
-    expect(find.byTooltip('Auto-start waves'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Auto-start waves'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
     // World Map left the dock contract; the chrome layer owns it now.
     expect(find.text('Patrol Map'), findsNothing);
 
-    await tester.tap(find.byTooltip('Game speed'));
-    await tester.tap(find.byTooltip('Auto-start waves'));
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Game speed'));
+    await tester.tap(findOrionTooltip('Auto-start waves'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     // Pause is gated off during a plain build phase (no countdown, not
     // paused); the paused variant below proves the callback wiring.
-    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(findOrionTooltip('Pause'));
     expect((pauseTaps, speed, autoTaps, startWaveTaps), (0, 2.0, 1, 1));
   });
 
@@ -1142,7 +1143,7 @@ void main() {
 
     final rect = tester.getRect(action);
     expect(rect.height, greaterThanOrEqualTo(48));
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
 
     final handle = tester.ensureSemantics();
     try {
@@ -1155,7 +1156,7 @@ void main() {
       handle.dispose();
     }
 
-    await tester.tap(find.byTooltip('Start Wave'));
+    await tester.tap(findOrionTooltip('Start Wave'));
     expect(startWaveTaps, 1);
   });
 
@@ -1173,9 +1174,9 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Pause'), findsNothing);
-    expect(find.byTooltip('Resume'), findsOneWidget);
-    await tester.tap(find.byTooltip('Resume'));
+    expect(findOrionTooltip('Pause'), findsNothing);
+    expect(findOrionTooltip('Resume'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Resume'));
     expect(pauseTaps, 1);
   });
 
@@ -1188,12 +1189,12 @@ void main() {
     );
 
     await tester.pumpWidget(host(enabled: true));
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
-    await tester.tap(find.byTooltip('Patrol Map'));
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(mapTaps, 1);
 
     await tester.pumpWidget(host(enabled: false));
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(mapTaps, 1);
   });
 
@@ -1216,8 +1217,8 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Start Wave'), findsNothing);
-    expect(find.byTooltip('Start Now'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsNothing);
+    expect(findOrionTooltip('Start Now'), findsOneWidget);
     final handle = tester.ensureSemantics();
     try {
       expect(
@@ -1227,7 +1228,7 @@ void main() {
     } finally {
       handle.dispose();
     }
-    await tester.tap(find.byTooltip('Start Now'));
+    await tester.tap(findOrionTooltip('Start Now'));
     expect(startWaveTaps, 1);
   });
 
@@ -1256,14 +1257,14 @@ void main() {
           ),
         ),
       );
-      final pause = tester.getRect(find.byTooltip('Pause'));
-      final auto = tester.getRect(find.byTooltip('Auto-start waves'));
+      final pause = tester.getRect(findOrionTooltip('Pause'));
+      final auto = tester.getRect(findOrionTooltip('Auto-start waves'));
       expect((pause.center.dy - auto.center.dy).abs(), lessThan(4));
       expect(auto.width, greaterThanOrEqualTo(48));
-      expect(find.byTooltip('Wave 12'), findsNothing);
-      expect(find.byTooltip('Start Wave'), findsNothing);
-      await tester.tap(find.byTooltip('Pause'));
-      await tester.tap(find.byTooltip('Auto-start waves'));
+      expect(findOrionTooltip('Wave 12'), findsNothing);
+      expect(findOrionTooltip('Start Wave'), findsNothing);
+      await tester.tap(findOrionTooltip('Pause'));
+      await tester.tap(findOrionTooltip('Auto-start waves'));
       expect((pauseTaps, autoTaps), (1, 1));
     });
   }
@@ -1351,16 +1352,16 @@ void main() {
         ),
       );
 
-      final startRect = tester.getRect(find.byTooltip('Start Wave'));
+      final startRect = tester.getRect(findOrionTooltip('Start Wave'));
       expect(startRect.width, greaterThanOrEqualTo(48));
       expect(startRect.height, greaterThanOrEqualTo(48));
-      await tester.tap(find.byTooltip('Start Wave'));
+      await tester.tap(findOrionTooltip('Start Wave'));
       expect(startWaveTaps, 1);
 
-      final mapRect = tester.getRect(find.byTooltip('Patrol Map'));
+      final mapRect = tester.getRect(findOrionTooltip('Patrol Map'));
       expect(mapRect.width, greaterThanOrEqualTo(48));
       expect(mapRect.height, greaterThanOrEqualTo(48));
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       expect(mapTaps, 1);
     },
   );
@@ -1483,8 +1484,8 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('dock prioritizes selected tower over selected cell and idle', (
@@ -1610,7 +1611,7 @@ void main() {
       // Start Wave is the dominant, wide, filled action: 48-56dp tall,
       // clearly wider than a quarter of the dock, filled cyan with dark
       // content.
-      final startRect = tester.getRect(find.byTooltip('Start Wave'));
+      final startRect = tester.getRect(findOrionTooltip('Start Wave'));
       expect(
         startRect.height,
         inInclusiveRange(48, 56),
@@ -1631,7 +1632,7 @@ void main() {
       final fill = tester.widget<DecoratedBox>(
         find
             .descendant(
-              of: find.byTooltip('Start Wave'),
+              of: findOrionTooltip('Start Wave'),
               matching: find.byType(DecoratedBox),
             )
             .first,

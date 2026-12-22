@@ -5,7 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flame/sprite.dart' show SpriteSheet;
 import 'package:flame/flame.dart';
 import 'package:flame/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../assets/game_boss_sheet.dart';
 import '../assets/game_sprite_sheet.dart';

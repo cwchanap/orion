@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../../l10n/app_localizations.dart';
 
 export '../../l10n/app_localizations.dart' show AppLocalizations;
+export '../../l10n/app_localizations_delegates.dart'
+    show appLocalizationsDelegates;
 
 /// English strings for code that has no [BuildContext] (and for tests).
 final AppLocalizations englishL10n = lookupAppLocalizations(const Locale('en'));

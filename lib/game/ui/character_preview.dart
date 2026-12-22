@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flame/widgets.dart';
 // ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, SystemMouseCursors;

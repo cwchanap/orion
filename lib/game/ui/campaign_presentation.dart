@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../campaign/campaign_progress.dart';
 import '../campaign/stage_definition.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/flare_rules.dart';
@@ -9,6 +9,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/util/format.dart';
 import 'package:orion/l10n/app_localizations.dart';
+import 'package:orion/l10n/app_localizations_delegates.dart';
 
 import '../support/orion_finders.dart';
 import '../support/backdrop_cover_probe.dart';
@@ -62,7 +63,7 @@ Future<void> _pumpFlare(
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: theme ?? orionThemeData,
       builder: (context, child) => MediaQuery(

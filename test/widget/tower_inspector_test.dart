@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:flame/flame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
@@ -578,7 +578,7 @@ void main() {
           theme: orionThemeData,
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           home: TowerInspector(
             snapshot: commandDeckSnapshot(
               gold: gold,

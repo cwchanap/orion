@@ -1,6 +1,6 @@
 import 'package:flame/flame.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
@@ -16,6 +16,7 @@ import 'package:orion/game/ui/mission_command_hud.dart';
 import 'package:orion/game/ui/next_wave_scanner.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
 
+import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
@@ -49,9 +50,7 @@ Widget chromeHost(
 }) {
   return MaterialApp(
     locale: locale,
-    localizationsDelegates: locale == null
-        ? null
-        : AppLocalizations.localizationsDelegates,
+    localizationsDelegates: locale == null ? null : appLocalizationsDelegates,
     supportedLocales: locale == null
         ? const [Locale('en')]
         : AppLocalizations.supportedLocales,
@@ -119,11 +118,11 @@ void _expectWithinViewport(WidgetTester tester, Finder finder, Size viewport) {
 
 void _expectIdlePacingAbsent(WidgetTester tester) {
   // A selection replaces the idle dock entirely: no pacing, no reactor.
-  expect(find.byTooltip('Pause'), findsNothing);
-  expect(find.byTooltip('Resume'), findsNothing);
-  expect(find.byTooltip('Game speed'), findsNothing);
-  expect(find.byTooltip('Auto-start waves'), findsNothing);
-  expect(find.byTooltip('Start Wave'), findsNothing);
+  expect(findOrionTooltip('Pause'), findsNothing);
+  expect(findOrionTooltip('Resume'), findsNothing);
+  expect(findOrionTooltip('Game speed'), findsNothing);
+  expect(findOrionTooltip('Auto-start waves'), findsNothing);
+  expect(findOrionTooltip('Start Wave'), findsNothing);
 }
 
 void main() {
@@ -258,7 +257,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
       expect(find.textContaining('BOSS'), findsWidgets);
       await tester.runAsync(
@@ -342,7 +341,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(find.byType(WaveScannerScene), findsOneWidget);
 
@@ -412,7 +411,7 @@ void main() {
           hasLength(1),
         );
         expect(label.didExceedMaxLines, isFalse);
-        final start = tester.getRect(find.byTooltip('Start Wave'));
+        final start = tester.getRect(findOrionTooltip('Start Wave'));
         expect(
           start.contains(tester.getRect(find.text('START')).topLeft),
           isTrue,
@@ -457,7 +456,7 @@ void main() {
         hasLength(1),
       );
       expect(label.didExceedMaxLines, isFalse);
-      final action = tester.getRect(find.byTooltip('Start Wave'));
+      final action = tester.getRect(findOrionTooltip('Start Wave'));
       final labelRect = tester.getRect(find.text('START'));
       expect(action.contains(labelRect.topLeft), isTrue);
       expect(action.contains(labelRect.bottomRight), isTrue);
@@ -1272,7 +1271,7 @@ void main() {
       }
       _expectWithinViewport(
         tester,
-        find.byTooltip('Start Wave'),
+        findOrionTooltip('Start Wave'),
         const Size(360, 640),
       );
       expect(board, isNotNull);
@@ -1335,7 +1334,7 @@ void main() {
     expect(lastTrait.bottom, lessThanOrEqualTo(viewport.bottom));
     _expectWithinViewport(
       tester,
-      find.byTooltip('Start Wave'),
+      findOrionTooltip('Start Wave'),
       const Size(360, 640),
     );
   });
@@ -1417,10 +1416,10 @@ void main() {
 
       // Every idle control shares the row: equal vertical centers.
       final centers = [
-        find.byTooltip('Pause'),
-        find.byTooltip('Game speed'),
-        find.byTooltip('Auto-start waves'),
-        find.byTooltip('Start Wave'),
+        findOrionTooltip('Pause'),
+        findOrionTooltip('Game speed'),
+        findOrionTooltip('Auto-start waves'),
+        findOrionTooltip('Start Wave'),
       ].map(tester.getCenter).toList();
       for (final center in centers) {
         expect(
@@ -1525,7 +1524,7 @@ void main() {
     final credits = tester.getRect(
       find.byKey(const ValueKey('mission-status-credits')),
     );
-    final worldMap = tester.getRect(find.byTooltip('Patrol Map'));
+    final worldMap = tester.getRect(findOrionTooltip('Patrol Map'));
     expect(
       credits.bottom,
       lessThanOrEqualTo(worldMap.top),
@@ -1552,7 +1551,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(MissionStatusHud), findsOneWidget);
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
     expect(find.byType(AcquiredRunModuleControl), findsOneWidget);
     expect(find.byType(NextWaveScanner), findsOneWidget);
 
@@ -1563,16 +1562,16 @@ void main() {
     final dockTop = tester.getTopLeft(find.byType(MissionCommandDock)).dy;
     expect(toastBottom, lessThanOrEqualTo(dockTop));
 
-    final worldMapTop = tester.getTopLeft(find.byTooltip('Patrol Map')).dy;
+    final worldMapTop = tester.getTopLeft(findOrionTooltip('Patrol Map')).dy;
     expect(worldMapTop, greaterThanOrEqualTo(dockTop));
 
     // The idle dock hosts pacing plus the primary action.
-    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(findOrionTooltip('Pause'), findsOneWidget);
     // One speed button, showing the current speed and cycling on tap.
-    expect(find.byTooltip('Game speed'), findsOneWidget);
+    expect(findOrionTooltip('Game speed'), findsOneWidget);
     expect(find.text('1x'), findsOneWidget);
-    expect(find.byTooltip('Auto-start waves'), findsOneWidget);
-    expect(find.byTooltip('Start Wave'), findsOneWidget);
+    expect(findOrionTooltip('Auto-start waves'), findsOneWidget);
+    expect(findOrionTooltip('Start Wave'), findsOneWidget);
 
     // Board-first chrome carries no ORION branding.
     expect(find.textContaining('ORION'), findsNothing);
@@ -1875,14 +1874,14 @@ void main() {
     );
 
     // Expanded scanner stays inside the viewport.
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     _expectWithinViewport(
       tester,
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       _productViewport,
     );
-    await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+    await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
     await tester.pumpAndSettle();
 
     // Expanded acquired-module details stay inside the viewport.
@@ -1917,7 +1916,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Modules 2'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Expand next-wave scanner'));
+      await tester.tap(findOrionTooltip('Expand next-wave scanner'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -2024,13 +2023,13 @@ void main() {
         final idleViewport = viewports.last;
         await expectScannerEnabled(true);
 
-        await tester.tap(find.byTooltip('Expand next-wave scanner'));
+        await tester.tap(findOrionTooltip('Expand next-wave scanner'));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('next-wave-scanner-expanded')),
           findsOneWidget,
         );
-        await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+        await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -2060,7 +2059,7 @@ void main() {
             reason: 'a selected cell must leave the scanner untappable',
           );
           await tester.tap(
-            find.byTooltip('Expand next-wave scanner'),
+            findOrionTooltip('Expand next-wave scanner'),
             warnIfMissed: false,
           );
           await tester.pumpAndSettle();
@@ -2121,7 +2120,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump();
         await expectScannerEnabled(true);
-        await tester.tap(find.byTooltip('Expand next-wave scanner'));
+        await tester.tap(findOrionTooltip('Expand next-wave scanner'));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('next-wave-scanner-expanded')),
@@ -2160,18 +2159,18 @@ void main() {
     await tester.pump();
 
     // Idle with no panel expanded: World Map is present.
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
     // Expanding the scanner keeps the dock's World Map action available.
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Collapse next-wave scanner'));
+    await tester.tap(findOrionTooltip('Collapse next-wave scanner'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules 2'));
     await tester.pumpAndSettle();
@@ -2183,15 +2182,15 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Collapse acquired Field Modules'));
+    await tester.tap(findOrionTooltip('Collapse acquired Field Modules'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsNothing,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('a scanner-preview reset keeps the modules panel expanded', (
@@ -2221,7 +2220,7 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
     // A new scanner preview must not collapse the modules panel.
     await tester.pumpWidget(
@@ -2240,7 +2239,7 @@ void main() {
       find.byKey(const ValueKey('acquired-modules-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('a module-list reset keeps the scanner panel expanded', (
@@ -2261,13 +2260,13 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Expand next-wave scanner'));
+    await tester.tap(findOrionTooltip('Expand next-wave scanner'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
     // A changed module list must not collapse the scanner.
     await tester.pumpWidget(
@@ -2286,7 +2285,7 @@ void main() {
       find.byKey(const ValueKey('next-wave-scanner-expanded')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Patrol Map'), findsOneWidget);
+    expect(findOrionTooltip('Patrol Map'), findsOneWidget);
   });
 
   testWidgets('landscape viewports render the same tree without overflow', (
@@ -2452,7 +2451,7 @@ void main() {
     );
     await tester.pump();
 
-    final mapRect = tester.getRect(find.byTooltip('Patrol Map'));
+    final mapRect = tester.getRect(findOrionTooltip('Patrol Map'));
     final scannerRect = tester.getRect(
       find.byKey(const ValueKey('next-wave-scanner-collapsed')),
     );
@@ -2490,10 +2489,10 @@ void main() {
             ),
           );
 
-          final rect = tester.getRect(find.byTooltip('Patrol Map'));
+          final rect = tester.getRect(findOrionTooltip('Patrol Map'));
           expect(rect.width, greaterThanOrEqualTo(48));
           expect(rect.height, greaterThanOrEqualTo(48));
-          await tester.tap(find.byTooltip('Patrol Map'));
+          await tester.tap(findOrionTooltip('Patrol Map'));
           expect(opens, 1);
 
           // The Tooltip must not duplicate the explicit Semantics label, or
@@ -2588,7 +2587,7 @@ void main() {
 
   group('world map reachability (HPA-699)', () {
     Future<void> expectWorldMapEnabled(WidgetTester tester) async {
-      expect(find.byTooltip('Patrol Map'), findsOneWidget);
+      expect(findOrionTooltip('Patrol Map'), findsOneWidget);
       final handle = tester.ensureSemantics();
       try {
         await tester.pump();
@@ -2646,7 +2645,7 @@ void main() {
       await tester.pump();
 
       await expectWorldMapEnabled(tester);
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
       expect(mapTaps, 1);
     });
@@ -2675,7 +2674,7 @@ void main() {
           findsOneWidget,
         );
         await expectWorldMapEnabled(tester);
-        await tester.tap(find.byTooltip('Patrol Map'));
+        await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         expect(mapTaps, 1);
       },
@@ -2710,7 +2709,7 @@ void main() {
       await tester.pump();
 
       await expectWorldMapEnabled(tester);
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
       expect(mapTaps, 1);
     });
@@ -2732,7 +2731,7 @@ void main() {
       await tester.pump();
 
       await expectNoWorldMapExit(tester);
-      final chip = find.byTooltip('Patrol Map');
+      final chip = findOrionTooltip('Patrol Map');
       if (chip.evaluate().isNotEmpty) {
         await tester.tap(chip, warnIfMissed: false);
         await tester.pump();
@@ -2757,7 +2756,7 @@ void main() {
       await tester.pump();
 
       await expectNoWorldMapExit(tester);
-      final chip = find.byTooltip('Patrol Map');
+      final chip = findOrionTooltip('Patrol Map');
       if (chip.evaluate().isNotEmpty) {
         await tester.tap(chip, warnIfMissed: false);
         await tester.pump();
@@ -2776,7 +2775,7 @@ void main() {
       await tester.pump();
 
       final intel = tester.getRect(find.byType(NextWaveScanner));
-      final start = tester.getRect(find.byTooltip('Start Wave'));
+      final start = tester.getRect(findOrionTooltip('Start Wave'));
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('incoming-wave-summary')),
@@ -2898,9 +2897,9 @@ void main() {
         TowerType.laser,
         level: 1,
       ).upgradeCost;
-      await tester.tap(find.byTooltip('Upgrade $upgradeCost'));
-      await tester.tap(find.byTooltip('Inspect member'));
-      await tester.tap(find.byTooltip('Targeting: First. Change targeting'));
+      await tester.tap(findOrionTooltip('Upgrade $upgradeCost'));
+      await tester.tap(findOrionTooltip('Inspect member'));
+      await tester.tap(findOrionTooltip('Targeting: First. Change targeting'));
       expect(upgrades, 1);
       expect(inspects, 1);
       expect(targeting, [TowerTargetingMode.strongest]);
@@ -3033,7 +3032,7 @@ void main() {
     testWidgets('shows the price and fires once when enabled', (tester) async {
       var levels = 0;
       await pumpRadial(tester, levelSnapshot(), onLevelUp: () => levels++);
-      await tester.tap(find.byTooltip('LV+ 100'));
+      await tester.tap(findOrionTooltip('LV+ 100'));
       expect(levels, 1);
       expect(find.byKey(const ValueKey('radial-level-up')), findsOneWidget);
     });
@@ -3052,8 +3051,8 @@ void main() {
         ),
         onLevelUp: () {},
       );
-      expect(find.byTooltip('Max level'), findsOneWidget);
-      expect(find.byTooltip('LV+ 100'), findsOneWidget);
+      expect(findOrionTooltip('Max level'), findsOneWidget);
+      expect(findOrionTooltip('LV+ 100'), findsOneWidget);
 
       // Profile-40 tower at tier 1: LV+ maxes, upgrade stays live.
       await pumpRadial(
@@ -3069,7 +3068,7 @@ void main() {
         onLevelUp: () {},
       );
       expect(find.text('Max'), findsWidgets);
-      expect(find.byTooltip('Upgrade 70'), findsOneWidget);
+      expect(findOrionTooltip('Upgrade 70'), findsOneWidget);
     });
 
     testWidgets('below-cap states without price or callback disable plainly', (
@@ -3077,7 +3076,7 @@ void main() {
     ) async {
       // Missing price below the cap: ordinary label, never MAX.
       await pumpRadial(tester, noPriceSnapshot(), onLevelUp: () {});
-      expect(find.byTooltip('LV+'), findsOneWidget);
+      expect(findOrionTooltip('LV+'), findsOneWidget);
       expect(find.text('Max'), findsNothing);
 
       // Missing callback below the cap: priced ordinary label, no fire.
@@ -3092,7 +3091,7 @@ void main() {
 
     testWidgets('disables in wave without implying MAX', (tester) async {
       await pumpRadial(tester, levelSnapshot(phase: GamePhase.wave));
-      expect(find.byTooltip('LV+ 100'), findsOneWidget);
+      expect(findOrionTooltip('LV+ 100'), findsOneWidget);
       final button = tester.widget<IconButton>(
         find.byWidgetPredicate(
           (widget) => widget is IconButton && widget.tooltip == 'LV+ 100',
@@ -3137,7 +3136,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byKey(fitKey), findsOneWidget);
-      expect(find.byTooltip('Fit'), findsOneWidget);
+      expect(findOrionTooltip('Fit'), findsOneWidget);
       expect(board, idleBoard, reason: 'Fit adds no viewport reserve');
 
       final fitRect = tester.getRect(find.byKey(fitKey));
@@ -3202,7 +3201,7 @@ void main() {
         expect(find.byKey(fitKey), findsOneWidget);
         final fitRect = tester.getRect(find.byKey(fitKey));
         final targetingRect = tester.getRect(
-          find.byTooltip('Targeting: First. Change targeting'),
+          findOrionTooltip('Targeting: First. Change targeting'),
         );
         final overlap = fitRect.intersect(targetingRect);
         expect(
@@ -3291,7 +3290,7 @@ void main() {
         scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
         await tester.pump();
         final targetingRect = tester.getRect(
-          find.byTooltip('Targeting: First. Change targeting'),
+          findOrionTooltip('Targeting: First. Change targeting'),
         );
         expect(
           targetingRect.intersect(fitRect).isEmpty,
@@ -3407,11 +3406,11 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(find.byKey(fitKey), findsOneWidget);
-        expect(find.byTooltip(label), findsOneWidget);
+        expect(findOrionTooltip(label), findsOneWidget);
         expect(find.bySemanticsLabel(label), findsOneWidget);
         // The Patrol Map chip keeps its own key/label/behavior alongside.
         expect(
-          find.byTooltip(lookupAppLocalizations(locale).commonPatrolMap),
+          findOrionTooltip(lookupAppLocalizations(locale).commonPatrolMap),
           findsOneWidget,
         );
       });

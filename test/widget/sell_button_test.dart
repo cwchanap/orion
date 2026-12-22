@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/orion_finders.dart';
@@ -426,8 +426,8 @@ Future<OrionDefenseGame?> _pumpStageWithSelectedTower(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Ember'));
   await tester.pumpAndSettle();
-  expect(find.byTooltip('Start Mission'), findsOneWidget);
-  await tester.tap(find.byTooltip('Start Mission'));
+  expect(findOrionTooltip('Start Mission'), findsOneWidget);
+  await tester.tap(findOrionTooltip('Start Mission'));
   await tester.pump();
 
   final snapshot = game!.stateNotifier.value;
@@ -459,7 +459,7 @@ Future<OrionDefenseGame?> _pumpStageWithSelectedTower(
   await tester.pump();
 
   if (pendingRunModuleOffer == null) {
-    await tester.tap(find.byTooltip('Inspect member'));
+    await tester.tap(findOrionTooltip('Inspect member'));
     await tester.pump();
   }
   return game;

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/orion_finders.dart';
@@ -479,7 +479,7 @@ void main() {
         MaterialApp(
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           home: Scaffold(
             body: FeedbackSettingsSheet(
               initialPreferences: const FeedbackPreferences(),
@@ -637,7 +637,7 @@ void main() {
           builder: (context, value, _) => MaterialApp(
             locale: value,
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             home: Scaffold(
               body: FeedbackSettingsSheet(
                 initialPreferences: const FeedbackPreferences(),
@@ -769,7 +769,7 @@ void main() {
           builder: (context, value, _) => MaterialApp(
             locale: value,
             supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             home: const Scaffold(
               body: FeedbackSettingsSheet(
                 initialPreferences: FeedbackPreferences(),

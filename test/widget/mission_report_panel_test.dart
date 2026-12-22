@@ -1,5 +1,5 @@
 import 'package:flame/flame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
@@ -91,7 +91,7 @@ void main() {
       greaterThan(0),
     );
     expect(
-      tester.getRect(find.byTooltip('Patrol Map')).bottom,
+      tester.getRect(findOrionTooltip('Patrol Map')).bottom,
       lessThanOrEqualTo(640),
     );
   });
@@ -118,13 +118,13 @@ void main() {
 
     final replayButton = tester.widget<TextButton>(
       find.descendant(
-        of: find.byTooltip('Replay Mission'),
+        of: findOrionTooltip('Replay Mission'),
         matching: find.byType(TextButton),
       ),
     );
     final mapButton = tester.widget<TextButton>(
       find.descendant(
-        of: find.byTooltip('Patrol Map'),
+        of: findOrionTooltip('Patrol Map'),
         matching: find.byType(TextButton),
       ),
     );
@@ -152,8 +152,8 @@ void main() {
     expect(find.text('Replay Mission'), findsOneWidget);
     expect(find.text('Patrol Map'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Replay Mission'));
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Replay Mission'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(replayed, isTrue);
     expect(returned, isTrue);
   });
@@ -177,8 +177,8 @@ void main() {
     expect(find.text('Patrol Map (Unsaved)'), findsOneWidget);
     expect(find.text('Replay Mission'), findsNothing);
 
-    await tester.tap(find.byTooltip('Retry Save'));
-    await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+    await tester.tap(findOrionTooltip('Retry Save'));
+    await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
     expect(retried, isTrue);
     expect(returned, isTrue);
   });
@@ -566,8 +566,8 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Patrol Map'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Retry'));
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Retry'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(retried, isTrue);
     expect(returned, isTrue);
   });
@@ -652,13 +652,13 @@ void main() {
 
       final replayButton = tester.widget<TextButton>(
         find.descendant(
-          of: find.byTooltip('Replay Mission'),
+          of: findOrionTooltip('Replay Mission'),
           matching: find.byType(TextButton),
         ),
       );
       final mapButton = tester.widget<TextButton>(
         find.descendant(
-          of: find.byTooltip('Patrol Map'),
+          of: findOrionTooltip('Patrol Map'),
           matching: find.byType(TextButton),
         ),
       );
@@ -702,13 +702,13 @@ void main() {
     // not merely present in the widget tree.
     final replayRect = tester.getRect(
       find.descendant(
-        of: find.byTooltip('Replay Mission'),
+        of: findOrionTooltip('Replay Mission'),
         matching: find.byType(TextButton),
       ),
     );
     final mapRect = tester.getRect(
       find.descendant(
-        of: find.byTooltip('Patrol Map'),
+        of: findOrionTooltip('Patrol Map'),
         matching: find.byType(TextButton),
       ),
     );
@@ -833,8 +833,8 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Patrol Map'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Retry'));
-    await tester.tap(find.byTooltip('Patrol Map'));
+    await tester.tap(findOrionTooltip('Retry'));
+    await tester.tap(findOrionTooltip('Patrol Map'));
     expect(retried, isTrue);
     expect(returned, isTrue);
   });
@@ -924,8 +924,8 @@ void main() {
       expect(find.text('Replay Mission'), findsNothing);
       expect(find.text('Patrol Map'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Replay Endless'));
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Replay Endless'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       expect(replayed, isTrue);
       expect(returned, isTrue);
     });
@@ -961,13 +961,13 @@ void main() {
       expect(find.text('Saving result…'), findsOneWidget);
       final replayButton = tester.widget<TextButton>(
         find.descendant(
-          of: find.byTooltip('Replay Endless'),
+          of: findOrionTooltip('Replay Endless'),
           matching: find.byType(TextButton),
         ),
       );
       final mapButton = tester.widget<TextButton>(
         find.descendant(
-          of: find.byTooltip('Patrol Map'),
+          of: findOrionTooltip('Patrol Map'),
           matching: find.byType(TextButton),
         ),
       );
@@ -993,8 +993,8 @@ void main() {
       expect(find.text('Replay Mission'), findsNothing);
       expect(find.text('Replay Endless'), findsNothing);
 
-      await tester.tap(find.byTooltip('Retry Save'));
-      await tester.tap(find.byTooltip('Patrol Map (Unsaved)'));
+      await tester.tap(findOrionTooltip('Retry Save'));
+      await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
       expect(retried, isTrue);
       expect(returned, isTrue);
     });
@@ -1013,7 +1013,7 @@ void main() {
       disableAnimations: true,
     );
 
-    await tester.tap(find.byTooltip('Replay Mission'));
+    await tester.tap(findOrionTooltip('Replay Mission'));
     expect(replayed, isTrue);
   });
 
@@ -1442,7 +1442,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Continue'), findsNothing);
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       expect(find.text('PATROL MAP'), findsOneWidget);
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
@@ -1479,7 +1479,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Continue'), findsNothing);
-      await tester.tap(find.byTooltip('Patrol Map'));
+      await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
       expect(find.text('PATROL MAP'), findsOneWidget);
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
@@ -2112,7 +2112,7 @@ Future<void> _pumpScaledReport(
       debugShowCheckedModeBanner: false,
       theme: theme ?? orionThemeData,
       locale: locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
@@ -2279,7 +2279,7 @@ Future<void> _expectAction(
     _expectWholeWords(tester, label);
   }
   if (enabled) {
-    await tester.tap(find.byTooltip(label));
+    await tester.tap(findOrionTooltip(label));
     await tester.pump();
   }
 }
