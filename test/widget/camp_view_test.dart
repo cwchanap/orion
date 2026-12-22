@@ -136,6 +136,21 @@ Finder _card(Character character) =>
 Finder _squadMarker(Character character) =>
     find.byKey(ValueKey('camp-card-squad-${character.name}'));
 
+T _nearestAncestorWidget<T extends Widget>(WidgetTester tester, Finder finder) {
+  T? result;
+  tester.element(finder).visitAncestorElements((element) {
+    if (element.widget is T) {
+      result = element.widget as T;
+      return false;
+    }
+    return true;
+  });
+  if (result == null) {
+    throw StateError('No ancestor widget of type $T');
+  }
+  return result!;
+}
+
 Future<void> _showCard(WidgetTester tester, Character character) async {
   await tester.scrollUntilVisible(
     _card(character),
@@ -393,7 +408,12 @@ void main() {
       final toggleRect = tester.getRect(
         find.byKey(const ValueKey('camp-squad-filter')),
       );
-      expect(toggleRect.height, 36);
+      expect(toggleRect.height, 48);
+      final chip = _nearestAncestorWidget<Container>(
+        tester,
+        find.text('Squad 1/6'),
+      );
+      expect(tester.getSize(find.byWidget(chip)).height, 36);
       expect(toggleRect.right, closeTo(390 - 14, 0.01));
       // Standalone mode keeps its recruited-count chip semantics.
       expect(
@@ -1908,6 +1928,40 @@ void main() {
       }
     },
   );
+
+  testWidgets('rank chip clears the stacked caption at 320x568 with 3x text', (
+    tester,
+  ) async {
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.kaito: 40},
+      squad: const [Character.kaito],
+      viewport: const Size(320, 568),
+      textScaler: const TextScaler.linear(3),
+    );
+    expect(tester.takeException(), isNull);
+
+    final card = _card(Character.kaito);
+    final rankText = find.descendant(
+      of: card,
+      matching: find.text(Character.kaito.rank.label),
+    );
+    final nameText = find.descendant(of: card, matching: find.text('Kaito'));
+    expect(rankText, findsOneWidget);
+    expect(nameText, findsOneWidget);
+    final rankChip = _nearestAncestorWidget<Container>(tester, rankText);
+    final caption = _nearestAncestorWidget<DecoratedBox>(tester, nameText);
+    final rankRect = tester.getRect(find.byWidget(rankChip));
+    final captionRect = tester.getRect(find.byWidget(caption));
+    expect(
+      rankRect.bottom,
+      lessThanOrEqualTo(captionRect.top),
+      reason:
+          'the rank chip must remain above the opaque caption at large '
+          'text scales (rank bottom ${rankRect.bottom}, caption top '
+          '${captionRect.top})',
+    );
+  });
 
   testWidgets(
     'roster keeps three columns and readable Lv 40 at 320x568 with 3x text',

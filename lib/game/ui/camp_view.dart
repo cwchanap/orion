@@ -229,6 +229,64 @@ class _CampViewState extends State<CampView> {
     );
   }
 
+  double _measuredRosterTileHeight({
+    required BuildContext measurementContext,
+    required List<Character> roster,
+    required double tileWidth,
+    required double baseTileHeight,
+    required OrionUiTheme uiTheme,
+  }) {
+    final l10n = measurementContext.l10n;
+    final scaler = MediaQuery.textScalerOf(measurementContext);
+    final textDirection = Directionality.of(measurementContext);
+    final defaultStyle = DefaultTextStyle.of(measurementContext).style;
+    Size measure(String text, TextStyle style) => _measureSingleLineText(
+      text,
+      style,
+      defaultStyle: defaultStyle,
+      textScaler: scaler,
+      textDirection: textDirection,
+    );
+
+    var rankHeight = 22.0;
+    for (final character in roster) {
+      final rankSize = measure(
+        character.rank.label,
+        OrionTypography.microLabel(
+          size: 11,
+          color: character.rank.orionColor(uiTheme),
+        ),
+      );
+      rankHeight = math.max(rankHeight, rankSize.height);
+    }
+
+    var captionHeight = 0.0;
+    final nameStyle = OrionTypography.readout(
+      size: 13,
+      color: uiTheme.textPrimary,
+    );
+    final levelStyle = OrionTypography.microLabel(
+      size: 10,
+      color: uiTheme.creditGold,
+    );
+    const gap = 4.0;
+    for (final character in roster) {
+      final level = widget.ownedLevels[character];
+      if (level == null) continue;
+      final nameSize = measure(character.displayName(l10n), nameStyle);
+      final levelSize = measure('Lv $level', levelStyle);
+      final stacked = nameSize.width + gap + levelSize.width > tileWidth - 16;
+      final contentHeight = stacked
+          ? nameSize.height + 2 + levelSize.height
+          : math.max(nameSize.height, levelSize.height);
+      captionHeight = math.max(captionHeight, contentHeight + 12);
+    }
+    if (captionHeight == 0) {
+      return baseTileHeight;
+    }
+    return math.max(baseTileHeight, 6 + rankHeight + 4 + captionHeight);
+  }
+
   Widget _buildRoster(OrionUiTheme uiTheme) {
     final l10n = context.l10n;
     final roster = [
@@ -346,46 +404,49 @@ class _CampViewState extends State<CampView> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(8),
                         onTap: _toggleSquadOnly,
-                        child: Container(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: _squadOnly
-                                ? uiTheme.orionTileRankPlate
-                                : null,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
                               color: _squadOnly
-                                  ? uiTheme.creditGold
-                                  : orionCardEdge,
-                              width: 1.3,
+                                  ? uiTheme.orionTileRankPlate
+                                  : null,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _squadOnly
+                                    ? uiTheme.creditGold
+                                    : orionCardEdge,
+                                width: 1.3,
+                              ),
                             ),
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.filter_list_rounded,
-                                  size: 16,
-                                  color: uiTheme.creditGold,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  l10n.campSquadCount(
-                                    widget.squad.length,
-                                    GameBalance.squadMaxSize,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.filter_list_rounded,
+                                    size: 16,
+                                    color: uiTheme.creditGold,
                                   ),
-                                  maxLines: 1,
-                                  style: OrionTypography.microLabel(
-                                    size: 12,
-                                    color: _squadOnly
-                                        ? uiTheme.creditGold
-                                        : uiTheme.textMuted,
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    l10n.campSquadCount(
+                                      widget.squad.length,
+                                      GameBalance.squadMaxSize,
+                                    ),
+                                    maxLines: 1,
+                                    style: OrionTypography.microLabel(
+                                      size: 12,
+                                      color: _squadOnly
+                                          ? uiTheme.creditGold
+                                          : uiTheme.textMuted,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -409,7 +470,16 @@ class _CampViewState extends State<CampView> {
                 0.0,
                 (gridWidth - gap * (columns - 1)) / columns,
               );
-              final tileHeight = tileWidth / aspectRatio;
+              final baseTileHeight = tileWidth / aspectRatio;
+              final tileHeight = tileWidth == 0
+                  ? baseTileHeight
+                  : _measuredRosterTileHeight(
+                      measurementContext: context,
+                      roster: roster,
+                      tileWidth: tileWidth,
+                      baseTileHeight: baseTileHeight,
+                      uiTheme: uiTheme,
+                    );
               final faceCacheWidth = math.max(
                 1,
                 (math.max(tileWidth, tileHeight) *
@@ -418,11 +488,13 @@ class _CampViewState extends State<CampView> {
               );
               return GridView.builder(
                 padding: const EdgeInsets.fromLTRB(inset, 10, inset, 18),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,
                   mainAxisSpacing: gap,
                   crossAxisSpacing: gap,
-                  childAspectRatio: aspectRatio,
+                  childAspectRatio: tileWidth == 0
+                      ? aspectRatio
+                      : tileWidth / tileHeight,
                 ),
                 itemCount: roster.length,
                 itemBuilder: (context, index) {
@@ -445,6 +517,24 @@ class _CampViewState extends State<CampView> {
       ],
     );
   }
+}
+
+Size _measureSingleLineText(
+  String text,
+  TextStyle style, {
+  required TextStyle defaultStyle,
+  required TextScaler textScaler,
+  required TextDirection textDirection,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: defaultStyle.merge(style)),
+    textDirection: textDirection,
+    textScaler: textScaler,
+    maxLines: 1,
+  )..layout();
+  final size = painter.size;
+  painter.dispose();
+  return size;
 }
 
 /// One roster tile (HPA-999): bevelled face-art card with a rank-colour
@@ -615,23 +705,20 @@ class _CharacterCard extends StatelessWidget {
                             final defaultStyle = DefaultTextStyle.of(
                               context,
                             ).style;
-                            double measure(String text, TextStyle style) {
-                              final painter = TextPainter(
-                                text: TextSpan(
-                                  text: text,
-                                  style: defaultStyle.merge(style),
-                                ),
-                                textDirection: textDirection,
-                                textScaler: scaler,
-                                maxLines: 1,
-                              )..layout();
-                              final width = painter.width;
-                              painter.dispose();
-                              return width;
-                            }
+                            Size measure(String text, TextStyle style) =>
+                                _measureSingleLineText(
+                                  text,
+                                  style,
+                                  defaultStyle: defaultStyle,
+                                  textScaler: scaler,
+                                  textDirection: textDirection,
+                                );
 
-                            final nameWidth = measure(name, nameStyle);
-                            final levelWidth = measure(levelText, levelStyle);
+                            final nameWidth = measure(name, nameStyle).width;
+                            final levelWidth = measure(
+                              levelText,
+                              levelStyle,
+                            ).width;
                             const gap = 4.0;
                             final stacked =
                                 nameWidth + gap + levelWidth >
