@@ -149,7 +149,7 @@ class _CampViewState extends State<CampView> {
               OrionAtlasSprite(
                 key: const ValueKey('camp-profile-portrait'),
                 art: OrionArt.characterPortrait(character),
-                size: Size(portraitWidth, portraitHeight),
+                size: Size(portraitWidth, portraitWidth * 1536 / 1024),
                 cacheWidth: cacheWidth,
               ),
               const SizedBox(height: 12),

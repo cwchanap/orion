@@ -73,6 +73,9 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
 
   final _statesController = WidgetStatesController();
   final _focusNode = FocusNode();
+  // Lets the frame move between the disabled filter and Semantics wrappers
+  // without remounting the button.
+  final _frameKey = GlobalKey();
 
   static const _radius = 14.0;
   static const _disabledBrightness = .85;
@@ -216,7 +219,10 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
         tapTargetSize: MaterialTapTargetSize.padded,
         foregroundColor: spec.ink,
         disabledForegroundColor: spec.ink,
-        shape: bevelShape ?? RoundedRectangleBorder(borderRadius: borderRadius),
+        // The frame already paints the edge.
+        shape:
+            bevelShape?.copyWith(side: BorderSide.none) ??
+            RoundedRectangleBorder(borderRadius: borderRadius),
       ),
       icon: widget.loading
           ? SizedBox.square(
@@ -262,6 +268,7 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
             child: button,
           );
     Widget frame = AnimatedContainer(
+      key: _frameKey,
       duration: orionMotionDuration(context, orionPressDuration),
       transform: Matrix4.translationValues(0, sink, 0),
       transformAlignment: Alignment.center,

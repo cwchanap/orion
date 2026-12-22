@@ -653,6 +653,26 @@ void main() {
     }
   });
 
+  testWidgets('Profile portrait keeps its aspect when width-bound', (
+    tester,
+  ) async {
+    await _pumpCamp(
+      tester,
+      ownedLevels: const {Character.haruto: 4},
+      squad: const [Character.haruto],
+      viewport: const Size(320, 844),
+    );
+    await _showCard(tester, Character.haruto);
+    await tester.tap(_card(Character.haruto));
+    await tester.pumpAndSettle();
+    await tester.tap(findOrionTooltip('Character profile'));
+    await tester.pumpAndSettle();
+    final size = tester.getSize(
+      find.byKey(const ValueKey('camp-profile-portrait')),
+    );
+    expect(size.height, closeTo(size.width * 1536 / 1024, .5));
+  });
+
   testWidgets('Profile opens a dialog with full name, portrait and bio, and '
       'CloseButton closes it', (tester) async {
     await _pumpCamp(
