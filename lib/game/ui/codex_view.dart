@@ -918,6 +918,7 @@ class _CodexViewState extends State<CodexView> {
     );
   }
 
+  // Core stats for a specialization card. Range always renders; Damage and
   // Fire interval render when meaningful (drone bay has damage 0). These are
   // the values a specialization's defining benefit often lives in (e.g. Pulse
   // Laser's 0.24s fire interval), which _specialtyLines omits.

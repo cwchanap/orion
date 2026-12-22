@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/tower_text.dart';
@@ -277,6 +278,37 @@ void main() {
         tester.getSize(badge),
         const Size(44, 43),
         reason: 'below 740 is compact',
+      );
+    });
+
+    testWidgets('an unspaced Chinese name wraps instead of shrinking', (
+      tester,
+    ) async {
+      await loadRealFonts();
+      const character = Character.elena;
+      final locale = AppLanguage.zhHant.locale;
+      final name = character.fullName(lookupAppLocalizations(locale));
+      await _pump(
+        tester,
+        const CharacterIdentityHeader(character: character),
+        viewport: _compactViewport,
+        textScaler: const TextScaler.linear(3),
+        locale: locale,
+      );
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(name), matching: find.byType(RichText)),
+      );
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: name.length),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(lines.length, greaterThan(1));
+      expect(
+        find.ancestor(of: find.text(name), matching: find.byType(FittedBox)),
+        findsNothing,
       );
     });
   });
@@ -915,6 +947,28 @@ void main() {
               .bottom,
         ),
       );
+    });
+
+    testWidgets('no word of a name splits as the tile narrows', (tester) async {
+      await loadRealFonts();
+      for (var width = 260.0; width <= 300; width += 1) {
+        await _pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: CharacterSignatureTile(
+                key: ValueKey(width),
+                character: Character.hikari,
+                accent: _gold,
+              ),
+            ),
+          ),
+          textScaler: const TextScaler.linear(2),
+        );
+        _expectWholeText(tester, find.byType(CharacterSignatureTile));
+      }
     });
 
     testWidgets('a name that cannot sit beside the icon takes a full row', (
