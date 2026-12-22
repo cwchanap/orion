@@ -14,6 +14,7 @@ import 'package:orion/game/util/format.dart';
 import 'package:orion/l10n/app_localizations.dart';
 
 import '../support/orion_finders.dart';
+import '../support/real_fonts.dart';
 
 const _productViewport = Size(390, 844);
 const _compactViewport = Size(320, 568);
@@ -635,6 +636,65 @@ void main() {
         }
       },
     );
+
+    testWidgets('switches row and column from measured label widths at '
+        'normal text size', (tester) async {
+      await loadRealFonts();
+      const character = Character.shiori;
+      for (final (viewport, reflows) in const [
+        (_compactViewport, true),
+        (Size(360, 844), true),
+        (_productViewport, false),
+      ]) {
+        await _pump(
+          tester,
+          CharacterStatStrip(
+            character: character,
+            stats: _scaledStats(character, 8),
+            valueColor: OrionUiTheme.dark.textPrimary,
+          ),
+          viewport: viewport,
+        );
+
+        expect(tester.takeException(), isNull, reason: '$viewport');
+        final strip = find.byKey(const ValueKey('character-stat-strip'));
+        expect(
+          find.descendant(of: strip, matching: find.byType(VerticalDivider)),
+          reflows ? findsNothing : findsNWidgets(3),
+          reason: '$viewport measured row layout',
+        );
+        expect(
+          find.descendant(of: strip, matching: find.byType(Divider)),
+          reflows ? findsNWidgets(3) : findsNothing,
+          reason: '$viewport measured column layout',
+        );
+
+        final labelFinder = find.text(
+          englishL10n.inspectorStatCorrosion.toUpperCase(),
+        );
+        expect(labelFinder, findsOneWidget, reason: '$viewport');
+        final paragraph = tester.renderObject<RenderParagraph>(labelFinder);
+        final unconstrained = TextPainter(
+          text: paragraph.text,
+          textDirection: TextDirection.ltr,
+          textScaler: paragraph.textScaler,
+          maxLines: 1,
+        )..layout();
+        addTearDown(unconstrained.dispose);
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(unconstrained.width - 0.01),
+          reason:
+              '$viewport CORROSION must render at its measured single-line '
+              'width',
+        );
+        expect(
+          paragraph.size.height,
+          closeTo(unconstrained.height, 0.01),
+          reason: '$viewport CORROSION must not split onto a second line',
+        );
+      }
+    });
   });
 
   group('CharacterSignatureTile', () {
@@ -715,6 +775,40 @@ void main() {
       } finally {
         handle.dispose();
       }
+    });
+
+    testWidgets('a long signature name wraps to two readable lines', (
+      tester,
+    ) async {
+      await loadRealFonts();
+      const character = Character.shiori;
+      await _pump(
+        tester,
+        const CharacterSignatureTile(character: character),
+        viewport: _compactViewport,
+      );
+
+      final nameFinder = find.text(character.signatureName(englishL10n));
+      expect(nameFinder, findsOneWidget);
+      expect(tester.widget<Text>(nameFinder).maxLines, 2);
+      final paragraph = tester.renderObject<RenderParagraph>(nameFinder);
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: 'the full signature name must stay readable',
+      );
+      final singleLine = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: paragraph.textScaler,
+        maxLines: 1,
+      )..layout();
+      addTearDown(singleLine.dispose);
+      expect(
+        paragraph.size.height,
+        greaterThan(singleLine.height * 1.5),
+        reason: 'Dissolving Serum must use the second line instead of ellipsis',
+      );
     });
 
     testWidgets('icon is 34 px when compact', (tester) async {

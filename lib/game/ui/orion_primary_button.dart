@@ -69,25 +69,30 @@ class OrionPrimaryButton extends StatefulWidget {
 
 class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
   var _pressed = false;
+  var _focused = false;
 
   final _statesController = WidgetStatesController();
+  final _focusNode = FocusNode();
 
   static const _radius = 14.0;
+  static const _disabledBrightness = .85;
 
+  // The kit's grayscale stays, but .55 put dark ink below WCAG 4.5:1 over
+  // the ramps' darkest stops; .85 keeps disabled readable without recoloring.
   static const _disabledFilter = ColorFilter.matrix([
-    .1173,
-    .3934,
-    .0399,
+    .2126 * _disabledBrightness,
+    .7152 * _disabledBrightness,
+    .0722 * _disabledBrightness,
     0,
     0,
-    .1173,
-    .3934,
-    .0399,
+    .2126 * _disabledBrightness,
+    .7152 * _disabledBrightness,
+    .0722 * _disabledBrightness,
     0,
     0,
-    .1173,
-    .3934,
-    .0399,
+    .2126 * _disabledBrightness,
+    .7152 * _disabledBrightness,
+    .0722 * _disabledBrightness,
     0,
     0,
     0,
@@ -101,12 +106,15 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
   void initState() {
     super.initState();
     _statesController.addListener(_syncPressed);
+    _focusNode.addListener(_syncFocused);
   }
 
   @override
   void dispose() {
     _statesController.removeListener(_syncPressed);
     _statesController.dispose();
+    _focusNode.removeListener(_syncFocused);
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -114,6 +122,13 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     final pressed = _statesController.value.contains(WidgetState.pressed);
     if (pressed != _pressed) {
       setState(() => _pressed = pressed);
+    }
+  }
+
+  void _syncFocused() {
+    final focused = _focusNode.hasPrimaryFocus;
+    if (focused != _focused) {
+      setState(() => _focused = focused);
     }
   }
 
@@ -157,6 +172,7 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
   Widget build(BuildContext context) {
     final spec = _spec();
     final enabled = widget.onPressed != null && !widget.loading;
+    final cost = widget.cost;
     final borderRadius = BorderRadius.circular(_radius);
     final bevelShape = widget.bevelled
         ? BeveledRectangleBorder(
@@ -190,6 +206,7 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
         );
     final button = TextButton.icon(
       onPressed: enabled ? widget.onPressed : null,
+      focusNode: _focusNode,
       statesController: _statesController,
       style: TextButton.styleFrom(
         minimumSize: Size.fromHeight(widget.height),
@@ -210,27 +227,27 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
               ),
             )
           : Icon(widget.icon, size: 24),
-      label: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(widget.label, style: labelStyle),
-            if (widget.cost case final cost?) ...[
-              const SizedBox(width: 8),
-              Container(
-                width: 1,
-                height: 16,
-                color: spec.ink.withValues(alpha: .4),
+      label: cost == null
+          ? Text(widget.label, textAlign: TextAlign.center, style: labelStyle)
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(widget.label, style: labelStyle),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 1,
+                    height: 16,
+                    color: spec.ink.withValues(alpha: .4),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.payments_rounded, size: 16, color: spec.ink),
+                  const SizedBox(width: 4),
+                  Text(grouped(cost), style: labelStyle),
+                ],
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.payments_rounded, size: 16, color: spec.ink),
-              const SizedBox(width: 4),
-              Text(grouped(cost), style: labelStyle),
-            ],
-          ],
-        ),
-      ),
+            ),
     );
     // ButtonStyleButton retries a missed child hit at its centre, so a
     // bevel's cut corners would still fire unless the hit surface itself is
@@ -289,9 +306,12 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
       container: true,
       button: true,
       enabled: enabled,
+      focusable: enabled,
+      focused: enabled ? _focused : null,
       label: widget.semanticsLabel ?? widget.label,
       liveRegion: widget.liveRegion,
       onTap: enabled ? widget.onPressed : null,
+      onFocus: enabled ? _focusNode.requestFocus : null,
       excludeSemantics: true,
       child: frame,
     );

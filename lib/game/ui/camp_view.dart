@@ -611,20 +611,30 @@ class _CharacterCard extends StatelessWidget {
                               style: levelStyle,
                             );
                             final scaler = MediaQuery.textScalerOf(context);
-                            final painter = TextPainter(
-                              text: TextSpan(
-                                text: levelText,
-                                style: levelStyle,
-                              ),
-                              textDirection: Directionality.of(context),
-                              textScaler: scaler,
-                              maxLines: 1,
-                            )..layout();
-                            final levelWidth = painter.width;
-                            painter.dispose();
+                            final textDirection = Directionality.of(context);
+                            final defaultStyle = DefaultTextStyle.of(
+                              context,
+                            ).style;
+                            double measure(String text, TextStyle style) {
+                              final painter = TextPainter(
+                                text: TextSpan(
+                                  text: text,
+                                  style: defaultStyle.merge(style),
+                                ),
+                                textDirection: textDirection,
+                                textScaler: scaler,
+                                maxLines: 1,
+                              )..layout();
+                              final width = painter.width;
+                              painter.dispose();
+                              return width;
+                            }
+
+                            final nameWidth = measure(name, nameStyle);
+                            final levelWidth = measure(levelText, levelStyle);
                             const gap = 4.0;
                             final stacked =
-                                levelWidth + gap + 12 >
+                                nameWidth + gap + levelWidth >
                                 constraints.maxWidth - 16;
                             if (stacked) {
                               return Padding(

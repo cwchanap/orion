@@ -1958,6 +1958,62 @@ void main() {
     },
   );
 
+  testWidgets('roster measures names when deciding to stack the level', (
+    tester,
+  ) async {
+    for (final (viewport, scale, character, level) in [
+      (const Size(390, 844), 2.0, Character.tetsuo, 7),
+      (const Size(320, 568), 1.0, Character.tetsuo, 40),
+    ]) {
+      await _pumpCamp(
+        tester,
+        ownedLevels: {character: level},
+        squad: [character],
+        viewport: viewport,
+        textScaler: TextScaler.linear(scale),
+      );
+      expect(tester.takeException(), isNull, reason: '$viewport x$scale');
+
+      final nameFinder = find.descendant(
+        of: _card(character),
+        matching: find.text(character.displayName(englishL10n)),
+      );
+      expect(nameFinder, findsOneWidget, reason: '$viewport x$scale');
+      final levelFinder = find.descendant(
+        of: _card(character),
+        matching: find.text('Lv $level'),
+      );
+      expect(levelFinder, findsOneWidget, reason: '$viewport x$scale');
+      final nameRect = tester.getRect(nameFinder);
+      final levelRect = tester.getRect(levelFinder);
+      expect(
+        levelRect.top,
+        greaterThan(nameRect.top + nameRect.height / 2),
+        reason: '$viewport x$scale stacks the level below the measured name',
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(nameFinder);
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: '$viewport x$scale must not ellipsize the roster name',
+      );
+      final unconstrained = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: paragraph.textScaler,
+        maxLines: 1,
+      )..layout();
+      addTearDown(unconstrained.dispose);
+      expect(
+        paragraph.size.width,
+        greaterThanOrEqualTo(unconstrained.width - 0.01),
+        reason:
+            '$viewport x$scale keeps the measured single-line name width '
+            '(rendered ${paragraph.size.width}, needs ${unconstrained.width})',
+      );
+    }
+  });
+
   testWidgets(
     'every roster tile draws the shared face descriptor with cover crop, '
     'focus alignment and max-dimension cacheWidth',
