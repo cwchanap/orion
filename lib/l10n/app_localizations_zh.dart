@@ -394,6 +394,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get characterStatInterval => '射擊間隔';
 
   @override
+  String characterStatCellSemantics(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
   String get characterSignatureTier3 => '第 3 階';
 
   @override

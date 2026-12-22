@@ -452,13 +452,29 @@ void main() {
         Locale('zh', 'Hant'),
       ]) {
         final l10n = lookupAppLocalizations(locale);
-        final expected = [
-          '${l10n.inspectorStatDamage} ${number(stats.damage)}',
-          '${l10n.characterStatInterval} '
-              '${l10n.inspectorValueSeconds(cadence(stats.fireInterval))}',
-          '${l10n.inspectorStatRange} ${number(stats.range)}',
-          '${l10n.inspectorStatSplash} ${number(stats.splashRadius)}',
-        ];
+        final interval = l10n.inspectorValueSeconds(
+          cadence(stats.fireInterval),
+        );
+        final expected = switch (locale.languageCode) {
+          'ja' => [
+            'ダメージ、${number(stats.damage)}',
+            '発射間隔、$interval',
+            '射程、${number(stats.range)}',
+            '爆風、${number(stats.splashRadius)}',
+          ],
+          'zh' => [
+            '傷害：${number(stats.damage)}',
+            '射擊間隔：$interval',
+            '射程：${number(stats.range)}',
+            '濺射：${number(stats.splashRadius)}',
+          ],
+          _ => [
+            'Damage ${number(stats.damage)}',
+            'Interval $interval',
+            'Range ${number(stats.range)}',
+            'Splash ${number(stats.splashRadius)}',
+          ],
+        };
         final handle = tester.ensureSemantics();
         try {
           await _pump(

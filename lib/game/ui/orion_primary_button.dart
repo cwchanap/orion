@@ -33,7 +33,10 @@ class OrionPrimaryButton extends StatefulWidget {
     this.semanticsLabel,
     this.liveRegion = false,
     this.bevelled = false,
-  });
+  }) : assert(
+         cost == null || semanticsLabel != null,
+         'cost requires semanticsLabel so the spoken price can be localized',
+       );
 
   final String label;
   final IconData icon;
@@ -46,7 +49,8 @@ class OrionPrimaryButton extends StatefulWidget {
   final double labelSize;
 
   /// When set, the label is followed by a divider, the Scrip icon and the
-  /// grouped amount.
+  /// grouped amount. A complete localized [semanticsLabel] is required so
+  /// the spoken price is not assembled in code order.
   final int? cost;
 
   /// Replaces the button's spoken label when set.
@@ -281,14 +285,11 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     if (widget.semanticsLabel == null && !widget.liveRegion) {
       return frame;
     }
-    final defaultLabel = widget.cost == null
-        ? widget.label
-        : '${widget.label} ${grouped(widget.cost!)}';
     return Semantics(
       container: true,
       button: true,
       enabled: enabled,
-      label: widget.semanticsLabel ?? defaultLabel,
+      label: widget.semanticsLabel ?? widget.label,
       liveRegion: widget.liveRegion,
       onTap: enabled ? widget.onPressed : null,
       excludeSemantics: true,

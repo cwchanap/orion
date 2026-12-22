@@ -376,6 +376,18 @@ void main() {
     }
   });
 
+  test('cost requires a complete spoken label', () {
+    expect(
+      () => OrionPrimaryButton(
+        label: 'LEVEL UP',
+        icon: Icons.play_arrow,
+        onPressed: () {},
+        cost: 340,
+      ),
+      throwsAssertionError,
+    );
+  });
+
   testWidgets('cost slot paints the label, Scrip icon and grouped amount', (
     t,
   ) async {
@@ -406,7 +418,14 @@ void main() {
   });
 
   testWidgets('cost slot groups thousands', (t) async {
-    await t.pumpWidget(host(onPressed: () {}, label: 'LEVEL UP', cost: 1340));
+    await t.pumpWidget(
+      host(
+        onPressed: () {},
+        label: 'LEVEL UP',
+        cost: 1340,
+        semanticsLabel: 'Level up for 1,340 Scrip',
+      ),
+    );
     expect(find.text('1,340'), findsOneWidget);
   });
 
@@ -426,11 +445,15 @@ void main() {
     }
   });
 
-  testWidgets('liveRegion without semanticsLabel keeps the cost in the label', (
-    t,
-  ) async {
+  testWidgets('liveRegion announces the supplied cost label', (t) async {
     await t.pumpWidget(
-      host(onPressed: () {}, label: 'LEVEL UP', cost: 1340, liveRegion: true),
+      host(
+        onPressed: () {},
+        label: 'LEVEL UP',
+        cost: 1340,
+        semanticsLabel: 'Level up for 1,340 Scrip',
+        liveRegion: true,
+      ),
     );
     final handle = t.ensureSemantics();
     try {
@@ -438,7 +461,7 @@ void main() {
           .getSemantics(find.byType(OrionPrimaryButton))
           .getSemanticsData();
       expect(data.flagsCollection.isLiveRegion, isTrue);
-      expect(data.label, 'LEVEL UP 1,340');
+      expect(data.label, 'Level up for 1,340 Scrip');
     } finally {
       handle.dispose();
     }
@@ -457,6 +480,7 @@ void main() {
           onPressed: () {},
           label: label,
           cost: 1340,
+          semanticsLabel: 'Level up for 1,340 Scrip',
           width: 320,
           textScale: scale,
         ),
@@ -470,34 +494,34 @@ void main() {
     }
   });
 
-  testWidgets(
-    'bevelled cut corners do not fire onPressed; centre does',
-    (t) async {
-      var taps = 0;
-      await t.pumpWidget(
-        host(
-          onPressed: () => taps++,
-          label: 'LEVEL UP',
-          cost: 340,
-          bevelled: true,
-          width: 320,
-        ),
-      );
-      final button = find.byType(OrionPrimaryButton);
-      final rect = t.getRect(button);
-      // The corner is inside the rectangular hit area but outside the radius-14
-      // bevel path (the cut runs from (0, 14) to (14, 0)).
-      final corner = rect.topLeft + const Offset(2, 2);
-      expect(rect.contains(corner), isTrue);
-      await t.tapAt(corner);
-      await t.pumpAndSettle();
-      expect(taps, 0, reason: 'a tap on the bevel cut must not fire');
+  testWidgets('bevelled cut corners do not fire onPressed; centre does', (
+    t,
+  ) async {
+    var taps = 0;
+    await t.pumpWidget(
+      host(
+        onPressed: () => taps++,
+        label: 'LEVEL UP',
+        cost: 340,
+        semanticsLabel: 'Level up for 340 Scrip',
+        bevelled: true,
+        width: 320,
+      ),
+    );
+    final button = find.byType(OrionPrimaryButton);
+    final rect = t.getRect(button);
+    // The corner is inside the rectangular hit area but outside the radius-14
+    // bevel path (the cut runs from (0, 14) to (14, 0)).
+    final corner = rect.topLeft + const Offset(2, 2);
+    expect(rect.contains(corner), isTrue);
+    await t.tapAt(corner);
+    await t.pumpAndSettle();
+    expect(taps, 0, reason: 'a tap on the bevel cut must not fire');
 
-      await t.tap(button);
-      await t.pumpAndSettle();
-      expect(taps, 1, reason: 'the centre still fires exactly once');
-    },
-  );
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(taps, 1, reason: 'the centre still fires exactly once');
+  });
 
   testWidgets('no cost keeps the default rounded button and size', (t) async {
     await t.pumpWidget(host(onPressed: () {}, label: 'Deploy'));
@@ -535,6 +559,7 @@ void main() {
             onPressed: gated ? null : () {},
             label: gated ? 'MAX LEVEL REACHED' : 'LEVEL UP',
             cost: gated ? null : 340,
+            semanticsLabel: gated ? null : 'Level up for 340 Scrip',
             bevelled: true,
           ),
         );

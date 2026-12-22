@@ -136,6 +136,8 @@
   "characterMioBio": "The Hearth's cook turned rocketeer; her cluster shells burst over attackers like a kitchen flare.",
   "characterMioSignature": "Kitchen Fire",
   "characterStatInterval": "Interval",
+  "characterStatCellSemantics": "{label} {value}",
+  "@characterStatCellSemantics": {"placeholders": {"label": {"type": "String"}, "value": {"type": "String"}}, "description": "Screen-reader label for one character stat cell; {label} is the stat name and {value} its formatted value."},
   "characterSignatureTier3": "TIER 3",
 
   "enemyTraitArmored": "Scrap-plated",

@@ -262,7 +262,7 @@ class _StatCellView extends StatelessWidget {
       key: ValueKey('character-stat-cell-${cell.key}'),
       container: true,
       excludeSemantics: true,
-      label: '${cell.label} ${cell.value}',
+      label: context.l10n.characterStatCellSemantics(cell.label, cell.value),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         child: Column(

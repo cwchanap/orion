@@ -132,6 +132,7 @@
   "characterMioBio": "炉の火の料理番からロケット兵に転身。クラスター弾は厨房の火花のように、敵の頭上で弾ける。",
   "characterMioSignature": "厨房の火",
   "characterStatInterval": "発射間隔",
+  "characterStatCellSemantics": "{label}、{value}",
   "characterSignatureTier3": "ティア3",
 
   "enemyTraitArmored": "廃材装甲",
