@@ -186,11 +186,14 @@ void main() {
     await screens.check(
       tester,
       'profile dialog',
-      find.byKey(const ValueKey('camp-profile-dialog')),
+      find.byKey(const ValueKey('character-portrait-dialog')),
     );
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('camp-profile-dialog')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('character-portrait-dialog')),
+      findsNothing,
+    );
 
     await tester.tap(findOrionTooltip(l10n.commonBack));
     await tester.pumpAndSettle();
@@ -859,13 +862,13 @@ Future<void> _warmCampFaces(WidgetTester tester) async {
 Future<void> _warmPortrait(WidgetTester tester, Character character) async {
   final sample = tester.widget<Image>(
     find.descendant(
-      of: find.byKey(const ValueKey('camp-profile-portrait')),
+      of: find.byKey(const ValueKey('character-portrait-image')),
       matching: find.byType(Image),
     ),
   );
   final width = (sample.image as ResizeImage).width!;
   final context = tester.element(
-    find.byKey(const ValueKey('camp-profile-dialog')),
+    find.byKey(const ValueKey('character-portrait-dialog')),
   );
   await tester.runAsync(
     () => precacheImage(
@@ -921,7 +924,7 @@ void _expectSignatureArtDecoded(WidgetTester tester) {
 void _expectPortraitDecoded(WidgetTester tester) {
   final portrait = tester.widget<RawImage>(
     find.descendant(
-      of: find.byKey(const ValueKey('camp-profile-portrait')),
+      of: find.byKey(const ValueKey('character-portrait-image')),
       matching: find.byType(RawImage),
     ),
   );

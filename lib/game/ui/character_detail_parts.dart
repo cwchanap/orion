@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/character_text.dart';
@@ -57,6 +59,267 @@ double characterFaceFocusX(Character character) => switch (character) {
 bool _isCompact(BuildContext context) =>
     MediaQuery.sizeOf(context).height < 740;
 
+/// The roster card shared by Camp and the Codex gallery: a bevelled face-art
+/// tile with a rank chip and rank-colour edge, announced as one button.
+///
+/// The face fills the tile, or the space above [footer] when there is one.
+/// [overlays] are drawn over the whole tile, and keyboard focus draws a
+/// border on top of everything because the art hides the ink highlight.
+class CharacterFaceTile extends StatefulWidget {
+  const CharacterFaceTile({
+    super.key,
+    required this.character,
+    required this.semanticsLabel,
+    required this.onTap,
+    this.dimmed = false,
+    this.faceAlignmentY = -0.2,
+    this.footer,
+    this.overlays = const [],
+  });
+
+  final Character character;
+  final String semanticsLabel;
+  final VoidCallback onTap;
+
+  /// Draws the face as a muted silhouette (a member not yet recruited).
+  final bool dimmed;
+
+  /// Vertical face crop as an [Alignment] y: -0.2 is the Camp mockup's 40%.
+  final double faceAlignmentY;
+
+  final Widget? footer;
+  final List<Widget> overlays;
+
+  @override
+  State<CharacterFaceTile> createState() => _CharacterFaceTileState();
+}
+
+class _CharacterFaceTileState extends State<CharacterFaceTile> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final uiTheme = OrionUiTheme.of(context);
+    final character = widget.character;
+    final rankColor = character.rank.orionColor(uiTheme);
+    final bevel = BeveledRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    );
+    Widget edge(Color color, double width, {Key? key}) => Positioned.fill(
+      key: key,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: bevel.copyWith(
+              side: BorderSide(color: color, width: width),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      label: widget.semanticsLabel,
+      button: true,
+      onTap: widget.onTap,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(color: uiTheme.sheetBlack, shape: bevel),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: bevel),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: widget.onTap,
+              onFocusChange: (focused) => setState(() => _focused = focused),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Decode from the longer side so a tall tile stays sharp.
+                  final cacheWidth = math.max(
+                    1,
+                    (constraints.biggest.longestSide *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                  );
+                  Widget face = OrionAtlasSprite(
+                    art: OrionArt.characterFace(character),
+                    cacheWidth: cacheWidth,
+                    fit: BoxFit.cover,
+                    alignment: Alignment(
+                      2 * characterFaceFocusX(character) - 1,
+                      widget.faceAlignmentY,
+                    ),
+                  );
+                  if (widget.dimmed) {
+                    face = Opacity(
+                      opacity: 0.55,
+                      child: ColorFiltered(
+                        colorFilter: orionLockedPortraitFilter,
+                        child: face,
+                      ),
+                    );
+                  }
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: face),
+                          if (widget.footer != null) widget.footer!,
+                        ],
+                      ),
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 22,
+                            minHeight: 22,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: ShapeDecoration(
+                            color: uiTheme.orionTileRankPlate,
+                            shape: BeveledRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: Text(
+                              character.rank.label,
+                              style: OrionTypography.microLabel(
+                                size: 11,
+                                color: rankColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      ...widget.overlays,
+                      edge(rankColor, 1.3),
+                      if (_focused)
+                        edge(
+                          uiTheme.textPrimary,
+                          2.5,
+                          key: const ValueKey('character-face-tile-focus'),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Detail header in the shell chrome plate style: Back, a title and any
+/// [actions] the screen adds.
+class CharacterDetailHeader extends StatelessWidget {
+  const CharacterDetailHeader({
+    super.key,
+    required this.title,
+    required this.onBack,
+    this.actions = const [],
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final uiTheme = OrionUiTheme.of(context);
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: orionChromePlate,
+        border: Border(bottom: BorderSide(color: orionPanelEdge)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: context.l10n.commonBack,
+            onPressed: onBack,
+            icon: Icon(Icons.arrow_back_rounded, color: uiTheme.textPrimary),
+          ),
+          Expanded(
+            child: OrionTitle(
+              title,
+              size: 15,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
+              color: uiTheme.textPrimary,
+            ),
+          ),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// The member's full portrait and biography, opened from the Camp and Codex
+/// detail screens.
+Future<void> showCharacterPortraitDialog(
+  BuildContext context,
+  Character character,
+) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    final uiTheme = OrionUiTheme.of(context);
+    final l10n = context.l10n;
+    final media = MediaQuery.of(context);
+    final portraitHeight = media.size.height * 0.46;
+    final availableWidth = math.max(0.0, media.size.width - 80 - 48);
+    final portraitWidth = math.min(
+      portraitHeight * 1024 / 1536,
+      availableWidth,
+    );
+    final cacheWidth = math.max(
+      1,
+      (portraitWidth * media.devicePixelRatio).round(),
+    );
+    return AlertDialog(
+      key: const ValueKey('character-portrait-dialog'),
+      scrollable: true,
+      title: OrionTitle(
+        character.fullName(l10n),
+        size: 18,
+        color: uiTheme.textPrimary,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          OrionAtlasSprite(
+            key: const ValueKey('character-portrait-image'),
+            art: OrionArt.characterPortrait(character),
+            size: Size(portraitWidth, portraitWidth * 1536 / 1024),
+            cacheWidth: cacheWidth,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            character.bio(l10n),
+            style: OrionTypography.prose(
+              context,
+              size: 11,
+              color: uiTheme.textMuted,
+            ),
+          ),
+        ],
+      ),
+      actions: const [CloseButton()],
+    );
+  },
+);
+
 /// Rank badge, full name through [OrionTitle] and the role in cyan.
 class CharacterIdentityHeader extends StatelessWidget {
   const CharacterIdentityHeader({super.key, required this.character});
@@ -109,14 +372,10 @@ class CharacterIdentityHeader extends StatelessWidget {
               OrionTitle(
                 character.fullName(l10n),
                 size: 17,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 color: uiTheme.textPrimary,
               ),
               Text(
                 character.role(l10n),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: OrionTypography.prose(
                   context,
                   size: 10,
@@ -131,7 +390,90 @@ class CharacterIdentityHeader extends StatelessWidget {
   }
 }
 
-const _statCellHorizontalPadding = 6.0;
+/// Horizontal padding inside one [CharacterCellRow] cell.
+const characterCellPadding = 6.0;
+
+/// A line a [CharacterCellRow] cell must hold without wrapping: the text, its
+/// style and any width beside it (an icon and its gap).
+typedef CharacterCellLine = (String text, TextStyle style, double beside);
+
+/// A bordered row of equal cells. When the widest [lines] entry cannot fit
+/// its cell, the cells stack into one column, so labels and values stay at the
+/// requested size instead of being scaled down to fit.
+class CharacterCellRow extends StatelessWidget {
+  const CharacterCellRow({super.key, required this.lines, required this.cells});
+
+  final List<CharacterCellLine> lines;
+  final List<Widget> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrionSurface(
+      role: OrionSurfaceRole.card,
+      radius: 12,
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final defaultStyle = DefaultTextStyle.of(context).style;
+          final painter = TextPainter(
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          );
+          var widest = 0.0;
+          try {
+            for (final (text, style, beside) in lines) {
+              painter.text = TextSpan(
+                text: text,
+                style: defaultStyle.merge(style),
+              );
+              painter.layout();
+              widest = math.max(widest, painter.width + beside);
+            }
+          } finally {
+            painter.dispose();
+          }
+
+          final cellWidth = constraints.maxWidth.isFinite
+              ? (constraints.maxWidth - (cells.length - 1)) / cells.length
+              : double.infinity;
+          if (widest > cellWidth - characterCellPadding * 2) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, cell) in cells.indexed) ...[
+                  if (index > 0)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: orionCardEdge,
+                    ),
+                  cell,
+                ],
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, cell) in cells.indexed) ...[
+                  if (index > 0)
+                    const VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: orionCardEdge,
+                    ),
+                  Expanded(child: cell),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class _StatCell {
   const _StatCell({
@@ -152,33 +494,30 @@ class _StatCell {
     color: OrionUiTheme.of(context).textMuted,
   );
 
-  TextStyle valueStyle(BuildContext context, Color color) =>
-      OrionTypography.readout(
-        size: _isCompact(context) ? 17 : 20,
-        color: color,
-      );
+  TextStyle valueStyle(BuildContext context) => OrionTypography.readout(
+    size: _isCompact(context) ? 17 : 20,
+    color: OrionUiTheme.of(context).textPrimary,
+  );
 }
 
 /// A bordered row of 3–4 equal cells: the primary stat (Damage, or Drone dmg
 /// when direct damage is 0), Interval, Range and the style's secondary
-/// metric when it has one. When the measured cell contents cannot fit the
-/// row, the cells reflow into a single column so labels and values stay at
-/// the requested size instead of being scaled down to fit. Value keys are
-/// `character-stat-damage`,
-/// `character-stat-interval`, `character-stat-range`, and
-/// `character-stat-<TowerSecondaryMetric.name>` for the secondary or primary
-/// drone-damage cell.
+/// metric when it has one, stacked by [CharacterCellRow] when they cannot fit.
+/// Icons take [accent]; values stay primary. Value keys are
+/// `character-stat-damage`, `character-stat-interval`,
+/// `character-stat-range`, and `character-stat-<TowerSecondaryMetric.name>`
+/// for the secondary or primary drone-damage cell.
 class CharacterStatStrip extends StatelessWidget {
   const CharacterStatStrip({
     super.key,
     required this.character,
     required this.stats,
-    required this.valueColor,
+    required this.accent,
   });
 
   final Character character;
   final TowerStats stats;
-  final Color valueColor;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -223,89 +562,29 @@ class CharacterStatStrip extends StatelessWidget {
           value: _secondaryValue(l10n, secondaryMetric, stats),
         ),
     ];
-    Widget cellsView(bool reflow) => reflow
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, cell) in cells.indexed) ...[
-                if (index > 0)
-                  const Divider(height: 1, thickness: 1, color: orionCardEdge),
-                _StatCellView(cell: cell, valueColor: valueColor),
-              ],
-            ],
-          )
-        : IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, cell) in cells.indexed) ...[
-                  if (index > 0)
-                    const VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: orionCardEdge,
-                    ),
-                  Expanded(
-                    child: _StatCellView(cell: cell, valueColor: valueColor),
-                  ),
-                ],
-              ],
-            ),
-          );
-    return OrionSurface(
+    return CharacterCellRow(
       key: const ValueKey('character-stat-strip'),
-      role: OrionSurfaceRole.card,
-      radius: 12,
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final scaler = MediaQuery.textScalerOf(context);
-          final defaultStyle = DefaultTextStyle.of(context).style;
-          final textDirection = Directionality.of(context);
-          final painter = TextPainter(
-            textDirection: textDirection,
-            textScaler: scaler,
-            maxLines: 1,
-          );
-          var widest = 0.0;
-          try {
-            for (final cell in cells) {
-              for (final (text, style) in [
-                (cell.label.toUpperCase(), cell.labelStyle(context)),
-                (cell.value, cell.valueStyle(context, valueColor)),
-              ]) {
-                painter.text = TextSpan(
-                  text: text,
-                  style: defaultStyle.merge(style),
-                );
-                painter.layout();
-                if (painter.width > widest) widest = painter.width;
-              }
-            }
-          } finally {
-            painter.dispose();
-          }
-
-          final cellWidth = constraints.maxWidth.isFinite
-              ? (constraints.maxWidth - (cells.length - 1)) / cells.length
-              : double.infinity;
-          final reflow = widest > cellWidth - _statCellHorizontalPadding * 2;
-          return cellsView(reflow);
-        },
-      ),
+      lines: [
+        for (final cell in cells) ...[
+          (cell.label.toUpperCase(), cell.labelStyle(context), 0),
+          (cell.value, cell.valueStyle(context), 0),
+        ],
+      ],
+      cells: [
+        for (final cell in cells) _StatCellView(cell: cell, accent: accent),
+      ],
     );
   }
 }
 
 class _StatCellView extends StatelessWidget {
-  const _StatCellView({required this.cell, required this.valueColor});
+  const _StatCellView({required this.cell, required this.accent});
 
   final _StatCell cell;
-  final Color valueColor;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
     final compact = _isCompact(context);
     return Semantics(
       key: ValueKey('character-stat-cell-${cell.key}'),
@@ -314,14 +593,14 @@ class _StatCellView extends StatelessWidget {
       label: context.l10n.characterStatCellSemantics(cell.label, cell.value),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: _statCellHorizontalPadding,
+          horizontal: characterCellPadding,
           vertical: 10,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(cell.icon, size: compact ? 19 : 24, color: uiTheme.creditGold),
+            Icon(cell.icon, size: compact ? 19 : 24, color: accent),
             const SizedBox(height: 4),
             Text(
               cell.label.toUpperCase(),
@@ -333,7 +612,7 @@ class _StatCellView extends StatelessWidget {
               cell.value,
               key: ValueKey('character-stat-${cell.key}'),
               textAlign: TextAlign.center,
-              style: cell.valueStyle(context, valueColor),
+              style: cell.valueStyle(context),
             ),
           ],
         ),
@@ -385,94 +664,236 @@ IconData _secondaryIcon(TowerSecondaryMetric metric) => switch (metric) {
   TowerSecondaryMetric.droneDamage => Icons.rss_feed_rounded,
 };
 
+/// A collapsible card panel: a square icon, the full [title], an optional
+/// accent [tag] and a chevron.
+///
+/// The title is never cut. The tag moves under it when the title's longest
+/// word does not fit beside the tag, and when that word does not fit beside
+/// the icon and chevron either, the title takes a full-width row.
+class CharacterExpandableTile extends StatefulWidget {
+  const CharacterExpandableTile({
+    super.key,
+    required this.iconBuilder,
+    required this.title,
+    required this.children,
+    this.tag,
+    this.tagKey,
+    this.accent,
+  });
+
+  /// Builds the decorative square icon at the given side length.
+  final Widget Function(double size) iconBuilder;
+  final String title;
+  final List<Widget> children;
+  final String? tag;
+  final Key? tagKey;
+
+  /// Tints [tag]; required with it.
+  final Color? accent;
+
+  @override
+  State<CharacterExpandableTile> createState() =>
+      _CharacterExpandableTileState();
+}
+
+class _CharacterExpandableTileState extends State<CharacterExpandableTile> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final uiTheme = OrionUiTheme.of(context);
+    final compact = _isCompact(context);
+    final iconSize = compact ? 34.0 : 40.0;
+    final icon = ExcludeSemantics(child: widget.iconBuilder(iconSize));
+    return OrionSurface(
+      role: OrionSurfaceRole.card,
+      radius: 12,
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final titleStyle = OrionTypography.readout(
+            size: 14,
+            color: uiTheme.textPrimary,
+          );
+          final tagStyle = OrionTypography.microLabel(
+            size: 11,
+            color: widget.accent ?? uiTheme.textMuted,
+          );
+          final painter = TextPainter(
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          );
+          final defaultStyle = DefaultTextStyle.of(context).style;
+          double measure(String text, TextStyle style) {
+            painter.text = TextSpan(
+              text: text,
+              style: defaultStyle.merge(style),
+            );
+            painter.layout();
+            return painter.width;
+          }
+
+          var longestWord = 0.0;
+          var tagWidth = 0.0;
+          try {
+            for (final word in widget.title.split(' ')) {
+              longestWord = math.max(longestWord, measure(word, titleStyle));
+            }
+            if (widget.tag case final tag?) {
+              tagWidth = measure(tag, tagStyle) + 14;
+            }
+          } finally {
+            painter.dispose();
+          }
+
+          // The title slot ListTile leaves between the icon and the chevron:
+          // 12px tile padding a side, then its title gap on both sides of it.
+          final gap = 16 + Theme.of(context).visualDensity.horizontal * 2;
+          final rowWidth = constraints.maxWidth - 24;
+          final slotWidth =
+              rowWidth - math.max(24, iconSize) - gap - math.max(24 + gap, 32);
+          final fullRow = longestWord > slotWidth;
+          final tagBeside = !fullRow && longestWord + 8 + tagWidth <= slotWidth;
+
+          final title = Text(
+            widget.title,
+            // A word wider than the whole row shrinks rather than breaks.
+            style: fullRow && longestWord > rowWidth
+                ? titleStyle.copyWith(
+                    fontSize: 14 * rowWidth / longestWord * .97,
+                  )
+                : titleStyle,
+          );
+          final tag = widget.tag == null
+              ? null
+              : DecoratedBox(
+                  key: widget.tagKey,
+                  decoration: BoxDecoration(
+                    color: tagStyle.color!.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: tagStyle.color!.withValues(alpha: .7),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    child: Text(widget.tag!, maxLines: 1, style: tagStyle),
+                  ),
+                );
+          final Widget header;
+          if (fullRow) {
+            header = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    const Spacer(),
+                    Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      color: uiTheme.textMuted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                title,
+                if (tag != null) ...[const SizedBox(height: 4), tag],
+              ],
+            );
+          } else if (tag == null) {
+            header = title;
+          } else if (tagBeside) {
+            header = Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 8),
+                tag,
+              ],
+            );
+          } else {
+            header = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [title, const SizedBox(height: 4), tag],
+            );
+          }
+          return ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 2,
+            ),
+            childrenPadding: EdgeInsets.zero,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            backgroundColor: Colors.transparent,
+            collapsedBackgroundColor: Colors.transparent,
+            iconColor: uiTheme.textMuted,
+            collapsedIconColor: uiTheme.textMuted,
+            leading: fullRow ? null : icon,
+            showTrailingIcon: !fullRow,
+            onExpansionChanged: (expanded) =>
+                setState(() => _expanded = expanded),
+            title: header,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: widget.children,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// Collapsible tier-three signature panel: illustrated icon, name, TIER 3
-/// tag, chevron and the signature effect body.
+/// tag in [accent], the signature effect and any extra [details].
 class CharacterSignatureTile extends StatelessWidget {
-  const CharacterSignatureTile({super.key, required this.character});
+  const CharacterSignatureTile({
+    super.key,
+    required this.character,
+    required this.accent,
+    this.details = const [],
+  });
 
   final Character character;
+  final Color accent;
+  final List<Widget> details;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
-    final compact = _isCompact(context);
-    final name = Text(
-      character.signatureName(l10n),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
-    );
-    final tier = DecoratedBox(
-      key: const ValueKey('character-signature-tier'),
-      decoration: BoxDecoration(
-        color: uiTheme.creditGold.withValues(alpha: .18),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: uiTheme.creditGold.withValues(alpha: .7)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        child: Text(
-          l10n.characterSignatureTier3,
-          maxLines: 1,
-          style: OrionTypography.microLabel(
-            size: 11,
-            color: uiTheme.creditGold,
-          ),
-        ),
-      ),
-    );
-    // Large text stacks the badge so it cannot squeeze the name.
-    final title = MediaQuery.textScalerOf(context).scale(1) > 1.5
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [name, const SizedBox(height: 4), tier],
-          )
-        : Row(
-            children: [
-              Expanded(child: name),
-              const SizedBox(width: 8),
-              tier,
-            ],
-          );
-    return OrionSurface(
+    return CharacterExpandableTile(
       key: const ValueKey('character-signature-tile'),
-      role: OrionSurfaceRole.card,
-      radius: 12,
-      padding: EdgeInsets.zero,
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        childrenPadding: EdgeInsets.zero,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        backgroundColor: Colors.transparent,
-        collapsedBackgroundColor: Colors.transparent,
-        iconColor: uiTheme.textMuted,
-        collapsedIconColor: uiTheme.textMuted,
-        leading: ExcludeSemantics(
-          child: OrionAtlasSprite(
-            art: OrionArt.characterSignature(character),
-            size: Size.square(compact ? 34 : 40),
+      iconBuilder: (size) => OrionAtlasSprite(
+        art: OrionArt.characterSignature(character),
+        size: Size.square(size),
+      ),
+      title: character.signatureName(l10n),
+      tag: l10n.characterSignatureTier3,
+      tagKey: const ValueKey('character-signature-tier'),
+      accent: accent,
+      children: [
+        Text(
+          character.signature.role(l10n),
+          style: OrionTypography.prose(
+            context,
+            size: 10,
+            color: uiTheme.textMuted,
           ),
         ),
-        title: title,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                character.signature.role(l10n),
-                style: OrionTypography.prose(
-                  context,
-                  size: 10,
-                  color: uiTheme.textMuted,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ...details,
+      ],
     );
   }
 }
