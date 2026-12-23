@@ -128,7 +128,11 @@ class _FlareViewState extends State<FlareView> {
                 // and CJK widths against what the content paints.
                 final ambient = DefaultTextStyle.of(context);
                 return result == null
-                    ? _buildFireScreen(uiTheme, ambient: ambient)
+                    ? _buildFireScreen(
+                        uiTheme,
+                        fitContext: context,
+                        ambient: ambient,
+                      )
                     : _buildResultScreen(uiTheme, result);
               },
             ),
@@ -150,16 +154,20 @@ class _FlareViewState extends State<FlareView> {
   /// which Flutter cannot size by intrinsic height.
   Widget _buildFireScreen(
     OrionUiTheme uiTheme, {
+    required BuildContext fitContext,
     required DefaultTextStyle ambient,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = MediaQuery.sizeOf(context).height < 740;
-        final stacked = _packsMustStack(constraints.maxWidth);
+        // The scroll padding takes 14px on each side: measure — and stack
+        // — against the row that is actually painted, not the viewport.
+        final rowWidth = constraints.maxWidth - 28;
+        final stacked = _packsMustStack(fitContext, rowWidth);
         final lowerHeight = _measureLowerSections(
           uiTheme,
           ambient: ambient,
-          contentWidth: constraints.maxWidth - 28,
+          contentWidth: rowWidth,
           compact: compact,
           packsStacked: stacked,
         );
@@ -171,7 +179,7 @@ class _FlareViewState extends State<FlareView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PortraitFan(width: constraints.maxWidth - 28, height: fanHeight),
+              _PortraitFan(width: rowWidth, height: fanHeight),
               const SizedBox(height: 12),
               _buildRatesPanel(uiTheme, compact: compact),
               if (widget.firstTenFlareEligible) ...[
@@ -253,25 +261,38 @@ class _FlareViewState extends State<FlareView> {
                 size: 11,
                 color: uiTheme.creditGold,
               ),
+              // The line paints in the row beside the sparkle icon and
+              // its gap — measure it there, or a wrapped line is counted
+              // as one.
+              maxWidth: contentWidth - 16 - 8,
             ),
           )
         : 0.0;
+
+    // Side by side each button splits the row; stacked each takes the
+    // whole row. Inner widths are the button's own padding, so lines are
+    // measured where they actually wrap.
+    final buttonWidth = packsStacked
+        ? contentWidth
+        : (contentWidth - _packGap) / 2;
+    final innerWidth = buttonWidth - 2 * 8; // horizontalPadding
 
     double packHeight(int count) {
       final nameHeight = textHeight(
         _packName(count),
         OrionTypography.microLabel(size: 13, color: uiTheme.textMuted),
+        maxWidth: innerWidth,
       );
-      final priceHeight = textHeight(
-        context.l10n.commonScripSemantics(
-          grouped(count * GameBalance.flareCost),
-        ),
+      final (subline, scripIcon) = _packSubline(count);
+      final sublineHeight = textHeight(
+        subline,
         OrionTypography.prose(context, size: 11, color: uiTheme.textMuted),
+        maxWidth: innerWidth - (scripIcon ? 20 : 0),
       );
       // 4 gap, a 16px icon line, and TextButton's own vertical chrome.
       return math.max(
         compact ? 65.0 : 78.0,
-        nameHeight + 4 + math.max(16.0, priceHeight) + 16,
+        nameHeight + 4 + math.max(16.0, sublineHeight) + 16,
       );
     }
 
@@ -295,14 +316,31 @@ class _FlareViewState extends State<FlareView> {
       ? context.l10n.flareFireOneName
       : context.l10n.flareFirePackName;
 
+  /// The second line a pack paints — its price when affordable, otherwise
+  /// the disabled or saving reason — and whether the Scrip icon rides
+  /// beside it. Painting and measuring must agree here, or the lower
+  /// section estimate under-counts a wrapped reason.
+  (String, bool) _packSubline(int count) {
+    final price = grouped(count * GameBalance.flareCost);
+    if (widget.isSavingProgress) {
+      return (context.l10n.commonSaving, false);
+    }
+    if (widget.scrip >= count * GameBalance.flareCost) {
+      return (context.l10n.commonScripSemantics(price), true);
+    }
+    return (context.l10n.commonNeedsScrip(price), false);
+  }
+
   /// The packs stack only when a pack's name or its price cannot fit half
   /// the row at the live text scale — a disabled reason never decides it,
-  /// so crossing 1,000 Scrip cannot move the layout.
-  bool _packsMustStack(double rowWidth) {
+  /// so crossing 1,000 Scrip cannot move the layout. [fitContext] is the
+  /// settled ambient under Material: the State's own context resolves the
+  /// pre-Material style, which measures CJK lines narrower than painted.
+  bool _packsMustStack(BuildContext fitContext, double rowWidth) {
     final cellWidth = (rowWidth - _packGap) / 2 - 2 * 8;
     for (final count in FlareRules.allowedPackCounts) {
       final fits = characterCellLinesFit(
-        context,
+        fitContext,
         [
           (_packName(count), OrionTypography.microLabel(size: 13), 0.0),
           (
@@ -448,9 +486,7 @@ class _FlareViewState extends State<FlareView> {
     final affordable = widget.scrip >= cost;
     final enabled = widget.onFire != null && !busy && affordable;
     final price = grouped(cost);
-    final reason = busy
-        ? context.l10n.commonSaving
-        : context.l10n.commonNeedsScrip(price);
+    final (subline, scripIcon) = _packSubline(count);
     return OrionPrimaryButton(
       key: ValueKey('flare-fire-$count'),
       label: _packName(count),
@@ -460,15 +496,13 @@ class _FlareViewState extends State<FlareView> {
       bevelled: true,
       height: compact ? 65 : 78,
       horizontalPadding: 8,
-      subline: affordable && !busy
-          ? context.l10n.commonScripSemantics(price)
-          : reason,
-      sublineScrip: affordable && !busy,
+      subline: subline,
+      sublineScrip: scripIcon,
       semanticsLabel: affordable && !busy
           ? (count == 1
                 ? context.l10n.flareFireOne(price)
                 : context.l10n.flareFirePack(count, price))
-          : context.l10n.flarePackStateSemantics(_packName(count), reason),
+          : context.l10n.flarePackStateSemantics(_packName(count), subline),
     );
   }
 
@@ -586,20 +620,26 @@ class _FlareViewState extends State<FlareView> {
           spacing: gap,
           runSpacing: gap,
           children: [
+            // The width cap keeps the card at the box its decode was sized
+            // for: an unconstrained AspectRatio would expand to the whole
+            // Wrap width and paint a soft, full-row portrait.
             for (final draw in shown)
-              AspectRatio(
-                aspectRatio: 0.7,
-                child: _PortraitCard(
-                  key: ValueKey('flare-hero-${draw.character.name}'),
-                  character: draw.character,
-                  slotWidth: cardWidth,
-                  slotHeight: cardWidth / 0.7,
-                  semanticsLabel: context.l10n.flareDrawNewSemantics(
-                    draw.character.fullName(context.l10n),
-                    draw.rank.label,
+              SizedBox(
+                width: cardWidth,
+                child: AspectRatio(
+                  aspectRatio: 0.7,
+                  child: _PortraitCard(
+                    key: ValueKey('flare-hero-${draw.character.name}'),
+                    character: draw.character,
+                    slotWidth: cardWidth,
+                    slotHeight: cardWidth / 0.7,
+                    semanticsLabel: context.l10n.flareDrawNewSemantics(
+                      draw.character.fullName(context.l10n),
+                      draw.rank.label,
+                    ),
+                    outcome: context.l10n.flareNewRecruit,
+                    outcomeColor: uiTheme.naniteGreen,
                   ),
-                  outcome: context.l10n.flareNewRecruit,
-                  outcomeColor: uiTheme.naniteGreen,
                 ),
               ),
           ],
@@ -1134,6 +1174,17 @@ class _PortraitCard extends StatelessWidget {
                           ),
                         ],
                       ],
+                    ),
+                  ),
+                  // The rank edge paints last, over the art: a border on
+                  // the background box sits behind the full-size clipped
+                  // sprite and never shows over opaque portraits. This is
+                  // CharacterFaceTile's foreground-edge pattern.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(shape: bevel),
+                      ),
                     ),
                   ),
                 ],

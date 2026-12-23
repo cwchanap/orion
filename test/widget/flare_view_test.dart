@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -8,9 +9,11 @@ import 'package:orion/game/rules/flare_rules.dart';
 import 'package:orion/game/ui/character_detail_parts.dart';
 import 'package:orion/game/ui/flare_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import 'package:orion/game/ui/orion_menu_shell.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_scroll_view.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/util/format.dart';
 import 'package:orion/l10n/app_localizations.dart';
 import 'package:orion/l10n/app_localizations_delegates.dart';
@@ -103,11 +106,45 @@ Future<void> _pumpFlare(
   /// screen's own compactness decision (`sizeOf.height < 740`) matches
   /// the page's — compact comes from the screen, the box from the shell.
   double? shellViewportHeight,
+
+  /// Pumps the real [OrionMenuShell] with a message strip over the view —
+  /// the actual constraint a save-failure banner imposes on the screen,
+  /// instead of shrinking the simulated screen.
+  String? shellFeedback,
 }) async {
   await loadRealFonts();
-  tester.view.physicalSize = viewport;
+  // physicalSize is the pixel count: keep the stated [viewport] logical at
+  // any density, or a DPR of 3 silently shrinks it to a third.
+  tester.view.physicalSize = viewport * devicePixelRatio;
   tester.view.devicePixelRatio = devicePixelRatio;
   addTearDown(tester.view.reset);
+  Widget home = FlareView(
+    scrip: scrip,
+    firstTenFlareEligible: firstTenFlareEligible,
+    result: result,
+    isSavingProgress: isSavingProgress,
+    onFire: onFire,
+    onResultDone: onResultDone,
+    onOpenRoster: onOpenRoster,
+  );
+  if (shellViewportHeight != null) {
+    home = Align(
+      // Align hands the box loose constraints — the route's own
+      // tight screen constraints would flatten the shell SizedBox.
+      child: SizedBox(height: shellViewportHeight, child: home),
+    );
+  } else if (shellFeedback != null) {
+    home = OrionMenuShell(
+      destination: OrionMenuDestination.flare,
+      medalEarned: 0,
+      medalTotal: 0,
+      scrip: scrip,
+      onDestinationSelected: (_) {},
+      onOpenSettings: () {},
+      feedback: shellFeedback,
+      child: home,
+    );
+  }
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
@@ -118,35 +155,26 @@ Future<void> _pumpFlare(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),
         child: child!,
       ),
-      home: shellViewportHeight == null
-          ? FlareView(
-              scrip: scrip,
-              firstTenFlareEligible: firstTenFlareEligible,
-              result: result,
-              isSavingProgress: isSavingProgress,
-              onFire: onFire,
-              onResultDone: onResultDone,
-              onOpenRoster: onOpenRoster,
-            )
-          : Align(
-              // Align hands the box loose constraints — the route's own
-              // tight screen constraints would flatten the shell SizedBox.
-              child: SizedBox(
-                height: shellViewportHeight,
-                child: FlareView(
-                  scrip: scrip,
-                  firstTenFlareEligible: firstTenFlareEligible,
-                  result: result,
-                  isSavingProgress: isSavingProgress,
-                  onFire: onFire,
-                  onResultDone: onResultDone,
-                  onOpenRoster: onOpenRoster,
-                ),
-              ),
-            ),
+      home: home,
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// The leftmost (or rightmost) painted x of all four transformed corners —
+/// a rotated card's painted extent, not its unrotated layout rect.
+double _paintedEdgeX(WidgetTester tester, Finder finder, {required bool left}) {
+  final box = tester.renderObject<RenderBox>(finder);
+  final xs = [
+    for (final (fx, fy) in const [
+      (0.0, 0.0),
+      (1.0, 0.0),
+      (0.0, 1.0),
+      (1.0, 1.0),
+    ])
+      box.localToGlobal(Offset(box.size.width * fx, box.size.height * fy)).dx,
+  ];
+  return left ? xs.reduce(math.min) : xs.reduce(math.max);
 }
 
 void main() {
@@ -261,47 +289,178 @@ void main() {
     expect(_guaranteeLine, findsNothing);
   });
 
-  testWidgets("akane's chip and name sit right of hikari's card at both "
-      'sizes in every language', (tester) async {
+  testWidgets("akane's chip and name paint right of hikari's card at both "
+      'shell sizes in every language', (tester) async {
     await tester.runAsync(loadCjkMetricsFont);
-    const viewports = [_productViewport, Size(320, 568)];
+    // The shell leaves 705 px at 844 and 429 at 568 (spec §3) — the real
+    // geometry, where the fan is smaller than in a bare full-screen view.
+    const shells = <(Size, double)>[
+      (_productViewport, 705),
+      (Size(320, 568), 429),
+    ];
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
       final l10n = lookupAppLocalizations(locale);
       final akaneName = Character.akane.nameWithoutEpithet(l10n);
-      for (final viewport in viewports) {
+      for (final (viewport, shellHeight) in shells) {
         await _pumpFlare(
           tester,
           scrip: 1240,
           onFire: (_) {},
           viewport: viewport,
+          shellViewportHeight: shellHeight,
           locale: locale,
           theme: locale == const Locale('en') ? null : _cjkTheme(),
         );
         expect(tester.takeException(), isNull, reason: '$locale $viewport');
-        final hikari = tester.getRect(_fanCard('hikari'));
-        final chip = tester.getRect(
-          find.descendant(
-            of: _fanCard('akane'),
-            matching: find.byType(CharacterRankChip),
-          ),
+        final hikariRight = _paintedEdgeX(
+          tester,
+          _fanCard('hikari'),
+          left: false,
         );
-        final name = tester.getRect(
-          find.descendant(
-            of: _fanCard('akane'),
-            matching: find.text(akaneName),
-          ),
+        final chip = find.descendant(
+          of: _fanCard('akane'),
+          matching: find.byType(CharacterRankChip),
+        );
+        final name = find.descendant(
+          of: _fanCard('akane'),
+          matching: find.text(akaneName),
         );
         expect(
-          chip.left,
-          greaterThan(hikari.right),
+          _paintedEdgeX(tester, chip, left: true),
+          greaterThan(hikariRight),
           reason: 'akane chip clear of hikari at $locale $viewport',
         );
         expect(
-          name.left,
-          greaterThan(hikari.right),
+          _paintedEdgeX(tester, name, left: true),
+          greaterThan(hikariRight),
           reason: 'akane name clear of hikari at $locale $viewport',
         );
       }
+    }
+  });
+
+  testWidgets('the packs stack when the widest name or price misses the '
+      'painted half-row, measured with the settled style', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+
+    // The single-line width of a painted Text, at its live text scale and
+    // merged style — what the stacking rule must compare against the cell.
+    double paintedLineWidth(Finder finder) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      final painter = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(tester.element(finder)),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      // At a wide viewport both packs sit side by side: measure the widest
+      // stacking line the row paints — each name, and each price with its
+      // Scrip icon beside it.
+      await _pumpFlare(
+        tester,
+        scrip: 5000,
+        onFire: (_) {},
+        viewport: const Size(600, 800),
+        locale: locale,
+        theme: theme,
+      );
+      final widest = [
+        paintedLineWidth(find.text(l10n.flareFireOneName)),
+        paintedLineWidth(find.text(l10n.flareFirePackName)),
+        paintedLineWidth(
+              find.text(
+                l10n.commonScripSemantics(grouped(GameBalance.flareCost)),
+              ),
+            ) +
+            20,
+        paintedLineWidth(
+              find.text(
+                l10n.commonScripSemantics(
+                  grouped(
+                    FlareRules.guaranteedPackCount * GameBalance.flareCost,
+                  ),
+                ),
+              ),
+            ) +
+            20,
+      ].reduce(math.max);
+      // The painted row loses 14px to the scroll padding; the buggy helper
+      // that measures the full viewport sees a 14px wider cell. Land
+      // mid-gap: the widest line must miss the painted half-cell but fit
+      // the padded one, so the only correct answer is to stack.
+      final viewport = Size(2 * (widest + 27), 800);
+      await _pumpFlare(
+        tester,
+        scrip: 5000,
+        onFire: (_) {},
+        viewport: viewport,
+        locale: locale,
+        theme: theme,
+      );
+      final one = tester.getRect(_fireButton(1));
+      final ten = tester.getRect(_fireButton(10));
+      expect(
+        one.top,
+        lessThan(ten.top),
+        reason: '$locale stacks at ${viewport.width}px (widest line $widest)',
+      );
+    }
+  });
+
+  testWidgets('every fan card paints its rank-colour edge over the '
+      'portrait art', (tester) async {
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+    final members = {
+      'jin': Character.jin,
+      'hikari': Character.hikari,
+      'akane': Character.akane,
+    };
+    for (final entry in members.entries) {
+      final card = _fanCard(entry.key);
+      final expectedColor = entry.value.rank
+          .orionColor(OrionUiTheme.of(tester.element(card)))
+          .withValues(alpha: .8);
+      final stack = tester.widget<Stack>(
+        find.descendant(of: card, matching: find.byType(Stack)),
+      );
+      final children = stack.children;
+      final artIndex = children.indexWhere(
+        (child) => child is OrionAtlasSprite,
+      );
+      expect(artIndex, isNot(-1), reason: '${entry.key} art in the stack');
+      final edgeIndex = children.indexWhere((child) {
+        if (child is! Positioned) return false;
+        Widget? inner = child.child;
+        if (inner is IgnorePointer) inner = inner.child;
+        return inner is DecoratedBox && inner.decoration is ShapeDecoration;
+      });
+      expect(
+        edgeIndex,
+        greaterThan(artIndex),
+        reason: '${entry.key} rank edge paints after the clipped art',
+      );
+      final edge =
+          ((children[edgeIndex] as Positioned).child as IgnorePointer).child
+              as DecoratedBox;
+      final shape =
+          (edge.decoration as ShapeDecoration).shape as BeveledRectangleBorder;
+      expect(
+        shape.side.color,
+        expectedColor,
+        reason: '${entry.key} edge wears its rank colour',
+      );
+      expect(
+        shape.side.width,
+        greaterThanOrEqualTo(1),
+        reason: '${entry.key} edge is painted, not zero-width',
+      );
     }
   });
 
@@ -427,42 +586,71 @@ void main() {
     }
   });
 
-  testWidgets('at 1.5x, 2x and 3x text, and with a message strip eating into '
-      'the viewport, nothing overflows and both packs scroll into view', (
+  testWidgets('at 1.5x, 2x and 3x text, and with a shell message showing, '
+      'nothing overflows and both packs scroll into view, in every language', (
     tester,
   ) async {
+    await tester.runAsync(loadCjkMetricsFont);
     const viewport = Size(320, 568);
-    for (final scale in const [1.5, 2.0, 3.0]) {
-      await _pumpFlare(
-        tester,
-        scrip: 30,
-        onFire: (_) {},
-        firstTenFlareEligible: true,
-        viewport: viewport,
-        textScaler: TextScaler.linear(scale),
-      );
-      expect(tester.takeException(), isNull, reason: '${scale}x');
-      for (final count in [1, 10]) {
-        await tester.scrollUntilVisible(_fireButton(count), 120);
-        expect(
-          tester.getRect(_fireButton(count)).top,
-          lessThan(viewport.height),
-          reason: '${scale}x pack $count reachable',
+    const shellMessage = 'CAMPAIGN PROGRESS UNAVAILABLE';
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      for (final scale in const [1.5, 2.0, 3.0]) {
+        await _pumpFlare(
+          tester,
+          scrip: 30,
+          onFire: (_) {},
+          firstTenFlareEligible: true,
+          viewport: viewport,
+          textScaler: TextScaler.linear(scale),
+          locale: locale,
+          theme: theme,
         );
-      }
+        expect(tester.takeException(), isNull, reason: '$locale ${scale}x');
+        for (final count in [1, 10]) {
+          await tester.scrollUntilVisible(
+            _fireButton(count),
+            120,
+            scrollable: _fireScrollable,
+          );
+          expect(
+            tester.getRect(_fireButton(count)).top,
+            lessThan(viewport.height),
+            reason: '$locale ${scale}x pack $count reachable',
+          );
+        }
 
-      // A shell message shortens the viewport; the screen scrolls instead
-      // of overflowing.
-      await _pumpFlare(
-        tester,
-        scrip: 30,
-        onFire: (_) {},
-        firstTenFlareEligible: true,
-        viewport: Size(viewport.width, viewport.height - 48),
-        textScaler: TextScaler.linear(scale),
-      );
-      expect(tester.takeException(), isNull, reason: '${scale}x message');
-      await tester.scrollUntilVisible(_fireButton(10), 120);
+        // A real shell message strip eats into the slot the page gives the
+        // screen; the screen scrolls instead of overflowing.
+        await _pumpFlare(
+          tester,
+          scrip: 30,
+          onFire: (_) {},
+          firstTenFlareEligible: true,
+          viewport: viewport,
+          textScaler: TextScaler.linear(scale),
+          locale: locale,
+          theme: theme,
+          shellFeedback: shellMessage,
+        );
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$locale ${scale}x message',
+        );
+        for (final count in [1, 10]) {
+          await tester.scrollUntilVisible(
+            _fireButton(count),
+            120,
+            scrollable: _fireScrollable,
+          );
+          expect(
+            tester.getRect(_fireButton(count)).top,
+            lessThan(viewport.height),
+            reason: '$locale ${scale}x pack $count reachable with the message',
+          );
+        }
+      }
     }
   });
 
@@ -614,6 +802,17 @@ void main() {
     expect(find.byKey(const ValueKey('flare-hero-kaito')), findsOneWidget);
     expect(find.byKey(const ValueKey('flare-hero-tetsuo')), findsOneWidget);
     expect(find.text('NEW RECRUIT'), findsNWidgets(2));
+
+    // The cards keep the plan's 150px width cap and share one row — they
+    // must not expand to the whole Wrap width, and the decode slot (the
+    // card's slotWidth/slotHeight) must be the box actually painted.
+    final heroRects = [
+      tester.getRect(find.byKey(const ValueKey('flare-hero-kaito'))),
+      tester.getRect(find.byKey(const ValueKey('flare-hero-tetsuo'))),
+    ];
+    expect(heroRects[0].width, closeTo(150, 1), reason: 'hero width cap');
+    expect(heroRects[1].width, closeTo(heroRects[0].width, .1));
+    expect(heroRects[1].top, heroRects[0].top, reason: 'heroes share a row');
 
     // All ten tiles exist; duplicates quote their rank refund.
     for (var index = 0; index < 10; index += 1) {
