@@ -2439,6 +2439,53 @@ void main() {
       await expectRestored();
     });
 
+    testWidgets('Back returns keyboard focus to the tile that opened the '
+        'detail', (tester) async {
+      await pumpShell(tester, size: const Size(390, 844));
+
+      bool holdsFocus(Finder target) {
+        final focused = FocusManager.instance.primaryFocus?.context;
+        return focused != null &&
+            find
+                .ancestor(
+                  of: find.byElementPredicate((e) => e == focused),
+                  matching: target,
+                )
+                .evaluate()
+                .isNotEmpty;
+      }
+
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tabTo(Finder target) async {
+        for (var i = 0; i < 40 && !holdsFocus(target); i += 1) {
+          await press(LogicalKeyboardKey.tab);
+        }
+        expect(holdsFocus(target), isTrue);
+      }
+
+      final opener = Character.values.last;
+      await tabTo(tile(opener));
+      await press(LogicalKeyboardKey.enter);
+      expect(shown(tester), opener);
+
+      // Browsing on with the arrows keeps the opening tile as the way back.
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.pumpAndSettle();
+      expect(shown(tester), isNot(opener));
+
+      await tabTo(findOrionTooltip('Back'));
+      await press(LogicalKeyboardKey.enter);
+      expect(detail, findsNothing);
+      expect(holdsFocus(tile(opener)), isTrue);
+
+      await press(LogicalKeyboardKey.enter);
+      expect(shown(tester), opener);
+    });
+
     testWidgets('gallery Back still leaves a standalone Codex', (tester) async {
       var left = 0;
       tester.view.physicalSize = const Size(390, 844);

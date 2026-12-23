@@ -75,6 +75,7 @@ class CharacterFaceTile extends StatefulWidget {
     this.faceAlignmentY = -0.2,
     this.footer,
     this.overlays = const [],
+    this.focusNode,
   });
 
   final Character character;
@@ -90,17 +91,23 @@ class CharacterFaceTile extends StatefulWidget {
   final Widget? footer;
   final List<Widget> overlays;
 
+  /// Lets the owner hand focus to this tile; the tile makes its own otherwise.
+  final FocusNode? focusNode;
+
   @override
   State<CharacterFaceTile> createState() => _CharacterFaceTileState();
 }
 
 class _CharacterFaceTileState extends State<CharacterFaceTile> {
-  final _focusNode = FocusNode();
+  FocusNode? _ownFocusNode;
   bool _focused = false;
+
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_ownFocusNode ??= FocusNode());
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _ownFocusNode?.dispose();
     super.dispose();
   }
 

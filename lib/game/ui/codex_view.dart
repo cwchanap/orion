@@ -85,6 +85,10 @@ class _CodexViewState extends State<CodexView> {
 
   /// The member whose detail is open — null shows the gallery.
   Character? _openMember;
+
+  /// The tile that opened the detail, which takes focus again on the way back.
+  Character? _originMember;
+  final _originFocusNode = FocusNode();
   EnemyArchetype? _selectedEnemy;
   final _enemyGridKey = GlobalKey();
   final _enemyDetailKey = GlobalKey();
@@ -116,6 +120,7 @@ class _CodexViewState extends State<CodexView> {
     }
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _originFocusNode.dispose();
     super.dispose();
   }
 
@@ -150,8 +155,16 @@ class _CodexViewState extends State<CodexView> {
     if (_searchFocusNode.hasFocus) {
       _searchFocusNode.unfocus();
     }
+    // The detail's arrows move between members but keep the same way back.
+    if (_openMember == null) _originMember = member;
     setState(() => _openMember = member);
     widget.onDetailChanged?.call(member);
+    if (member == null) {
+      // Once the gallery is back, so a keyboard user keeps their place.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _originFocusNode.requestFocus();
+      });
+    }
   }
 
   /// The members matching the query, in roster order: the gallery's tiles and
@@ -601,6 +614,7 @@ class _CodexViewState extends State<CodexView> {
     return CharacterFaceTile(
       key: ValueKey('codex-tile-${character.name}'),
       character: character,
+      focusNode: character == _originMember ? _originFocusNode : null,
       semanticsLabel: l10n.codexTileSemantics(name, character.rank.label),
       onTap: () => _setOpenMember(character),
       // The mockup crops a little higher than Camp: 35% against 40%.
