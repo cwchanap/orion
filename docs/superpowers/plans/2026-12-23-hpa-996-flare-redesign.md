@@ -13,32 +13,36 @@
 
 **Risks to check early**
 
-- The fan must fill the leftover height inside a scroll region. Flutter cannot size a `LayoutBuilder` by its intrinsic height, so measure once at the top of the screen and pass the sizes down.
-- The portraits are wider than their cards. Decode them from the card's height, not its width, or they look soft.
-- Akane's rank chip sits near Hikari's edge at 320 px. It must stay readable.
+- The fan must fill the leftover height inside a scroll region. Flutter cannot size a `LayoutBuilder` by its intrinsic height, so nothing inside the fan may use one. Measure once at the top of the screen and pass the sizes down.
+- The portraits are wider than their cards. Decode them for the slot's largest box, as the spec describes, or they look soft.
+- Akane's rank chip and name sit near Hikari's edge at 320 px.
+
+Step 3 has a test for each.
 
 ## 1. Shared parts
 
-- [ ] Give `OrionPrimaryButton` the optional second line, with its spinner, disabled and live-region states. Existing callers, including Camp's price button, look the same.
+- [ ] Give `OrionPrimaryButton` the optional second line, with its spinner, disabled and live-region states, make `icon` optional and add the two asserts. Existing callers, including Camp's price button, look the same.
 - [ ] Extract the rank chip from `CharacterFaceTile` and the line-fit check from `CharacterCellRow`. Camp and Codex look the same.
-- [ ] Tests in `orion_primary_button_test.dart` and `character_detail_parts_test.dart`: the second line with and without the Scrip icon, the loading state, the spoken label, and the chip at each size.
+- [ ] Tests in `orion_primary_button_test.dart` and `character_detail_parts_test.dart`: the second line with and without the Scrip icon, the loading state, the spoken label, both asserts, a button without an icon, a long second line that wraps at 3× text, and the chip at each size.
 
 ## 2. Strings
 
-- [ ] Add the refund, guarantee, pack-name and disabled-pack keys, and fix the Japanese `flareDrawRefund`.
-- [ ] After steps 3 and 4, delete the five unused keys listed in the spec.
+- [ ] Add the refund, guarantee, pack-name and disabled-pack keys, and fix the Japanese `flareDrawRefund`. Run `flutter gen-l10n` and `flutter test test/widget/l10n_test.dart` before moving on.
+- [ ] After steps 3 and 4, delete the five unused keys listed in the spec, and run both again.
 
 ## 3. Fire screen
 
 - [ ] Build the shared portrait card and the fan.
 - [ ] Rebuild the odds panel with the refund line, add the guarantee line and put the packs side by side.
-- [ ] Delete the beacon, banner copy, heading, pill, reason lines, standalone header and `embeddedInMenuShell`.
+- [ ] Delete the beacon, banner copy, heading, pill, reason lines, standalone header and `embeddedInMenuShell`, together with the argument that `orion_game_page.dart` passes.
 - [ ] Tests:
   - The odds and the refund range equal the `GameBalance` tables, and the prices equal `flareCost` times the pack size.
-  - Scrip of 99, 100, 999 and 1,000 enables exactly the affordable packs. A disabled pack shows and speaks its reason.
+  - Scrip of 99, 100, 999 and 1,000 enables exactly the affordable packs. A disabled pack shows and speaks its reason. At 320 px, the packs sit side by side at the same size at 999 and 1,000 Scrip.
   - The guarantee line shows only while eligible, including when the ten-pack is not affordable or a save is in flight.
-  - The tapped pack alone shows the spinner and `SAVING…`. A write that Flare did not start shows it on both.
-  - Inside the shell, nothing scrolls at 390 × 844 and 320 × 568 at default text in any language. At 1.5×, 2× and 3× text, and with a shell message showing, nothing overflows and both packs can be scrolled into view.
+  - The tapped pack alone shows the spinner and `SAVING…`, speaks it, and is the only live region. A write that Flare did not start shows it on both, with no live region.
+  - At both sizes and in every language, the painted corners of Akane's chip and name are right of Hikari's card.
+  - Each fan portrait's `cacheWidth` covers its painted card: at least the card's width and 2/3 of its height, times the pixel ratio. Check a phone and an 800 px wide screen.
+  - Inside the shell, nothing scrolls at 390 × 844 and 320 × 568 at default text in any language, including an unaffordable Fire 10 with the guarantee showing. At 1.5×, 2× and 3× text, and with a shell message showing, nothing overflows and both packs can be scrolled into view.
   - Replace the pill geometry tests. Keep the inert-pack, spinner and backdrop tests.
 
 ## 4. Results
@@ -47,7 +51,9 @@
 - [ ] Hide the refund block when the batch has no duplicate, and put the actions side by side.
 - [ ] Tests:
   - A single recruit and a single duplicate show the right name, outcome and balance.
-  - Ten draws keep their pull order, ranks and outcomes in five columns at both sizes. A `+2,000` refund fits its tile at 320 px.
+  - Ten draws keep their pull order, ranks and outcomes in five columns at both sizes in every language. A `+2,000` refund fits its tile at 320 px, and larger text drops columns instead of wrapping it. This replaces the test that expects fewer than five columns at 320 px.
+  - The result actions sit side by side at 320 px in every language.
+  - The single portrait is at least 200 high at 320 × 568 and 3× text, and the middle scrolls.
   - Batches with zero, one, three and five recruits. With five, the last two are still marked `NEW` in the grid.
   - The refund total equals the sum of the draws, and the block is absent without duplicates.
   - No text is cut at 1.5×, 2× and 3× text in any language.
