@@ -4084,6 +4084,12 @@ abstract class AppLocalizations {
   /// **'Drop rates: {rates}'**
   String flareRatesSemantics(String rates);
 
+  /// {min} and {max} are thousands-grouped numbers, the bounds of GameBalance.flareDuplicateScripRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates refund {min}–{max} Scrip by rank'**
+  String flareRefundRange(String min, String max);
+
   /// No description provided for @flareWhoAnswers.
   ///
   /// In en, this message translates to:
@@ -4096,17 +4102,41 @@ abstract class AppLocalizations {
   /// **'FIRE FLARE · {cost}'**
   String flareFireOne(String cost);
 
+  /// Name of the single-flare pack, without its price.
+  ///
+  /// In en, this message translates to:
+  /// **'FIRE FLARE'**
+  String get flareFireOneName;
+
   /// Button for a multi-flare pack; {cost} is a thousands-grouped Scrip price.
   ///
   /// In en, this message translates to:
   /// **'FIRE {count} · {cost}'**
   String flareFirePack(int count, String cost);
 
+  /// Name of the ten-flare pack, without its price.
+  ///
+  /// In en, this message translates to:
+  /// **'FIRE 10'**
+  String get flareFirePackName;
+
+  /// Spoken label for a pack button: {name} is a pack name and {reason} its state, such as NEEDS 1,000 SCRIP.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {reason}'**
+  String flarePackStateSemantics(String name, String reason);
+
   /// Gold pill on the Fire 10 button: the profile's first committed ten-pull includes at least one new recruit while any remain unowned.
   ///
   /// In en, this message translates to:
   /// **'1 NEW GUARANTEED'**
   String get flareGuaranteeBadge;
+
+  /// Line under the packs while the profile's first committed ten-pull includes at least one new recruit.
+  ///
+  /// In en, this message translates to:
+  /// **'1 new recruit guaranteed with Fire 10'**
+  String get flareGuaranteeLine;
 
   /// No description provided for @flareBeaconSemantics.
   ///

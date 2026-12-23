@@ -2497,6 +2497,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String flareRefundRange(String min, String max) {
+    return 'Duplicates refund $min–$max Scrip by rank';
+  }
+
+  @override
   String get flareWhoAnswers => 'WHO ANSWERS';
 
   @override
@@ -2505,12 +2510,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get flareFireOneName => 'FIRE FLARE';
+
+  @override
   String flareFirePack(int count, String cost) {
     return 'FIRE $count · $cost';
   }
 
   @override
+  String get flareFirePackName => 'FIRE 10';
+
+  @override
+  String flarePackStateSemantics(String name, String reason) {
+    return '$name, $reason';
+  }
+
+  @override
   String get flareGuaranteeBadge => '1 NEW GUARANTEED';
+
+  @override
+  String get flareGuaranteeLine => '1 new recruit guaranteed with Fire 10';
 
   @override
   String get flareBeaconSemantics => 'Signal flare climbing into the night sky';
