@@ -277,6 +277,11 @@ class CharacterDetailHeader extends StatelessWidget {
   }
 }
 
+/// OrionTitle shrinks a single word onto one line. An unspaced Chinese or
+/// Japanese name is one word, so this lets a full-name title wrap instead.
+TextOverflow? _nameOverflow(BuildContext context) =>
+    OrionTypography.isCjk(context) ? TextOverflow.visible : null;
+
 /// The member's full portrait and biography, opened from the Camp and Codex
 /// detail screens.
 Future<void> showCharacterPortraitDialog(
@@ -305,6 +310,7 @@ Future<void> showCharacterPortraitDialog(
         character.fullName(l10n),
         size: 18,
         color: uiTheme.textPrimary,
+        overflow: _nameOverflow(context),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -385,11 +391,7 @@ class CharacterIdentityHeader extends StatelessWidget {
                 character.fullName(l10n),
                 size: 17,
                 color: uiTheme.textPrimary,
-                // OrionTitle shrinks a single word onto one line. An unspaced
-                // Chinese or Japanese name is one word, so let it wrap.
-                overflow: OrionTypography.isCjk(context)
-                    ? TextOverflow.visible
-                    : null,
+                overflow: _nameOverflow(context),
               ),
               Text(
                 character.role(l10n),
@@ -769,20 +771,23 @@ class _CharacterExpandableTileState extends State<CharacterExpandableTile> {
           // The title slot ListTile leaves between the icon and the chevron:
           // 12px tile padding a side, then its title gap on both sides of it.
           final gap = 16 + Theme.of(context).visualDensity.horizontal * 2;
-          final rowWidth = constraints.maxWidth - 24;
+          final rowWidth = math.max(0.0, constraints.maxWidth - 24);
           final slotWidth =
               rowWidth - math.max(24, iconSize) - gap - math.max(24 + gap, 32);
           final fullRow = longestWord > slotWidth;
           final tagBeside = !fullRow && longestWord + 8 + tagWidth <= slotWidth;
 
+          // A word wider than the whole row shrinks rather than breaks. Its
+          // spacing shrinks too, so the word's width follows the size.
+          final shrink = fullRow && longestWord > rowWidth
+              ? rowWidth / longestWord * .97
+              : 1.0;
           final title = Text(
             widget.title,
-            // A word wider than the whole row shrinks rather than breaks.
-            style: fullRow && longestWord > rowWidth
-                ? titleStyle.copyWith(
-                    fontSize: 14 * rowWidth / longestWord * .97,
-                  )
-                : titleStyle,
+            style: titleStyle.copyWith(
+              fontSize: 14 * shrink,
+              letterSpacing: .5 * shrink,
+            ),
           );
           final tag = widget.tag == null
               ? null
