@@ -59,6 +59,13 @@ void main() {
     }
   });
 
+  testWidgets('keeps the flare draw refund on one line', (tester) async {
+    for (final language in AppLanguage.values) {
+      final l10n = await readL10n(tester, locale: language.locale);
+      expect(l10n.flareDrawRefund('0'), isNot(contains('\n')));
+    }
+  });
+
   test('englishL10n serves widget-free code', () {
     expect(englishL10n.settingsLanguage, 'Language');
     expect(englishL10n.localeName, 'en');
