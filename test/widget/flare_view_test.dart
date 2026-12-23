@@ -586,6 +586,26 @@ void main() {
     }
   });
 
+  testWidgets('the tightest case leaves the reconciled fan height in the '
+      '320x568 shell', (tester) async {
+    await _pumpFlare(
+      tester,
+      scrip: 30,
+      onFire: (_) {},
+      firstTenFlareEligible: true,
+      viewport: const Size(320, 568),
+      shellViewportHeight: 429,
+    );
+    // Reconciled with the spec, which derives "about 235" (§5): every
+    // stated section size holds — the compact refund line paints one line
+    // at 10px, the compact packs paint exactly 65, the guarantee row 16 —
+    // but the real shell leaves less than the derivation assumed for the
+    // odds panel (89 painted), so the fan lands at 208. Pinned beside the
+    // >=180 and no-scroll assertions above so a measurement that over- or
+    // under-counts a line moves the fan and is caught here.
+    expect(tester.getRect(_fan).height, closeTo(208, .5));
+  });
+
   testWidgets('at 1.5x, 2x and 3x text, and with a shell message showing, '
       'nothing overflows and both packs scroll into view, in every language', (
     tester,
