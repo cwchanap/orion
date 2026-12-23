@@ -1,12 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/flare_rules.dart';
+import 'package:orion/game/ui/character_detail_parts.dart';
 import 'package:orion/game/ui/flare_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
+import 'package:orion/game/ui/orion_scroll_view.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
-import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/util/format.dart';
 import 'package:orion/l10n/app_localizations.dart';
 import 'package:orion/l10n/app_localizations_delegates.dart';
@@ -41,6 +45,44 @@ FlareBatch _tenDrawBatch() => FlareBatch([
   _duplicateDraw(Character.mio),
 ]);
 
+/// The fire screen's column order, rarest first.
+const _rarenessOrder = [
+  CharacterRank.s,
+  CharacterRank.a,
+  CharacterRank.b,
+  CharacterRank.c,
+  CharacterRank.d,
+  CharacterRank.e,
+];
+
+AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+/// The view's own rate format, applied to the shared table so the test
+/// reads its expectations straight from [GameBalance.flareRankWeights].
+String _rateLabel(CharacterRank rank) {
+  final percent = GameBalance.flareRankWeights[rank]! / 100;
+  return percent % 1 == 0 ? '${percent.toInt()}%' : '$percent%';
+}
+
+/// The screen's real CJK advance widths — the harness has no CJK font.
+ThemeData _cjkTheme() {
+  final base = orionThemeData;
+  return base.copyWith(
+    textTheme: base.textTheme.apply(
+      fontFamilyFallback: const [cjkMetricsFamily],
+    ),
+  );
+}
+
+Finder _fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
+Finder get _fan => find.byKey(const ValueKey('flare-fan'));
+Finder _fanCard(String member) => find.byKey(ValueKey('flare-fan-$member'));
+Finder get _guaranteeLine => find.byKey(const ValueKey('flare-guarantee-line'));
+Finder get _fireScrollable => find.descendant(
+  of: find.byType(OrionScrollView),
+  matching: find.byType(Scrollable),
+);
+
 Future<void> _pumpFlare(
   WidgetTester tester, {
   int scrip = 0,
@@ -50,15 +92,21 @@ Future<void> _pumpFlare(
   ValueChanged<int>? onFire,
   VoidCallback? onResultDone,
   VoidCallback? onOpenRoster,
-  bool embeddedInMenuShell = false,
   Size viewport = _productViewport,
+  double devicePixelRatio = 1,
   TextScaler textScaler = TextScaler.noScaling,
   Locale? locale,
   ThemeData? theme,
+
+  /// Simulates the menu shell: the view is constrained to this height
+  /// while MediaQuery still reports the full [viewport] size, so the
+  /// screen's own compactness decision (`sizeOf.height < 740`) matches
+  /// the page's — compact comes from the screen, the box from the shell.
+  double? shellViewportHeight,
 }) async {
   await loadRealFonts();
   tester.view.physicalSize = viewport;
-  tester.view.devicePixelRatio = 1;
+  tester.view.devicePixelRatio = devicePixelRatio;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
@@ -70,52 +118,101 @@ Future<void> _pumpFlare(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),
         child: child!,
       ),
-      home: FlareView(
-        scrip: scrip,
-        firstTenFlareEligible: firstTenFlareEligible,
-        result: result,
-        isSavingProgress: isSavingProgress,
-        onFire: onFire,
-        onResultDone: onResultDone,
-        onOpenRoster: onOpenRoster,
-        embeddedInMenuShell: embeddedInMenuShell,
-      ),
+      home: shellViewportHeight == null
+          ? FlareView(
+              scrip: scrip,
+              firstTenFlareEligible: firstTenFlareEligible,
+              result: result,
+              isSavingProgress: isSavingProgress,
+              onFire: onFire,
+              onResultDone: onResultDone,
+              onOpenRoster: onOpenRoster,
+            )
+          : Align(
+              // Align hands the box loose constraints — the route's own
+              // tight screen constraints would flatten the shell SizedBox.
+              child: SizedBox(
+                height: shellViewportHeight,
+                child: FlareView(
+                  scrip: scrip,
+                  firstTenFlareEligible: firstTenFlareEligible,
+                  result: result,
+                  isSavingProgress: isSavingProgress,
+                  onFire: onFire,
+                  onResultDone: onResultDone,
+                  onOpenRoster: onOpenRoster,
+                ),
+              ),
+            ),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-Finder _fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
-
 void main() {
-  testWidgets('fire screen shows the fixed six rank rates, prices and '
-      'balance', (tester) async {
+  testWidgets('fire screen shows the six GameBalance rank rates, the refund '
+      'range and the priced packs', (tester) async {
     await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
 
-    expect(findOrionTitle('Signal Flare'), findsOneWidget);
-    expect(
-      find.text(
-        'Fire a flare over the snow. Whoever sees it walks in to join the '
-        'camp.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.bySemanticsLabel('1,240 Scrip'), findsOneWidget);
+    // The standalone header, banner copy and beacon are gone.
+    expect(findOrionTitle('Signal Flare'), findsNothing);
+    expect(find.text('WHO ANSWERS'), findsNothing);
 
-    expect(find.text('WHO ANSWERS'), findsOneWidget);
-    // The fixed owner table, rarest first: S A B C D E.
-    const rates = ['0.1%', '0.5%', '2%', '10%', '20%', '67.4%'];
+    // Six columns, S to E, each value straight from the shared table.
     var previousLeft = -1.0;
-    for (final rate in rates) {
-      final rateFinder = find.text(rate);
-      expect(rateFinder, findsOneWidget, reason: 'rate $rate');
+    for (final rank in _rarenessOrder) {
+      final label = _rateLabel(rank);
+      final rateFinder = find.text(label);
+      expect(rateFinder, findsOneWidget, reason: 'rate $label');
       final left = tester.getRect(rateFinder).left;
-      expect(left, greaterThan(previousLeft), reason: 'rate $rate order');
+      expect(left, greaterThan(previousLeft), reason: '$rank column order');
       previousLeft = left;
     }
 
-    expect(find.text('FIRE FLARE · 100'), findsOneWidget);
-    expect(find.text('FIRE 10 · 1,000'), findsOneWidget);
+    // The refund line quotes the duplicate table's bounds.
+    final refunds = GameBalance.flareDuplicateScripRefund.values;
+    final refundMin = grouped(refunds.reduce(math.min));
+    final refundMax = grouped(refunds.reduce(math.max));
+    expect(
+      find.text(_en.flareRefundRange(refundMin, refundMax)),
+      findsOneWidget,
+    );
+
+    // Pack names above their visible Scrip price lines.
+    expect(find.text(_en.flareFireOneName), findsOneWidget);
+    expect(
+      find.text(_en.commonScripSemantics(grouped(GameBalance.flareCost))),
+      findsOneWidget,
+    );
+    expect(find.text(_en.flareFirePackName), findsOneWidget);
+    expect(
+      find.text(
+        _en.commonScripSemantics(
+          grouped(FlareRules.guaranteedPackCount * GameBalance.flareCost),
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // Spoken labels keep the priced forms.
+    final semantics = tester.ensureSemantics();
+    try {
+      expect(
+        find.bySemanticsLabel(_en.flareFireOne(grouped(GameBalance.flareCost))),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flareFirePack(
+            FlareRules.guaranteedPackCount,
+            grouped(FlareRules.guaranteedPackCount * GameBalance.flareCost),
+          ),
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('both fire buttons report their pack size', (tester) async {
@@ -127,68 +224,20 @@ void main() {
     expect(fired, [1, 10]);
   });
 
-  testWidgets('the first-ten guarantee pill rides Fire 10 without covering '
-      'its label or touch target', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final fired = <int>[];
-    try {
-      await _pumpFlare(
-        tester,
-        scrip: 1240,
-        onFire: fired.add,
-        firstTenFlareEligible: true,
-      );
+  testWidgets('the guarantee line shows only while eligible, even when '
+      'Fire 10 is unaffordable or a save is in flight', (tester) async {
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+    expect(_guaranteeLine, findsNothing);
 
-      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
-      expect(badge, findsOneWidget);
-      expect(find.text('1 NEW GUARANTEED'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 NEW GUARANTEED'), findsOneWidget);
-
-      final badgeRect = tester.getRect(badge);
-      final buttonRect = tester.getRect(_fireButton(10));
-      final labelRect = tester.getRect(find.text('FIRE 10 · 1,000'));
-
-      // Gold, and hanging over the top-right edge: above the button's top
-      // while still crossing it, inset from the right edge.
-      final pill = tester.widget<Container>(
-        find.descendant(of: badge, matching: find.byType(Container)).first,
-      );
-      expect(
-        (pill.decoration! as BoxDecoration).color,
-        OrionUiTheme.of(tester.element(badge)).creditGold,
-      );
-      expect(badgeRect.top, lessThan(buttonRect.top));
-      expect(badgeRect.bottom, greaterThan(buttonRect.top));
-      expect(badgeRect.right, lessThanOrEqualTo(buttonRect.right - 16 + 0.5));
-
-      // The overlap never reaches the visible pack label.
-      expect(badgeRect.bottom, lessThanOrEqualTo(labelRect.top));
-
-      // The pill is chrome: the button under it still takes the tap.
-      await tester.tapAt(Offset(buttonRect.right - 20, buttonRect.top + 2));
-      expect(fired, [10]);
-    } finally {
-      semantics.dispose();
-    }
-  });
-
-  testWidgets('the guarantee pill stays up while unaffordable or saving, '
-      'and leaves the gate reasons readable', (tester) async {
+    // Profile state, not an enabled action: visible with no pack affordable.
     await _pumpFlare(
       tester,
-      scrip: 500,
+      scrip: 30,
       onFire: (_) {},
       firstTenFlareEligible: true,
     );
-    final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
-    final gate = find.text('NEEDS 1,000 SCRIP');
-    expect(badge, findsOneWidget);
-    expect(gate, findsOneWidget);
-    // Reserved below the gate reason, never over it.
-    expect(
-      tester.getRect(badge).top,
-      greaterThanOrEqualTo(tester.getRect(gate).bottom),
-    );
+    expect(_guaranteeLine, findsOneWidget);
+    expect(find.text(_en.flareGuaranteeLine), findsOneWidget);
     expect(
       tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
       isNull,
@@ -201,17 +250,7 @@ void main() {
       onFire: (_) {},
       firstTenFlareEligible: true,
     );
-    expect(badge, findsOneWidget);
-    expect(find.text('SAVING…'), findsOneWidget);
-  });
-
-  testWidgets('the pill hides without eligibility and on the result screen', (
-    tester,
-  ) async {
-    final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
-
-    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
-    expect(badge, findsNothing);
+    expect(_guaranteeLine, findsOneWidget);
 
     await _pumpFlare(
       tester,
@@ -219,167 +258,265 @@ void main() {
       result: _tenDrawBatch(),
       firstTenFlareEligible: true,
     );
-    expect(badge, findsNothing);
+    expect(_guaranteeLine, findsNothing);
   });
 
-  testWidgets('compact 320x568 at 3x text keeps the whole guarantee pill on '
-      'screen', (tester) async {
-    const viewport = Size(320, 568);
-    await _pumpFlare(
-      tester,
-      scrip: 1240,
-      onFire: (_) {},
-      firstTenFlareEligible: true,
-      viewport: viewport,
-      textScaler: const TextScaler.linear(3),
-    );
-
-    expect(tester.takeException(), isNull);
-    final badgeTextSize = tester.getSize(find.text('1 NEW GUARANTEED'));
-    // At 3x the badge must wrap inside the padded 260dp strip instead of
-    // scaling its single-line text down: one unwrapped line is 30dp tall.
-    expect(badgeTextSize.width, lessThanOrEqualTo(242));
-    expect(badgeTextSize.height, greaterThan(30));
-    final badgeRect = tester.getRect(
-      find.byKey(const ValueKey('flare-first-ten-badge')),
-    );
-    // The large-text button label already fills the button, so a wrapped
-    // badge must reflow fully above it rather than keep the normal overlap.
-    expect(badgeRect.left, greaterThanOrEqualTo(0));
-    expect(badgeRect.right, lessThanOrEqualTo(viewport.width));
-    expect(badgeRect.top, greaterThanOrEqualTo(0));
-    expect(
-      badgeRect.bottom,
-      lessThanOrEqualTo(tester.getRect(find.text('FIRE 10 · 1,000')).top),
-    );
-    expect(
-      tester.getRect(_fireButton(10)).bottom,
-      lessThanOrEqualTo(viewport.height),
-    );
-  });
-
-  testWidgets('compact 320x568 at 2x text keeps the guarantee pill on screen '
-      'and clear of the pack label', (tester) async {
-    const viewport = Size(320, 568);
-    await _pumpFlare(
-      tester,
-      scrip: 1240,
-      onFire: (_) {},
-      firstTenFlareEligible: true,
-      viewport: viewport,
-      textScaler: const TextScaler.linear(2),
-    );
-
-    expect(tester.takeException(), isNull);
-    final badgeRect = tester.getRect(
-      find.byKey(const ValueKey('flare-first-ten-badge')),
-    );
-    expect(badgeRect.left, greaterThanOrEqualTo(0));
-    expect(badgeRect.right, lessThanOrEqualTo(viewport.width));
-    expect(
-      badgeRect.bottom,
-      lessThanOrEqualTo(tester.getRect(find.text('FIRE 10 · 1,000')).top),
-    );
-    expect(
-      tester.getRect(_fireButton(10)).bottom,
-      lessThanOrEqualTo(viewport.height),
-    );
-  });
-
-  testWidgets('non-wrapping Japanese guarantee pill stays clear of the Fire 10 '
-      'label at 3x text', (tester) async {
+  testWidgets("akane's chip and name sit right of hikari's card at both "
+      'sizes in every language', (tester) async {
     await tester.runAsync(loadCjkMetricsFont);
-    const locale = Locale('ja');
-    final l10n = lookupAppLocalizations(locale);
-    final cjkTheme = orionThemeData.copyWith(
-      textTheme: orionThemeData.textTheme.apply(
-        fontFamilyFallback: const [cjkMetricsFamily],
-      ),
-    );
-    final buttonLabel = l10n.flareFirePack(10, grouped(1000));
-
-    for (final viewport in const [Size(320, 568), _productViewport]) {
-      await _pumpFlare(
-        tester,
-        scrip: 1240,
-        onFire: (_) {},
-        firstTenFlareEligible: true,
-        viewport: viewport,
-        textScaler: const TextScaler.linear(3),
-        locale: locale,
-        theme: cjkTheme,
-      );
-
-      expect(tester.takeException(), isNull, reason: '$viewport');
-      final badgeRect = tester.getRect(
-        find.byKey(const ValueKey('flare-first-ten-badge')),
-      );
-      final labelRect = tester.getRect(find.text(buttonLabel));
-      expect(badgeRect.left, greaterThanOrEqualTo(0), reason: '$viewport');
-      expect(
-        badgeRect.right,
-        lessThanOrEqualTo(viewport.width),
-        reason: '$viewport',
-      );
-      expect(badgeRect.top, greaterThanOrEqualTo(0), reason: '$viewport');
-      expect(
-        badgeRect.bottom,
-        lessThanOrEqualTo(labelRect.top),
-        reason:
-            'single-line Japanese pill must not overlap the scaled Fire 10 '
-            'label on $viewport',
-      );
-      expect(
-        tester.getRect(_fireButton(10)).bottom,
-        lessThanOrEqualTo(viewport.height),
-        reason: '$viewport',
-      );
+    const viewports = [_productViewport, Size(320, 568)];
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      final akaneName = Character.akane.nameWithoutEpithet(l10n);
+      for (final viewport in viewports) {
+        await _pumpFlare(
+          tester,
+          scrip: 1240,
+          onFire: (_) {},
+          viewport: viewport,
+          locale: locale,
+          theme: locale == const Locale('en') ? null : _cjkTheme(),
+        );
+        expect(tester.takeException(), isNull, reason: '$locale $viewport');
+        final hikari = tester.getRect(_fanCard('hikari'));
+        final chip = tester.getRect(
+          find.descendant(
+            of: _fanCard('akane'),
+            matching: find.byType(CharacterRankChip),
+          ),
+        );
+        final name = tester.getRect(
+          find.descendant(
+            of: _fanCard('akane'),
+            matching: find.text(akaneName),
+          ),
+        );
+        expect(
+          chip.left,
+          greaterThan(hikari.right),
+          reason: 'akane chip clear of hikari at $locale $viewport',
+        );
+        expect(
+          name.left,
+          greaterThan(hikari.right),
+          reason: 'akane name clear of hikari at $locale $viewport',
+        );
+      }
     }
   });
 
-  testWidgets('English guarantee pill stays clear of the Fire 10 label at '
-      '2.5x text on 390x844', (tester) async {
+  testWidgets('each fan portrait decodes at least its painted card width and '
+      'two thirds of its height, times the pixel ratio', (tester) async {
+    void checkSlots(Size fanSize, double pixelRatio, String reason) {
+      final hikariSlot = (
+        math.min(fanSize.height * .83, 390),
+        fanSize.width * .37,
+      );
+      final sideSlot = (
+        math.min(fanSize.height * .69, 340),
+        fanSize.width * .31,
+      );
+      for (final entry in {
+        'hikari': hikariSlot,
+        'jin': sideSlot,
+        'akane': sideSlot,
+      }.entries) {
+        final (slotHeight, slotWidth) = entry.value;
+        // Hikari's unrotated card pins the slot to its painted rect; the
+        // tilted sides only grow their painted bounding box.
+        if (entry.key == 'hikari') {
+          final cardRect = tester.getRect(_fanCard(entry.key));
+          expect(cardRect.width, closeTo(slotWidth, 1), reason: reason);
+          expect(cardRect.height, closeTo(slotHeight, 1), reason: reason);
+        }
+        final sprite = tester.widget<OrionAtlasSprite>(
+          find.descendant(
+            of: _fanCard(entry.key),
+            matching: find.byType(OrionAtlasSprite),
+          ),
+        );
+        expect(
+          sprite.cacheWidth!,
+          greaterThanOrEqualTo(
+            (math.max(slotWidth, slotHeight * 2 / 3) * pixelRatio).ceil(),
+          ),
+          reason: '${entry.key} decode at $reason',
+        );
+      }
+    }
+
+    for (final viewport in const [Size(390, 844), Size(800, 844)]) {
+      await _pumpFlare(tester, scrip: 1240, onFire: (_) {}, viewport: viewport);
+      checkSlots(tester.getRect(_fan).size, 1, '$viewport at dpr 1');
+    }
     await _pumpFlare(
       tester,
       scrip: 1240,
       onFire: (_) {},
-      firstTenFlareEligible: true,
       viewport: _productViewport,
-      textScaler: const TextScaler.linear(2.5),
+      devicePixelRatio: 3,
     );
-
-    expect(tester.takeException(), isNull);
-    final badgeRect = tester.getRect(
-      find.byKey(const ValueKey('flare-first-ten-badge')),
-    );
-    final labelRect = tester.getRect(find.text('FIRE 10 · 1,000'));
-    expect(badgeRect.bottom, lessThanOrEqualTo(labelRect.top));
+    checkSlots(tester.getRect(_fan).size, 3, '$_productViewport at dpr 3');
   });
 
-  testWidgets('insufficient funds disable the matching pack with a readable '
-      'reason', (tester) async {
-    await _pumpFlare(tester, scrip: 500, onFire: (_) {});
+  testWidgets('at 320 px the packs sit side by side at the same size at 999 '
+      'and 1,000 scrip', (tester) async {
+    const viewport = Size(320, 568);
+    for (final scrip in [999, 1000]) {
+      await _pumpFlare(
+        tester,
+        scrip: scrip,
+        onFire: (_) {},
+        viewport: viewport,
+      );
+      final one = tester.getRect(_fireButton(1));
+      final ten = tester.getRect(_fireButton(10));
+      expect(one.width, ten.width, reason: 'scrip $scrip equal widths');
+      expect(one.height, ten.height, reason: 'scrip $scrip equal heights');
+      expect(one.top, ten.top, reason: 'scrip $scrip same row');
+      expect(
+        one.right,
+        lessThan(ten.left),
+        reason: 'scrip $scrip side by side',
+      );
+      expect(tester.takeException(), isNull, reason: 'scrip $scrip');
+    }
+  });
 
-    expect(
-      tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed,
-      isNotNull,
-    );
-    expect(
-      tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
-      isNull,
-    );
-    expect(find.text('NEEDS 1,000 SCRIP'), findsOneWidget);
-    expect(find.text('NEEDS 100 SCRIP'), findsNothing);
+  testWidgets('the fire screen fits without scrolling at default text in '
+      'every language, including an unaffordable Fire 10 with the guarantee '
+      'showing', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    // The shell leaves 705 px at 844 and 429 at 568 (spec §3); the shell
+    // cases replay that exact geometry — compactness still reads the full
+    // screen, so 390×844 runs the non-compact packs in 705 px. Bare
+    // viewports re-run the layout with more room.
+    final cases = <(Size, double?)>[
+      (const Size(390, 844), 705),
+      (const Size(320, 568), 429),
+      (const Size(390, 844), null),
+      (const Size(320, 568), null),
+    ];
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      for (final (viewport, shellHeight) in cases) {
+        await _pumpFlare(
+          tester,
+          scrip: 30,
+          onFire: (_) {},
+          firstTenFlareEligible: true,
+          viewport: viewport,
+          shellViewportHeight: shellHeight,
+          locale: locale,
+          theme: locale == const Locale('en') ? null : _cjkTheme(),
+        );
+        expect(tester.takeException(), isNull, reason: '$locale $viewport');
+        final position = tester
+            .state<ScrollableState>(_fireScrollable)
+            .position;
+        expect(
+          position.maxScrollExtent,
+          0.0,
+          reason: '$locale $viewport shell=$shellHeight fits without scrolling',
+        );
+        expect(
+          tester.getRect(_fan).height,
+          greaterThanOrEqualTo(180),
+          reason: '$locale $viewport keeps the fan above its floor',
+        );
+      }
+    }
+  });
 
-    // Below even a single flare: both packs stay off with their reasons.
-    await _pumpFlare(tester, scrip: 30, onFire: (_) {});
-    expect(tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed, isNull);
-    expect(
-      tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
-      isNull,
-    );
-    expect(find.text('NEEDS 100 SCRIP'), findsOneWidget);
-    expect(find.text('NEEDS 1,000 SCRIP'), findsOneWidget);
+  testWidgets('at 1.5x, 2x and 3x text, and with a message strip eating into '
+      'the viewport, nothing overflows and both packs scroll into view', (
+    tester,
+  ) async {
+    const viewport = Size(320, 568);
+    for (final scale in const [1.5, 2.0, 3.0]) {
+      await _pumpFlare(
+        tester,
+        scrip: 30,
+        onFire: (_) {},
+        firstTenFlareEligible: true,
+        viewport: viewport,
+        textScaler: TextScaler.linear(scale),
+      );
+      expect(tester.takeException(), isNull, reason: '${scale}x');
+      for (final count in [1, 10]) {
+        await tester.scrollUntilVisible(_fireButton(count), 120);
+        expect(
+          tester.getRect(_fireButton(count)).top,
+          lessThan(viewport.height),
+          reason: '${scale}x pack $count reachable',
+        );
+      }
+
+      // A shell message shortens the viewport; the screen scrolls instead
+      // of overflowing.
+      await _pumpFlare(
+        tester,
+        scrip: 30,
+        onFire: (_) {},
+        firstTenFlareEligible: true,
+        viewport: Size(viewport.width, viewport.height - 48),
+        textScaler: TextScaler.linear(scale),
+      );
+      expect(tester.takeException(), isNull, reason: '${scale}x message');
+      await tester.scrollUntilVisible(_fireButton(10), 120);
+    }
+  });
+
+  testWidgets('scrip of 99, 100, 999 and 1,000 enables exactly the affordable '
+      'packs, shown and spoken', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      Future<void> expectPacks(
+        int scrip, {
+        required bool single,
+        required bool ten,
+      }) async {
+        await _pumpFlare(tester, scrip: scrip, onFire: (_) {});
+        expect(
+          tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed,
+          single ? isNotNull : isNull,
+          reason: 'scrip $scrip single pack',
+        );
+        expect(
+          tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
+          ten ? isNotNull : isNull,
+          reason: 'scrip $scrip ten pack',
+        );
+      }
+
+      await expectPacks(99, single: false, ten: false);
+      await expectPacks(GameBalance.flareCost, single: true, ten: false);
+      await expectPacks(
+        GameBalance.flareCost * 10 - 1,
+        single: true,
+        ten: false,
+      );
+      await expectPacks(GameBalance.flareCost * 10, single: true, ten: true);
+
+      // A disabled pack shows its reason inside the button and speaks its
+      // name with that reason.
+      await _pumpFlare(tester, scrip: 500, onFire: (_) {});
+      final reason = _en.commonNeedsScrip(
+        grouped(FlareRules.guaranteedPackCount * GameBalance.flareCost),
+      );
+      expect(find.text(reason), findsOneWidget);
+      expect(
+        find.text(_en.commonNeedsScrip(grouped(GameBalance.flareCost))),
+        findsNothing,
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(_en.flareFirePackName, reason),
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('a missing fire callback renders both packs inert', (
@@ -410,7 +547,8 @@ void main() {
       tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
       isNull,
     );
-    expect(find.text('SAVING…'), findsOneWidget);
+    // Both packs carry the shared saving reason in their second line.
+    expect(find.text('SAVING…'), findsNWidgets(2));
 
     await tester.tap(_fireButton(1));
     await tester.tap(_fireButton(10));
@@ -678,7 +816,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('WHO ANSWERS'), findsOneWidget);
+    expect(find.text('0.1%'), findsOneWidget);
     for (final count in [1, 10]) {
       final rect = tester.getRect(_fireButton(count));
       expect(rect.left, greaterThanOrEqualTo(0));
@@ -825,18 +963,38 @@ void main() {
     );
   });
 
-  testWidgets('drop-rate panel exposes a single summary semantics node without '
-      'duplicating rows', (tester) async {
+  testWidgets('the odds keep one semantics node over the six columns only; '
+      'the refund and guarantee lines read as plain text', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
-      await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+      await _pumpFlare(
+        tester,
+        scrip: 1240,
+        onFire: (_) {},
+        firstTenFlareEligible: true,
+      );
 
       expect(
         find.bySemanticsLabel(RegExp(r'^Drop rates: S 0\.1%')),
         findsOneWidget,
       );
+      // The old heading no longer exists anywhere in the tree.
       expect(find.bySemanticsLabel('WHO ANSWERS'), findsNothing);
       expect(find.bySemanticsLabel('0.1%'), findsNothing);
+
+      // Below the odds node, the refund and guarantee lines are plain
+      // text — reachable, not swallowed by the odds' exclusion.
+      final refunds = GameBalance.flareDuplicateScripRefund.values;
+      expect(
+        find.bySemanticsLabel(
+          _en.flareRefundRange(
+            grouped(refunds.reduce(math.min)),
+            grouped(refunds.reduce(math.max)),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(_en.flareGuaranteeLine), findsOneWidget);
     } finally {
       semantics.dispose();
     }

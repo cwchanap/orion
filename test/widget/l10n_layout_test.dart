@@ -137,7 +137,7 @@ void main() {
     Size size,
   ) async {
     await prepare(tester, size: size);
-    // Leave one member unowned so the first-ten guarantee pill is up,
+    // Leave one member unowned so the first-ten guarantee line is up,
     // exercising its metrics and overflow in this flow.
     await pumpHost(
       tester,
@@ -243,8 +243,8 @@ void main() {
       'signal flare',
       find.byKey(const ValueKey('flare-fire-10')),
     );
-    // The localized guarantee pill is part of this screen's layout.
-    expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
+    // The localized guarantee line is part of this screen's layout.
+    expect(find.text(l10n.flareGuaranteeLine), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
     await screens.check(

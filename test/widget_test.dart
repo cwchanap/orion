@@ -200,7 +200,7 @@ Future<void> openSheet(
 Future<void> openFlare(WidgetTester tester) async {
   await tester.tap(findOrionTooltip('Flare'));
   await tester.pumpAndSettle();
-  expect(findOrionTitle('Signal Flare'), findsOneWidget);
+  expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
 }
 
 Finder fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
@@ -5896,7 +5896,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(loadAttempts, 2);
-    expect(findOrionTitle('Signal Flare'), findsOneWidget);
     expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
     expect(find.text('Could not load campaign progress.'), findsNothing);
   });
@@ -5937,7 +5936,8 @@ void main() {
       );
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
-      expect(findOrionTitle('Signal Flare'), findsOneWidget);
+      // The ignored tap leaves the unavailable Flare tab in place.
+      expect(find.text('CAMPAIGN PROGRESS UNAVAILABLE'), findsOneWidget);
 
       final semantics = tester.ensureSemantics();
       try {
@@ -6477,7 +6477,7 @@ void main() {
         await tester.tap(findOrionTooltip('Flare'));
         await tester.pumpAndSettle();
         expect(findOrionTooltip('Settings'), findsOneWidget);
-        expect(findOrionTitle('Signal Flare'), findsOneWidget);
+        expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
 
         await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
@@ -7165,12 +7165,17 @@ void main() {
       // The shell top bar carries the committed wallet next to the medals.
       expect(find.bySemanticsLabel('1,240 Scrip'), findsOneWidget);
       expect(find.bySemanticsLabel('0 of 21 campaign medals'), findsOneWidget);
-      expect(find.text('WHO ANSWERS'), findsOneWidget);
+      expect(
+        find.text('Duplicates refund 10–2,000 Scrip by rank'),
+        findsOneWidget,
+      );
       for (final rate in ['0.1%', '0.5%', '2%', '10%', '20%', '67.4%']) {
         expect(find.text(rate), findsOneWidget, reason: 'rate $rate');
       }
-      expect(find.text('FIRE FLARE · 100'), findsOneWidget);
-      expect(find.text('FIRE 10 · 1,000'), findsOneWidget);
+      expect(find.text('FIRE FLARE'), findsOneWidget);
+      expect(find.text('100 Scrip'), findsOneWidget);
+      expect(find.text('FIRE 10'), findsOneWidget);
+      expect(find.text('1,000 Scrip'), findsOneWidget);
     });
 
     testWidgets(
@@ -7240,7 +7245,10 @@ void main() {
         // batch does not linger across destinations.
         await tester.tap(findOrionTooltip('Flare'));
         await tester.pumpAndSettle();
-        expect(find.text('WHO ANSWERS'), findsOneWidget);
+        expect(
+          find.text('Duplicates refund 10–2,000 Scrip by rank'),
+          findsOneWidget,
+        );
         expect(find.text('1 FLARE FIRED'), findsNothing);
       },
     );
@@ -7282,9 +7290,9 @@ void main() {
       await tester.pumpAndSettle();
       await openFlare(tester);
 
-      // Eligible first ten: the promise pill rides the pack.
+      // Eligible first ten: the promise line sits under the odds.
       expect(
-        find.byKey(const ValueKey('flare-first-ten-badge')),
+        find.byKey(const ValueKey('flare-guarantee-line')),
         findsOneWidget,
       );
 
@@ -7323,8 +7331,12 @@ void main() {
       // FIRE AGAIN returns to the fire screen for another roll.
       await tester.tap(find.byKey(const ValueKey('flare-again')));
       await tester.pumpAndSettle();
-      expect(find.text('WHO ANSWERS'), findsOneWidget);
-      expect(find.text('FIRE FLARE · 100'), findsOneWidget);
+      expect(
+        find.text('Duplicates refund 10–2,000 Scrip by rank'),
+        findsOneWidget,
+      );
+      expect(find.text('FIRE FLARE'), findsOneWidget);
+      expect(find.text('100 Scrip'), findsOneWidget);
     });
 
     testWidgets('the batch is revealed only after the save commits', (
@@ -7344,10 +7356,10 @@ void main() {
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
       await tester.pump();
 
-      // The write is still in flight: nothing is revealed and the fired
-      // button holds its spinner while both stay inert.
+      // The write is still in flight: nothing is revealed, both packs
+      // read SAVING… and the fired one holds its spinner.
       expect(find.text('1 FLARE FIRED'), findsNothing);
-      expect(find.text('SAVING…'), findsOneWidget);
+      expect(find.text('SAVING…'), findsNWidgets(2));
       expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
       expect(
         tester.widget<OrionPrimaryButton>(fireButton(1)).onPressed,
@@ -7387,7 +7399,7 @@ void main() {
       // The shell breadcrumb reports on the Flare screen; nothing moved —
       // no result, no Scrip, no roster change, no navigation.
       expect(find.text('Could not save campaign progress.'), findsOneWidget);
-      expect(findOrionTitle('Signal Flare'), findsOneWidget);
+      expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
       expect(find.text('1 FLARE FIRED'), findsNothing);
       expect(find.bySemanticsLabel('1,240 Scrip'), findsOneWidget);
       expect(store.saveCalls, 1);
@@ -7497,7 +7509,10 @@ void main() {
         // not to the results screen's lifetime.
         await tester.tap(find.byKey(const ValueKey('flare-again')));
         await tester.pumpAndSettle();
-        expect(find.text('WHO ANSWERS'), findsOneWidget);
+        expect(
+          find.text('Duplicates refund 10–2,000 Scrip by rank'),
+          findsOneWidget,
+        );
         expect(feedback.recruitRevealedCalls, 1);
       },
     );
@@ -7811,7 +7826,7 @@ void main() {
       // The failure must land on the visible shell line — not the hidden
       // map breadcrumb the old camp||codex branch would have used.
       expect(find.text('Could not reset campaign progress.'), findsOneWidget);
-      expect(findOrionTitle('Signal Flare'), findsOneWidget);
+      expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
       expect(find.bySemanticsLabel('1,240 Scrip'), findsOneWidget);
       expect(store.scrip, 1240);
       expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
@@ -7884,7 +7899,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Could not save feedback settings.'), findsOneWidget);
-      expect(findOrionTitle('Signal Flare'), findsOneWidget);
+      expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
     });
 
     testWidgets('an in-flight reset holds flare packs off the write path', (
@@ -7906,8 +7921,8 @@ void main() {
       await tester.pump();
 
       // While the reset runs both packs are inert with a readable reason —
-      // no purchase may queue behind the wipe.
-      expect(find.text('SAVING…'), findsOneWidget);
+      // no purchase may queue behind the wipe (spec §2: both show SAVING…).
+      expect(find.text('SAVING…'), findsNWidgets(2));
       expect(
         tester.widget<OrionPrimaryButton>(fireButton(1)).onPressed,
         isNull,
@@ -7997,10 +8012,13 @@ void main() {
       // dismissed to the fire screen, the balance reads the reset wallet
       // and the recruit is gone from the save.
       expect(find.text('Campaign reset.'), findsOneWidget);
-      expect(findOrionTitle('Signal Flare'), findsOneWidget);
+      expect(find.byKey(const ValueKey('flare-fire-1')), findsOneWidget);
       expect(find.text('1 FLARE FIRED'), findsNothing);
       expect(find.byKey(const ValueKey('flare-hero-sayo')), findsNothing);
-      expect(find.text('WHO ANSWERS'), findsOneWidget);
+      expect(
+        find.text('Duplicates refund 10–2,000 Scrip by rank'),
+        findsOneWidget,
+      );
       expect(find.bySemanticsLabel('0 Scrip'), findsWidgets);
       expect(find.text('NEEDS 100 SCRIP'), findsOneWidget);
       expect(store.scrip, 0);
@@ -8040,10 +8058,10 @@ void main() {
       expect(store.ownedLevels[Character.sayo], 1);
     });
 
-    testWidgets('the first-ten guarantee badge shows only while eligible', (
+    testWidgets('the first-ten guarantee line shows only while eligible', (
       tester,
     ) async {
-      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final badge = find.byKey(const ValueKey('flare-guarantee-line'));
 
       // Visible with no pack affordable: the promise is profile state, not
       // an enabled action.
@@ -8052,7 +8070,10 @@ void main() {
       await tester.pumpAndSettle();
       await openFlare(tester);
       expect(badge, findsOneWidget);
-      expect(find.text('1 NEW GUARANTEED'), findsOneWidget);
+      expect(
+        find.text('1 new recruit guaranteed with Fire 10'),
+        findsOneWidget,
+      );
       expect(
         tester.widget<OrionPrimaryButton>(fireButton(10)).onPressed,
         isNull,
@@ -8075,7 +8096,7 @@ void main() {
     testWidgets('a single pull leaves the first-ten guarantee intact', (
       tester,
     ) async {
-      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final badge = find.byKey(const ValueKey('flare-guarantee-line'));
       final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
       await tester.pumpWidget(
         testGamePage(
@@ -8107,7 +8128,7 @@ void main() {
 
     testWidgets('the first committed ten forces a new recruit when every '
         'draw would duplicate', (tester) async {
-      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final badge = find.byKey(const ValueKey('flare-guarantee-line'));
       final store = _TestCampaignProgressStore(scrip: 1240);
       await tester.pumpWidget(
         testGamePage(
@@ -8134,7 +8155,10 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('flare-again')));
       await tester.pumpAndSettle();
-      expect(find.text('WHO ANSWERS'), findsOneWidget);
+      expect(
+        find.text('Duplicates refund 10–2,000 Scrip by rank'),
+        findsOneWidget,
+      );
       expect(badge, findsNothing);
     });
 
@@ -8155,7 +8179,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await openFlare(tester);
-      expect(find.byKey(const ValueKey('flare-first-ten-badge')), findsNothing);
+      expect(find.byKey(const ValueKey('flare-guarantee-line')), findsNothing);
 
       await tester.tap(fireButton(10));
       await tester.pumpAndSettle();
@@ -8198,7 +8222,7 @@ void main() {
 
     testWidgets('a failed ten-save consumes nothing; the retry commits once '
         'and hides the badge', (tester) async {
-      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final badge = find.byKey(const ValueKey('flare-guarantee-line'));
       final store = _TestCampaignProgressStore(
         scrip: 1240,
         delaySaves: true,
@@ -8276,12 +8300,12 @@ void main() {
       expect(store.scrip, 1330);
       expect(store.firstTenFlareUsed, isTrue);
       expect(find.text('Could not save campaign progress.'), findsNothing);
-      expect(find.byKey(const ValueKey('flare-first-ten-badge')), findsNothing);
+      expect(find.byKey(const ValueKey('flare-guarantee-line')), findsNothing);
     });
 
     testWidgets('a committed ten survives reload; a failed reset keeps it '
         'and a successful reset clears it', (tester) async {
-      final badge = find.byKey(const ValueKey('flare-first-ten-badge'));
+      final badge = find.byKey(const ValueKey('flare-guarantee-line'));
       final store = _TestCampaignProgressStore(
         scrip: 1240,
         resetResults: [StateError('reset failed')],
