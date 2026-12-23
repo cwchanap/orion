@@ -2406,6 +2406,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String flareRefundRange(String min, String max) {
+    return '重複的成員會依評級退還 $min～$max 營券。';
+  }
+
+  @override
   String get flareWhoAnswers => '誰會回應';
 
   @override
@@ -2414,12 +2419,26 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get flareFireOneName => '發射信號彈';
+
+  @override
   String flareFirePack(int count, String cost) {
     return '發射 $count 發 · $cost';
   }
 
   @override
+  String get flareFirePackName => '發射 10 發';
+
+  @override
+  String flarePackStateSemantics(String name, String reason) {
+    return '$name，$reason';
+  }
+
+  @override
   String get flareGuaranteeBadge => '保證 1 名新成員';
+
+  @override
+  String get flareGuaranteeLine => '發射 10 發保證 1 名新成員';
 
   @override
   String get flareBeaconSemantics => '信號彈升向夜空';

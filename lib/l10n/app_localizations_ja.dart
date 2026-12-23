@@ -2412,6 +2412,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String flareRefundRange(String min, String max) {
+    return '重複時はランクに応じて$min～$maxスクリップが還元されます。';
+  }
+
+  @override
   String get flareWhoAnswers => '駆けつける者';
 
   @override
@@ -2420,12 +2425,26 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get flareFireOneName => '信号弾を撃つ';
+
+  @override
   String flareFirePack(int count, String cost) {
     return '$count連発 · $cost';
   }
 
   @override
+  String get flareFirePackName => '10連発';
+
+  @override
+  String flarePackStateSemantics(String name, String reason) {
+    return '$name、$reason';
+  }
+
+  @override
   String get flareGuaranteeBadge => '新規1名確定';
+
+  @override
+  String get flareGuaranteeLine => '10連発なら新規1名が確定';
 
   @override
   String get flareBeaconSemantics => '夜空へ昇っていく信号弾';
@@ -2491,7 +2510,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String flareDrawRefund(String amount) {
-    return '+$amount\nスクリップ';
+    return '+$amountスクリップ';
   }
 
   @override
