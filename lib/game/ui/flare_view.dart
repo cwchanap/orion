@@ -7,17 +7,18 @@ import '../l10n/l10n.dart';
 import '../models/game_models.dart';
 import '../rules/flare_rules.dart';
 import '../util/format.dart';
+import 'character_detail_parts.dart';
 import 'orion_atlas_sprite.dart';
-import 'orion_menu_shell.dart';
 import 'orion_primary_button.dart';
 import 'orion_scroll_view.dart';
 import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
 
-/// Signal-flare recruitment destination (HPA-923 task 5, artboard 12): fire
-/// one flare for a recruit or ten at once, at a fixed disclosed rank rate —
-/// duplicates trade back as Scrip automatically.
+/// Signal-flare recruitment destination (HPA-996): the fire screen leads
+/// with the three-portrait fan, then the rank odds, what a duplicate pays
+/// back, the first-ten guarantee while it holds, and two gold packs side
+/// by side — everything before spending, on one screen.
 ///
 /// The view is deliberately wallet-honest: pack affordability reads the
 /// committed [scrip] only, never speculative refunds this batch might pay.
@@ -39,7 +40,6 @@ class FlareView extends StatefulWidget {
     this.onFire,
     this.onResultDone,
     this.onOpenRoster,
-    this.embeddedInMenuShell = false,
   });
 
   /// The committed Scrip wallet — pack affordability and the standalone
@@ -72,8 +72,6 @@ class FlareView extends StatefulWidget {
   /// Dismisses the result and asks for the Camp roster (TO ROSTER).
   final VoidCallback? onOpenRoster;
 
-  final bool embeddedInMenuShell;
-
   @override
   State<FlareView> createState() => _FlareViewState();
 }
@@ -91,10 +89,6 @@ class _FlareViewState extends State<FlareView> {
     CharacterRank.d,
     CharacterRank.e,
   ];
-
-  /// The artboard-12 marquee: the rarest answers a flare can draw, shown as
-  /// fixed splash picks rather than live roster state.
-  static const _marquee = [Character.jin, Character.hikari, Character.akane];
 
   @override
   void didUpdateWidget(FlareView oldWidget) {
@@ -125,175 +119,235 @@ class _FlareViewState extends State<FlareView> {
         children: [
           const Positioned.fill(child: _FlareBackdrop()),
           SafeArea(
-            child: result == null
-                ? _buildFireScreen(uiTheme)
-                : _buildResultScreen(uiTheme, result),
+            child: Builder(
+              builder: (context) {
+                // A plain Builder under Material reads the settled ambient
+                // with a tracked dependency. The LayoutBuilder further down
+                // must not repeat the lookup: its layout-phase builder lands
+                // on the pre-Material style, which under-measures heights
+                // and CJK widths against what the content paints.
+                final ambient = DefaultTextStyle.of(context);
+                return result == null
+                    ? _buildFireScreen(uiTheme, ambient: ambient)
+                    : _buildResultScreen(uiTheme, result);
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  // --- Fire screen (artboard 12) ------------------------------------------
+  // --- Fire screen ---------------------------------------------------------
 
-  Widget _buildFireScreen(OrionUiTheme uiTheme) {
-    final scrip = widget.scrip;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!widget.embeddedInMenuShell)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        context.l10n.menuKickerFlare,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1.3),
-                        style: OrionTypography.microLabel(
-                          size: 10,
-                          color: uiTheme.warningOrange,
-                        ),
-                      ),
-                      OrionTitle(
-                        context.l10n.commonSignalFlare,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        color: uiTheme.textPrimary,
-                      ),
-                    ],
-                  ),
-                ),
-                OrionResourceChip(
-                  icon: Icons.payments_rounded,
-                  iconColor: uiTheme.creditGold,
-                  count: grouped(scrip),
-                  semanticsLabel: context.l10n.commonScripSemantics(
-                    grouped(scrip),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: OrionScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _FlareBeacon(),
+  static const _fanMinHeight = 180.0;
+  static const _packGap = 8.0;
+
+  /// The whole fire screen is one scroll region: fan, odds, guarantee and
+  /// packs. The lower sections are fixed at a given text scale and
+  /// compactness, so they are measured once here and the fan takes the
+  /// height that is left — nothing inside the fan may use a LayoutBuilder,
+  /// which Flutter cannot size by intrinsic height.
+  Widget _buildFireScreen(
+    OrionUiTheme uiTheme, {
+    required DefaultTextStyle ambient,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = MediaQuery.sizeOf(context).height < 740;
+        final stacked = _packsMustStack(constraints.maxWidth);
+        final lowerHeight = _measureLowerSections(
+          uiTheme,
+          ambient: ambient,
+          contentWidth: constraints.maxWidth - 28,
+          compact: compact,
+          packsStacked: stacked,
+        );
+        final fanHeight = constraints.maxHeight.isFinite
+            ? math.max(_fanMinHeight, constraints.maxHeight - lowerHeight)
+            : _fanMinHeight;
+        return OrionScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PortraitFan(width: constraints.maxWidth - 28, height: fanHeight),
+              const SizedBox(height: 12),
+              _buildRatesPanel(uiTheme, compact: compact),
+              if (widget.firstTenFlareEligible) ...[
                 const SizedBox(height: 8),
-                Text(
-                  context.l10n.flareBannerCopy,
-                  textAlign: TextAlign.center,
-                  style: OrionTypography.prose(
-                    context,
-                    size: 12,
-                    color: uiTheme.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildMarquee(uiTheme),
-                const SizedBox(height: 14),
-                _buildRatesPanel(uiTheme),
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.payments_rounded,
-                      size: 16,
-                      color: uiTheme.creditGold,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        context.l10n.flareDuplicateNote,
-                        style: OrionTypography.prose(
-                          context,
-                          size: 11,
-                          color: uiTheme.textMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                _buildGuaranteeLine(uiTheme),
               ],
-            ),
+              const SizedBox(height: 8),
+              _buildPacks(compact: compact, stacked: stacked),
+            ],
           ),
-        ),
-        _buildFireStrip(uiTheme),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildMarquee(OrionUiTheme uiTheme) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (index, character) in _marquee.indexed)
-          Expanded(
-            child: Padding(
-              // The centre pick stands proud like the artboard's featured
-              // recruit; the flanking two step down a notch.
-              padding: EdgeInsets.only(
-                top: index == 1 ? 0 : 14,
-                left: index == 0 ? 0 : 8,
-                right: index == _marquee.length - 1 ? 0 : 8,
+  /// The lower sections' height at the live text scale: the odds panel,
+  /// the guarantee line and the packs, plus the scroll padding and the
+  /// gaps between sections. TextButton chrome is overestimated by a few
+  /// pixels — a fan a hair short is invisible, a scroll at default text
+  /// is not.
+  double _measureLowerSections(
+    OrionUiTheme uiTheme, {
+    required DefaultTextStyle ambient,
+    required double contentWidth,
+    required bool compact,
+    required bool packsStacked,
+  }) {
+    double textHeight(String text, TextStyle style, {double? maxWidth}) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: ambient.style.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        textHeightBehavior: ambient.textHeightBehavior,
+      )..layout(maxWidth: maxWidth ?? double.infinity);
+      // The render paragraph can paint a line a pixel taller than
+      // TextPainter reports (a 10px prose line measures 13.0 and paints
+      // 14.0), so every line carries a one-pixel rounding guard on top of
+      // the ceil — the estimate must never land under the real layout.
+      final height = painter.height.ceilToDouble() + 1;
+      painter.dispose();
+      return height;
+    }
+
+    // Odds panel: 10 top pad, chip above rate, divider, refund line, 10 pad.
+    final chipHeight = math.max(
+      22.0,
+      textHeight('S', OrionTypography.microLabel(size: 11)),
+    );
+    // 20 is the panel's own padding, 3 the sheet border's extra inset.
+    final oddsHeight =
+        10 +
+        1.5 +
+        chipHeight +
+        5 +
+        textHeight(
+          _rateLabel(CharacterRank.s),
+          OrionTypography.readout(size: 12, color: uiTheme.textPrimary),
+        ) +
+        13 +
+        textHeight(
+          _refundLine(),
+          OrionTypography.prose(
+            context,
+            size: compact ? 10 : 11,
+            color: uiTheme.textMuted,
+          ),
+          maxWidth: contentWidth - 24 - 3,
+        ) +
+        1.5 +
+        10;
+
+    final guaranteeHeight = widget.firstTenFlareEligible
+        ? math.max(
+            16.0,
+            textHeight(
+              context.l10n.flareGuaranteeLine,
+              OrionTypography.prose(
+                context,
+                size: 11,
+                color: uiTheme.creditGold,
               ),
-              child: _MarqueeCard(character: character),
             ),
-          ),
-      ],
+          )
+        : 0.0;
+
+    double packHeight(int count) {
+      final nameHeight = textHeight(
+        _packName(count),
+        OrionTypography.microLabel(size: 13, color: uiTheme.textMuted),
+      );
+      final priceHeight = textHeight(
+        context.l10n.commonScripSemantics(
+          grouped(count * GameBalance.flareCost),
+        ),
+        OrionTypography.prose(context, size: 11, color: uiTheme.textMuted),
+      );
+      // 4 gap, a 16px icon line, and TextButton's own vertical chrome.
+      return math.max(
+        compact ? 65.0 : 78.0,
+        nameHeight + 4 + math.max(16.0, priceHeight) + 16,
+      );
+    }
+
+    final packsHeight = packsStacked
+        ? packHeight(1) + _packGap + packHeight(FlareRules.guaranteedPackCount)
+        : math.max(packHeight(1), packHeight(FlareRules.guaranteedPackCount));
+
+    return 8 + 12 + oddsHeight + 8 + guaranteeHeight + 8 + packsHeight + 12;
+  }
+
+  /// The refund bounds, straight from the shared duplicate table.
+  String _refundLine() {
+    final refunds = GameBalance.flareDuplicateScripRefund.values;
+    return context.l10n.flareRefundRange(
+      grouped(refunds.reduce(math.min)),
+      grouped(refunds.reduce(math.max)),
     );
   }
 
-  Widget _buildRatesPanel(OrionUiTheme uiTheme) {
-    return Semantics(
-      label: context.l10n.flareRatesSemantics(
-        _rarenessOrder
-            .map((rank) => '${rank.label} ${_rateLabel(rank)}')
-            .join(context.l10n.commonListSeparator),
-      ),
-      excludeSemantics: true,
-      child: OrionSurface(
-        role: OrionSurfaceRole.sheet,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(width: 3, height: 12, color: uiTheme.systemCyan),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.flareWhoAnswers,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: OrionTypography.microLabel(
-                    size: 10,
-                    color: uiTheme.systemCyan,
-                  ).copyWith(letterSpacing: 1.2),
-                ),
-              ],
+  String _packName(int count) => count == 1
+      ? context.l10n.flareFireOneName
+      : context.l10n.flareFirePackName;
+
+  /// The packs stack only when a pack's name or its price cannot fit half
+  /// the row at the live text scale — a disabled reason never decides it,
+  /// so crossing 1,000 Scrip cannot move the layout.
+  bool _packsMustStack(double rowWidth) {
+    final cellWidth = (rowWidth - _packGap) / 2 - 2 * 8;
+    for (final count in FlareRules.allowedPackCounts) {
+      final fits = characterCellLinesFit(
+        context,
+        [
+          (_packName(count), OrionTypography.microLabel(size: 13), 0.0),
+          (
+            context.l10n.commonScripSemantics(
+              grouped(count * GameBalance.flareCost),
             ),
-            const SizedBox(height: 10),
-            Row(
+            OrionTypography.prose(context, size: 11),
+            20.0, // Scrip icon + gap on the price line
+          ),
+        ],
+        cellWidth: cellWidth,
+        padding: 0,
+      );
+      if (!fits) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Widget _buildRatesPanel(OrionUiTheme uiTheme, {required bool compact}) {
+    return OrionSurface(
+      role: OrionSurfaceRole.sheet,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // One odds node over the six columns only — the refund line below
+          // stays plain text.
+          Semantics(
+            label: context.l10n.flareRatesSemantics(
+              _rarenessOrder
+                  .map((rank) => '${rank.label} ${_rateLabel(rank)}')
+                  .join(context.l10n.commonListSeparator),
+            ),
+            excludeSemantics: true,
+            child: Row(
               children: [
                 for (final rank in _rarenessOrder)
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _RankBadge(rank: rank),
+                        CharacterRankChip(rank: rank, size: 22),
                         const SizedBox(height: 5),
                         FittedBox(
                           fit: BoxFit.scaleDown,
@@ -311,8 +365,22 @@ class _FlareViewState extends State<FlareView> {
                   ),
               ],
             ),
-          ],
-        ),
+          ),
+          Divider(
+            height: 13,
+            thickness: 1,
+            color: uiTheme.textMuted.withValues(alpha: .3),
+          ),
+          Text(
+            _refundLine(),
+            textAlign: TextAlign.center,
+            style: OrionTypography.prose(
+              context,
+              size: compact ? 10 : 11,
+              color: uiTheme.textMuted,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -324,195 +392,83 @@ class _FlareViewState extends State<FlareView> {
     return percent % 1 == 0 ? '${percent.toInt()}%' : '$percent%';
   }
 
-  /// The pinned purchase strip: per-pack readable gate reasons ride above
-  /// their buttons (a single shared SAVING… while any write is in flight),
-  /// then the two packs — single at the full 100, the ten at 1,000 with no
-  /// discount. The eligible first-ten promise pill rides the ten pack's
-  /// top-right edge.
-  Widget _buildFireStrip(OrionUiTheme uiTheme) {
-    final busy = widget.isSavingProgress;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-      child: Column(
+  Widget _buildGuaranteeLine(OrionUiTheme uiTheme) {
+    return Row(
+      key: const ValueKey('flare-guarantee-line'),
+      children: [
+        Icon(Icons.auto_awesome, size: 16, color: uiTheme.creditGold),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            context.l10n.flareGuaranteeLine,
+            style: OrionTypography.prose(
+              context,
+              size: 11,
+              color: uiTheme.creditGold,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Two equal gold bevelled packs — single at the full 100, the ten at
+  /// 1,000 with no discount. An affordable pack shows its price on the
+  /// second line; an unaffordable one its NEEDS… reason; while a save is
+  /// in flight both read SAVING… and the fired one carries the spinner.
+  Widget _buildPacks({required bool compact, required bool stacked}) {
+    final packs = [
+      for (final count in FlareRules.allowedPackCounts)
+        _buildPack(count, compact: compact),
+    ];
+    if (stacked) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          if (busy) _gateReason(uiTheme, context.l10n.commonSaving),
-          for (final count in FlareRules.allowedPackCounts) ...[
-            if (!busy && widget.scrip < count * GameBalance.flareCost)
-              _gateReason(
-                uiTheme,
-                context.l10n.commonNeedsScrip(
-                  grouped(count * GameBalance.flareCost),
-                ),
-              ),
-            if (count == FlareRules.guaranteedPackCount &&
-                widget.firstTenFlareEligible)
-              _buildFirstTenPack(uiTheme, busy, count)
-            else
-              _buildPackButton(busy, count),
-            const SizedBox(height: 8),
+          for (final (index, pack) in packs.indexed) ...[
+            if (index > 0) const SizedBox(height: _packGap),
+            pack,
           ],
         ],
-      ),
+      );
+    }
+    return Row(
+      children: [
+        for (final (index, pack) in packs.indexed) ...[
+          if (index > 0) const SizedBox(width: _packGap),
+          Expanded(child: pack),
+        ],
+      ],
     );
   }
 
-  static const _packButtonHeight = 52.0;
-
-  String _packButtonLabel(int count) => count == 1
-      ? context.l10n.flareFireOne(grouped(GameBalance.flareCost))
-      : context.l10n.flareFirePack(
-          count,
-          grouped(count * GameBalance.flareCost),
-        );
-
-  Widget _buildPackButton(bool busy, int count) {
+  Widget _buildPack(int count, {required bool compact}) {
+    final cost = count * GameBalance.flareCost;
+    final busy = widget.isSavingProgress;
+    final affordable = widget.scrip >= cost;
+    final enabled = widget.onFire != null && !busy && affordable;
+    final price = grouped(cost);
+    final reason = busy
+        ? context.l10n.commonSaving
+        : context.l10n.commonNeedsScrip(price);
     return OrionPrimaryButton(
       key: ValueKey('flare-fire-$count'),
-      label: _packButtonLabel(count),
-      icon: Icons.local_fire_department_rounded,
-      onPressed:
-          widget.onFire != null &&
-              !busy &&
-              widget.scrip >= count * GameBalance.flareCost
-          ? () => _fire(count)
-          : null,
+      label: _packName(count),
+      onPressed: enabled ? () => _fire(count) : null,
       loading: busy && _firedCount == count,
-      variant: count == 1
-          ? OrionButtonVariant.primary
-          : OrionButtonVariant.secondary,
-      height: _packButtonHeight,
-    );
-  }
-
-  /// The Fire 10 pack with the first-ten guarantee pill overlapping its
-  /// top-right edge. The pill's strip above the button is reserved (below
-  /// any gate reason), so it never crowds the Fire Flare pack; its overhang
-  /// is small enough to stay clear of the button label and spinner, and
-  /// [IgnorePointer] leaves the whole button tappable under it.
-  Widget _buildFirstTenPack(OrionUiTheme uiTheme, bool busy, int count) {
-    const overlap = 5.0;
-    const clearanceMargin = 2.0;
-    const horizontalInset = 16.0;
-    const pillHorizontalPadding = 9.0;
-    // TextButton.icon horizontal padding (12 * 2) + icon (24) + gap (8).
-    const buttonNonLabelWidth = 56.0;
-    final label = context.l10n.flareGuaranteeBadge;
-    final style = OrionTypography.microLabel(
-      size: 10,
-      color: uiTheme.voidBlack,
-    ).copyWith(height: 1, shadows: const []);
-    final buttonLabel = _packButtonLabel(count);
-    final buttonLabelStyle = OrionTypography.microLabel(
-      size: 13,
-      color: uiTheme.voidBlack,
-    ).copyWith(shadows: const []);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final defaultStyle = DefaultTextStyle.of(context).style;
-        final textDirection = Directionality.of(context);
-        final textScaler = MediaQuery.textScalerOf(context);
-        // Measure the wrapped label with the same merged DefaultTextStyle
-        // Text uses (carrying CJK fallbacks and accessibility bold text),
-        // then reserve exactly that height above the button. Large text
-        // reflows onto more lines instead of scaling down or ellipsizing.
-        final textWidth = math.max(
-          0.0,
-          constraints.maxWidth -
-              horizontalInset * 2 -
-              pillHorizontalPadding * 2,
-        );
-        final painter = TextPainter(
-          text: TextSpan(text: label, style: defaultStyle.merge(style)),
-          textDirection: textDirection,
-          textScaler: textScaler,
-        )..layout(maxWidth: textWidth);
-        final pillHeight = painter.height + 8;
-        final wraps = painter.computeLineMetrics().length > 1;
-        painter.dispose();
-
-        // Measure the button label too so the 5px edge overlap only stays
-        // active while the button face has vertical clearance above its text
-        // — even when a short localized badge stays single-line at 2.5x–3x.
-        final buttonLabelWidth = math.max(
-          0.0,
-          constraints.maxWidth - buttonNonLabelWidth,
-        );
-        final buttonLabelPainter = TextPainter(
-          text: TextSpan(
-            text: buttonLabel,
-            style: defaultStyle.merge(buttonLabelStyle),
-          ),
-          textDirection: textDirection,
-          textScaler: textScaler,
-        )..layout(maxWidth: buttonLabelWidth);
-        final buttonTopClearance =
-            (_packButtonHeight - buttonLabelPainter.height) / 2;
-        buttonLabelPainter.dispose();
-
-        final edgeOverlap =
-            wraps || buttonTopClearance < overlap + clearanceMargin
-            ? 0.0
-            : overlap;
-        return Padding(
-          padding: EdgeInsets.only(top: pillHeight - edgeOverlap),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              _buildPackButton(busy, count),
-              Positioned(
-                top: edgeOverlap - pillHeight,
-                left: horizontalInset,
-                right: horizontalInset,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: IgnorePointer(
-                    child: Semantics(
-                      key: const ValueKey('flare-first-ten-badge'),
-                      container: true,
-                      label: label,
-                      child: ExcludeSemantics(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: pillHorizontalPadding,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: uiTheme.creditGold,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            style: style,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _gateReason(OrionUiTheme uiTheme, String message) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        maxLines: 2,
-        style: OrionTypography.prose(
-          context,
-          size: 10,
-          color: uiTheme.warningOrange,
-        ),
-      ),
+      variant: OrionButtonVariant.primary,
+      bevelled: true,
+      height: compact ? 65 : 78,
+      horizontalPadding: 8,
+      subline: affordable && !busy
+          ? context.l10n.commonScripSemantics(price)
+          : reason,
+      sublineScrip: affordable && !busy,
+      semanticsLabel: affordable && !busy
+          ? (count == 1
+                ? context.l10n.flareFireOne(price)
+                : context.l10n.flareFirePack(count, price))
+          : context.l10n.flarePackStateSemantics(_packName(count), reason),
     );
   }
 
@@ -631,9 +587,20 @@ class _FlareViewState extends State<FlareView> {
           runSpacing: gap,
           children: [
             for (final draw in shown)
-              SizedBox(
-                width: cardWidth,
-                child: _HeroCard(draw: draw),
+              AspectRatio(
+                aspectRatio: 0.7,
+                child: _PortraitCard(
+                  key: ValueKey('flare-hero-${draw.character.name}'),
+                  character: draw.character,
+                  slotWidth: cardWidth,
+                  slotHeight: cardWidth / 0.7,
+                  semanticsLabel: context.l10n.flareDrawNewSemantics(
+                    draw.character.fullName(context.l10n),
+                    draw.rank.label,
+                  ),
+                  outcome: context.l10n.flareNewRecruit,
+                  outcomeColor: uiTheme.naniteGreen,
+                ),
               ),
           ],
         );
@@ -875,7 +842,7 @@ class _DrawTile extends StatelessWidget {
                 Positioned(
                   top: 4,
                   left: 4,
-                  child: _RankBadge(rank: draw.rank, compact: true),
+                  child: CharacterRankChip(rank: draw.rank, size: 16),
                 ),
                 Positioned(
                   left: 4,
@@ -908,55 +875,210 @@ class _DrawTile extends StatelessWidget {
   }
 }
 
-/// The artboard-13 hero card for a new recruit: full-bleed portrait, rank
-/// badge, name and the green NEW RECRUIT line.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.draw});
+/// The fire screen's three fixed splash picks: Hikari in front, Jin and
+/// Akane behind, tilted outward and tucked under her card. The caller hands
+/// the fan its exact box — nothing inside measures the layout, so the
+/// scroll region above can size it without an intrinsic-height pass.
+class _PortraitFan extends StatelessWidget {
+  const _PortraitFan({required this.width, required this.height});
 
-  final FlareDraw draw;
+  final double width;
+  final double height;
+
+  // The front card takes 37% of the width and 83% of the fan height (at
+  // most 390 high); the sides 31% and 69% (at most 340), tilted 6° outward
+  // and tucked 5% of the width under the front card.
+  static const _frontWidth = .37;
+  static const _frontHeight = .83;
+  static const _frontMaxHeight = 390.0;
+  static const _sideWidth = .31;
+  static const _sideHeight = .69;
+  static const _sideMaxHeight = 340.0;
+  static const _tuck = .05;
+  static final double _tilt = 6 * math.pi / 180;
+
+  @override
+  Widget build(BuildContext context) {
+    final frontWidth = width * _frontWidth;
+    final frontHeight = math.min(height * _frontHeight, _frontMaxHeight);
+    final sideWidth = width * _sideWidth;
+    final sideHeight = math.min(height * _sideHeight, _sideMaxHeight);
+    final tuck = width * _tuck;
+    final frontLeft = (width - frontWidth) / 2;
+    final jinLeft = math.max(0.0, frontLeft + tuck - sideWidth);
+    final akaneLeft = math.min(
+      width - sideWidth,
+      frontLeft + frontWidth - tuck,
+    );
+    final jinOverlap = math.max(0.0, jinLeft + sideWidth - frontLeft);
+    final akaneOverlap = math.max(0.0, frontLeft + frontWidth - akaneLeft);
+    // The tilt slides each side card's bottom edge toward Hikari by up to
+    // half its height times sin(6°); the name rides that low edge, so its
+    // under-Hikari inset buys back the shift on top of the 10px clearance
+    // (worst case at the card's bottom, so the estimate errs outward).
+    final tiltShift = (sideHeight / 2) * math.sin(_tilt);
+
+    return SizedBox(
+      key: const ValueKey('flare-fan'),
+      width: width,
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: jinLeft,
+            bottom: 0,
+            width: sideWidth,
+            height: sideHeight,
+            child: Transform.rotate(
+              angle: -_tilt,
+              child: _PortraitCard(
+                key: const ValueKey('flare-fan-jin'),
+                character: Character.jin,
+                slotWidth: sideWidth,
+                slotHeight: sideHeight,
+                semanticsLabel: context.l10n.flareMarqueeSemantics(
+                  Character.jin.fullName(context.l10n),
+                  Character.jin.rank.label,
+                ),
+                nameInsets: EdgeInsets.fromLTRB(
+                  6,
+                  0,
+                  jinOverlap + 10 + tiltShift,
+                  0,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: akaneLeft,
+            bottom: 0,
+            width: sideWidth,
+            height: sideHeight,
+            child: Transform.rotate(
+              angle: _tilt,
+              child: _PortraitCard(
+                key: const ValueKey('flare-fan-akane'),
+                character: Character.akane,
+                slotWidth: sideWidth,
+                slotHeight: sideHeight,
+                semanticsLabel: context.l10n.flareMarqueeSemantics(
+                  Character.akane.fullName(context.l10n),
+                  Character.akane.rank.label,
+                ),
+                chipCorner: _ChipCorner.topRight,
+                nameInsets: EdgeInsets.fromLTRB(
+                  akaneOverlap + 10 + tiltShift,
+                  0,
+                  6,
+                  0,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: frontLeft,
+            bottom: 0,
+            width: frontWidth,
+            height: frontHeight,
+            child: _PortraitCard(
+              key: const ValueKey('flare-fan-hikari'),
+              character: Character.hikari,
+              slotWidth: frontWidth,
+              slotHeight: frontHeight,
+              semanticsLabel: context.l10n.flareMarqueeSemantics(
+                Character.hikari.fullName(context.l10n),
+                Character.hikari.rank.label,
+              ),
+              nameInsets: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Which outer top corner carries the rank chip.
+enum _ChipCorner { topLeft, topRight }
+
+/// The shared portrait card: full-bleed character art cropped from the top
+/// centre under a bevelled rank-colour edge, the rank chip in an outer top
+/// corner and the short name — with an optional outcome line under it for
+/// the result screens. The caller passes the largest box the slot can
+/// have; the card decodes the portrait once at that box's cover width and
+/// owns no LayoutBuilder, so it is safe inside the fan.
+class _PortraitCard extends StatelessWidget {
+  const _PortraitCard({
+    super.key,
+    required this.character,
+    required this.slotWidth,
+    required this.slotHeight,
+    required this.semanticsLabel,
+    this.chipCorner = _ChipCorner.topLeft,
+    this.nameInsets = const EdgeInsets.symmetric(horizontal: 6),
+    this.outcome,
+    this.outcomeColor,
+  }) : assert(slotWidth > 0 && slotHeight > 0);
+
+  final Character character;
+
+  /// The largest width and height the slot can have, in logical pixels.
+  final double slotWidth;
+  final double slotHeight;
+  final String semanticsLabel;
+  final _ChipCorner chipCorner;
+
+  /// Keeps the name centred in the part of the card the front portrait
+  /// does not cover (the fan tucks its sides under Hikari).
+  final EdgeInsets nameInsets;
+
+  /// An optional line under the name — NEW RECRUIT on the result screens.
+  final String? outcome;
+  final Color? outcomeColor;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    final character = draw.character;
-    final rankColor = draw.rank.orionColor(uiTheme);
+    final rankColor = character.rank.orionColor(uiTheme);
+    final bevel = BeveledRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: rankColor.withValues(alpha: .8), width: 1.5),
+    );
+    final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
     return Semantics(
-      label: context.l10n.flareDrawNewSemantics(
-        character.fullName(context.l10n),
-        character.rank.label,
-      ),
+      label: semanticsLabel,
       child: ExcludeSemantics(
-        child: AspectRatio(
-          aspectRatio: 0.7,
-          child: Container(
-            key: ValueKey('flare-hero-${character.name}'),
-            decoration: BoxDecoration(
-              color: uiTheme.hullBlack,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: rankColor, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: rankColor.withValues(alpha: .45),
-                  blurRadius: 14,
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(11),
+        child: SizedBox(
+          width: slotWidth,
+          height: slotHeight,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(color: uiTheme.hullBlack, shape: bevel),
+            child: ClipPath(
+              clipper: ShapeBorderClipper(
+                shape: bevel,
+                textDirection: Directionality.maybeOf(context),
+              ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Positioned.fill(
-                    child: OrionAtlasSprite(
-                      art: OrionArt.characterPortrait(character),
-                      cacheWidth: 260,
-                    ),
+                  // Decoded for the slot's largest box: the larger of the
+                  // slot width and 2/3 of its height covers the top-cropped
+                  // art at the device's pixel density.
+                  OrionAtlasSprite(
+                    art: OrionArt.characterPortrait(character),
+                    cacheWidth:
+                        (math.max(slotWidth, slotHeight * 2 / 3) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .ceil(),
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
                   ),
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    height: 74,
+                    height: (outcome == null ? 40.0 : 74.0) * textScale,
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -965,7 +1087,7 @@ class _HeroCard extends StatelessWidget {
                             end: Alignment.bottomCenter,
                             colors: [
                               uiTheme.voidBlack.withValues(alpha: 0),
-                              uiTheme.voidBlack.withValues(alpha: .92),
+                              uiTheme.voidBlack.withValues(alpha: .9),
                             ],
                           ),
                         ),
@@ -973,228 +1095,50 @@ class _HeroCard extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    top: 6,
-                    left: 6,
-                    child: _RankBadge(rank: draw.rank),
+                    top: 4,
+                    left: chipCorner == _ChipCorner.topLeft ? 4 : null,
+                    right: chipCorner == _ChipCorner.topRight ? 4 : null,
+                    child: CharacterRankChip(rank: character.rank, size: 22),
                   ),
                   Positioned(
-                    left: 8,
-                    right: 8,
-                    bottom: 7,
+                    left: nameInsets.left,
+                    right: nameInsets.right,
+                    bottom: 6,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          character.nameWithoutEpithet(context.l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: OrionTypography.readout(
-                            size: 13,
-                            color: uiTheme.textPrimary,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            character.nameWithoutEpithet(context.l10n),
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: OrionTypography.readout(
+                              size: 13,
+                              color: uiTheme.textPrimary,
+                            ),
                           ),
                         ),
-                        Text(
-                          context.l10n.flareNewRecruit,
-                          maxLines: 2,
-                          softWrap: true,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: OrionTypography.microLabel(
-                            size: 10,
-                            color: uiTheme.naniteGreen,
-                          ).copyWith(letterSpacing: 1.1),
-                        ),
+                        if (outcome != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            outcome!,
+                            maxLines: 2,
+                            softWrap: true,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: OrionTypography.microLabel(
+                              size: 10,
+                              color: outcomeColor ?? uiTheme.naniteGreen,
+                            ).copyWith(letterSpacing: 1.1),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One fixed marquee pick on the fire screen — portrait, rank badge and
-/// name, exactly the approved artboard's showcase trio.
-class _MarqueeCard extends StatelessWidget {
-  const _MarqueeCard({required this.character});
-
-  final Character character;
-
-  @override
-  Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
-    final rankColor = character.rank.orionColor(uiTheme);
-    return Semantics(
-      label: context.l10n.flareMarqueeSemantics(
-        character.fullName(context.l10n),
-        character.rank.label,
-      ),
-      child: ExcludeSemantics(
-        child: AspectRatio(
-          aspectRatio: 0.72,
-          child: Container(
-            decoration: BoxDecoration(
-              color: uiTheme.hullBlack,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: rankColor.withValues(alpha: .8),
-                width: 1.5,
-              ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(11),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Positioned.fill(
-                    child: OrionAtlasSprite(
-                      art: OrionArt.characterPortrait(character),
-                      cacheWidth: 220,
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 40,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              uiTheme.voidBlack.withValues(alpha: 0),
-                              uiTheme.voidBlack.withValues(alpha: .85),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: _RankBadge(rank: character.rank),
-                  ),
-                  Positioned(
-                    left: 6,
-                    right: 6,
-                    bottom: 6,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        character.displayName(context.l10n),
-                        maxLines: 1,
-                        style: OrionTypography.readout(
-                          size: 11,
-                          color: uiTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The small rank chip shared by rate cells, draw tiles, marquee picks and
-/// hero cards — the same coloured-box language as the Camp cards.
-class _RankBadge extends StatelessWidget {
-  const _RankBadge({required this.rank, this.compact = false});
-
-  final CharacterRank rank;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
-    final color = rank.orionColor(uiTheme);
-    // microLabel's 10px floor applies at every badge size — the compact
-    // tile badge only shrinks its box.
-    final size = compact ? 10.0 : 11.0;
-    return Container(
-      constraints: BoxConstraints(
-        minWidth: compact ? 16 : 22,
-        minHeight: compact ? 16 : 22,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .22),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: .8), width: 1.2),
-      ),
-      child: Text(
-        rank.label,
-        style: OrionTypography.microLabel(size: size, color: color),
-      ),
-    );
-  }
-}
-
-/// The composed flare-beacon over the copy: a rising glow trail. Painted
-/// chrome, not a new asset — artboard art is owned by HPA-926.
-class _FlareBeacon extends StatelessWidget {
-  const _FlareBeacon();
-
-  @override
-  Widget build(BuildContext context) {
-    final uiTheme = OrionUiTheme.of(context);
-    return Semantics(
-      label: context.l10n.flareBeaconSemantics,
-      child: ExcludeSemantics(
-        child: SizedBox(
-          height: 64,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      uiTheme.creditGold,
-                      uiTheme.warningOrange.withValues(alpha: .9),
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: uiTheme.creditGold.withValues(alpha: .8),
-                      blurRadius: 22,
-                      spreadRadius: 6,
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 3,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      uiTheme.creditGold.withValues(alpha: .85),
-                      uiTheme.creditGold.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

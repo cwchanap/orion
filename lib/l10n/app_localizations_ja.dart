@@ -2401,12 +2401,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get flareBannerCopy => '雪空に信号弾を撃ち上げます。それを見た誰かが、キャンプに加わりにやって来ます。';
-
-  @override
-  String get flareDuplicateNote => 'すでにキャンプにいる仲間の予備のドッグタグは、自動でスクリップに交換されます。';
-
-  @override
   String flareRatesSemantics(String rates) {
     return '提供割合：$rates';
   }
@@ -2415,9 +2409,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String flareRefundRange(String min, String max) {
     return '重複時はランクに応じて$min～$maxスクリップが還元されます。';
   }
-
-  @override
-  String get flareWhoAnswers => '駆けつける者';
 
   @override
   String flareFireOne(String cost) {
@@ -2441,13 +2432,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get flareGuaranteeBadge => '新規1名確定';
-
-  @override
   String get flareGuaranteeLine => '10連発なら新規1名が確定';
-
-  @override
-  String get flareBeaconSemantics => '夜空へ昇っていく信号弾';
 
   @override
   String flareFiredCount(int count) {
