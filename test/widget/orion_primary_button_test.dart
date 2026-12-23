@@ -15,6 +15,8 @@ Widget host({
   bool disableAnimations = false,
   String label = 'Deploy',
   int? cost,
+  String? subline,
+  bool sublineScrip = false,
   String? semanticsLabel,
   bool liveRegion = false,
   bool bevelled = false,
@@ -22,14 +24,17 @@ Widget host({
   double textScale = 1,
   double height = 60,
   ThemeData? theme,
+  IconData? icon = Icons.play_arrow,
 }) {
   final button = OrionPrimaryButton(
     label: label,
-    icon: Icons.play_arrow,
+    icon: icon,
     onPressed: onPressed,
     variant: variant,
     loading: loading,
     cost: cost,
+    subline: subline,
+    sublineScrip: sublineScrip,
     semanticsLabel: semanticsLabel,
     liveRegion: liveRegion,
     bevelled: bevelled,
@@ -859,6 +864,170 @@ void main() {
     // path but inside an undeflated radius-14 path (x + y = 14).
     expect(clipped.contains(const Offset(16, 10)), isTrue);
     expect(clipped.contains(const Offset(6, 10)), isFalse);
+  });
+
+  group('second line', () {
+    const scripIcon = Icons.payments_rounded;
+
+    testWidgets('a button without an icon renders and fires', (t) async {
+      var taps = 0;
+      await t.pumpWidget(host(onPressed: () => taps++, icon: null));
+      expect(
+        find.descendant(
+          of: find.byType(OrionPrimaryButton),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+        reason: 'an icon-free action draws no leading glyph',
+      );
+      await t.tap(find.byType(OrionPrimaryButton));
+      expect(taps, 1);
+    });
+
+    testWidgets('sits under the label with its Scrip icon', (t) async {
+      await t.pumpWidget(
+        host(
+          onPressed: () {},
+          label: 'FIRE 10',
+          subline: '1,000',
+          sublineScrip: true,
+          icon: null,
+          semanticsLabel: 'Fire 10 for 1,000 Scrip',
+          width: 240,
+        ),
+      );
+      expect(find.text('FIRE 10'), findsOneWidget);
+      expect(find.text('1,000'), findsOneWidget);
+      expect(find.byIcon(scripIcon), findsOneWidget);
+      final labelY = t.getCenter(find.text('FIRE 10')).dy;
+      expect(
+        t.getCenter(find.text('1,000')).dy,
+        greaterThan(labelY),
+        reason: 'the label sits above the second line',
+      );
+      expect(
+        t.getCenter(find.byIcon(scripIcon)).dy,
+        greaterThan(labelY),
+        reason: 'the Scrip icon rides on the second line',
+      );
+    });
+
+    testWidgets('draws without the Scrip icon when not asked', (t) async {
+      await t.pumpWidget(
+        host(
+          onPressed: null,
+          subline: 'NEEDS 1,000 SCRIP',
+          semanticsLabel: 'Fire 10, needs 1,000 Scrip',
+        ),
+      );
+      expect(find.text('NEEDS 1,000 SCRIP'), findsOneWidget);
+      expect(find.byIcon(scripIcon), findsNothing);
+    });
+
+    testWidgets('loading swaps the Scrip icon for the spinner on that line', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        host(
+          onPressed: null,
+          subline: 'SAVING…',
+          sublineScrip: true,
+          loading: true,
+          icon: null,
+          semanticsLabel: 'Fire 10, saving',
+        ),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byIcon(scripIcon), findsNothing);
+      expect(find.text('SAVING…'), findsOneWidget);
+    });
+
+    testWidgets('speaks only the whole semanticsLabel', (t) async {
+      await t.pumpWidget(
+        host(
+          onPressed: () {},
+          label: 'FIRE 10',
+          subline: '1,000',
+          sublineScrip: true,
+          semanticsLabel: 'Fire 10 for 1,000 Scrip',
+        ),
+      );
+      final handle = t.ensureSemantics();
+      try {
+        final data = t
+            .getSemantics(find.byType(OrionPrimaryButton))
+            .getSemanticsData();
+        expect(data.label, 'Fire 10 for 1,000 Scrip');
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(
+          find.bySemanticsLabel('1,000'),
+          findsNothing,
+          reason:
+              'the button excludes its children, so the second line is '
+              'not spoken separately',
+        );
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    test('rejects a second line beside the inline cost', () {
+      expect(
+        () => OrionPrimaryButton(
+          label: 'LEVEL UP',
+          icon: Icons.play_arrow,
+          onPressed: () {},
+          cost: 340,
+          subline: '1,000',
+          semanticsLabel: 'Level up for 340 Scrip',
+        ),
+        throwsAssertionError,
+      );
+    });
+
+    test('rejects a second line without a semanticsLabel', () {
+      expect(
+        () => OrionPrimaryButton(
+          label: 'FIRE 10',
+          icon: Icons.play_arrow,
+          onPressed: () {},
+          subline: '1,000',
+        ),
+        throwsAssertionError,
+      );
+    });
+
+    testWidgets('a long second line wraps at 3x text', (t) async {
+      const reason = 'NEEDS 1,000 MORE SCRIP TO FIRE THIS PACK';
+      await t.pumpWidget(
+        host(
+          onPressed: null,
+          label: 'FIRE 10',
+          subline: reason,
+          semanticsLabel: 'Fire 10, needs 1,000 more Scrip',
+          width: 200,
+          textScale: 3,
+        ),
+      );
+      expect(t.takeException(), isNull);
+      final paragraph = t.renderObject<RenderParagraph>(find.text(reason));
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: reason.length),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(
+        lines.length,
+        greaterThan(1),
+        reason: 'the second line wraps instead of overflowing',
+      );
+      expect(
+        t.getSize(find.byType(OrionPrimaryButton)).height,
+        greaterThan(60),
+        reason: 'the wrapped line grows the button',
+      );
+    });
   });
 }
 

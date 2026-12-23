@@ -1303,6 +1303,202 @@ void main() {
       await tester.pump();
       expect(taps, 1);
     });
+
+    testWidgets('draws the shared rank chip in its top-left corner', (
+      tester,
+    ) async {
+      await _pump(tester, tile());
+      final chip = find.byType(CharacterRankChip);
+      expect(chip, findsOneWidget);
+      expect(
+        tester.widget<CharacterRankChip>(chip).rank,
+        Character.hikari.rank,
+      );
+      expect(tester.widget<CharacterRankChip>(chip).size, 22);
+      expect(
+        tester.getTopLeft(chip) -
+            tester.getTopLeft(find.byType(CharacterFaceTile)),
+        const Offset(6, 6),
+        reason: 'the tile keeps its chip in the outer top corner',
+      );
+    });
+  });
+
+  group('CharacterRankChip', () {
+    Future<void> pumpChip(
+      WidgetTester tester,
+      Character character,
+      double size,
+    ) => _pump(
+      tester,
+      Center(
+        child: CharacterRankChip(rank: character.rank, size: size),
+      ),
+    );
+
+    testWidgets('draws the 22px tile plate with an 11px rank letter', (
+      tester,
+    ) async {
+      await pumpChip(tester, Character.hikari, 22);
+      const theme = OrionUiTheme.dark;
+      final color = Character.hikari.rank.orionColor(theme);
+      expect(
+        tester.getSize(find.byType(CharacterRankChip)),
+        const Size(22, 22),
+      );
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(CharacterRankChip),
+          matching: find.byType(Container),
+        ),
+      );
+      final decoration = container.decoration! as ShapeDecoration;
+      expect(decoration.color, theme.orionTileRankPlate);
+      final shape = decoration.shape as BeveledRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(4));
+      expect(container.padding, const EdgeInsets.symmetric(horizontal: 4));
+      final letter = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(CharacterRankChip),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(letter.data, Character.hikari.rank.label);
+      expect(letter.style!.fontSize, 11);
+      expect(letter.style!.color, color);
+    });
+
+    testWidgets('draws a 16px compact plate with a 10px letter', (
+      tester,
+    ) async {
+      await pumpChip(tester, Character.akane, 16);
+      const theme = OrionUiTheme.dark;
+      final color = Character.akane.rank.orionColor(theme);
+      expect(
+        tester.getSize(find.byType(CharacterRankChip)),
+        const Size(16, 16),
+      );
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(CharacterRankChip),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(container.padding, const EdgeInsets.symmetric(horizontal: 3));
+      final letter = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(CharacterRankChip),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(letter.data, Character.akane.rank.label);
+      expect(letter.style!.fontSize, 10);
+      expect(letter.style!.color, color);
+    });
+  });
+
+  group('characterCellLinesFit', () {
+    testWidgets('holds the widest line against the padded cell', (
+      tester,
+    ) async {
+      const line = (
+        'TARGETING',
+        TextStyle(fontSize: 11, letterSpacing: 1.1),
+        0.0,
+      );
+      double? width;
+      final fits = <String, bool>{};
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) {
+            // The same ambient-merge rule the helper applies, measured here
+            // to pin the boundary exactly.
+            final painter = TextPainter(
+              textDirection: Directionality.of(context),
+              maxLines: 1,
+            );
+            painter.text = TextSpan(
+              text: line.$1,
+              style: DefaultTextStyle.of(context).style.merge(line.$2),
+            );
+            painter.layout();
+            width = painter.width;
+            painter.dispose();
+            fits['exact'] = characterCellLinesFit(context, const [
+              line,
+            ], cellWidth: width! + 12);
+            fits['tight'] = characterCellLinesFit(context, const [
+              line,
+            ], cellWidth: width! + 12 - .01);
+            fits['padding'] = characterCellLinesFit(
+              context,
+              const [line],
+              cellWidth: width! + 12,
+              padding: 7,
+            );
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      expect(
+        fits['exact'],
+        isTrue,
+        reason: 'the line clears the default 6px side padding',
+      );
+      expect(fits['tight'], isFalse, reason: 'a hair under stacks the cells');
+      expect(
+        fits['padding'],
+        isFalse,
+        reason: 'a wider padding shrinks the slot the line must fit',
+      );
+    });
+
+    testWidgets('counts width beside the line and follows the text scale', (
+      tester,
+    ) async {
+      bool? besideFits;
+      bool? besideOverflows;
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) {
+            besideFits = characterCellLinesFit(context, const [
+              ('OUTCOME', TextStyle(fontSize: 11), 0.0),
+            ], cellWidth: 100);
+            besideOverflows = characterCellLinesFit(context, const [
+              ('OUTCOME', TextStyle(fontSize: 11), 40.0),
+            ], cellWidth: 100);
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      expect(besideFits, isTrue);
+      expect(
+        besideOverflows,
+        isFalse,
+        reason: 'width beside the text counts against the cell',
+      );
+
+      bool? scaled;
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) {
+            scaled = characterCellLinesFit(context, const [
+              ('OUTCOME', TextStyle(fontSize: 11), 0.0),
+            ], cellWidth: 100);
+            return const SizedBox.shrink();
+          },
+        ),
+        textScaler: const TextScaler.linear(3),
+      );
+      expect(
+        scaled,
+        isFalse,
+        reason: 'the line is measured at the live text scale',
+      );
+    });
   });
 
   testWidgets('detail header holds Back, a title and trailing widgets', (

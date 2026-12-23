@@ -23,23 +23,37 @@ class OrionPrimaryButton extends StatefulWidget {
   const OrionPrimaryButton({
     super.key,
     required this.label,
-    required this.icon,
+    this.icon,
     required this.onPressed,
     this.variant = OrionButtonVariant.primary,
     this.loading = false,
     this.height = 60,
     this.labelSize = 13,
     this.cost,
+    this.subline,
+    this.sublineScrip = false,
     this.semanticsLabel,
     this.liveRegion = false,
     this.bevelled = false,
   }) : assert(
          cost == null || semanticsLabel != null,
          'cost requires semanticsLabel so the spoken price can be localized',
+       ),
+       assert(
+         subline == null || cost == null,
+         'subline cannot share a button with the inline cost price',
+       ),
+       assert(
+         subline == null || semanticsLabel != null,
+         'subline requires semanticsLabel: the button excludes its text '
+         'from semantics, so the line would go unspoken',
        );
 
   final String label;
-  final IconData icon;
+
+  /// The leading glyph. Optional: the flare packs and the result actions
+  /// draw none.
+  final IconData? icon;
   final VoidCallback? onPressed;
   final OrionButtonVariant variant;
 
@@ -52,6 +66,16 @@ class OrionPrimaryButton extends StatefulWidget {
   /// grouped amount. A complete localized [semanticsLabel] is required so
   /// the spoken price is not assembled in code order.
   final int? cost;
+
+  /// The line under [label]: a Scrip price, or the reason the action is
+  /// unavailable. The line wraps instead of overflowing, and while
+  /// [loading] the spinner takes [sublineScrip]'s Scrip icon's place on it.
+  /// Requires [semanticsLabel] (the button speaks only that) and cannot
+  /// combine with [cost].
+  final String? subline;
+
+  /// Shows the Scrip icon before [subline].
+  final bool sublineScrip;
 
   /// Replaces the button's spoken label when set.
   final String? semanticsLabel;
@@ -207,33 +231,10 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
               ? null
               : const [],
         );
-    final button = TextButton.icon(
-      onPressed: enabled ? widget.onPressed : null,
-      focusNode: _focusNode,
-      statesController: _statesController,
-      style: TextButton.styleFrom(
-        minimumSize: Size.fromHeight(widget.height),
-        // Keep the requested height and 48 dp tap floor on desktop/web,
-        // where ThemeData defaults to compact density and shrinkWrap.
-        visualDensity: VisualDensity.standard,
-        tapTargetSize: MaterialTapTargetSize.padded,
-        foregroundColor: spec.ink,
-        disabledForegroundColor: spec.ink,
-        // The frame already paints the edge.
-        shape:
-            bevelShape?.copyWith(side: BorderSide.none) ??
-            RoundedRectangleBorder(borderRadius: borderRadius),
-      ),
-      icon: widget.loading
-          ? SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: spec.ink,
-              ),
-            )
-          : Icon(widget.icon, size: 24),
-      label: cost == null
+    final subline = widget.subline;
+    final Widget content;
+    if (subline == null) {
+      content = cost == null
           ? Text(widget.label, textAlign: TextAlign.center, style: labelStyle)
           : FittedBox(
               fit: BoxFit.scaleDown,
@@ -253,8 +254,87 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
                   Text(grouped(cost), style: labelStyle),
                 ],
               ),
-            ),
+            );
+    } else {
+      // The packs' second line runs in the prose style so Japanese and
+      // Chinese drop the tracking, and wraps because a disabled reason
+      // must never decide the layout around it.
+      final sublineStyle =
+          OrionTypography.prose(context, size: 11, color: spec.ink).copyWith(
+            shadows: widget.variant == OrionButtonVariant.danger
+                ? null
+                : const [],
+          );
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.label, textAlign: TextAlign.center, style: labelStyle),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.loading)
+                SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: spec.ink,
+                  ),
+                )
+              else if (widget.sublineScrip)
+                Icon(Icons.payments_rounded, size: 16, color: spec.ink),
+              if (widget.loading || widget.sublineScrip)
+                const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  subline,
+                  textAlign: TextAlign.center,
+                  style: sublineStyle,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    final style = TextButton.styleFrom(
+      minimumSize: Size.fromHeight(widget.height),
+      // Keep the requested height and 48 dp tap floor on desktop/web,
+      // where ThemeData defaults to compact density and shrinkWrap.
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.padded,
+      foregroundColor: spec.ink,
+      disabledForegroundColor: spec.ink,
+      // The frame already paints the edge.
+      shape:
+          bevelShape?.copyWith(side: BorderSide.none) ??
+          RoundedRectangleBorder(borderRadius: borderRadius),
     );
+    final icon = widget.icon;
+    final button = icon == null
+        ? TextButton(
+            onPressed: enabled ? widget.onPressed : null,
+            focusNode: _focusNode,
+            statesController: _statesController,
+            style: style,
+            child: content,
+          )
+        : TextButton.icon(
+            onPressed: enabled ? widget.onPressed : null,
+            focusNode: _focusNode,
+            statesController: _statesController,
+            style: style,
+            icon: widget.loading && subline == null
+                ? SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: spec.ink,
+                    ),
+                  )
+                : Icon(icon, size: 24),
+            label: content,
+          );
     // ButtonStyleButton retries a missed child hit at its centre, so a
     // bevel's cut corners would still fire unless the hit surface itself is
     // clipped to the bevel. The frame's lip and glow paint outside this clip.
