@@ -188,4 +188,4 @@ GitHub Actions runs four jobs in `ci.yml` on pushes to `main` and on pull reques
 - `Audio asset contract`: runs the Python asset-contract tests under `scripts/`.
 - `Integration test (Android)`: runs `integration_test` on an Android emulator.
 
-Two additional workflows (`build-android.yml`, `build-ios.yml`) build the Android/iOS debug targets on pushes and PRs targeting `main`, weekly, and on demand.
+One additional workflow (`build-android.yml`) builds the Android debug target on pushes and PRs targeting `main`, weekly, and on demand.
