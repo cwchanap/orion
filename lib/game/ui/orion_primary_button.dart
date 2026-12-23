@@ -29,6 +29,7 @@ class OrionPrimaryButton extends StatefulWidget {
     this.loading = false,
     this.height = 60,
     this.labelSize = 13,
+    this.horizontalPadding = 12,
     this.cost,
     this.subline,
     this.sublineScrip = false,
@@ -61,6 +62,11 @@ class OrionPrimaryButton extends StatefulWidget {
 
   final double height;
   final double labelSize;
+
+  /// The label's horizontal inset inside the button. The default is the
+  /// kit's 12; the flare packs ask for 8 so a compact-screen reason keeps
+  /// its room.
+  final double horizontalPadding;
 
   /// When set, the label is followed by a divider, the Scrip icon and the
   /// grouped amount. A complete localized [semanticsLabel] is required so
@@ -200,6 +206,21 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     final spec = _spec();
     final enabled = widget.onPressed != null && !widget.loading;
     final cost = widget.cost;
+    // Material 3 tapers TextButton padding as text grows (12→8→4 by 3x, the
+    // vertical inset to 0) so large text keeps its room; a custom inset
+    // scales along the same taper instead of replacing it. At the default
+    // 12 the button keeps Material's own padding untouched.
+    final EdgeInsetsGeometry? padding = widget.horizontalPadding == 12
+        ? null
+        : ButtonStyleButton.scaledPadding(
+            EdgeInsets.symmetric(
+              horizontal: widget.horizontalPadding,
+              vertical: 8,
+            ),
+            EdgeInsets.symmetric(horizontal: widget.horizontalPadding * 2 / 3),
+            EdgeInsets.symmetric(horizontal: widget.horizontalPadding / 3),
+            MediaQuery.textScalerOf(context).scale(14) / 14,
+          );
     final borderRadius = BorderRadius.circular(_radius);
     final bevelShape = widget.bevelled
         ? BeveledRectangleBorder(
@@ -302,6 +323,7 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
       // Keep the requested height and 48 dp tap floor on desktop/web,
       // where ThemeData defaults to compact density and shrinkWrap.
       visualDensity: VisualDensity.standard,
+      padding: padding,
       tapTargetSize: MaterialTapTargetSize.padded,
       foregroundColor: spec.ink,
       disabledForegroundColor: spec.ink,
