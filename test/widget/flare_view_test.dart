@@ -186,24 +186,25 @@ Future<void> _pumpFlare(
 
 /// Awaits the real decodes behind every [Image] under [finder]: resolves the
 /// widget's own provider and returns only when its stream has delivered a
-/// frame (load errors propagate). The test binding's FakeAsync never finishes
-/// an asset decode started during a plain pump — `pumpAndSettle` returns
-/// first and the mounted portraits would still paint their empty hull
-/// background — so the real wait must run inside [tester.runAsync]. Returns
-/// the number of frames delivered.
+/// frame. Each wait is bounded (10 s) and the listener is removed on frame,
+/// error and timeout, so a stream that never delivers fails the test naming
+/// its provider instead of hanging until the outer test timeout. The test
+/// binding's FakeAsync never finishes an asset decode started during a plain
+/// pump — `pumpAndSettle` returns first and the mounted portraits would
+/// still paint their empty hull background — so the real wait must run
+/// inside [tester.runAsync]. Returns the number of frames delivered.
 Future<int> _awaitImageFrames(WidgetTester tester, Finder finder) async {
   var frames = 0;
+  String? failure;
   await tester.runAsync(() async {
     for (final element in finder.evaluate()) {
-      final stream = (element.widget as Image).image.resolve(
-        createLocalImageConfiguration(element),
-      );
+      final provider = (element.widget as Image).image;
+      final stream = provider.resolve(createLocalImageConfiguration(element));
       final delivered = Completer<void>();
       late final ImageStreamListener listener;
       listener = ImageStreamListener(
         (info, _) {
           if (!delivered.isCompleted) delivered.complete();
-          stream.removeListener(listener);
           info.dispose();
         },
         onError: (Object error, StackTrace? stackTrace) {
@@ -213,10 +214,23 @@ Future<int> _awaitImageFrames(WidgetTester tester, Finder finder) async {
         },
       );
       stream.addListener(listener);
-      await delivered.future;
+      try {
+        await delivered.future.timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        failure = 'image stream for $provider never delivered a frame';
+        return;
+      } catch (error) {
+        failure = 'image stream for $provider failed: $error';
+        return;
+      } finally {
+        stream.removeListener(listener);
+      }
       frames += 1;
     }
   });
+  // `fail` inside runAsync would only be reported, not thrown — the zone
+  // swallows callback errors. Fail the test out here, naming the provider.
+  if (failure != null) fail(failure!);
   return frames;
 }
 
@@ -1098,12 +1112,19 @@ void main() {
           matching: find.text(l10n.commonSaving),
         ),
       );
+      // BoxHeightStyle.max stretches every box on a painted line to the
+      // line's full height, so runs with different tight tops (mixed-font
+      // fallback within one painted line) share one top — distinct tops
+      // now count painted lines, not text runs. (RenderParagraph exposes
+      // no public line metrics on this Flutter; the reviewer's sanctioned
+      // alternative is max-height selection boxes.)
       final lineTops = savingLine
           .getBoxesForSelection(
             TextSelection(
               baseOffset: 0,
               extentOffset: l10n.commonSaving.length,
             ),
+            boxHeightStyle: ui.BoxHeightStyle.max,
           )
           .map((box) => box.top)
           .toSet();
