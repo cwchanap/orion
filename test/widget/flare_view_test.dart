@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -130,11 +131,6 @@ Future<void> _pumpFlare(
   /// Wraps the view in a [RepaintBoundary] so a test can rasterize the
   /// painted scene and sample pixels.
   GlobalKey? repaintBoundaryKey,
-
-  /// Portrait descriptors to decode before the final settle, so mounted
-  /// sprites paint real art instead of their empty future branch (same
-  /// warm-up the backdrop probe needs).
-  List<OrionArtDescriptor> warmSprites = const [],
 }) async {
   await loadRealFonts();
   // physicalSize is the pixel count: keep the stated [viewport] logical at
@@ -185,12 +181,43 @@ Future<void> _pumpFlare(
       home: home,
     ),
   );
-  for (final art in warmSprites) {
-    if (await tester.runAsync(() => art.sprite) == null) {
-      fail('a warm-up portrait sprite never resolved');
-    }
-  }
   await tester.pumpAndSettle();
+}
+
+/// Awaits the real decodes behind every [Image] under [finder]: resolves the
+/// widget's own provider and returns only when its stream has delivered a
+/// frame (load errors propagate). The test binding's FakeAsync never finishes
+/// an asset decode started during a plain pump — `pumpAndSettle` returns
+/// first and the mounted portraits would still paint their empty hull
+/// background — so the real wait must run inside [tester.runAsync]. Returns
+/// the number of frames delivered.
+Future<int> _awaitImageFrames(WidgetTester tester, Finder finder) async {
+  var frames = 0;
+  await tester.runAsync(() async {
+    for (final element in finder.evaluate()) {
+      final stream = (element.widget as Image).image.resolve(
+        createLocalImageConfiguration(element),
+      );
+      final delivered = Completer<void>();
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (info, _) {
+          if (!delivered.isCompleted) delivered.complete();
+          stream.removeListener(listener);
+          info.dispose();
+        },
+        onError: (Object error, StackTrace? stackTrace) {
+          if (!delivered.isCompleted) {
+            delivered.completeError(error, stackTrace);
+          }
+        },
+      );
+      stream.addListener(listener);
+      await delivered.future;
+      frames += 1;
+    }
+  });
+  return frames;
 }
 
 /// The leftmost (or rightmost) painted x of all four transformed corners —
@@ -501,19 +528,25 @@ void main() {
     // The order test above pins the widget tree; this one rasterizes the
     // scene and samples the bevelled edge itself — clipping or later
     // painting that hid the stroke would fail here, not there.
-    OrionArtDescriptor.resetSpriteCache();
     final boundaryKey = GlobalKey();
     await _pumpFlare(
       tester,
       scrip: 1240,
       onFire: (_) {},
       repaintBoundaryKey: boundaryKey,
-      warmSprites: [
-        OrionArt.characterPortrait(Character.jin),
-        OrionArt.characterPortrait(Character.hikari),
-        OrionArt.characterPortrait(Character.akane),
-      ],
     );
+    // The fan paints resized Image.asset portraits, not the sprite
+    // FutureBuilder — await each card's own decode, or the capture races the
+    // frames' delivery and samples the cards' empty hull background.
+    final fanImages = find.descendant(of: _fan, matching: find.byType(Image));
+    expect(fanImages, findsNWidgets(3), reason: 'one portrait per card');
+    final frames = await _awaitImageFrames(tester, fanImages);
+    expect(
+      frames,
+      fanImages.evaluate().length,
+      reason: 'every fan portrait decode delivered a frame before the capture',
+    );
+    await tester.pumpAndSettle();
     late ByteData pixels;
     late int width;
     await tester.runAsync(() async {
@@ -1055,6 +1088,29 @@ void main() {
         tester.widget<OrionPrimaryButton>(_fireButton(1)).loading,
         isTrue,
         reason: '$locale fired pack holds the spinner',
+      );
+      // The scenario's premise, on screen: the constructed viewport makes
+      // the painted saving line wrap. Without this the pins below could pass
+      // with the wrapping case never actually on screen.
+      final savingLine = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: _fireButton(1),
+          matching: find.text(l10n.commonSaving),
+        ),
+      );
+      final lineTops = savingLine
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: 0,
+              extentOffset: l10n.commonSaving.length,
+            ),
+          )
+          .map((box) => box.top)
+          .toSet();
+      expect(
+        lineTops.length,
+        greaterThanOrEqualTo(2),
+        reason: '$locale saving line wraps in the constructed window',
       );
       expect(tester.takeException(), isNull, reason: '$locale');
       final position = tester.state<ScrollableState>(_fireScrollable).position;
