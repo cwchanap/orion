@@ -59,6 +59,43 @@ double characterFaceFocusX(Character character) => switch (character) {
 bool isCompactViewport(BuildContext context) =>
     MediaQuery.sizeOf(context).height < 740;
 
+/// The rank plate over character art: the rank letter in its colour on the
+/// tile rank plate, at least [size] wide and tall. Face tiles draw it at 22;
+/// the flare draw tiles at 16. Between the two the letter and padding step
+/// from 11px/4 at 22 down to 10px/3 at 16 (the values held today), clamped
+/// outside that range.
+class CharacterRankChip extends StatelessWidget {
+  const CharacterRankChip({super.key, required this.rank, required this.size});
+
+  final CharacterRank rank;
+
+  /// The plate's square side: 22 on face tiles, 16 on compact draw tiles.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final uiTheme = OrionUiTheme.of(context);
+    final color = rank.orionColor(uiTheme);
+    final step = ((size - 16) / 6).clamp(0.0, 1.0).toDouble();
+    return Container(
+      constraints: BoxConstraints(minWidth: size, minHeight: size),
+      padding: EdgeInsets.symmetric(horizontal: 3 + step),
+      decoration: ShapeDecoration(
+        color: uiTheme.orionTileRankPlate,
+        shape: BeveledRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          rank.label,
+          style: OrionTypography.microLabel(size: 10 + step, color: color),
+        ),
+      ),
+    );
+  }
+}
+
 /// The roster card shared by Camp and the Codex gallery: a bevelled face-art
 /// tile with a rank chip and rank-colour edge, announced as one button.
 ///
@@ -190,29 +227,9 @@ class _CharacterFaceTileState extends State<CharacterFaceTile> {
                       Positioned(
                         top: 6,
                         left: 6,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 22,
-                            minHeight: 22,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: ShapeDecoration(
-                            color: uiTheme.orionTileRankPlate,
-                            shape: BeveledRectangleBorder(
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          child: Center(
-                            widthFactor: 1,
-                            heightFactor: 1,
-                            child: Text(
-                              character.rank.label,
-                              style: OrionTypography.microLabel(
-                                size: 11,
-                                color: rankColor,
-                              ),
-                            ),
-                          ),
+                        child: CharacterRankChip(
+                          rank: character.rank,
+                          size: 22,
                         ),
                       ),
                       ...widget.overlays,
@@ -423,6 +440,36 @@ const characterCellPadding = 6.0;
 /// style and any width beside it (an icon and its gap).
 typedef CharacterCellLine = (String text, TextStyle style, double beside);
 
+/// Whether the widest of [lines] fits one [cellWidth]-wide cell with
+/// [padding] on each side: each line is measured as a single uncapped line
+/// at the live text scale over the ambient [DefaultTextStyle], plus its
+/// `beside` width. [CharacterCellRow] uses it to choose row or column; the
+/// flare packs, result actions and face grid follow the same rule.
+bool characterCellLinesFit(
+  BuildContext context,
+  List<CharacterCellLine> lines, {
+  required double cellWidth,
+  double padding = characterCellPadding,
+}) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  );
+  final defaultStyle = DefaultTextStyle.of(context).style;
+  var widest = 0.0;
+  try {
+    for (final (text, style, beside) in lines) {
+      painter.text = TextSpan(text: text, style: defaultStyle.merge(style));
+      painter.layout();
+      widest = math.max(widest, painter.width + beside);
+    }
+  } finally {
+    painter.dispose();
+  }
+  return widest <= cellWidth - padding * 2;
+}
+
 /// A bordered row of equal cells. When the widest [lines] entry cannot fit
 /// its cell, the cells stack into one column, so labels and values stay at the
 /// requested size instead of being scaled down to fit.
@@ -440,30 +487,10 @@ class CharacterCellRow extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final defaultStyle = DefaultTextStyle.of(context).style;
-          final painter = TextPainter(
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          );
-          var widest = 0.0;
-          try {
-            for (final (text, style, beside) in lines) {
-              painter.text = TextSpan(
-                text: text,
-                style: defaultStyle.merge(style),
-              );
-              painter.layout();
-              widest = math.max(widest, painter.width + beside);
-            }
-          } finally {
-            painter.dispose();
-          }
-
           final cellWidth = constraints.maxWidth.isFinite
               ? (constraints.maxWidth - (cells.length - 1)) / cells.length
               : double.infinity;
-          if (widest > cellWidth - characterCellPadding * 2) {
+          if (!characterCellLinesFit(context, lines, cellWidth: cellWidth)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
