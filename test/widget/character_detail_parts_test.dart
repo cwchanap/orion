@@ -1015,6 +1015,50 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a word wider than the tile shrinks to fit one line', (
+      tester,
+    ) async {
+      await loadRealFonts();
+      await _pump(
+        tester,
+        CharacterExpandableTile(
+          iconBuilder: (size) => SizedBox.square(dimension: size),
+          title: 'Supercalifragilisticexpialidocious',
+          children: const [],
+        ),
+        viewport: _compactViewport,
+        textScaler: const TextScaler.linear(3),
+      );
+      _expectWholeText(tester, find.byType(CharacterExpandableTile));
+    });
+
+    testWidgets('a sliver of a tile never asks for a negative font size', (
+      tester,
+    ) async {
+      final errors = <String>[];
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) =>
+          errors.add(details.exceptionAsString());
+      await _pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 20,
+            child: CharacterExpandableTile(
+              iconBuilder: (size) => SizedBox.square(dimension: size),
+              title: 'Signature',
+              children: const [],
+            ),
+          ),
+        ),
+      );
+      FlutterError.onError = onError;
+
+      // The icon and chevron cannot fit in 20 px, so overflow is expected.
+      expect(errors, everyElement(contains('overflowed')));
+    });
+
     testWidgets('icon is 34 px when compact', (tester) async {
       const character = Character.haruto;
       await _pump(
@@ -1311,5 +1355,47 @@ void main() {
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
+  });
+
+  testWidgets('the portrait dialog wraps an unspaced Chinese name', (
+    tester,
+  ) async {
+    await loadRealFonts();
+    const character = Character.elena;
+    final locale = AppLanguage.zhHant.locale;
+    final name = character.fullName(lookupAppLocalizations(locale));
+    await _pump(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showCharacterPortraitDialog(context, character),
+          child: const Text('open'),
+        ),
+      ),
+      viewport: _compactViewport,
+      textScaler: const TextScaler.linear(3),
+      locale: locale,
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final title = find.descendant(
+      of: find.byKey(const ValueKey('character-portrait-dialog')),
+      matching: find.text(name),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: title, matching: find.byType(RichText)),
+    );
+    final lines = paragraph
+        .getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: name.length),
+        )
+        .map((box) => box.top.round())
+        .toSet();
+    expect(lines.length, greaterThan(1));
+    expect(
+      find.ancestor(of: title, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
   });
 }
