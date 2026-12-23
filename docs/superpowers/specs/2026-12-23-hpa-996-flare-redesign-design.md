@@ -30,6 +30,7 @@ The Flare screen leads with three large portraits, then shows the odds, what a d
 | A pack is affordable | It shows its name and the Scrip price. |
 | Not enough Scrip | That pack is disabled and its price line reads `NEEDS 1,000 SCRIP`. The other pack is not affected. |
 | Tap a pack | Both packs are disabled. The tapped one shows a spinner and `SAVING…`, and is the only live region. If another write is in flight, such as a campaign reset, both show `SAVING…` and neither announces it. |
+| Tap the other pack before the screen updates | It is ignored. The first pack keeps the spinner and the announcement, because the page accepted only that purchase. |
 | The save fails | The existing shell message shows, and the packs become available again. |
 | One flare commits | One large portrait with the member's name and either `NEW RECRUIT` or the refund. |
 | Ten flares commit | Portraits of up to three new recruits, then all ten draws in pull order. Each draw shows its rank and `NEW` or its refund. |
@@ -57,16 +58,16 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in C
 
 The screen is one scroll region. At default text size it fits both viewports without scrolling: the shell leaves 705 px at 844 and 429 px at 568, and the supplementary mockup reproduces those heights. The tightest case, an unaffordable Fire 10 with the guarantee still showing, leaves the fan 234 px at 320 × 568 in all three languages. Larger text or a shell message scrolls instead of overflowing.
 
-**Results.** The heading and the actions stay fixed, and the middle scrolls, as today.
+**Results.** The actions stay fixed. The heading moves into the scroll region above the portraits, so large text cannot squeeze them out. It wraps instead of ending in an ellipsis as it does today. At default text it sits where the mockup shows it.
 
-- **One flare:** the portrait uses the art's 2:3 ratio and the height that is left, between 200 and 440. When less is left, the middle scrolls. There is no separate draw tile, because it would repeat the same member.
+- **One flare:** the portrait uses the art's 2:3 ratio and the height that is left, between 200 and 440. When less is left, the region scrolls. There is no separate draw tile, because it would repeat the same member.
 - **Ten flares:** recruit cards up to 150 wide, then five square face tiles per row at both sizes. The outcome is below each face and has the tile's full width: 52 px at 320, where `+2,000` at 11 px needs 43. A new recruit's tile has a rank-colour border, and a duplicate's is muted. The refund is a plain `+10`; the summary below names the currency. At 390 px everything fits. At 320 px the second row needs a short scroll.
 - **Summary:** traded dog tags and total refund on the left, balance on the right.
 - **Actions:** `FIRE AGAIN` in cyan and `TO ROSTER` in gold, side by side and without icons. With today's icon, the Japanese label would not fit half of a 320 px screen.
 
 **Large text.** Text is never cut. The packs stack when a pack name or price does not fit half the width, and the result actions when a label does not. The face grid starts at five columns and drops one at a time until the widest outcome in the batch fits its tile. This replaces today's fixed 72 px minimum, which gives three columns at 320 px. Only the odds percentages and the names in the fan scale down to fit, as they do today.
 
-**Screen readers.** The odds are one node, as today. The refund and guarantee lines are read as plain text. A pack reads its name with its price, or its name with the reason it is disabled. Each portrait and draw keeps its full label with name, rank and outcome.
+**Screen readers.** The odds are one node, as today. That node covers only the six columns: today it hides everything else in the panel, which would include the new refund line. The refund and guarantee lines are read as plain text, once each. A pack reads its name with its price, or its name with the reason it is disabled. Each portrait and draw keeps its full label with name, rank and outcome.
 
 ## 4. Modules
 
@@ -75,6 +76,7 @@ The screen is one scroll region. At default text size it fits both viewports wit
   - The caller passes the card the largest width and height its slot can have. The card decodes the portrait at the width that covers that box: the larger of the slot width and 2/3 of the slot height. It has no `LayoutBuilder` of its own, so it is safe inside the fan, and `OrionAtlasSprite` does not change.
   - `_DrawTile` switches from the portrait to the face art, with its caption below.
   - Delete the beacon, the banner copy, the "Who answers" heading, the guarantee pill and its text-measuring code, and the shared reason lines above the packs.
+  - The first tapped pack keeps its claim on the saving state until the existing code clears it. Today a second tap in the same frame moves the spinner to the wrong pack.
   - Delete the standalone header and `embeddedInMenuShell`. The page is the only caller and always embeds the view.
 - **`orion_primary_button.dart`:** add an optional second line, with or without the Scrip icon. When it is set, the label sits above it. While loading, the spinner takes the Scrip icon's place on that line. The text on that line wraps instead of overflowing.
   - `icon` becomes optional, for the packs and the result actions.
