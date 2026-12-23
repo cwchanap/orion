@@ -147,6 +147,12 @@ class _FlareViewState extends State<FlareView> {
   static const _fanMinHeight = 180.0;
   static const _packGap = 8.0;
 
+  /// The packs' button side padding — the spec's 8 instead of the
+  /// button's usual 12. The lower-section estimate measures the buttons'
+  /// second lines through the same value, narrowed by the button's own
+  /// scaled inset, so painting and measuring agree.
+  static const _packSideInset = 8.0;
+
   /// The whole fire screen is one scroll region: fan, odds, guarantee and
   /// packs. The lower sections are fixed at a given text scale and
   /// compactness, so they are measured once here and the fan takes the
@@ -270,12 +276,18 @@ class _FlareViewState extends State<FlareView> {
         : 0.0;
 
     // Side by side each button splits the row; stacked each takes the
-    // whole row. Inner widths are the button's own padding, so lines are
-    // measured where they actually wrap.
+    // whole row. Inner widths are the button's own scaled padding, so
+    // lines are measured where they actually wrap.
     final buttonWidth = packsStacked
         ? contentWidth
         : (contentWidth - _packGap) / 2;
-    final innerWidth = buttonWidth - 2 * 8; // horizontalPadding
+    final innerWidth =
+        buttonWidth -
+        2 *
+            OrionPrimaryButton.scaledHorizontalInset(
+              _packSideInset,
+              MediaQuery.textScalerOf(context),
+            );
 
     double packHeight(int count) {
       final nameHeight = textHeight(
@@ -283,16 +295,21 @@ class _FlareViewState extends State<FlareView> {
         OrionTypography.microLabel(size: 13, color: uiTheme.textMuted),
         maxWidth: innerWidth,
       );
-      final (subline, scripIcon) = _packSubline(count);
+      final (subline, iconSlot) = _packSubline(count);
       final sublineHeight = textHeight(
         subline,
         OrionTypography.prose(context, size: 11, color: uiTheme.textMuted),
-        maxWidth: innerWidth - (scripIcon ? 20 : 0),
+        maxWidth:
+            innerWidth - (iconSlot ? OrionPrimaryButton.sublineIconSlot : 0),
       );
-      // 4 gap, a 16px icon line, and TextButton's own vertical chrome.
+      // Label gap, the icon line's height, and TextButton's own vertical
+      // chrome.
       return math.max(
         compact ? 65.0 : 78.0,
-        nameHeight + 4 + math.max(16.0, sublineHeight) + 16,
+        nameHeight +
+            4 +
+            math.max(OrionPrimaryButton.sublineIconSize, sublineHeight) +
+            16,
       );
     }
 
@@ -317,13 +334,14 @@ class _FlareViewState extends State<FlareView> {
       : context.l10n.flareFirePackName;
 
   /// The second line a pack paints — its price when affordable, otherwise
-  /// the disabled or saving reason — and whether the Scrip icon rides
-  /// beside it. Painting and measuring must agree here, or the lower
-  /// section estimate under-counts a wrapped reason.
+  /// the disabled or saving reason — and whether a leading icon slot rides
+  /// beside it: the Scrip icon, or the fired pack's spinner in its place.
+  /// Painting and measuring must agree here, or the lower section
+  /// estimate under-counts a wrapped line.
   (String, bool) _packSubline(int count) {
     final price = grouped(count * GameBalance.flareCost);
     if (widget.isSavingProgress) {
-      return (context.l10n.commonSaving, false);
+      return (context.l10n.commonSaving, _firedCount == count);
     }
     if (widget.scrip >= count * GameBalance.flareCost) {
       return (context.l10n.commonScripSemantics(price), true);
@@ -337,7 +355,13 @@ class _FlareViewState extends State<FlareView> {
   /// settled ambient under Material: the State's own context resolves the
   /// pre-Material style, which measures CJK lines narrower than painted.
   bool _packsMustStack(BuildContext fitContext, double rowWidth) {
-    final cellWidth = (rowWidth - _packGap) / 2 - 2 * 8;
+    final cellWidth =
+        (rowWidth - _packGap) / 2 -
+        2 *
+            OrionPrimaryButton.scaledHorizontalInset(
+              _packSideInset,
+              MediaQuery.textScalerOf(fitContext),
+            );
     for (final count in FlareRules.allowedPackCounts) {
       final fits = characterCellLinesFit(
         fitContext,
@@ -348,7 +372,7 @@ class _FlareViewState extends State<FlareView> {
               grouped(count * GameBalance.flareCost),
             ),
             OrionTypography.prose(context, size: 11),
-            20.0, // Scrip icon + gap on the price line
+            OrionPrimaryButton.sublineIconSlot, // Scrip icon + gap
           ),
         ],
         cellWidth: cellWidth,
@@ -486,7 +510,7 @@ class _FlareViewState extends State<FlareView> {
     final affordable = widget.scrip >= cost;
     final enabled = widget.onFire != null && !busy && affordable;
     final price = grouped(cost);
-    final (subline, scripIcon) = _packSubline(count);
+    final (subline, iconSlot) = _packSubline(count);
     return OrionPrimaryButton(
       key: ValueKey('flare-fire-$count'),
       label: _packName(count),
@@ -495,9 +519,9 @@ class _FlareViewState extends State<FlareView> {
       variant: OrionButtonVariant.primary,
       bevelled: true,
       height: compact ? 65 : 78,
-      horizontalPadding: 8,
+      horizontalPadding: _packSideInset,
       subline: subline,
-      sublineScrip: scripIcon,
+      sublineScrip: iconSlot,
       semanticsLabel: affordable && !busy
           ? (count == 1
                 ? context.l10n.flareFireOne(price)
