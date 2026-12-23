@@ -1061,6 +1061,29 @@ void main() {
         isNull,
       );
     });
+
+    test('the subline icon slot and scaled inset are the numbers the fire '
+        'screen measures against', () {
+      // flare_view subtracts these from the inner width when measuring
+      // the packs' second lines; they must stay in step with what the
+      // button paints (a 16px Scrip icon or spinner plus its 4px gap,
+      // and Material's padding taper).
+      expect(OrionPrimaryButton.sublineIconSize, 16.0);
+      expect(OrionPrimaryButton.sublineIconGap, 4.0);
+      expect(OrionPrimaryButton.sublineIconSlot, 20.0);
+      expect(
+        OrionPrimaryButton.scaledHorizontalInset(8, TextScaler.noScaling),
+        8.0,
+      );
+      expect(
+        OrionPrimaryButton.scaledHorizontalInset(8, const TextScaler.linear(2)),
+        closeTo(16 / 3, 0.001),
+      );
+      expect(
+        OrionPrimaryButton.scaledHorizontalInset(8, const TextScaler.linear(3)),
+        closeTo(8 / 3, 0.001),
+      );
+    });
   });
 }
 

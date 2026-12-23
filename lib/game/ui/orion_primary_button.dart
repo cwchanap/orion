@@ -83,6 +83,41 @@ class OrionPrimaryButton extends StatefulWidget {
   /// Shows the Scrip icon before [subline].
   final bool sublineScrip;
 
+  /// The second line's leading glyph slot: the [sublineIconSize] Scrip
+  /// icon — or the loading spinner that takes its place — plus the
+  /// [sublineIconGap] before the text. Width-measuring callers subtract
+  /// [sublineIconSlot] from the inner width so a wrapped [subline] is
+  /// counted at the width it actually paints.
+  static const sublineIconSize = 16.0;
+  static const sublineIconGap = 4.0;
+  static const sublineIconSlot = sublineIconSize + sublineIconGap;
+
+  /// The per-side horizontal inset the content paints at [textScaler]
+  /// for the [horizontalPadding] a caller passed. Material tapers
+  /// TextButton padding as text grows, so from 1.5x the painted inset is
+  /// narrower than the passed value. Width-measuring callers (the fire
+  /// screen's lower-section estimate) ask this instead of re-deriving
+  /// the taper — a mismatch counts wrapped lines at the wrong width.
+  static double scaledHorizontalInset(
+    double horizontalPadding,
+    TextScaler textScaler,
+  ) {
+    return OrionPrimaryButton._scaledInsets(
+      horizontalPadding,
+      textScaler.scale(14) / 14,
+    ).left;
+  }
+
+  static EdgeInsets _scaledInsets(double horizontalPadding, double multiplier) {
+    return ButtonStyleButton.scaledPadding(
+          EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 8),
+          EdgeInsets.symmetric(horizontal: horizontalPadding * 2 / 3),
+          EdgeInsets.symmetric(horizontal: horizontalPadding / 3),
+          multiplier,
+        )
+        as EdgeInsets;
+  }
+
   /// Replaces the button's spoken label when set.
   final String? semanticsLabel;
 
@@ -212,13 +247,8 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
     // 12 the button keeps Material's own padding untouched.
     final EdgeInsetsGeometry? padding = widget.horizontalPadding == 12
         ? null
-        : ButtonStyleButton.scaledPadding(
-            EdgeInsets.symmetric(
-              horizontal: widget.horizontalPadding,
-              vertical: 8,
-            ),
-            EdgeInsets.symmetric(horizontal: widget.horizontalPadding * 2 / 3),
-            EdgeInsets.symmetric(horizontal: widget.horizontalPadding / 3),
+        : OrionPrimaryButton._scaledInsets(
+            widget.horizontalPadding,
             MediaQuery.textScalerOf(context).scale(14) / 14,
           );
     final borderRadius = BorderRadius.circular(_radius);
@@ -296,16 +326,20 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
             children: [
               if (widget.loading)
                 SizedBox.square(
-                  dimension: 16,
+                  dimension: OrionPrimaryButton.sublineIconSize,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: spec.ink,
                   ),
                 )
               else if (widget.sublineScrip)
-                Icon(Icons.payments_rounded, size: 16, color: spec.ink),
+                Icon(
+                  Icons.payments_rounded,
+                  size: OrionPrimaryButton.sublineIconSize,
+                  color: spec.ink,
+                ),
               if (widget.loading || widget.sublineScrip)
-                const SizedBox(width: 4),
+                const SizedBox(width: OrionPrimaryButton.sublineIconGap),
               Flexible(
                 child: Text(
                   subline,

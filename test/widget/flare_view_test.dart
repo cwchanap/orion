@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -58,7 +60,20 @@ const _rarenessOrder = [
   CharacterRank.e,
 ];
 
+/// The fan card's visible edges for pixel sampling.
+enum _CardEdge { left, right, top }
+
 AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+/// The fan height in the 1200px-tall, width-tight saving state of the
+/// wrapping-saving test, per locale: the estimate counts the fired pack's
+/// saving line at its spinner-narrowed painted width, so the line wraps
+/// and the fan reserves the second line's height.
+final _fanWithWrappedSaving = <Locale, double>{
+  Locale('en'): 459.0,
+  Locale('ja'): 298.0,
+  Locale('zh'): 408.0,
+};
 
 /// The view's own rate format, applied to the shared table so the test
 /// reads its expectations straight from [GameBalance.flareRankWeights].
@@ -111,6 +126,15 @@ Future<void> _pumpFlare(
   /// the actual constraint a save-failure banner imposes on the screen,
   /// instead of shrinking the simulated screen.
   String? shellFeedback,
+
+  /// Wraps the view in a [RepaintBoundary] so a test can rasterize the
+  /// painted scene and sample pixels.
+  GlobalKey? repaintBoundaryKey,
+
+  /// Portrait descriptors to decode before the final settle, so mounted
+  /// sprites paint real art instead of their empty future branch (same
+  /// warm-up the backdrop probe needs).
+  List<OrionArtDescriptor> warmSprites = const [],
 }) async {
   await loadRealFonts();
   // physicalSize is the pixel count: keep the stated [viewport] logical at
@@ -145,6 +169,9 @@ Future<void> _pumpFlare(
       child: home,
     );
   }
+  if (repaintBoundaryKey != null) {
+    home = RepaintBoundary(key: repaintBoundaryKey, child: home);
+  }
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
@@ -158,6 +185,11 @@ Future<void> _pumpFlare(
       home: home,
     ),
   );
+  for (final art in warmSprites) {
+    if (await tester.runAsync(() => art.sprite) == null) {
+      fail('a warm-up portrait sprite never resolved');
+    }
+  }
   await tester.pumpAndSettle();
 }
 
@@ -464,6 +496,126 @@ void main() {
     }
   });
 
+  testWidgets('the rank edge lands on the painted pixels over the '
+      'portrait art', (tester) async {
+    // The order test above pins the widget tree; this one rasterizes the
+    // scene and samples the bevelled edge itself — clipping or later
+    // painting that hid the stroke would fail here, not there.
+    OrionArtDescriptor.resetSpriteCache();
+    final boundaryKey = GlobalKey();
+    await _pumpFlare(
+      tester,
+      scrip: 1240,
+      onFire: (_) {},
+      repaintBoundaryKey: boundaryKey,
+      warmSprites: [
+        OrionArt.characterPortrait(Character.jin),
+        OrionArt.characterPortrait(Character.hikari),
+        OrionArt.characterPortrait(Character.akane),
+      ],
+    );
+    late ByteData pixels;
+    late int width;
+    await tester.runAsync(() async {
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1);
+      width = image.width;
+      pixels = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      image.dispose();
+    });
+    int channel(int x, int y, int c) =>
+        pixels.getUint8((y * width + x) * 4 + c);
+
+    // Only the edges the fan leaves visible: Hikari covers Jin's right
+    // and Akane's left — the tucked 5% strip.
+    const visibleEdges = <String, Set<_CardEdge>>{
+      'jin': {_CardEdge.left, _CardEdge.top},
+      'hikari': {_CardEdge.left, _CardEdge.right, _CardEdge.top},
+      'akane': {_CardEdge.right, _CardEdge.top},
+    };
+    final members = {
+      'jin': Character.jin,
+      'hikari': Character.hikari,
+      'akane': Character.akane,
+    };
+    for (final entry in members.entries) {
+      final card = _fanCard(entry.key);
+      final box = tester.renderObject<RenderBox>(card);
+      final stroke = entry.value.rank
+          .orionColor(OrionUiTheme.of(tester.element(card)))
+          .withValues(alpha: .8);
+      // The stroke is 80% rank colour over whatever it covers, so every
+      // edge pixel sits in [0.8C, 0.8C + 0.2·255] per channel, with a
+      // little antialiasing slack on both ends. A hidden, clipped or
+      // unpainted edge samples as portrait art or the hull background —
+      // far below that band.
+      bool inRankBand(int x, int y) {
+        final expected = [stroke.r * 255, stroke.g * 255, stroke.b * 255];
+        for (var c = 0; c < 3; c++) {
+          final value = channel(x, y, c);
+          if (value < expected[c] * .8 - 8 || value > expected[c] * .8 + 53) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      for (final edge in visibleEdges[entry.key]!) {
+        for (final along in const [0.3, 0.5, 0.7]) {
+          final local = switch (edge) {
+            _CardEdge.left => Offset(0.75, box.size.height * along),
+            _CardEdge.right => Offset(
+              box.size.width - 0.75,
+              box.size.height * along,
+            ),
+            _CardEdge.top => Offset(box.size.width * along, 0.75),
+          };
+          final global = box.localToGlobal(local);
+          final x = global.dx.round();
+          final y = global.dy.round();
+          expect(
+            inRankBand(x, y),
+            isTrue,
+            reason:
+                '${entry.key} $edge pixel ($x, $y) wears the rank stroke '
+                'over the art',
+          );
+        }
+      }
+
+      // Just inside: the portrait art itself, not the edge stroke, not an
+      // empty hull background and not a rank-coloured fill.
+      final rankBase = entry.value.rank.orionColor(
+        OrionUiTheme.of(tester.element(card)),
+      );
+      final hull = OrionUiTheme.of(tester.element(card)).hullBlack;
+      final base = [rankBase.r * 255, rankBase.g * 255, rankBase.b * 255];
+      final hullChannels = [hull.r * 255, hull.g * 255, hull.b * 255];
+      for (final down in const [0.45, 0.6]) {
+        final global = box.localToGlobal(
+          Offset(box.size.width / 2, box.size.height * down),
+        );
+        final x = global.dx.round();
+        final y = global.dy.round();
+        final channels = [channel(x, y, 0), channel(x, y, 1), channel(x, y, 2)];
+        expect(
+          channels.indexed.any((e) => (e.$2 - hullChannels[e.$1]).abs() > 6),
+          isTrue,
+          reason:
+              '${entry.key} interior at ($x, $y) paints the portrait, '
+              'not an empty $hull card',
+        );
+        expect(
+          channels.indexed.any((e) => (e.$2 - base[e.$1]).abs() > 10),
+          isTrue,
+          reason: '${entry.key} interior at ($x, $y) is not a rank fill',
+        );
+      }
+    }
+  });
+
   testWidgets('each fan portrait decodes at least its painted card width and '
       'two thirds of its height, times the pixel ratio', (tester) async {
     void checkSlots(Size fanSize, double pixelRatio, String reason) {
@@ -606,69 +758,66 @@ void main() {
     expect(tester.getRect(_fan).height, closeTo(208, .5));
   });
 
-  testWidgets('at 1.5x, 2x and 3x text, and with a shell message showing, '
-      'nothing overflows and both packs scroll into view, in every language', (
-    tester,
-  ) async {
+  testWidgets('at 1.5x, 2x and 3x text, at both viewports, bare and with a '
+      'shell message, nothing overflows and both packs scroll into the '
+      "scroll viewport's own rect, in every language", (tester) async {
     await tester.runAsync(loadCjkMetricsFont);
-    const viewport = Size(320, 568);
+    const viewports = [Size(390, 844), Size(320, 568)];
     const shellMessage = 'CAMPAIGN PROGRESS UNAVAILABLE';
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
       final theme = locale == const Locale('en') ? null : _cjkTheme();
-      for (final scale in const [1.5, 2.0, 3.0]) {
-        await _pumpFlare(
-          tester,
-          scrip: 30,
-          onFire: (_) {},
-          firstTenFlareEligible: true,
-          viewport: viewport,
-          textScaler: TextScaler.linear(scale),
-          locale: locale,
-          theme: theme,
-        );
-        expect(tester.takeException(), isNull, reason: '$locale ${scale}x');
-        for (final count in [1, 10]) {
-          await tester.scrollUntilVisible(
-            _fireButton(count),
-            120,
-            scrollable: _fireScrollable,
-          );
-          expect(
-            tester.getRect(_fireButton(count)).top,
-            lessThan(viewport.height),
-            reason: '$locale ${scale}x pack $count reachable',
-          );
-        }
-
-        // A real shell message strip eats into the slot the page gives the
-        // screen; the screen scrolls instead of overflowing.
-        await _pumpFlare(
-          tester,
-          scrip: 30,
-          onFire: (_) {},
-          firstTenFlareEligible: true,
-          viewport: viewport,
-          textScaler: TextScaler.linear(scale),
-          locale: locale,
-          theme: theme,
-          shellFeedback: shellMessage,
-        );
-        expect(
-          tester.takeException(),
-          isNull,
-          reason: '$locale ${scale}x message',
-        );
-        for (final count in [1, 10]) {
-          await tester.scrollUntilVisible(
-            _fireButton(count),
-            120,
-            scrollable: _fireScrollable,
-          );
-          expect(
-            tester.getRect(_fireButton(count)).top,
-            lessThan(viewport.height),
-            reason: '$locale ${scale}x pack $count reachable with the message',
-          );
+      for (final viewport in viewports) {
+        for (final scale in const [1.5, 2.0, 3.0]) {
+          for (final feedback in const [null, shellMessage]) {
+            final reason =
+                '$locale $viewport ${scale}x '
+                'message=${feedback != null}';
+            await _pumpFlare(
+              tester,
+              scrip: 30,
+              onFire: (_) {},
+              firstTenFlareEligible: true,
+              viewport: viewport,
+              textScaler: TextScaler.linear(scale),
+              locale: locale,
+              theme: theme,
+              shellFeedback: feedback,
+            );
+            expect(tester.takeException(), isNull, reason: reason);
+            // Reachability is judged against the scroll region's own
+            // clipped viewport — under a message strip that rect is far
+            // smaller than the screen, which a full-screen-height
+            // comparison could not see.
+            final viewportRect = tester.getRect(_fireScrollable);
+            for (final count in [1, 10]) {
+              await tester.scrollUntilVisible(
+                _fireButton(count),
+                120,
+                scrollable: _fireScrollable,
+              );
+              final packRect = tester.getRect(_fireButton(count));
+              expect(
+                packRect.left,
+                greaterThanOrEqualTo(viewportRect.left - 0.5),
+                reason: '$reason pack $count left inside the viewport',
+              );
+              expect(
+                packRect.right,
+                lessThanOrEqualTo(viewportRect.right + 0.5),
+                reason: '$reason pack $count right inside the viewport',
+              );
+              expect(
+                packRect.top,
+                greaterThanOrEqualTo(viewportRect.top - 0.5),
+                reason: '$reason pack $count top inside the viewport',
+              );
+              expect(
+                packRect.bottom,
+                lessThanOrEqualTo(viewportRect.bottom + 0.5),
+                reason: '$reason pack $count bottom inside the viewport',
+              );
+            }
+          }
         }
       }
     }
@@ -809,6 +958,132 @@ void main() {
       isNotNull,
     );
     expect(tester.widget<OrionPrimaryButton>(_fireButton(1)).loading, isFalse);
+  });
+
+  testWidgets('a wrapping saving line is measured at the fired pack\'s '
+      'spinner-narrowed width — no avoidable scroll, fan within the '
+      'leftover', (tester) async {
+    await tester.runAsync(loadRealFonts);
+    await tester.runAsync(loadCjkMetricsFont);
+
+    // The single-line width of a painted saving line, at its live text
+    // scale and merged style.
+    double lineWidth(Finder finder) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      final painter = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(tester.element(finder)),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      // Measure the saving line's single-line width at 2.5x, then land
+      // the viewport mid-window: the painted second line (inner width
+      // minus the spinner slot) misses the line while an estimate without
+      // the slot still fits it. The stacked full-row cell is the only
+      // place this wrap can exist — side by side, a price line that fits
+      // its half always leaves the shorter saving line room
+      // (probe-measured in every language). The 1200px height keeps the
+      // fan off its 180px floor, so the under-count would show as
+      // avoidable scroll. At 2.5x the button's tapered padding is 4 a
+      // side, so the painted line runs inner − 20 wide against the
+      // untapered estimate's inner: the window is [width + 44,
+      // width + 56), mid + 50.
+      await _pumpFlare(
+        tester,
+        scrip: 5000,
+        isSavingProgress: true,
+        onFire: (_) {},
+        viewport: const Size(600, 1200),
+        textScaler: const TextScaler.linear(2.5),
+        locale: locale,
+        theme: theme,
+      );
+      final savingWidth = lineWidth(
+        find.descendant(
+          of: _fireButton(1),
+          matching: find.text(l10n.commonSaving),
+        ),
+      );
+      final viewport = Size(savingWidth + 50, 1200);
+
+      // The spinner claim only exists once a pack has been tapped, so the
+      // save begins under the test's own StateSetter. Manual pumps after
+      // the flip: the spinner never lets pumpAndSettle settle.
+      var saving = false;
+      late StateSetter setBusy;
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: theme ?? orionThemeData,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2.5)),
+            child: child!,
+          ),
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setBusy = setState;
+              return FlareView(
+                scrip: 5000,
+                isSavingProgress: saving,
+                onFire: (_) {},
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_fireButton(1));
+      setBusy(() => saving = true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(1)).loading,
+        isTrue,
+        reason: '$locale fired pack holds the spinner',
+      );
+      expect(tester.takeException(), isNull, reason: '$locale');
+      final position = tester.state<ScrollableState>(_fireScrollable).position;
+      expect(
+        position.maxScrollExtent,
+        0.0,
+        reason: '$locale no avoidable scroll at $viewport',
+      );
+      final fanRect = tester.getRect(_fan);
+      final viewportHeight = tester.getRect(_fireScrollable).height;
+      final paintedLower =
+          tester.getRect(_fireButton(10)).bottom + 12 - fanRect.bottom;
+      expect(
+        fanRect.height,
+        lessThanOrEqualTo(math.max(180.0, viewportHeight - paintedLower)),
+        reason:
+            '$locale fan within the real leftover '
+            '(painted lower $paintedLower, viewport $viewportHeight)',
+      );
+      // Reconciliation pin (the finding-4 pattern): the estimate's
+      // wrapped-line count moves the fan. Without the spinner slot the
+      // estimate counts one saving line here and the fan lands 39px
+      // taller (498/337/445) — the pin catches that in every language.
+      expect(
+        fanRect.height,
+        closeTo(_fanWithWrappedSaving[locale]!, 1),
+        reason: '$locale fan reserves the wrapped saving line',
+      );
+    }
   });
 
   testWidgets('the result screen lists every draw in order with its '
