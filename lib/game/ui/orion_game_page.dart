@@ -908,7 +908,6 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 setState(() => _flareResult = null);
                 _openMenuDestination(OrionMenuDestination.camp);
               },
-              embeddedInMenuShell: true,
             ),
             _ => WorldMapView(
               stages: OrionCampaign.stages,

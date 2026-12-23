@@ -4066,18 +4066,6 @@ abstract class AppLocalizations {
     String nextValue,
   );
 
-  /// No description provided for @flareBannerCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Fire a flare over the snow. Whoever sees it walks in to join the camp.'**
-  String get flareBannerCopy;
-
-  /// No description provided for @flareDuplicateNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Already in camp? Their spare dog tag is traded for Scrip automatically.'**
-  String get flareDuplicateNote;
-
   /// {rates} lists each rank with its drop rate, such as S 0.1%, joined with the list separator.
   ///
   /// In en, this message translates to:
@@ -4089,12 +4077,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Duplicates refund {min}–{max} Scrip by rank'**
   String flareRefundRange(String min, String max);
-
-  /// No description provided for @flareWhoAnswers.
-  ///
-  /// In en, this message translates to:
-  /// **'WHO ANSWERS'**
-  String get flareWhoAnswers;
 
   /// {cost} is a thousands-grouped Scrip price.
   ///
@@ -4126,23 +4108,11 @@ abstract class AppLocalizations {
   /// **'{name}, {reason}'**
   String flarePackStateSemantics(String name, String reason);
 
-  /// Gold pill on the Fire 10 button: the profile's first committed ten-pull includes at least one new recruit while any remain unowned.
-  ///
-  /// In en, this message translates to:
-  /// **'1 NEW GUARANTEED'**
-  String get flareGuaranteeBadge;
-
   /// Line under the packs while the profile's first committed ten-pull includes at least one new recruit.
   ///
   /// In en, this message translates to:
   /// **'1 new recruit guaranteed with Fire 10'**
   String get flareGuaranteeLine;
-
-  /// No description provided for @flareBeaconSemantics.
-  ///
-  /// In en, this message translates to:
-  /// **'Signal flare climbing into the night sky'**
-  String get flareBeaconSemantics;
 
   /// No description provided for @flareFiredCount.
   ///
