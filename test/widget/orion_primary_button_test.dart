@@ -23,6 +23,7 @@ Widget host({
   double? width,
   double textScale = 1,
   double height = 60,
+  double horizontalPadding = 12,
   ThemeData? theme,
   IconData? icon = Icons.play_arrow,
 }) {
@@ -39,6 +40,7 @@ Widget host({
     liveRegion: liveRegion,
     bevelled: bevelled,
     height: height,
+    horizontalPadding: horizontalPadding,
   );
   return MaterialApp(
     theme: theme,
@@ -1026,6 +1028,37 @@ void main() {
         t.getSize(find.byType(OrionPrimaryButton)).height,
         greaterThan(60),
         reason: 'the wrapped line grows the button',
+      );
+    });
+
+    testWidgets('horizontalPadding shrinks the side inset to the packs\' 8px', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        host(
+          onPressed: () {},
+          label: 'FIRE 10',
+          subline: '1,000 Scrip',
+          semanticsLabel: 'FIRE 10 · 1,000',
+          width: 200,
+          horizontalPadding: 8,
+        ),
+      );
+      final padding =
+          t
+                  .widget<TextButton>(find.byType(TextButton))
+                  .style!
+                  .padding!
+                  .resolve({})
+              as EdgeInsets;
+      expect(padding.left, 8);
+      expect(padding.right, 8);
+
+      // The default keeps Material's own accessibility taper untouched.
+      await t.pumpWidget(host(onPressed: () {}));
+      expect(
+        t.widget<TextButton>(find.byType(TextButton)).style!.padding,
+        isNull,
       );
     });
   });
