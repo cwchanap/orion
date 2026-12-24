@@ -323,6 +323,48 @@ void expectNoCutParagraphs(WidgetTester tester, String at) {
   }
 }
 
+/// Every paragraph painted inside a result card stays inside that card's
+/// painted bounds. The cards clip their children, so a caption that
+/// outgrows the card would be cut rather than painted outside — this
+/// reads the paint, which the layout harness would not notice.
+void _expectCaptionsInsideCards(WidgetTester tester, String at) {
+  final heroes = find
+      .byWidgetPredicate(
+        (widget) => widget.key?.toString().contains('flare-hero-') ?? false,
+      )
+      .evaluate();
+  expect(heroes, isNotEmpty, reason: 'a result card to check at $at');
+  for (final hero in heroes) {
+    final cardBox = hero.renderObject! as RenderBox;
+    final card = cardBox.localToGlobal(Offset.zero) & cardBox.size;
+    for (final text
+        in find
+            .descendant(
+              of: find.byWidget(hero.widget),
+              matching: find.byType(RichText),
+            )
+            .evaluate()) {
+      final box = text.renderObject! as RenderParagraph;
+      final rect = Rect.fromPoints(
+        box.localToGlobal(Offset.zero),
+        box.localToGlobal(Offset(box.size.width, box.size.height)),
+      );
+      final grown = rect.inflate(0.5);
+      expect(
+        grown.left >= card.left - 0.5 &&
+            grown.top >= card.top - 0.5 &&
+            grown.right <= card.right + 0.5 &&
+            grown.bottom <= card.bottom + 0.5,
+        isTrue,
+        reason:
+            '"${box.text.toPlainText()}" paints $rect outside its card '
+            '$card at $at — a wrapping caption must grow the card, never '
+            'be clipped by it',
+      );
+    }
+  }
+}
+
 /// The live-region nodes in the screen's whole semantics tree — the
 /// saving state's announcement must be the only one (or, for a write
 /// this screen did not start, there must be none).
@@ -1695,10 +1737,20 @@ void main() {
     expect(find.textContaining('SPARE DOG TAG'), findsNothing);
     expect(find.text('BALANCE'), findsOneWidget);
     expect(find.text('40'), findsOneWidget);
-    // The portrait fills the leftover height at the art's 2:3 ratio.
+    // The art fills the leftover height at the 2:3 ratio; the caption
+    // paints below it and grows the card.
     final hero = tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
     expect(hero.height, greaterThanOrEqualTo(400));
-    expect(hero.width / hero.height, closeTo(2 / 3, 0.01));
+    final heroArt = tester.getRect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('flare-hero-sayo')),
+            matching: find.byType(OrionAtlasSprite),
+          )
+          .first,
+    );
+    expect(heroArt.top, hero.top);
+    expect(heroArt.width / heroArt.height, closeTo(2 / 3, 0.01));
 
     await _pumpFlare(
       tester,
@@ -1817,6 +1869,53 @@ void main() {
       reason: 'english heading wraps onto two lines',
     );
     expectNoCutParagraphs(tester, 'en heading at 2x');
+
+    // English at 3x: the widest word alone misses the 292px row. The
+    // wrapping mode must break that word between glyphs at full size —
+    // the spec scales down only the odds percentages and the fan's
+    // names, so a title may never shrink to squeeze into its row.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _tenDrawBatch(),
+      viewport: viewport,
+      textScaler: const TextScaler.linear(3),
+    );
+    // One wrapping run of text at full size — not the multi-word
+    // default's scaled-down word boxes.
+    expect(
+      find.text(enHeading),
+      findsOneWidget,
+      reason: 'the english heading renders as one wrapping run of text',
+    );
+    expect(
+      find.ancestor(of: find.text(enHeading), matching: find.byType(FittedBox)),
+      findsNothing,
+      reason: 'the english heading breaks its over-wide word, never scales',
+    );
+    final enWideParagraph = tester.renderObject<RenderParagraph>(
+      find.text(enHeading),
+    );
+    final enWideBoxes = enWideParagraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: enHeading.length),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
+    // The exact line count is a font fact; what the spec pins is that
+    // the over-wide word breaks at full size — more than one painted
+    // line, every line at the 3x title height.
+    expect(
+      enWideBoxes.map((box) => box.top.round()).toSet().length,
+      greaterThan(1),
+      reason: 'the over-wide word breaks onto several lines',
+    );
+    for (final box in enWideBoxes) {
+      expect(
+        box.bottom - box.top,
+        closeTo(72, 0.5),
+        reason: 'every line paints at the full 3x title size',
+      );
+    }
+    expectNoCutParagraphs(tester, 'en heading at 3x');
   });
 
   testWidgets('result portrait names wrap at full size; the fan keeps its '
@@ -1897,6 +1996,57 @@ void main() {
         find.ancestor(of: find.text(name), matching: find.byType(FittedBox)),
         findsOneWidget,
         reason: '$name keeps the fan\'s scale-down name',
+      );
+    }
+  });
+
+  testWidgets('result captions paint inside their cards at 3x text in '
+      'every language', (tester) async {
+    // The result cards lay the name and outcome caption below the art and
+    // grow with the text. Their children clip to the card, so a caption
+    // that outgrew a fixed-height card would be silently cut at the
+    // card's top — every painted caption rectangle must stay inside the
+    // card's painted bounds instead.
+    const viewport = Size(320, 568);
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      final reason = 'single portrait, ${locale.languageCode}';
+      await _pumpFlare(
+        tester,
+        scrip: 10,
+        result: FlareBatch([_duplicateDraw(Character.sayo)]),
+        viewport: viewport,
+        locale: locale,
+        theme: theme,
+        textScaler: const TextScaler.linear(3),
+      );
+      // The caption grows the card past its art: the card is not a
+      // fixed box over wrapping text.
+      final heroKey = find.byKey(const ValueKey('flare-hero-sayo'));
+      final art = tester.getRect(
+        find
+            .descendant(of: heroKey, matching: find.byType(OrionAtlasSprite))
+            .first,
+      );
+      expect(
+        tester.getRect(heroKey).bottom,
+        greaterThan(art.bottom),
+        reason: 'the name and outcome paint below the art — $reason',
+      );
+      _expectCaptionsInsideCards(tester, reason);
+
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: _fiveRecruitBatch(),
+        viewport: viewport,
+        locale: locale,
+        theme: theme,
+        textScaler: const TextScaler.linear(3),
+      );
+      _expectCaptionsInsideCards(
+        tester,
+        'recruit cards, ${locale.languageCode}',
       );
     }
   });
@@ -2325,12 +2475,25 @@ void main() {
     );
 
     final hero = tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
+    final art = tester.getRect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('flare-hero-sayo')),
+            matching: find.byType(OrionAtlasSprite),
+          )
+          .first,
+    );
+    expect(
+      art.height,
+      greaterThanOrEqualTo(200),
+      reason: 'the art keeps its 200px floor under 3x text',
+    );
+    expect(art.width / art.height, closeTo(2 / 3, 0.01));
     expect(
       hero.height,
-      greaterThanOrEqualTo(200),
-      reason: 'the portrait keeps its 200px floor under 3x text',
+      greaterThan(art.height),
+      reason: 'the caption grows the card below the art',
     );
-    expect(hero.width / hero.height, closeTo(2 / 3, 0.01));
     // The heading and summary outgrow the region, so the middle scrolls.
     final position = tester.state<ScrollableState>(_resultScrollable).position;
     expect(position.maxScrollExtent, greaterThan(0));
@@ -2398,8 +2561,11 @@ void main() {
               ),
             )
             .bottom,
-        closeTo(strip.top, 0.5),
-        reason: 'no painted gap above the summary — $reason',
+        closeTo(strip.top, 5),
+        reason:
+            'no painted gap above the summary beyond the estimate\'s '
+            'one-pixel guard per measured caption line — $reason. A wrong '
+            'summary branch or a phantom gap costs 14 px or more.',
       );
     }
   });
