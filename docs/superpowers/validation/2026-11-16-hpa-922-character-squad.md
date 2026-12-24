@@ -19,10 +19,10 @@ references are design guidance, not exact replicas.
 
 | Reference | Evidence | Observations |
 | --- | --- | --- |
-| 10 Camp | [Top](hpa-922-evidence/10-camp-fixed.jpg), [scrolled](https://github.com/cwchanap/orion/blob/b3ae929ea56f1be266c5219a1bd218b7197a595c/docs/superpowers/validation/hpa-922-evidence/10-camp-bottom.jpg) | Twelve rank-ordered portraits; only Haruto and Mio are owned on a fresh profile. Locked cards use dark, contrast-crushed grayscale and `???`. Both owned cards show full `SQUAD` tags. The roster scrolls under the fixed navigation. |
+| 10 Camp | [Top](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-922-evidence/10-camp-fixed.jpg), [scrolled](https://github.com/cwchanap/orion/blob/b3ae929ea56f1be266c5219a1bd218b7197a595c/docs/superpowers/validation/hpa-922-evidence/10-camp-bottom.jpg) | Twelve rank-ordered portraits; only Haruto and Mio are owned on a fresh profile. Locked cards use dark, contrast-crushed grayscale and `???`. Both owned cards show full `SQUAD` tags. The roster scrolls under the fixed navigation. |
 | 11 Character sheet | [Haruto](https://github.com/cwchanap/orion/blob/b3ae929ea56f1be266c5219a1bd218b7197a595c/docs/superpowers/validation/hpa-922-evidence/11-sheet.png) | Portrait, E rank, level, combat stats, signature and bio are visible. No level-up action. The approved full-size placeholder art occupies the left of the sheet rather than the mockup's full-width hero. |
 | 14 Briefing | [Squad draft](https://github.com/cwchanap/orion/blob/b3ae929ea56f1be266c5219a1bd218b7197a595c/docs/superpowers/validation/hpa-922-evidence/14-briefing.jpg) | Ordered member chips, count, edit and deploy actions are visible with the existing stage details. |
-| 15 Battle | [Deployed squad](hpa-922-evidence/15-battle-final.jpg) ([earlier capture](https://github.com/cwchanap/orion/blob/b3ae929ea56f1be266c5219a1bd218b7197a595c/docs/superpowers/validation/hpa-922-evidence/15-battle.jpg)) | Approved chibi sprites appear on the board and in squad order in the dock. Both deployed cards show `ON FIELD` and cannot deploy again; E-rank rings match the roster palette. |
+| 15 Battle | [Deployed squad](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-922-evidence/15-battle-final.jpg) ([earlier capture](https://github.com/cwchanap/orion/blob/b3ae929ea56f1be266c5219a1bd218b7197a595c/docs/superpowers/validation/hpa-922-evidence/15-battle.jpg)) | Approved chibi sprites appear on the board and in squad order in the dock. Both deployed cards show `ON FIELD` and cannot deploy again; E-rank rings match the roster palette. |
 
 The current Orion theme, space board and Camp bay backdrop are intentionally
 retained until the separate retheme work. The mockups' Scrip, recruitment,
@@ -69,3 +69,5 @@ Android API 36 emulator: it deploys Haruto by tap and Mio by drag, checks
 duplicate and off-board rejection, and exercises the wave, Camp and report.
 The final PR checks tab is authoritative for CI on the pushed head; a local
 test or older green run does not establish final-head CI status.
+
+> Evidence retention: screenshot files referenced in this record are preserved in the [pre-cleanup evidence tree](https://github.com/cwchanap/orion/tree/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation). Use that pinned revision for historical filenames and comparisons; generated evidence is no longer tracked in the current checkout.
