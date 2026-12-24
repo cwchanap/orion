@@ -705,31 +705,46 @@ class _FlareViewState extends State<FlareView> {
       duplicates: duplicates,
     );
     // The card lays its caption (name + outcome) below the art and grows
-    // with it, so the art reserves the caption's wrapped height. The
-    // caption is measured at the width it finally paints — never
-    // under-estimating, or the card and the summary would scroll at
-    // default text. The iteration converges: the floor and the caps pin
-    // the width, and in the leftover-bound region the width shrinks
-    // monotonically until the caption's line count stabilises.
-    var captionWidth = rowWidth - _PortraitCard.captionPad.horizontal;
-    var height = _portraitMinHeight;
-    for (var round = 0; round < 8; round += 1) {
-      final caption = _portraitCaptionHeight(
-        uiTheme,
-        batch,
-        ambient,
-        maxWidth: captionWidth,
-      );
-      final leftover = viewportHeight - actionsHeight - 20 - chrome - caption;
-      height = math.min(
+    // with it, so the art reserves the caption's wrapped height — measured
+    // at the width the card finally paints, never at an earlier iterate:
+    // a measure taken a hair above that width can miss a wrap boundary
+    // the painted width crosses, and the painted caption would gain a
+    // line that was never reserved (the card and the summary would scroll
+    // at sizes that fit). Each round checks the caption at the width its
+    // own reservation produces; a narrower measure wraps no shorter, so
+    // the reservation only grows and the loop settles in a step or two.
+    // The floor and the caps pin the width, and the bound runs far past
+    // the few steps a line-count change can take — running out, the
+    // reservation simply ends at the tallest caption measured, and the
+    // height below takes what is left under it.
+    double artHeightFor(double captionHeight) {
+      final leftover =
+          viewportHeight - actionsHeight - 20 - chrome - captionHeight;
+      return math.min(
         leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
         rowWidth * 3 / 2,
       );
-      final paintedCaptionWidth =
-          height * 2 / 3 - _PortraitCard.captionPad.horizontal;
-      if ((paintedCaptionWidth - captionWidth).abs() < 0.5) break;
-      captionWidth = paintedCaptionWidth;
     }
+
+    var reserved = _portraitCaptionHeight(
+      uiTheme,
+      batch,
+      ambient,
+      maxWidth: rowWidth - _PortraitCard.captionPad.horizontal,
+    );
+    for (var round = 0; round < 16; round += 1) {
+      final painted = _portraitCaptionHeight(
+        uiTheme,
+        batch,
+        ambient,
+        maxWidth:
+            artHeightFor(reserved) * 2 / 3 -
+            _PortraitCard.captionPad.horizontal,
+      );
+      if (painted <= reserved) break;
+      reserved = painted;
+    }
+    final height = artHeightFor(reserved);
     final width = height * 2 / 3;
     return Center(
       child: SizedBox(

@@ -2570,6 +2570,177 @@ void main() {
     }
   });
 
+  testWidgets('the caption reservation is measured at the width that is '
+      'finally painted', (tester) async {
+    // The estimate's loop must never settle on a width it has not
+    // measured: a reservation taken a hair above the painted width can
+    // miss a wrap boundary the painted width crosses, and the card would
+    // run one caption line past the estimate — an unintended scroll at a
+    // size that fits. This builds that crossing through the text scale
+    // (the available knob): the drawn name's one-line painted width is
+    // tuned to sit a fraction of a pixel under the caption's full width,
+    // and the viewport is walked down to where the art height lands a
+    // fraction of a pixel under the row-width cap — there the painted
+    // caption width is narrower than the width the loop's first measure
+    // used, and the name wraps onto a line that was never reserved.
+    await _pumpFlare(
+      tester,
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.shiori)]),
+      viewport: const Size(320, 568),
+    );
+    expect(
+      tester.state<ScrollableState>(_resultScrollable).position.maxScrollExtent,
+      lessThan(0.5),
+      reason: 'default text fits 320x568 without a scroll',
+    );
+    _expectCaptionsInsideCards(tester, 'default text 320x568');
+
+    const rowWidth = 320.0 - 28;
+    const captionWidth = rowWidth - 12; // _PortraitCard.captionPad.horizontal
+    final nameText = Character.shiori.nameWithoutEpithet(_en);
+    Finder heroName() => find.descendant(
+      of: find.byKey(const ValueKey('flare-hero-shiori')),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is RichText && widget.text.toPlainText() == nameText,
+      ),
+    );
+
+    // The name's one-line painted width at 1x and 2x gives an affine
+    // width(scale) fit, so the crossing scale is solved from the painted
+    // paragraphs without duplicating the caption's text style here.
+    Future<double> nameWidth(double scale) async {
+      await _pumpFlare(
+        tester,
+        scrip: 40,
+        result: FlareBatch([_newDraw(Character.shiori)]),
+        viewport: const Size(320, 1600),
+        textScaler: TextScaler.linear(scale),
+      );
+      return tester.renderObject<RenderParagraph>(heroName()).size.width;
+    }
+
+    final atOne = await nameWidth(1.0);
+    final atTwo = await nameWidth(2.0);
+    expect(atTwo, lessThan(captionWidth));
+    // width(scale) is affine in the scale: glyph advances scale with the
+    // scaler, letter spacing (if any) stays constant — two painted points
+    // pin the line, and a retry re-fits from the new point if the first
+    // solve ever misses the window.
+    var slope = atTwo - atOne;
+    var intercept = atOne - slope;
+    const target = captionWidth - 0.2;
+    var scale = (target - intercept) / slope;
+    var measured = 0.0;
+    for (var attempt = 0; attempt < 4; attempt += 1) {
+      measured = await nameWidth(scale);
+      if (measured > captionWidth - 0.45 && measured < captionWidth - 0.05) {
+        break;
+      }
+      slope = (measured - atOne) / (scale - 1);
+      intercept = atOne - slope;
+      scale = (target - intercept) / slope;
+    }
+    expect(
+      measured,
+      allOf(greaterThan(captionWidth - 0.45), lessThan(captionWidth - 0.05)),
+      reason:
+          'the name fits the full caption width but wraps a fraction of a '
+          'pixel below it — the tuned crossing boundary (scale $scale)',
+    );
+
+    // Locate the cap's edge, then sweep its sub-pixel window. Above the
+    // edge the art sits on the row-width cap and the painted caption
+    // width is the full caption width; just under the edge the art is a
+    // fraction of a pixel lower and the painted caption width crosses the
+    // tuned boundary — the loop's stop-before-measuring window.
+    await _pumpFlare(
+      tester,
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.shiori)]),
+      viewport: const Size(320, 1600),
+      textScaler: TextScaler.linear(scale),
+    );
+    final region = tester.getRect(_resultScrollable);
+    final strip = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('BALANCE'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Container && widget.decoration != null,
+            ),
+          )
+          .first,
+    );
+    // The content's full height, including the region's own 12px bottom
+    // pad; the fixed-content cap edge sits where the region shrinks to it.
+    final contentHeight = strip.bottom - region.top + 12;
+    var height = 1600.0 - (region.height - contentHeight) + 16;
+
+    // Walk down in 2px steps until the estimate uncaps — the art leaves
+    // the row-width cap and the card starts re-fitting its height. The
+    // step skips over the sub-pixel window; it only locates its lower
+    // edge.
+    var heroWidth = rowWidth;
+    var downSteps = 0;
+    while (heroWidth >= rowWidth - 1.5 && downSteps < 60) {
+      await _pumpFlare(
+        tester,
+        scrip: 40,
+        result: FlareBatch([_newDraw(Character.shiori)]),
+        viewport: Size(320, height),
+        textScaler: TextScaler.linear(scale),
+      );
+      heroWidth = tester
+          .getRect(find.byKey(const ValueKey('flare-hero-shiori')))
+          .width;
+      height -= 2;
+      downSteps += 1;
+    }
+    expect(
+      heroWidth,
+      lessThan(rowWidth - 1.5),
+      reason: 'the walk found the cap edge (from 320x${height + 2})',
+    );
+
+    // Sweep back up in quarter-pixel steps across the sub-pixel window
+    // under the cap's edge: there the painted caption width crosses the
+    // tuned boundary, and the reservation must follow it. This is the
+    // adaptive regime — the card re-fits its height — so the only scroll
+    // a step can produce is a caption line the estimate never reserved.
+    // At every step: no scroll, captions inside their cards.
+    var sawCapBound = false;
+    for (var step = 0; step < 16; step += 1) {
+      height += 0.25;
+      await _pumpFlare(
+        tester,
+        scrip: 40,
+        result: FlareBatch([_newDraw(Character.shiori)]),
+        viewport: Size(320, height),
+        textScaler: TextScaler.linear(scale),
+      );
+      heroWidth = tester
+          .getRect(find.byKey(const ValueKey('flare-hero-shiori')))
+          .width;
+      if (heroWidth >= rowWidth - 0.5) sawCapBound = true;
+      final reason =
+          '320x${height.toStringAsFixed(2)} at ${scale}x text '
+          '(hero width ${heroWidth.toStringAsFixed(2)})';
+      expect(
+        tester
+            .state<ScrollableState>(_resultScrollable)
+            .position
+            .maxScrollExtent,
+        lessThan(0.5),
+        reason:
+            'no unintended scroll at $reason — the reservation must '
+            'cover the caption at the width that finally paints',
+      );
+      _expectCaptionsInsideCards(tester, reason);
+    }
+    expect(sawCapBound, isTrue, reason: 'the sweep crossed the cap window');
+  });
+
   testWidgets('batches of zero, one, three and five recruits; with five the '
       'last two stay NEW in the grid', (tester) async {
     await _pumpFlare(tester, scrip: 2105, result: _allDuplicateBatch());
