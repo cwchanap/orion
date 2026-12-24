@@ -44,6 +44,12 @@ abstract final class OrionTypography {
     shadows: const [shadow],
   );
 
+  /// The [title] style for a caller that only measures a layout around
+  /// an [OrionTitle] it does not paint itself — the flare result's
+  /// single-portrait height estimate. Rendering stays with [OrionTitle].
+  static TextStyle measuredTitle({required Color color, double size = 15}) =>
+      title(color: color, size: size);
+
   /// Every label. Muted by construction: the sheet says "muted, never white".
   ///
   /// The sheet describes this role as a 7-9px range, but there is no role
