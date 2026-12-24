@@ -153,8 +153,10 @@ class OrionTitle extends StatelessWidget {
 
   /// Wrap instead of fitting the row. The default fits a run-on line (a
   /// heading with no spaces — Japanese and Chinese) to the row by scaling
-  /// it down; the wrapping mode breaks such a line between glyphs at full
-  /// size. Multi-word copy already word-wraps at full size in both modes.
+  /// it down, and scales a multi-word heading's over-wide word down
+  /// inside its own box; the wrapping mode breaks both between glyphs at
+  /// full size. The spec scales down only the odds percentages and the
+  /// fan's names — result headings never shrink.
   final bool wraps;
 
   @override
@@ -173,18 +175,19 @@ class OrionTitle extends StatelessWidget {
     Widget title = plainTitle;
     if (maxLines == null && overflow == null) {
       final words = upper.split(' ');
-      if (words.length <= 1) {
-        title = wraps
-            ? plainTitle
-            : FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: switch (textAlign) {
-                  TextAlign.right || TextAlign.end => Alignment.centerRight,
-                  TextAlign.center => Alignment.center,
-                  _ => Alignment.centerLeft,
-                },
-                child: plainTitle,
-              );
+      if (wraps) {
+        // Wrapping mode never scales down: the plain run of text breaks
+        // between glyphs — an over-wide word included — at full size.
+      } else if (words.length <= 1) {
+        title = FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: switch (textAlign) {
+            TextAlign.right || TextAlign.end => Alignment.centerRight,
+            TextAlign.center => Alignment.center,
+            _ => Alignment.centerLeft,
+          },
+          child: plainTitle,
+        );
       } else {
         title = _AdaptiveMultiWordTitle(
           upper: upper,
