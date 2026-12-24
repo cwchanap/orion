@@ -817,7 +817,10 @@ class _FlareViewState extends State<FlareView> {
         final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
         const gap = 10.0;
         final minCardWidth = 104 * textScale;
-        final maxCardWidth = 150 * textScale;
+        // The spec caps the card at 150 px in logical pixels — wider text
+        // wraps inside the card (the name and outcome wrap), it never
+        // widens the card.
+        const maxCardWidth = 150.0;
         final columns = math
             .min(
               shown.length,
