@@ -65,3 +65,16 @@ app.*.map.json
 
 # DVC local credentials — never commit (auth lives in .dvc/config.local, ignored by .dvc/.gitignore)
 /.dvc-gdrive-token.json
+
+# Keep generated evidence images out of Git; use verification-output/ or PR evidence links.
+/docs/superpowers/validation/**/*.png
+/docs/superpowers/validation/**/*.jpg
+/docs/superpowers/validation/**/*.jpeg
+/docs/superpowers/validation/**/*.webp
+/docs/superpowers/validation/**/*.gif
+/docs/superpowers/validation/**/*.bmp
+/docs/superpowers/validation/**/*.tif
+/docs/superpowers/validation/**/*.tiff
+/docs/superpowers/validation/**/*.avif
+/docs/superpowers/validation/**/*.heic
+/docs/superpowers/validation/**/*.heif

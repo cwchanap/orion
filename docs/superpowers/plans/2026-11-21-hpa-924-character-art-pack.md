@@ -119,3 +119,5 @@ Accepted all three follow-up findings in [review #6003995785](https://github.com
 3. Added a true Flutter `AssetManifest.loadFromAssetBundle(rootBundle)` test for all 36 bundled images and absent provenance, and replaced nonexistent HPA-922 Codex/320px comparisons with approved character art plus matching current screenshots if present. The Codex uses a four-column 12-tile grid at standard text size.
 
 Checkpoints 0–5 executed on this HPA-924 PR; see [2026-11-21-hpa-924-character-art.md](../validation/2026-11-21-hpa-924-character-art.md) for the audit, provenance, contact-sheet and E2E validation record.
+
+> Evidence retention: the historical contact sheet specified above is available at [the pre-cleanup revision](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-924-evidence/contact-sheet.png). New verification images should be shared through PR evidence links or written under ignored `verification-output/`, not committed.
