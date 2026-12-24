@@ -1,7 +1,5 @@
 # HPA-924 — Last Hearth character art validation
 
-Evidence retention: representative captures remain alongside this note. Other linked captures refer to the pinned historical revision; the recorded verification is unchanged.
-
 - **Date:** 2026-11-21
 - **Plan:** [character art pack plan](../plans/2026-11-21-hpa-924-character-art-pack.md) · **Design:** [character art pack design](../specs/2026-11-21-hpa-924-character-art-pack-design.md)
 - **PR:** [#52](https://github.com/cwchanap/orion/pull/52)
@@ -164,7 +162,7 @@ Before commit, a scratch check confirmed that the JSON parses, the 36 keys equal
 
 ## 8. Contact sheet
 
-`docs/superpowers/validation/hpa-924-evidence/contact-sheet.png` is the only contact sheet in its folder (the folder also holds the four Codex captures from section 9). It is a 2024×1638 px RGB PNG of 1,956,955 bytes (1.87 MiB) with no text metadata.
+[`docs/superpowers/validation/hpa-924-evidence/contact-sheet.png`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-924-evidence/contact-sheet.png) is the only contact sheet in the pinned evidence folder. It is a 2024×1638 px RGB PNG of 1,956,955 bytes (1.87 MiB) with no text metadata.
 
 Layout: a 4 columns × 3 rows of per-ID cells in rank order (E to S), each labelled with its id.
 - Larger renders: portrait at 180×270; face square at 128; face circle at 128 (circle-clipped, on dark); chibi at 128 on dark and on light.

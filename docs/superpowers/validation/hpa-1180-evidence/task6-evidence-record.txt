@@ -151,8 +151,9 @@ same revision: `flutter analyze` 0 errors/warnings (73 pre-existing
 deprecated_member_use infos, unchanged set); `flutter test` (full) 2391
 passed, 0 failed.
 
-Retained screenshots (committed under final-390x844/ in this directory;
-every frame 390x844, sha256[:16] shown):
+Retained screenshots (preserved in revision 8ab4f7f at
+https://github.com/cwchanap/orion/tree/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1180-evidence/final-390x844
+and no longer tracked in the current checkout; every frame 390x844, sha256[:16] shown):
 - baseline-10-dock-build.png (7f5b764c134e9dec) — Task 0 same-state baseline
   from main (f597327 runtime = 34bd636), copied in for direct comparison.
 - final-01-fit-build.png (d9aee1a6af717b3b) — exact fit at b6f0ec8, same

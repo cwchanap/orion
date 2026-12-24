@@ -1,7 +1,5 @@
 # HPA-922 character squad validation
 
-Evidence retention: representative captures remain alongside this note. Other linked captures refer to the pinned historical revision; the recorded verification is unchanged.
-
 - **PR:** [#50](https://github.com/cwchanap/orion/pull/50)
 - **Code tested:** `90b39f33ad9c7d1bba9f3093e5dcaa2a0ea076d0`;
   battle rank colors rechecked at `4fa3053c2f999335c3053b0d0d893210f71c9861`
