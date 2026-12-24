@@ -8048,6 +8048,45 @@ void main() {
       expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
     });
 
+    testWidgets('a purchase attempted while the profile is unreadable is '
+        'never accepted: the Flare screen offers no packs, queues no '
+        'write, and the retry restores them untouched', (tester) async {
+      // The acceptance contract is "true exactly when the write was
+      // queued": with no store, _persistSave declines before enqueueing,
+      // so the verdict must be false. The page gates that state outright —
+      // the unavailable profile replaces the packs — so the observable
+      // page-level consequence is pinned here: nothing can be attempted,
+      // no saving state is claimed anywhere, and no write is queued. The
+      // verdict's consumer side (a false onFire claims nothing) is pinned
+      // by the flare_view_test rejection test.
+      final store = _TestCampaignProgressStore(
+        scrip: 1240,
+        loadError: StateError('no store'),
+        failLoadCount: 1,
+      );
+      await tester.pumpWidget(testGamePage(progressStore: store));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not load campaign progress.'), findsOneWidget);
+
+      await tester.tap(findOrionTooltip('Flare'));
+      await tester.pumpAndSettle();
+      expect(find.text('CAMPAIGN PROGRESS UNAVAILABLE'), findsOneWidget);
+      expect(fireButton(1), findsNothing);
+      expect(fireButton(10), findsNothing);
+      expect(find.text('SAVING…'), findsNothing);
+      expect(store.saveCalls, 0);
+
+      // RETRY is the only way back: the recovered store restores the packs
+      // with the wallet untouched — no purchase drained through the
+      // failure path.
+      await tester.tap(find.byKey(const ValueKey('campaign-load-retry')));
+      await tester.pumpAndSettle();
+      expect(fireButton(1), findsOneWidget);
+      expect(store.loadCalls, 2);
+      expect(store.saveCalls, 0);
+      expect(store.scrip, 1240);
+    });
+
     testWidgets('a newly recruited character is selectable in the briefing '
         'picker but never squad-edited', (tester) async {
       final store = _TestCampaignProgressStore(scrip: 1240);

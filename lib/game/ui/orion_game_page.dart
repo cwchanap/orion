@@ -2312,12 +2312,19 @@ class _OrionGamePageState extends State<OrionGamePage> {
   /// size, upfront affordability and every declared outcome inside the
   /// queue — an invalid roll reports through the same failure path.
   /// Reports synchronously whether the purchase was queued — false on
-  /// every rejection path — so the view claims its saving state only for
-  /// a purchase the page accepted.
+  /// every rejection path, including a missing store (where
+  /// `_persistSave` declines before enqueueing anything) — so the view
+  /// claims its saving state only for a purchase the page accepted.
   bool _fireFlare(int count) {
     if (_isBusy || _flareResult != null) {
       return false;
     }
+    // The verdict mirrors `_persistSave`'s only pre-enqueue exit: a
+    // missing store reports the persistence failure and returns before
+    // queueing, so true means exactly "queued". Every later decline
+    // (stale generation, rejected roll, failed write) happens inside the
+    // already-queued task and reports through its own callbacks.
+    final queued = _store != null;
     FlareBatch? batch;
     // The view needs the acceptance verdict this frame; the write itself
     // drains on the queue exactly as before.
@@ -2370,7 +2377,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
         onFailed: _setPersistenceFailureFeedback,
       ),
     );
-    return true;
+    return queued;
   }
 
   Future<void> _openFeedbackSettings() async {
