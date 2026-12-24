@@ -2625,13 +2625,17 @@ void main() {
           .length;
     }
 
-    Future<double> pumpScaled(double width, double height) async {
+    Future<double> pumpScaled(
+      double width,
+      double height, {
+      double scale = 3,
+    }) async {
       await _pumpFlare(
         tester,
         scrip: 40,
         result: FlareBatch([_newDraw(Character.shiori)]),
         viewport: Size(width, height),
-        textScaler: const TextScaler.linear(3),
+        textScaler: TextScaler.linear(scale),
       );
       return artHeight();
     }
@@ -2761,6 +2765,102 @@ void main() {
           '(${boundArt}x) must not exceed the converged art '
           '(${convergedArt}x) — a taller art means the fallback kept a '
           'reservation measured above the width that finally paints',
+    );
+
+    // The cap interaction: the art height is
+    // min(clamp(…, 200, 440), rowWidth·3/2), so a row narrower than
+    // 133⅓ px pins the art BELOW the 200px floor, and the fallback must
+    // then reserve at the width such an art paints — min(200,
+    // rowWidth·3/2)·⅔ minus the caption's side padding — not at the
+    // floor width. The bound goes to zero so the fallback is taken
+    // unconditionally, and the crossing scale is tuned so the outcome
+    // wraps strictly between the two widths: a floor-width reservation
+    // then misses a line of the caption the capped art paints, and the
+    // old correction grew the art to 200 — past the cap, wider than the
+    // row itself.
+    FlareView.captionEstimateBound = 0;
+    const captionPadH = 12.0; // _PortraitCard.captionPad.horizontal
+    const cappedRow = 120.0; // below 133⅓ — the cap cuts under the floor
+    const cappedWidth =
+        cappedRow - captionPadH; // 108 — what the capped art paints
+    const floorWidth =
+        200 * 2 / 3 - captionPadH; // 121.33… — what the floored art paints
+    const crossingTarget = (cappedWidth + floorWidth) / 2;
+
+    // The outcome's one-line painted width at 1x and 2x gives an affine
+    // width(scale) fit, so the crossing scale is solved from the painted
+    // paragraph without duplicating the caption's text style here.
+    Future<double> outcomeWidth(double scale) async {
+      await pumpScaled(320, 1600, scale: scale);
+      expect(
+        paintedLines(heroOutcome()),
+        1,
+        reason: 'the outcome is one line at the 280px caption at ${scale}x',
+      );
+      return tester.renderObject<RenderParagraph>(heroOutcome()).size.width;
+    }
+
+    final widthAt1x = await outcomeWidth(1);
+    final widthAt2x = await outcomeWidth(2);
+    expect(
+      widthAt2x,
+      greaterThan(widthAt1x),
+      reason: 'the outcome widens with the scale',
+    );
+    final crossingScale =
+        1 + (crossingTarget - widthAt1x) / (widthAt2x - widthAt1x);
+
+    // The floor art must stay reachable: a 400-tall viewport leaves less
+    // than 200 of leftover, so a 200px row pins the art at the floor and
+    // paints exactly the floor width the old fallback measured.
+    await pumpScaled(228, 400, scale: crossingScale);
+    expect(
+      paintedLines(heroOutcome()),
+      1,
+      reason:
+          'one outcome line at the floor width — the wrap boundary '
+          'sits strictly between the two widths',
+    );
+
+    // The narrow row itself: 148 wide leaves a 120px row, whose capped
+    // art paints 108px of caption — where the outcome wraps.
+    final narrowArt = await pumpScaled(
+      cappedRow + 28,
+      400,
+      scale: crossingScale,
+    );
+    expect(
+      narrowArt,
+      closeTo(cappedRow * 3 / 2, 0.5),
+      reason:
+          'the row-width cap pins the art at ${cappedRow * 3 / 2}x — a '
+          'correction that raises it to the 200px floor paints wider '
+          'than the row',
+    );
+    expect(
+      paintedLines(heroOutcome()),
+      2,
+      reason:
+          'the outcome wraps at the width the capped art paints, so a '
+          'caption measured at the floor width misses a line',
+    );
+    final narrowCard = tester.getRect(find.byKey(heroKey));
+    expect(
+      narrowCard.width,
+      lessThanOrEqualTo(cappedRow + 0.5),
+      reason:
+          'the card stays inside its row — growing the art past the '
+          'row-width cap widens the card past the row',
+    );
+    _expectCaptionsInsideCards(tester, 'the 120px row at the forced bound');
+    expect(
+      tester
+          .state<FlareViewState>(find.byType(FlareView))
+          .lastCaptionReservation,
+      greaterThanOrEqualTo(narrowCard.height - narrowArt),
+      reason:
+          'the reservation the estimate settled on must cover the caption '
+          'painted at the narrowest width the cap allows',
     );
   });
 
