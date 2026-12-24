@@ -704,16 +704,36 @@ class _FlareViewState extends State<FlareView> {
       rowWidth: rowWidth,
       duplicates: duplicates,
     );
-    final leftover = viewportHeight - actionsHeight - 20 - chrome;
-    final height = math.min(
-      leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
-      rowWidth * 3 / 2,
-    );
+    // The card lays its caption (name + outcome) below the art and grows
+    // with it, so the art reserves the caption's wrapped height. The
+    // caption is measured at the width it finally paints — never
+    // under-estimating, or the card and the summary would scroll at
+    // default text. The iteration converges: the floor and the caps pin
+    // the width, and in the leftover-bound region the width shrinks
+    // monotonically until the caption's line count stabilises.
+    var captionWidth = rowWidth - _PortraitCard.captionPad.horizontal;
+    var height = _portraitMinHeight;
+    for (var round = 0; round < 8; round += 1) {
+      final caption = _portraitCaptionHeight(
+        uiTheme,
+        batch,
+        ambient,
+        maxWidth: captionWidth,
+      );
+      final leftover = viewportHeight - actionsHeight - 20 - chrome - caption;
+      height = math.min(
+        leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
+        rowWidth * 3 / 2,
+      );
+      final paintedCaptionWidth =
+          height * 2 / 3 - _PortraitCard.captionPad.horizontal;
+      if ((paintedCaptionWidth - captionWidth).abs() < 0.5) break;
+      captionWidth = paintedCaptionWidth;
+    }
     final width = height * 2 / 3;
     return Center(
       child: SizedBox(
         width: width,
-        height: height,
         child: _PortraitCard(
           key: ValueKey('flare-hero-${draw.character.name}'),
           character: draw.character,
@@ -837,6 +857,39 @@ class _FlareViewState extends State<FlareView> {
     );
   }
 
+  /// The wrapped caption (name + outcome) a result card paints below its
+  /// art, at [maxWidth] — the card's inner width. The single portrait's
+  /// height reserves exactly what [_PortraitCard] grows to: the estimate
+  /// must never land under the painted card, or the default no-scroll
+  /// layout would overflow.
+  double _portraitCaptionHeight(
+    OrionUiTheme uiTheme,
+    FlareBatch batch,
+    DefaultTextStyle ambient, {
+    required double maxWidth,
+  }) {
+    final draw = batch.draws.single;
+    return _PortraitCard.captionPad.vertical +
+        _PortraitCard.captionGap +
+        _textHeight(
+          draw.character.nameWithoutEpithet(context.l10n),
+          OrionTypography.readout(size: 13, color: uiTheme.textPrimary),
+          ambient,
+          maxWidth: maxWidth,
+        ) +
+        _textHeight(
+          draw.isNew
+              ? context.l10n.flareNewRecruit
+              : context.l10n.flareDrawRefund(grouped(draw.scripRefund)),
+          OrionTypography.microLabel(
+            size: 10,
+            color: draw.isNew ? uiTheme.naniteGreen : uiTheme.creditGold,
+          ).copyWith(letterSpacing: 1.1),
+          ambient,
+          maxWidth: maxWidth,
+        );
+  }
+
   /// The trade-in details' height (dog tags line + refund total) at the
   /// live text scale, measured at [detailsWidth] — the width the painted
   /// strip's selected branch gives them.
@@ -893,28 +946,22 @@ class _FlareViewState extends State<FlareView> {
           spacing: gap,
           runSpacing: gap,
           children: [
-            // The width cap keeps the card at the box its decode was sized
-            // for: an unconstrained AspectRatio would expand to the whole
-            // Wrap width and paint a soft, full-row portrait.
+            // The card sizes itself: the art keeps the 0.7 box its decode
+            // was sized for and the caption grows below it — at large
+            // text the card grows taller, never wider or soft.
             for (final draw in shown)
-              SizedBox(
-                width: cardWidth,
-                child: AspectRatio(
-                  aspectRatio: 0.7,
-                  child: _PortraitCard(
-                    key: ValueKey('flare-hero-${draw.character.name}'),
-                    character: draw.character,
-                    slotWidth: cardWidth,
-                    slotHeight: cardWidth / 0.7,
-                    semanticsLabel: context.l10n.flareDrawNewSemantics(
-                      draw.character.fullName(context.l10n),
-                      draw.rank.label,
-                    ),
-                    outcome: context.l10n.flareNewRecruit,
-                    outcomeColor: uiTheme.naniteGreen,
-                    nameWraps: true,
-                  ),
+              _PortraitCard(
+                key: ValueKey('flare-hero-${draw.character.name}'),
+                character: draw.character,
+                slotWidth: cardWidth,
+                slotHeight: cardWidth / 0.7,
+                semanticsLabel: context.l10n.flareDrawNewSemantics(
+                  draw.character.fullName(context.l10n),
+                  draw.rank.label,
                 ),
+                outcome: context.l10n.flareNewRecruit,
+                outcomeColor: uiTheme.naniteGreen,
+                nameWraps: true,
               ),
           ],
         );
@@ -1416,7 +1463,9 @@ class _PortraitCard extends StatelessWidget {
 
   final Character character;
 
-  /// The largest width and height the slot can have, in logical pixels.
+  /// The art's box, in logical pixels: the card paints the portrait in
+  /// it — and, on the nameWraps result cards, the caption below grows
+  /// the card past it.
   final double slotWidth;
   final double slotHeight;
   final String semanticsLabel;
@@ -1430,10 +1479,17 @@ class _PortraitCard extends StatelessWidget {
   final String? outcome;
   final Color? outcomeColor;
 
-  /// The name wraps at full size instead of scaling to fit: the spec lets
-  /// only the fan's names scale down, so the result cards opt in. The fan
-  /// keeps the default.
+  /// The result cards opt in: the name and outcome lay out as a caption
+  /// below the art and the card grows with the text, so wrapping text is
+  /// never clipped by the card. The fan keeps the default — the name
+  /// scales to fit over the art.
   final bool nameWraps;
+
+  /// The caption's furniture below the art — its padding and the gap
+  /// between the name and the outcome — shared with the single
+  /// portrait's height estimate, which reserves exactly what paints.
+  static const captionPad = EdgeInsets.fromLTRB(6, 6, 6, 8);
+  static const captionGap = 2.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1443,79 +1499,76 @@ class _PortraitCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(color: rankColor.withValues(alpha: .8), width: 1.5),
     );
-    final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
-    return Semantics(
-      label: semanticsLabel,
-      child: ExcludeSemantics(
-        child: SizedBox(
-          width: slotWidth,
-          height: slotHeight,
-          child: DecoratedBox(
-            decoration: ShapeDecoration(color: uiTheme.hullBlack, shape: bevel),
-            child: ClipPath(
-              clipper: ShapeBorderClipper(
+    final clipper = ShapeBorderClipper(
+      shape: bevel,
+      textDirection: Directionality.maybeOf(context),
+    );
+    // Decoded for the art box's largest coverage: the larger of the slot
+    // width and 2/3 of its height covers the top-cropped art at the
+    // device's pixel density.
+    final art = OrionAtlasSprite(
+      art: OrionArt.characterPortrait(character),
+      cacheWidth:
+          (math.max(slotWidth, slotHeight * 2 / 3) *
+                  MediaQuery.devicePixelRatioOf(context))
+              .ceil(),
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+    );
+    final chip = Positioned(
+      top: 4,
+      left: chipCorner == _ChipCorner.topLeft ? 4 : null,
+      right: chipCorner == _ChipCorner.topRight ? 4 : null,
+      child: CharacterRankChip(rank: character.rank, size: 22),
+    );
+    if (!nameWraps) {
+      // The fan's overlay: the name scales to fit over the art.
+      final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
+      return Semantics(
+        label: semanticsLabel,
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: slotWidth,
+            height: slotHeight,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: uiTheme.hullBlack,
                 shape: bevel,
-                textDirection: Directionality.maybeOf(context),
               ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Decoded for the slot's largest box: the larger of the
-                  // slot width and 2/3 of its height covers the top-cropped
-                  // art at the device's pixel density.
-                  OrionAtlasSprite(
-                    art: OrionArt.characterPortrait(character),
-                    cacheWidth:
-                        (math.max(slotWidth, slotHeight * 2 / 3) *
-                                MediaQuery.devicePixelRatioOf(context))
-                            .ceil(),
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: (outcome == null ? 40.0 : 74.0) * textScale,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              uiTheme.voidBlack.withValues(alpha: 0),
-                              uiTheme.voidBlack.withValues(alpha: .9),
-                            ],
+              child: ClipPath(
+                clipper: clipper,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    art,
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: (outcome == null ? 40.0 : 74.0) * textScale,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                uiTheme.voidBlack.withValues(alpha: 0),
+                                uiTheme.voidBlack.withValues(alpha: .9),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: 4,
-                    left: chipCorner == _ChipCorner.topLeft ? 4 : null,
-                    right: chipCorner == _ChipCorner.topRight ? 4 : null,
-                    child: CharacterRankChip(rank: character.rank, size: 22),
-                  ),
-                  Positioned(
-                    left: nameInsets.left,
-                    right: nameInsets.right,
-                    bottom: 6,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (nameWraps)
-                          Text(
-                            character.nameWithoutEpithet(context.l10n),
-                            softWrap: true,
-                            textAlign: TextAlign.center,
-                            style: OrionTypography.readout(
-                              size: 13,
-                              color: uiTheme.textPrimary,
-                            ),
-                          )
-                        else
+                    chip,
+                    Positioned(
+                      left: nameInsets.left,
+                      right: nameInsets.right,
+                      bottom: 6,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -1528,35 +1581,103 @@ class _PortraitCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (outcome != null) ...[
-                          const SizedBox(height: 2),
-                          // Wraps freely — text is never cut, and at the
-                          // default scale it is one line under the name.
-                          Text(
-                            outcome!,
-                            softWrap: true,
-                            textAlign: TextAlign.center,
-                            style: OrionTypography.microLabel(
-                              size: 10,
-                              color: outcomeColor ?? uiTheme.naniteGreen,
-                            ).copyWith(letterSpacing: 1.1),
-                          ),
+                          if (outcome != null) ...[
+                            const SizedBox(height: 2),
+                            // Wraps freely — text is never cut, and at
+                            // the default scale it is one line under
+                            // the name.
+                            Text(
+                              outcome!,
+                              softWrap: true,
+                              textAlign: TextAlign.center,
+                              style: OrionTypography.microLabel(
+                                size: 10,
+                                color: outcomeColor ?? uiTheme.naniteGreen,
+                              ).copyWith(letterSpacing: 1.1),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
-                  ),
-                  // The rank edge paints last, over the art: a border on
-                  // the background box sits behind the full-size clipped
-                  // sprite and never shows over opaque portraits. This is
-                  // CharacterFaceTile's foreground-edge pattern.
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(shape: bevel),
                       ),
                     ),
-                  ),
-                ],
+                    // The rank edge paints last, over the art: a border on
+                    // the background box sits behind the full-size clipped
+                    // sprite and never shows over opaque portraits. This is
+                    // CharacterFaceTile's foreground-edge pattern.
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(shape: bevel),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    // The result cards' caption below the art: wrapping text must never
+    // be clipped by a fixed-height card, so the card grows with its
+    // caption (name + outcome) and the rank edge wraps art and caption
+    // alike — again painted last, over the opaque sprite.
+    return Semantics(
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: slotWidth,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: ShapeDecoration(shape: bevel),
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: uiTheme.hullBlack,
+                shape: bevel,
+              ),
+              child: ClipPath(
+                clipper: clipper,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: slotHeight,
+                      child: Stack(fit: StackFit.expand, children: [art, chip]),
+                    ),
+                    Padding(
+                      padding: captionPad,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            character.nameWithoutEpithet(context.l10n),
+                            softWrap: true,
+                            textAlign: TextAlign.center,
+                            style: OrionTypography.readout(
+                              size: 13,
+                              color: uiTheme.textPrimary,
+                            ),
+                          ),
+                          if (outcome != null) ...[
+                            const SizedBox(height: captionGap),
+                            // Wraps freely — text is never cut, and at the
+                            // default scale it is one line under the name.
+                            Text(
+                              outcome!,
+                              softWrap: true,
+                              textAlign: TextAlign.center,
+                              style: OrionTypography.microLabel(
+                                size: 10,
+                                color: outcomeColor ?? uiTheme.naniteGreen,
+                              ).copyWith(letterSpacing: 1.1),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
