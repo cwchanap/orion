@@ -7173,9 +7173,10 @@ void main() {
         expect(find.text(rate), findsOneWidget, reason: 'rate $rate');
       }
       expect(find.text('FIRE FLARE'), findsOneWidget);
-      expect(find.text('100 Scrip'), findsOneWidget);
+      // The price line paints the Scrip icon plus the grouped amount.
+      expect(find.text('100'), findsOneWidget);
       expect(find.text('FIRE 10'), findsOneWidget);
-      expect(find.text('1,000 Scrip'), findsOneWidget);
+      expect(find.text('1,000'), findsOneWidget);
     });
 
     testWidgets(
@@ -7337,7 +7338,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('FIRE FLARE'), findsOneWidget);
-      expect(find.text('100 Scrip'), findsOneWidget);
+      expect(find.text('100'), findsOneWidget);
     });
 
     testWidgets('the batch is revealed only after the save commits', (
@@ -7362,7 +7363,7 @@ void main() {
       // own price line.
       expect(find.text('1 FLARE FIRED'), findsNothing);
       expect(find.text('SAVING…'), findsOneWidget);
-      expect(find.text('1,000 Scrip'), findsOneWidget);
+      expect(find.text('1,000'), findsOneWidget);
       expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
       expect(
         tester.widget<OrionPrimaryButton>(fireButton(1)).onPressed,

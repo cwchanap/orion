@@ -33,6 +33,7 @@ class OrionPrimaryButton extends StatefulWidget {
     this.cost,
     this.subline,
     this.sublineScrip = false,
+    this.sublineLabelStyle = false,
     this.semanticsLabel,
     this.liveRegion = false,
     this.bevelled = false,
@@ -82,6 +83,11 @@ class OrionPrimaryButton extends StatefulWidget {
 
   /// Shows the Scrip icon before [subline].
   final bool sublineScrip;
+
+  /// Paints [subline] in the 13px label style — the packs' price line —
+  /// instead of the default 11px prose style kept for disabled reasons
+  /// and `SAVING…`.
+  final bool sublineLabelStyle;
 
   /// The second line's leading glyph slot: the [sublineIconSize] Scrip
   /// icon — or the loading spinner that takes its place — plus the
@@ -307,15 +313,19 @@ class _OrionPrimaryButtonState extends State<OrionPrimaryButton> {
               ),
             );
     } else {
-      // The packs' second line runs in the prose style so Japanese and
-      // Chinese drop the tracking, and wraps because a disabled reason
-      // must never decide the layout around it.
+      // The packs' second line: the price asks for the label style, the
+      // reasons and SAVING… keep the prose style so Japanese and Chinese
+      // drop the tracking. It wraps because a disabled reason must never
+      // decide the layout around it.
       final sublineStyle =
-          OrionTypography.prose(context, size: 11, color: spec.ink).copyWith(
-            shadows: widget.variant == OrionButtonVariant.danger
-                ? null
-                : const [],
-          );
+          (widget.sublineLabelStyle
+                  ? OrionTypography.microLabel(size: 13, color: spec.ink)
+                  : OrionTypography.prose(context, size: 11, color: spec.ink))
+              .copyWith(
+                shadows: widget.variant == OrionButtonVariant.danger
+                    ? null
+                    : const [],
+              );
       content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [

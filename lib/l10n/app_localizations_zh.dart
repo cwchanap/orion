@@ -2401,7 +2401,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String flareRefundRange(String min, String max) {
-    return '重複的成員會依評級退還 $min～$max 營券。';
+    return '重複成員依評級退還 $min–$max 營券';
   }
 
   @override
