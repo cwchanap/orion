@@ -1735,6 +1735,172 @@ void main() {
     expect(find.text('BALANCE'), findsOneWidget);
   });
 
+  testWidgets('the result heading wraps at full size instead of shrinking', (
+    tester,
+  ) async {
+    const viewport = Size(320, 568);
+    // The row is 292 wide at 320. Japanese and Chinese headings are one
+    // run-on word: the fit-to-width default scales the whole line to the
+    // row at large text; the wrapping mode must break it between glyphs
+    // at full size instead.
+    final cases = <(Locale, FlareBatch Function(), double, String, int)>[
+      // "新たな仲間なし" misses the row at 3x — two full-size lines.
+      (const Locale('ja'), _allDuplicateBatch, 3.0, '新たな仲間なし', 2),
+      // "沒有新成員" fits even at 3x — one line, never scaled.
+      (const Locale('zh'), _allDuplicateBatch, 3.0, '沒有新成員', 1),
+    ];
+    for (final (locale, batch, scale, heading, lines) in cases) {
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: batch(),
+        viewport: viewport,
+        locale: locale,
+        theme: _cjkTheme(),
+        textScaler: TextScaler.linear(scale),
+      );
+      final reason = '${locale.languageCode} at ${scale}x';
+      // No fit-to-width box around the heading — the title never scales.
+      expect(
+        find.ancestor(of: find.text(heading), matching: find.byType(FittedBox)),
+        findsNothing,
+        reason: '$reason heading must not scale to the row',
+      );
+      // Painted scale and line breaks: every line at the title's full
+      // text size, broken into exactly [lines] painted lines.
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(heading),
+      );
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: heading.length),
+        boxHeightStyle: ui.BoxHeightStyle.max,
+      );
+      final lineTops = boxes.map((box) => box.top.round()).toSet();
+      expect(lineTops.length, lines, reason: '$reason line breaks');
+      final fullLineHeight = 24 * scale;
+      for (final box in boxes) {
+        expect(
+          box.bottom - box.top,
+          closeTo(fullLineHeight, 0.5),
+          reason: '$reason paints at full text size',
+        );
+      }
+    }
+    // English keeps its full-size word wrap (regression guard: the
+    // multi-word path already wrapped before the wrapping mode).
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _tenDrawBatch(),
+      viewport: viewport,
+      textScaler: const TextScaler.linear(2),
+    );
+    const enHeading = '2 NEW RECRUITS';
+    expect(
+      find.ancestor(of: find.text(enHeading), matching: find.byType(FittedBox)),
+      findsNothing,
+      reason: 'english heading wraps words without scaling',
+    );
+    final enParagraph = tester.renderObject<RenderParagraph>(
+      find.text(enHeading),
+    );
+    final enLineTops = enParagraph
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: enHeading.length),
+          boxHeightStyle: ui.BoxHeightStyle.max,
+        )
+        .map((box) => box.top.round())
+        .toSet();
+    expect(
+      enLineTops.length,
+      2,
+      reason: 'english heading wraps onto two lines',
+    );
+    expectNoCutParagraphs(tester, 'en heading at 2x');
+  });
+
+  testWidgets('result portrait names wrap at full size; the fan keeps its '
+      'fit-to-width names', (tester) async {
+    const viewport = Size(320, 568);
+    // The single result portrait: "Sayo Kitami" at 3x misses its card's
+    // inner width and must wrap at full size, never scale.
+    await _pumpFlare(
+      tester,
+      scrip: 10,
+      result: FlareBatch([_duplicateDraw(Character.sayo)]),
+      viewport: viewport,
+      textScaler: const TextScaler.linear(3),
+    );
+    expect(
+      find.ancestor(
+        of: find.text('Sayo Kitami'),
+        matching: find.byType(FittedBox),
+      ),
+      findsNothing,
+      reason: 'the result portrait name must not scale to fit',
+    );
+    final nameParagraph = tester.renderObject<RenderParagraph>(
+      find.text('Sayo Kitami'),
+    );
+    final nameBoxes = nameParagraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 'Sayo Kitami'.length),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
+    final nameLineTops = nameBoxes.map((box) => box.top.round()).toSet();
+    // The exact line count is a font fact, not a spec value: what the
+    // spec pins is "wraps at full size, never shrinks" — more than one
+    // line, every line at the 3x height.
+    expect(
+      nameLineTops.length,
+      greaterThan(1),
+      reason: 'the long name wraps at full size',
+    );
+    for (final box in nameBoxes) {
+      expect(
+        box.bottom - box.top,
+        closeTo(39, 0.5),
+        reason: 'the name wraps at full size, never scales',
+      );
+    }
+    expect(
+      nameParagraph.size.height,
+      closeTo(nameLineTops.length * 39, 1),
+      reason: 'every line paints at the full 3x height',
+    );
+
+    // A recruit card in the ten-draw result: same rule.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _tenDrawBatch(),
+      viewport: viewport,
+      textScaler: const TextScaler.linear(3),
+    );
+    expect(
+      find.ancestor(
+        of: find.text('Kaito Narumi'),
+        matching: find.byType(FittedBox),
+      ),
+      findsNothing,
+      reason: 'a recruit card name must not scale to fit',
+    );
+    expectNoCutParagraphs(tester, 'ten-draw names at 3x');
+
+    // The fan keeps today's fit-to-width names.
+    await _pumpFlare(tester, scrip: 0);
+    for (final name in [
+      _en.characterHikariPlainName,
+      _en.characterJinPlainName,
+      _en.characterAkanePlainName,
+    ]) {
+      expect(
+        find.ancestor(of: find.text(name), matching: find.byType(FittedBox)),
+        findsOneWidget,
+        reason: '$name keeps the fan\'s scale-down name',
+      );
+    }
+  });
+
   testWidgets('ten draws keep their pull order, ranks and outcomes in five '
       'columns at both sizes in every language', (tester) async {
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
