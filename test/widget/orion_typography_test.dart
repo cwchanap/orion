@@ -329,4 +329,75 @@ void main() {
       expect(box.bottom - box.top, closeTo(72, 0.5));
     }
   });
+
+  testWidgets('OrionTitle wrapping mode breaks a multi-word title\'s '
+      'over-wide word at full size too', (tester) async {
+    await loadRealFonts();
+
+    Widget heading({required bool wraps}) => MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(3)),
+      child: MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 292,
+              child: OrionTitle(
+                'Recruits everywhere',
+                color: const Color(0xFFF4F8FB),
+                size: 24,
+                wraps: wraps,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // The default keeps the multi-word fit-to-width behaviour: the
+    // widest word scales down inside its own FittedBox.
+    await tester.pumpWidget(heading(wraps: false));
+    await tester.pump();
+    expect(
+      find.text('RECRUITS EVERYWHERE'),
+      findsNothing,
+      reason: 'the default splits the title into words',
+    );
+    expect(
+      find.ancestor(
+        of: find.text('RECRUITS'),
+        matching: find.byType(FittedBox),
+      ),
+      findsOneWidget,
+      reason: 'the default scales the over-wide word down',
+    );
+
+    // The wrapping mode keeps one full-size run of text: the over-wide
+    // word breaks between glyphs instead of shrinking.
+    await tester.pumpWidget(heading(wraps: true));
+    await tester.pump();
+    expect(find.text('RECRUITS EVERYWHERE'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('RECRUITS EVERYWHERE'),
+        matching: find.byType(FittedBox),
+      ),
+      findsNothing,
+      reason: 'the wrapping mode never scales down',
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.text('RECRUITS EVERYWHERE'),
+    );
+    final boxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 19),
+      boxHeightStyle: BoxHeightStyle.max,
+    );
+    expect(
+      boxes.map((box) => box.top.round()).toSet().length,
+      greaterThan(1),
+      reason: 'the over-wide word breaks onto several lines',
+    );
+    for (final box in boxes) {
+      expect(box.bottom - box.top, closeTo(72, 0.5));
+    }
+  });
 }
