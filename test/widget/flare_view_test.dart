@@ -1337,9 +1337,11 @@ void main() {
   ) async {
     await tester.runAsync(loadRealFonts);
     for (final viewport in const [_productViewport, Size(320, 568)]) {
-      // Drop any sprite memo inherited from an earlier test: the backdrop
-      // decode must start in this test's zone or the FutureBuilder never
-      // resolves (see OrionArtDescriptor.resetSpriteCache).
+      // Drop any sprite memo inherited from an earlier test in this
+      // process: a decode started under another test's FakeAsync zone
+      // never completes, and the backdrop FutureBuilder would stay on
+      // its empty branch — void black — no matter how carefully the
+      // cache is warmed later (see OrionArtDescriptor.resetSpriteCache).
       OrionArtDescriptor.resetSpriteCache();
       var saving = false;
       late StateSetter setBusy;
@@ -1350,15 +1352,29 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: orionThemeData,
+          // Evidence frame: hide the debug banner that would otherwise
+          // stamp the top-right corner of the capture.
+          debugShowCheckedModeBanner: false,
           home: RepaintBoundary(
             key: boundaryKey,
             child: StatefulBuilder(
               builder: (context, setState) {
                 setBusy = setState;
-                return FlareView(
+                // The shell is the real host: the fan and the packs
+                // must lay out inside its body box, the way the page
+                // embeds the view — not against the full viewport.
+                return OrionMenuShell(
+                  destination: OrionMenuDestination.flare,
+                  medalEarned: 0,
+                  medalTotal: 0,
                   scrip: 5000,
-                  isSavingProgress: saving,
-                  onFire: (_) => true,
+                  onDestinationSelected: (_) {},
+                  onOpenSettings: () {},
+                  child: FlareView(
+                    scrip: 5000,
+                    isSavingProgress: saving,
+                    onFire: (_) => true,
+                  ),
                 );
               },
             ),
@@ -1367,19 +1383,48 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // The capture's premise: the screen lays out at the shell's
+      // body height — 703 px at 844 and 427 px at 568 — not the full
+      // viewport. A taller box would fatten the fan and drop the
+      // packs lower than the real screen ever shows.
+      expect(
+        tester.getSize(find.byType(FlareView)).height,
+        viewport.height < 740 ? 427 : 703,
+        reason:
+            '$viewport: the capture must use the shell\'s real '
+            'constraints, not the full viewport',
+      );
+
       // The held save: one fired pack, the write still draining.
       await tester.tap(_fireButton(1));
       setBusy(() => saving = true);
       await tester.pump();
       await tester.pump();
 
-      // Warm the art the screen paints: the backdrop sprite (Flame) and
-      // the fan portraits (Image.asset decodes), so the capture shows the
-      // real screen for the AC4 visual check. Each helper manages its own
+      // Wait for the art the screen paints, the way the fan images are
+      // awaited: resolve the real decodes inside runAsync, then require
+      // the painted backdrop, so a capture can never silently regress
+      // to the empty hull (void black). Each helper manages its own
       // runAsync — they must not nest.
-      await tester.runAsync(() => OrionArt.scene(OrionSceneArt.camp).sprite);
+      final backdrop = await tester.runAsync(
+        () => OrionArt.scene(OrionSceneArt.camp).sprite,
+      );
+      expect(backdrop, isNotNull, reason: 'the backdrop sprite never resolved');
       await _awaitImageFrames(tester, find.byType(Image));
+      // Pumps, not pumpAndSettle: the held save's spinner animates
+      // forever, so settle would never return. Three frames rebuild the
+      // backdrop FutureBuilder and paint its sprite.
       await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('flare-backdrop-art')),
+          matching: find.byWidgetPredicate((widget) => widget is CustomPaint),
+        ),
+        findsOneWidget,
+        reason: 'the backdrop sprite never resolved into painted art',
+      );
 
       // No-op unless ORION_CAPTURE_DIR is set. runAsync: PNG encoding is
       // real async engine work and deadlocks the FakeAsync zone otherwise.
