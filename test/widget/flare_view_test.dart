@@ -38,18 +38,53 @@ FlareDraw _duplicateDraw(Character character) => FlareDraw(
 );
 
 /// A ten-draw batch matching artboard 13's shape: two new recruits and
-/// eight refunded duplicates interleaved in pull order.
+/// eight refunded duplicates interleaved in pull order. Draw 3 is the
+/// S-rank duplicate so the widest caption, `+2,000`, rides the grid.
 FlareBatch _tenDrawBatch() => FlareBatch([
   _duplicateDraw(Character.haruto),
   _newDraw(Character.kaito),
   _duplicateDraw(Character.mio),
-  _duplicateDraw(Character.haruto),
+  _duplicateDraw(Character.hikari),
   _newDraw(Character.tetsuo),
   _duplicateDraw(Character.mio),
   _duplicateDraw(Character.haruto),
   _duplicateDraw(Character.mio),
   _duplicateDraw(Character.haruto),
   _duplicateDraw(Character.mio),
+]);
+
+/// Ten duplicates: no recruits, every draw traded back.
+FlareBatch _allDuplicateBatch() => FlareBatch([
+  for (var i = 0; i < 10; i += 1) _duplicateDraw(Character.haruto),
+]);
+
+/// Three recruits interleaved with duplicates.
+FlareBatch _threeRecruitBatch() => FlareBatch([
+  _newDraw(Character.kaito),
+  _duplicateDraw(Character.haruto),
+  _newDraw(Character.tetsuo),
+  _duplicateDraw(Character.mio),
+  _newDraw(Character.sayo),
+  _duplicateDraw(Character.mio),
+  _duplicateDraw(Character.haruto),
+  _duplicateDraw(Character.mio),
+  _duplicateDraw(Character.haruto),
+  _duplicateDraw(Character.mio),
+]);
+
+/// Five recruits: the hero row shows the first three, and the last two
+/// (elena at draw 5, rin at draw 6) must still read NEW in the grid.
+FlareBatch _fiveRecruitBatch() => FlareBatch([
+  _duplicateDraw(Character.haruto),
+  _newDraw(Character.kaito),
+  _duplicateDraw(Character.mio),
+  _newDraw(Character.tetsuo),
+  _newDraw(Character.sayo),
+  _newDraw(Character.elena),
+  _newDraw(Character.rin),
+  _duplicateDraw(Character.akane),
+  _duplicateDraw(Character.jin),
+  _duplicateDraw(Character.shiori),
 ]);
 
 /// The fire screen's column order, rarest first.
@@ -100,6 +135,10 @@ Finder get _fan => find.byKey(const ValueKey('flare-fan'));
 Finder _fanCard(String member) => find.byKey(ValueKey('flare-fan-$member'));
 Finder get _guaranteeLine => find.byKey(const ValueKey('flare-guarantee-line'));
 Finder get _fireScrollable => find.descendant(
+  of: find.byType(OrionScrollView),
+  matching: find.byType(Scrollable),
+);
+Finder get _resultScrollable => find.descendant(
   of: find.byType(OrionScrollView),
   matching: find.byType(Scrollable),
 );
@@ -253,6 +292,35 @@ double _paintedEdgeX(WidgetTester tester, Finder finder, {required bool left}) {
       box.localToGlobal(Offset(box.size.width * fx, box.size.height * fy)).dx,
   ];
   return left ? xs.reduce(math.min) : xs.reduce(math.max);
+}
+
+/// The codex paragraph assertion over the whole flare view: no RichText is
+/// cut off (an ellipsis the layout harness would not notice) or leaves the
+/// screen. The layout test only throws on overflow; this reads the paint.
+void expectNoCutParagraphs(WidgetTester tester, String at) {
+  final screen = tester.view.physicalSize.width;
+  for (final element
+      in find
+          .descendant(
+            of: find.byType(FlareView),
+            matching: find.byType(RichText),
+          )
+          .evaluate()) {
+    final paragraph = element.renderObject! as RenderParagraph;
+    final text = paragraph.text.toPlainText();
+    expect(
+      paragraph.didExceedMaxLines,
+      isFalse,
+      reason: '"$text" is cut off at $at',
+    );
+    final left = paragraph.localToGlobal(Offset.zero).dx;
+    final right = paragraph.localToGlobal(Offset(paragraph.size.width, 0)).dx;
+    expect(
+      left >= -0.5 && right <= screen + 0.5,
+      isTrue,
+      reason: '"$text" leaves the screen at $at ($left..$right)',
+    );
+  }
 }
 
 /// The live-region nodes in the screen's whole semantics tree — the
@@ -1594,188 +1662,8 @@ void main() {
     }
   });
 
-  testWidgets('the result screen lists every draw in order with its '
-      'outcome', (tester) async {
-    await _pumpFlare(tester, scrip: 335, result: _tenDrawBatch());
-
-    expect(find.text('10 FLARES FIRED'), findsOneWidget);
-    expect(findOrionTitle('2 new recruits'), findsOneWidget);
-
-    // Hero cards highlight the two new recruits ahead of the draw grid.
-    expect(find.byKey(const ValueKey('flare-hero-kaito')), findsOneWidget);
-    expect(find.byKey(const ValueKey('flare-hero-tetsuo')), findsOneWidget);
-    expect(find.text('NEW RECRUIT'), findsNWidgets(2));
-
-    // The cards keep the plan's 150px width cap and share one row — they
-    // must not expand to the whole Wrap width, and the decode slot (the
-    // card's slotWidth/slotHeight) must be the box actually painted.
-    final heroRects = [
-      tester.getRect(find.byKey(const ValueKey('flare-hero-kaito'))),
-      tester.getRect(find.byKey(const ValueKey('flare-hero-tetsuo'))),
-    ];
-    expect(heroRects[0].width, closeTo(150, 1), reason: 'hero width cap');
-    expect(heroRects[1].width, closeTo(heroRects[0].width, .1));
-    expect(heroRects[1].top, heroRects[0].top, reason: 'heroes share a row');
-
-    // All ten tiles exist; duplicates quote their rank refund.
-    for (var index = 0; index < 10; index += 1) {
-      expect(
-        find.byKey(ValueKey('flare-draw-$index')),
-        findsOneWidget,
-        reason: 'draw $index',
-      );
-    }
-    expect(find.text('+10 SCRIP'), findsNWidgets(8));
-    // The two new tiles carry NEW marks inside the grid as well as heroes.
-    expect(find.text('NEW'), findsNWidgets(2));
-
-    // Draw-order check: tile 0 is haruto's duplicate, tile 1 the kaito
-    // recruit, tile 4 the tetsuo recruit. Haruto's four duplicate tiles
-    // share one semantics label — the keys above pin their positions.
-    expect(
-      find.bySemanticsLabel('Haruto, rank E, duplicate, +10 Scrip refund'),
-      findsNWidgets(4),
-    );
-    expect(find.bySemanticsLabel('Kaito, rank C, new recruit'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('Tetsuo, rank D, new recruit'),
-      findsOneWidget,
-    );
-
-    expect(find.text('8 SPARE DOG TAGS TRADED'), findsOneWidget);
-    expect(find.text('+${grouped(80)} Scrip'), findsOneWidget);
-    expect(find.text('335'), findsOneWidget);
-    expect(find.text('BALANCE'), findsOneWidget);
-    // At normal width the strip stays side-by-side: the balance column
-    // sits beside the caption, not stacked beneath the refund row.
-    expect(
-      tester.getRect(find.text('BALANCE')).top,
-      lessThan(tester.getRect(find.text('+${grouped(80)} Scrip')).top),
-      reason: 'the broad layout keeps the balance beside the details',
-    );
-  });
-
-  testWidgets('new and duplicate draw tiles keep their portrait art in '
-      'full color', (tester) async {
-    await _pumpFlare(tester, scrip: 335, result: _tenDrawBatch());
-
-    // Tile 0 is Haruto's duplicate: the full-color portrait of the member
-    // the player owns, never a dark silhouette that reads as a failed
-    // pull. Tile 1 is Kaito's new recruit: the same portrait descriptor.
-    // Both keep the 0.64-aspect tile and cacheWidth — square faces would
-    // letterbox these portrait tiles.
-    OrionAtlasSprite tileSprite(int index) => tester.widget<OrionAtlasSprite>(
-      find
-          .descendant(
-            of: find.byKey(ValueKey('flare-draw-$index')),
-            matching: find.byType(OrionAtlasSprite),
-          )
-          .first,
-    );
-
-    final duplicate = tileSprite(0);
-    expect(
-      identical(duplicate.art, OrionArt.characterPortrait(Character.haruto)),
-      isTrue,
-      reason: 'duplicate tiles must keep the full portrait descriptor',
-    );
-    expect(duplicate.cacheWidth, 140);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('flare-draw-0')),
-        matching: find.byType(ColorFiltered),
-      ),
-      findsNothing,
-      reason:
-          'duplicates show the owned member in full color, not a silhouette',
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('flare-draw-0')),
-        matching: find.text('+10 SCRIP'),
-      ),
-      findsOneWidget,
-      reason: 'the Scrip tag is what marks a duplicate',
-    );
-
-    final recruit = tileSprite(1);
-    expect(
-      identical(recruit.art, OrionArt.characterPortrait(Character.kaito)),
-      isTrue,
-      reason: 'new-recruit tiles must keep the full portrait descriptor',
-    );
-    expect(recruit.cacheWidth, 140);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('flare-draw-1')),
-        matching: find.byType(ColorFiltered),
-      ),
-      findsNothing,
-      reason: 'new recruits must not be tinted either',
-    );
-
-    // Geometry and fit: the result tile keeps its 0.64 portrait aspect and
-    // the portrait decodes contain — a square face, a cover crop or a
-    // stretch fit would distort or letterbox these portrait tiles.
-    double tileAspect(int index) {
-      final tileRect = tester.getRect(
-        find.byKey(ValueKey('flare-draw-$index')),
-      );
-      return tileRect.width / tileRect.height;
-    }
-
-    BoxFit? tileFit(int index) => tester
-        .widget<Image>(
-          find
-              .descendant(
-                of: find.byKey(ValueKey('flare-draw-$index')),
-                matching: find.byType(Image),
-              )
-              .first,
-        )
-        .fit;
-
-    expect(
-      tileAspect(0),
-      closeTo(0.64, 0.01),
-      reason: 'the duplicate tile keeps the 0.64 portrait aspect',
-    );
-    expect(
-      tileAspect(1),
-      closeTo(0.64, 0.01),
-      reason: 'the new-recruit tile keeps the 0.64 portrait aspect',
-    );
-    expect(
-      tileFit(0),
-      BoxFit.contain,
-      reason: 'the duplicate portrait must letterbox, never crop or stretch',
-    );
-    expect(
-      tileFit(1),
-      BoxFit.contain,
-      reason: 'the recruit portrait must letterbox, never crop or stretch',
-    );
-  });
-
-  testWidgets('a single-pull duplicate fits the same result layout', (
-    tester,
-  ) async {
-    await _pumpFlare(
-      tester,
-      scrip: 10,
-      result: FlareBatch([_duplicateDraw(Character.haruto)]),
-    );
-
-    expect(find.text('1 FLARE FIRED'), findsOneWidget);
-    expect(findOrionTitle('No new recruits'), findsOneWidget);
-    expect(find.byKey(const ValueKey('flare-draw-0')), findsOneWidget);
-    expect(find.text('+10 SCRIP'), findsOneWidget);
-    expect(find.text('1 SPARE DOG TAG TRADED'), findsOneWidget);
-    expect(find.text('+10 Scrip'), findsOneWidget);
-    expect(find.text('10'), findsOneWidget);
-  });
-
-  testWidgets('a single-pull recruit reads singular', (tester) async {
+  testWidgets('a single recruit and a single duplicate show the right name, '
+      'outcome and balance', (tester) async {
     await _pumpFlare(
       tester,
       scrip: 40,
@@ -1784,8 +1672,315 @@ void main() {
 
     expect(find.text('1 FLARE FIRED'), findsOneWidget);
     expect(findOrionTitle('New recruit'), findsOneWidget);
+    // One portrait, no separate draw tile for a lone pull.
     expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
-    expect(find.text('0 SPARE DOG TAGS TRADED'), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-hero-sayo')),
+        matching: find.text('NEW RECRUIT'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        _en.flareDrawNewSemantics(
+          Character.sayo.fullName(_en),
+          Character.sayo.rank.label,
+        ),
+      ),
+      findsOneWidget,
+    );
+    // No duplicate, no refund block: the balance alone.
+    expect(find.textContaining('SPARE DOG TAG'), findsNothing);
+    expect(find.text('BALANCE'), findsOneWidget);
+    expect(find.text('40'), findsOneWidget);
+    // The portrait fills the leftover height at the art's 2:3 ratio.
+    final hero = tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
+    expect(hero.height, greaterThanOrEqualTo(400));
+    expect(hero.width / hero.height, closeTo(2 / 3, 0.01));
+
+    await _pumpFlare(
+      tester,
+      scrip: 10,
+      result: FlareBatch([_duplicateDraw(Character.haruto)]),
+    );
+
+    expect(find.text('1 FLARE FIRED'), findsOneWidget);
+    expect(findOrionTitle('No new recruits'), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-hero-haruto')), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
+    // The wide portrait carries the full refund line in the refund colour.
+    expect(find.text(_en.flareDrawRefund(grouped(10))), findsOneWidget);
+    final outcome = tester.widget<Text>(
+      find.text(_en.flareDrawRefund(grouped(10))),
+    );
+    final uiTheme = OrionUiTheme.of(
+      tester.element(find.byKey(const ValueKey('flare-hero-haruto'))),
+    );
+    expect(outcome.style?.color, uiTheme.creditGold);
+    expect(
+      find.bySemanticsLabel(
+        _en.flareDrawDuplicateSemantics(
+          Character.haruto.fullName(_en),
+          Character.haruto.rank.label,
+          grouped(10),
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('1 SPARE DOG TAG TRADED'), findsOneWidget);
+    expect(find.text(_en.flareRefundTotal(grouped(10))), findsOneWidget);
+    expect(find.text('10'), findsOneWidget);
+    expect(find.text('BALANCE'), findsOneWidget);
+  });
+
+  testWidgets('ten draws keep their pull order, ranks and outcomes in five '
+      'columns at both sizes in every language', (tester) async {
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      for (final viewport in const [_productViewport, Size(320, 568)]) {
+        await _pumpFlare(
+          tester,
+          scrip: 2105,
+          result: _tenDrawBatch(),
+          viewport: viewport,
+          locale: locale,
+          theme: theme,
+        );
+        final reason = '${locale.languageCode} at ${viewport.width.toInt()}';
+
+        // The two recruits lead as portrait cards.
+        expect(
+          find.byKey(const ValueKey('flare-hero-kaito')),
+          findsOneWidget,
+          reason: reason,
+        );
+        expect(
+          find.byKey(const ValueKey('flare-hero-tetsuo')),
+          findsOneWidget,
+          reason: reason,
+        );
+        expect(
+          find.text(l10n.flareNewRecruit),
+          findsNWidgets(2),
+          reason: reason,
+        );
+
+        // All ten draws, five face tiles per row in pull order: 0–4 share
+        // the first row, 5–9 the second.
+        final rects = [
+          for (var i = 0; i < 10; i += 1)
+            tester.getRect(find.byKey(ValueKey('flare-draw-$i'))),
+        ];
+        for (var i = 0; i < 4; i += 1) {
+          expect(
+            rects[i].top,
+            closeTo(rects[i + 1].top, 0.5),
+            reason: 'five across, row one — $reason',
+          );
+          expect(
+            rects[i].left,
+            lessThan(rects[i + 1].left),
+            reason: 'pull order — $reason',
+          );
+        }
+        expect(
+          rects[5].top,
+          greaterThan(rects[0].top),
+          reason: 'the second row holds draws 5–9 — $reason',
+        );
+        expect(
+          rects[0].width,
+          closeTo((viewport.width - 28 - 4 * 8) / 5, 1),
+          reason: '52px tiles at 320, 66px at 390 — $reason',
+        );
+
+        // The tiles show the square face art; a duplicate is muted and a
+        // recruit carries its rank-colour border.
+        final duplicateSprite = tester.widget<OrionAtlasSprite>(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('flare-draw-0')),
+                matching: find.byType(OrionAtlasSprite),
+              )
+              .first,
+        );
+        expect(
+          identical(
+            duplicateSprite.art,
+            OrionArt.characterFace(Character.haruto),
+          ),
+          isTrue,
+          reason: 'face art — $reason',
+        );
+        final faceRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('flare-draw-0')),
+                matching: find.byType(Image),
+              )
+              .first,
+        );
+        expect(
+          faceRect.width,
+          closeTo(faceRect.height, 0.5),
+          reason: 'the face is square — $reason',
+        );
+        BoxDecoration tileDecoration(int index) =>
+            tester
+                    .widget<Container>(
+                      find.byKey(ValueKey('flare-draw-$index')),
+                    )
+                    .decoration!
+                as BoxDecoration;
+        final uiTheme = OrionUiTheme.of(
+          tester.element(find.byKey(const ValueKey('flare-draw-1'))),
+        );
+        expect(
+          tileDecoration(0).border,
+          Border.all(color: orionPanelEdge, width: 1.5),
+          reason: 'a duplicate tile is muted — $reason',
+        );
+        expect(
+          tileDecoration(1).border,
+          Border.all(
+            color: Character.kaito.rank.orionColor(uiTheme),
+            width: 1.5,
+          ),
+          reason: 'a recruit tile carries its rank colour — $reason',
+        );
+
+        // Outcomes: plain refunds in the tiles, NEW marks on recruits.
+        expect(find.text('+10'), findsNWidgets(7), reason: reason);
+        expect(find.text('+2,000'), findsNWidgets(1), reason: reason);
+        expect(find.text(l10n.flareDrawNew), findsNWidgets(2), reason: reason);
+
+        // Every draw speaks its name, rank and outcome.
+        expect(
+          find.bySemanticsLabel(
+            l10n.flareDrawDuplicateSemantics(
+              Character.haruto.displayName(l10n),
+              Character.haruto.rank.label,
+              grouped(10),
+            ),
+          ),
+          findsNWidgets(3),
+          reason: reason,
+        );
+        expect(
+          find.bySemanticsLabel(
+            l10n.flareDrawDuplicateSemantics(
+              Character.mio.displayName(l10n),
+              Character.mio.rank.label,
+              grouped(10),
+            ),
+          ),
+          findsNWidgets(4),
+          reason: reason,
+        );
+        expect(
+          find.bySemanticsLabel(
+            l10n.flareDrawDuplicateSemantics(
+              Character.hikari.displayName(l10n),
+              Character.hikari.rank.label,
+              grouped(2000),
+            ),
+          ),
+          findsOneWidget,
+          reason: reason,
+        );
+        expect(
+          find.bySemanticsLabel(
+            l10n.flareDrawNewSemantics(
+              Character.kaito.displayName(l10n),
+              Character.kaito.rank.label,
+            ),
+          ),
+          findsOneWidget,
+          reason: reason,
+        );
+        expect(
+          find.bySemanticsLabel(
+            l10n.flareDrawNewSemantics(
+              Character.tetsuo.displayName(l10n),
+              Character.tetsuo.rank.label,
+            ),
+          ),
+          findsOneWidget,
+          reason: reason,
+        );
+
+        // The widest caption fits its 320px tile: +2,000 inside the
+        // tile's border and caption padding, never clipped.
+        if (viewport.width == 320) {
+          final tile = tester.getRect(
+            find.byKey(const ValueKey('flare-draw-3')),
+          );
+          final caption = tester.getRect(
+            find.descendant(
+              of: find.byKey(const ValueKey('flare-draw-3')),
+              matching: find.text('+2,000'),
+            ),
+          );
+          expect(
+            caption.width,
+            lessThanOrEqualTo(tile.width - 3 - 4 + 0.5),
+            reason: '+2,000 fits its tile — $reason',
+          );
+          expect(caption.left, greaterThanOrEqualTo(tile.left), reason: reason);
+          expect(caption.right, lessThanOrEqualTo(tile.right), reason: reason);
+        }
+      }
+    }
+  });
+
+  testWidgets('larger text drops face-grid columns instead of wrapping a '
+      'refund', (tester) async {
+    const viewport = Size(320, 568);
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _tenDrawBatch(),
+      viewport: viewport,
+      textScaler: const TextScaler.linear(2),
+    );
+
+    final rects = [
+      for (var i = 0; i < 10; i += 1)
+        tester.getRect(find.byKey(ValueKey('flare-draw-$i'))),
+    ];
+    final firstRowCount = rects
+        .takeWhile((rect) => rect.top == rects[0].top)
+        .length;
+    expect(
+      firstRowCount,
+      lessThan(5),
+      reason: '2x text drops columns instead of squeezing five across',
+    );
+    expect(firstRowCount, greaterThanOrEqualTo(1));
+    // The dropped layout widens the tiles, and the widest caption still
+    // paints one unwrapped, full-size line inside its tile.
+    expect(rects[0].width, greaterThan(52));
+    final tile = rects[3];
+    final caption = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-draw-3')),
+        matching: find.text('+2,000'),
+      ),
+    );
+    expect(caption.width, lessThanOrEqualTo(tile.width - 3 - 4 + 0.5));
+    // One microLabel line at 2x paints ~31px; two lines would be ~62.
+    expect(caption.height, lessThan(32), reason: 'one caption line');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-draw-3')),
+        matching: find.byType(FittedBox),
+      ),
+      findsNothing,
+      reason: 'the caption keeps its full size instead of shrinking',
+    );
   });
 
   testWidgets('FIRE AGAIN dismisses the result; TO ROSTER asks for the '
@@ -1806,8 +2001,58 @@ void main() {
     expect(roster, 1);
   });
 
-  testWidgets('compact 320x568 at 2x text keeps rates, packs and results '
-      'reachable', (tester) async {
+  testWidgets('the result actions sit side by side at 320 px in every '
+      'language', (tester) async {
+    const viewport = Size(320, 568);
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: _tenDrawBatch(),
+        viewport: viewport,
+        locale: locale,
+        theme: locale == const Locale('en') ? null : _cjkTheme(),
+      );
+      final reason = locale.languageCode;
+      final again = tester.getRect(find.byKey(const ValueKey('flare-again')));
+      final roster = tester.getRect(
+        find.byKey(const ValueKey('flare-to-roster')),
+      );
+      expect(again.top, roster.top, reason: 'side by side — $reason');
+      expect(again.right, lessThanOrEqualTo(roster.left), reason: reason);
+      expect(again.left, greaterThanOrEqualTo(0), reason: reason);
+      expect(roster.right, lessThanOrEqualTo(320), reason: reason);
+      expect(
+        again.width,
+        closeTo(roster.width, 1),
+        reason: 'equal halves — $reason',
+      );
+      // The labels ride alone, without icons.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('flare-again')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+        reason: reason,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('flare-to-roster')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+        reason: reason,
+      );
+      expect(find.text(l10n.flareFireAgain), findsOneWidget, reason: reason);
+      expect(find.text(l10n.flareToRoster), findsOneWidget, reason: reason);
+    }
+  });
+
+  testWidgets('compact 320x568 at 2x text keeps rates and packs reachable', (
+    tester,
+  ) async {
     const viewport = Size(320, 568);
     await _pumpFlare(
       tester,
@@ -1825,143 +2070,205 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(320));
       expect(rect.bottom, lessThanOrEqualTo(568));
     }
-
-    // The result state at the same compact settings keeps the summary and
-    // both actions on screen.
-    await _pumpFlare(
-      tester,
-      scrip: 335,
-      result: _tenDrawBatch(),
-      onResultDone: () {},
-      onOpenRoster: () {},
-      viewport: viewport,
-      textScaler: const TextScaler.linear(2),
-    );
-    expect(tester.takeException(), isNull);
-    for (final key in ['flare-again', 'flare-to-roster']) {
-      final rect = tester.getRect(find.byKey(ValueKey(key)));
-      expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.right, lessThanOrEqualTo(320));
-      expect(rect.bottom, lessThanOrEqualTo(568));
-    }
-    await tester.scrollUntilVisible(find.text('8 SPARE DOG TAGS TRADED'), 200);
-    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('compact result summary shows the complete refund and '
-      'balance', (tester) async {
+  testWidgets('the single portrait stays at least 200 high at 320x568 and '
+      '3x text, and the middle scrolls', (tester) async {
     const viewport = Size(320, 568);
     await _pumpFlare(
       tester,
-      scrip: 335,
-      result: _tenDrawBatch(),
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.sayo)]),
       viewport: viewport,
-      textScaler: const TextScaler.linear(2),
+      textScaler: const TextScaler.linear(3),
     );
-    await tester.scrollUntilVisible(find.text('BALANCE'), 120);
 
-    // Every summary string must paint its full content inside the width it
-    // was given — replaying the widget's own style at its measured width
-    // flags any line that ellipsis-truncated (didExceedMaxLines).
-    for (final label in [
-      '8 SPARE DOG TAGS TRADED',
-      '+${grouped(80)} Scrip',
-      'BALANCE',
-      '335',
-    ]) {
-      final finder = find.text(label);
-      final widget = tester.widget<Text>(finder);
-      final width = tester.getSize(finder).width;
-      final painter = TextPainter(
-        text: TextSpan(text: widget.data, style: widget.style),
-        maxLines: widget.maxLines,
-        textDirection: TextDirection.ltr,
-        textScaler: const TextScaler.linear(2),
-      )..layout(maxWidth: width);
+    final hero = tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
+    expect(
+      hero.height,
+      greaterThanOrEqualTo(200),
+      reason: 'the portrait keeps its 200px floor under 3x text',
+    );
+    expect(hero.width / hero.height, closeTo(2 / 3, 0.01));
+    // The heading and summary outgrow the region, so the middle scrolls.
+    final position = tester.state<ScrollableState>(_resultScrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await tester.scrollUntilVisible(
+      find.text('BALANCE'),
+      120,
+      scrollable: _resultScrollable,
+    );
+    expect(tester.getRect(find.text('BALANCE')).bottom, lessThanOrEqualTo(568));
+  });
+
+  testWidgets('batches of zero, one, three and five recruits; with five the '
+      'last two stay NEW in the grid', (tester) async {
+    await _pumpFlare(tester, scrip: 2105, result: _allDuplicateBatch());
+    expect(findOrionTitle('No new recruits'), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-hero-haruto')), findsNothing);
+    expect(find.textContaining('SPARE DOG TAG'), findsOneWidget);
+
+    await _pumpFlare(
+      tester,
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.sayo)]),
+    );
+    expect(findOrionTitle('New recruit'), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
+
+    await _pumpFlare(tester, scrip: 40, result: _threeRecruitBatch());
+    expect(findOrionTitle('3 new recruits'), findsOneWidget);
+    for (final member in [Character.kaito, Character.tetsuo, Character.sayo]) {
+      expect(find.byKey(ValueKey('flare-hero-${member.name}')), findsOneWidget);
+    }
+
+    await _pumpFlare(tester, scrip: 40, result: _fiveRecruitBatch());
+    expect(findOrionTitle('5 new recruits'), findsOneWidget);
+    // Up to three recruit cards; recruits four and five appear only in
+    // the face grid — still marked NEW on their rank-bordered tiles.
+    expect(find.byKey(const ValueKey('flare-hero-kaito')), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-hero-tetsuo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('flare-hero-elena')), findsNothing);
+    expect(find.byKey(const ValueKey('flare-hero-rin')), findsNothing);
+    expect(find.text('NEW'), findsNWidgets(5));
+    final uiTheme = OrionUiTheme.of(
+      tester.element(find.byKey(const ValueKey('flare-draw-5'))),
+    );
+    final batch = _fiveRecruitBatch();
+    for (final index in [5, 6]) {
       expect(
-        painter.didExceedMaxLines,
-        isFalse,
-        reason:
-            '"$label" must render completely inside its ${width}px slot, '
-            'not ellipsize',
+        (tester
+                    .widget<Container>(
+                      find.byKey(ValueKey('flare-draw-$index')),
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .border,
+        Border.all(
+          color: batch.draws[index].rank.orionColor(uiTheme),
+          width: 1.5,
+        ),
+        reason: 'draw $index is a rank-bordered recruit tile',
       );
     }
-    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('compact results reflow into readable tiles and hero cards', (
-    tester,
-  ) async {
+  testWidgets('the refund total equals the sum of the draws and the block '
+      'hides without duplicates', (tester) async {
+    final batch = _tenDrawBatch();
+    await _pumpFlare(tester, scrip: 2105, result: batch);
+    expect(batch.totalScripRefund, 2070);
+    expect(
+      find.text(_en.flareRefundTotal(grouped(batch.totalScripRefund))),
+      findsOneWidget,
+    );
+    expect(find.text('8 SPARE DOG TAGS TRADED'), findsOneWidget);
+    expect(find.text('2,105'), findsOneWidget);
+    expect(find.text('BALANCE'), findsOneWidget);
+    // The broad strip keeps the balance beside the trade-in details: it
+    // starts above the refund row the details stack beneath.
+    expect(
+      tester.getRect(find.text('BALANCE')).top,
+      lessThan(
+        tester.getRect(find.text(_en.flareRefundTotal(grouped(2070)))).top,
+      ),
+    );
+
+    // Ten duplicates: the block shows with the full trade-in.
+    await _pumpFlare(tester, scrip: 2105, result: _allDuplicateBatch());
+    expect(find.textContaining('SPARE DOG TAG'), findsOneWidget);
+    expect(find.text(_en.flareRefundTotal(grouped(100))), findsOneWidget);
+
+    // A duplicate-free batch hides the block and keeps the balance.
+    await _pumpFlare(
+      tester,
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.sayo)]),
+    );
+    expect(find.textContaining('SPARE DOG TAG'), findsNothing);
+    expect(find.text(_en.flareRefundTotal(grouped(0))), findsNothing);
+    expect(find.text('BALANCE'), findsOneWidget);
+    expect(find.text('40'), findsOneWidget);
+  });
+
+  testWidgets('no result text is cut at 1.5x, 2x and 3x text in any '
+      'language', (tester) async {
     const viewport = Size(320, 568);
+    final batches = <FlareBatch Function()>[
+      _allDuplicateBatch,
+      () => FlareBatch([_newDraw(Character.sayo)]),
+      _tenDrawBatch,
+    ];
+    for (final scale in const [1.5, 2.0, 3.0]) {
+      for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+        final theme = locale == const Locale('en') ? null : _cjkTheme();
+        for (final (count, batch) in batches.indexed) {
+          await _pumpFlare(
+            tester,
+            scrip: 2105,
+            result: batch(),
+            viewport: viewport,
+            locale: locale,
+            theme: theme,
+            textScaler: TextScaler.linear(scale),
+          );
+          expectNoCutParagraphs(
+            tester,
+            '${locale.languageCode} at ${scale}x, batch $count',
+          );
+        }
+      }
+    }
+  });
 
-    // At 1x the fixed five-across grid would squeeze tiles to ~52px; the
-    // result must reflow so captions stay readable.
+  testWidgets('at 320x568 and 3x text the last outcome and the balance '
+      'scroll into view and both actions stay on screen', (tester) async {
+    const viewport = Size(320, 568);
     await _pumpFlare(
       tester,
-      scrip: 335,
+      scrip: 2105,
       result: _tenDrawBatch(),
       viewport: viewport,
-    );
-    final tile0 = tester.getRect(find.byKey(const ValueKey('flare-draw-0')));
-    expect(
-      tile0.width,
-      greaterThan(64),
-      reason: 'result tiles must not squeeze below a readable width',
-    );
-    expect(
-      tester.getRect(find.byKey(const ValueKey('flare-draw-4'))).top,
-      greaterThan(tile0.top),
-      reason: 'the grid must wrap to extra rows instead of forcing five across',
-    );
-    // Outcome captions must render at full scale inside their tile — a
-    // FittedBox shrink would paint only ~9px of the ~15px line.
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('flare-draw-0')),
-        matching: find.byType(FittedBox),
-      ),
-      findsNothing,
-      reason: 'outcome captions must wrap, not shrink to fit',
-    );
-    expect(
-      tester.getRect(find.text('+10 SCRIP').first).height,
-      greaterThanOrEqualTo(13),
-      reason: 'the refund caption must paint at full microLabel size',
+      textScaler: const TextScaler.linear(3),
+      onResultDone: () {},
+      onOpenRoster: () {},
     );
 
-    // At 2x text the grid collapses toward a single column and hero cards
-    // stack, keeping every caption at full scale.
-    await _pumpFlare(
-      tester,
-      scrip: 335,
-      result: _tenDrawBatch(),
-      viewport: viewport,
-      textScaler: const TextScaler.linear(2),
+    void expectOnScreen(Key key, String reason) {
+      final rect = tester.getRect(find.byKey(key));
+      expect(rect.top, greaterThanOrEqualTo(0), reason: reason);
+      expect(rect.bottom, lessThanOrEqualTo(568), reason: reason);
+      expect(rect.left, greaterThanOrEqualTo(0), reason: reason);
+      expect(rect.right, lessThanOrEqualTo(320), reason: reason);
+    }
+
+    expectOnScreen(const ValueKey('flare-again'), 'fixed actions');
+    expectOnScreen(const ValueKey('flare-to-roster'), 'fixed actions');
+
+    // The last draw's outcome (draw 9) and the balance are reachable.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('flare-draw-9')),
+      200,
+      scrollable: _resultScrollable,
+    );
+    expectOnScreen(const ValueKey('flare-draw-9'), 'last outcome reached');
+    await tester.scrollUntilVisible(
+      find.text('BALANCE'),
+      200,
+      scrollable: _resultScrollable,
     );
     expect(
-      tester.getRect(find.byKey(const ValueKey('flare-draw-1'))).top,
-      greaterThan(
-        tester.getRect(find.byKey(const ValueKey('flare-draw-0'))).top,
-      ),
-      reason: '2x text must reflow the grid instead of five-across',
+      tester.getRect(find.text('BALANCE')).bottom,
+      lessThanOrEqualTo(568),
+      reason: 'the balance scrolls into view',
     );
-    expect(
-      tester.getRect(find.text('+10 SCRIP').first).height,
-      greaterThanOrEqualTo(24),
-      reason: 'the refund caption must paint at the doubled scale',
-    );
-    final heroKaito = tester.getRect(
-      find.byKey(const ValueKey('flare-hero-kaito')),
-    );
-    expect(
-      tester.getRect(find.byKey(const ValueKey('flare-hero-tetsuo'))).top,
-      greaterThan(heroKaito.top),
-      reason: 'hero cards must stack at 2x text instead of squeezing',
-    );
-    expect(
-      tester.getRect(find.text('NEW RECRUIT').first).width,
-      lessThanOrEqualTo(heroKaito.width - 16),
-      reason: 'NEW RECRUIT must fit inside its hero card, not clip',
+
+    // Scrolling the region never moves the fixed actions.
+    expectOnScreen(const ValueKey('flare-again'), 'still fixed after scroll');
+    expectOnScreen(
+      const ValueKey('flare-to-roster'),
+      'still fixed after scroll',
     );
   });
 

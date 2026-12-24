@@ -7204,12 +7204,13 @@ void main() {
         expect(store.ownedLevels[Character.sayo], 1);
         expect(store.squad, CampaignSave.starterSquad);
 
-        // The committed result is revealed: kicker, hero card, draw tile,
-        // refund summary and the post-pack balance in shell and summary.
+        // The committed result is revealed: kicker, portrait, balance in
+        // shell and summary. A duplicate-free single pull draws no tile
+        // and no refund block.
         expect(find.text('1 FLARE FIRED'), findsOneWidget);
         expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
-        expect(find.byKey(const ValueKey('flare-draw-0')), findsOneWidget);
-        expect(find.text('0 SPARE DOG TAGS TRADED'), findsOneWidget);
+        expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
+        expect(find.textContaining('SPARE DOG TAG'), findsNothing);
         expect(find.text('BALANCE'), findsOneWidget);
         // The balance readout and the shell's Scrip chip both carry 1,140.
         expect(find.text('1,140'), findsWidgets);
