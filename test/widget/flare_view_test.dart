@@ -110,7 +110,10 @@ Future<void> _pumpFlare(
   bool firstTenFlareEligible = false,
   FlareBatch? result,
   bool isSavingProgress = false,
-  ValueChanged<int>? onFire,
+
+  /// Simulates the page's real contract: reports whether the purchase
+  /// was accepted. Defaults to accepting.
+  bool Function(int)? onFire,
   VoidCallback? onResultDone,
   VoidCallback? onOpenRoster,
   Size viewport = _productViewport,
@@ -281,7 +284,7 @@ Iterable<SemanticsNode> _semanticsNodes(SemanticsNode root) sync* {
 void main() {
   testWidgets('fire screen shows the six GameBalance rank rates, the refund '
       'range and the priced packs', (tester) async {
-    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);
 
     // The standalone header, banner copy and beacon are gone.
     expect(findOrionTitle('Signal Flare'), findsNothing);
@@ -360,7 +363,10 @@ void main() {
             return FlareView(
               scrip: 5000,
               isSavingProgress: saving,
-              onFire: fired.add,
+              onFire: (count) {
+                fired.add(count);
+                return true;
+              },
             );
           },
         ),
@@ -384,14 +390,14 @@ void main() {
 
   testWidgets('the guarantee line shows only while eligible, even when '
       'Fire 10 is unaffordable or a save is in flight', (tester) async {
-    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);
     expect(_guaranteeLine, findsNothing);
 
     // Profile state, not an enabled action: visible with no pack affordable.
     await _pumpFlare(
       tester,
       scrip: 30,
-      onFire: (_) {},
+      onFire: (_) => true,
       firstTenFlareEligible: true,
     );
     expect(_guaranteeLine, findsOneWidget);
@@ -405,7 +411,7 @@ void main() {
       tester,
       scrip: 5000,
       isSavingProgress: true,
-      onFire: (_) {},
+      onFire: (_) => true,
       firstTenFlareEligible: true,
     );
     expect(_guaranteeLine, findsOneWidget);
@@ -435,7 +441,7 @@ void main() {
         await _pumpFlare(
           tester,
           scrip: 1240,
-          onFire: (_) {},
+          onFire: (_) => true,
           viewport: viewport,
           shellViewportHeight: shellHeight,
           locale: locale,
@@ -496,7 +502,7 @@ void main() {
       await _pumpFlare(
         tester,
         scrip: 5000,
-        onFire: (_) {},
+        onFire: (_) => true,
         viewport: const Size(600, 800),
         locale: locale,
         theme: theme,
@@ -529,7 +535,7 @@ void main() {
       await _pumpFlare(
         tester,
         scrip: 5000,
-        onFire: (_) {},
+        onFire: (_) => true,
         viewport: viewport,
         locale: locale,
         theme: theme,
@@ -546,7 +552,7 @@ void main() {
 
   testWidgets('every fan card paints its rank-colour edge over the '
       'portrait art', (tester) async {
-    await _pumpFlare(tester, scrip: 1240, onFire: (_) {});
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);
     final members = {
       'jin': Character.jin,
       'hikari': Character.hikari,
@@ -603,7 +609,7 @@ void main() {
     await _pumpFlare(
       tester,
       scrip: 1240,
-      onFire: (_) {},
+      onFire: (_) => true,
       repaintBoundaryKey: boundaryKey,
     );
     // The fan paints resized Image.asset portraits, not the sprite
@@ -761,13 +767,18 @@ void main() {
     }
 
     for (final viewport in const [Size(390, 844), Size(800, 844)]) {
-      await _pumpFlare(tester, scrip: 1240, onFire: (_) {}, viewport: viewport);
+      await _pumpFlare(
+        tester,
+        scrip: 1240,
+        onFire: (_) => true,
+        viewport: viewport,
+      );
       checkSlots(tester.getRect(_fan).size, 1, '$viewport at dpr 1');
     }
     await _pumpFlare(
       tester,
       scrip: 1240,
-      onFire: (_) {},
+      onFire: (_) => true,
       viewport: _productViewport,
       devicePixelRatio: 3,
     );
@@ -781,7 +792,7 @@ void main() {
       await _pumpFlare(
         tester,
         scrip: scrip,
-        onFire: (_) {},
+        onFire: (_) => true,
         viewport: viewport,
       );
       final one = tester.getRect(_fireButton(1));
@@ -817,7 +828,7 @@ void main() {
         await _pumpFlare(
           tester,
           scrip: 30,
-          onFire: (_) {},
+          onFire: (_) => true,
           firstTenFlareEligible: true,
           viewport: viewport,
           shellViewportHeight: shellHeight,
@@ -847,7 +858,7 @@ void main() {
     await _pumpFlare(
       tester,
       scrip: 30,
-      onFire: (_) {},
+      onFire: (_) => true,
       firstTenFlareEligible: true,
       viewport: const Size(320, 568),
       shellViewportHeight: 429,
@@ -879,7 +890,7 @@ void main() {
             await _pumpFlare(
               tester,
               scrip: 30,
-              onFire: (_) {},
+              onFire: (_) => true,
               firstTenFlareEligible: true,
               viewport: viewport,
               textScaler: TextScaler.linear(scale),
@@ -936,7 +947,7 @@ void main() {
         required bool single,
         required bool ten,
       }) async {
-        await _pumpFlare(tester, scrip: scrip, onFire: (_) {});
+        await _pumpFlare(tester, scrip: scrip, onFire: (_) => true);
         expect(
           tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed,
           single ? isNotNull : isNull,
@@ -960,7 +971,7 @@ void main() {
 
       // A disabled pack shows its reason inside the button and speaks its
       // name with that reason.
-      await _pumpFlare(tester, scrip: 500, onFire: (_) {});
+      await _pumpFlare(tester, scrip: 500, onFire: (_) => true);
       final reason = _en.commonNeedsScrip(
         grouped(FlareRules.guaranteedPackCount * GameBalance.flareCost),
       );
@@ -1000,7 +1011,10 @@ void main() {
       tester,
       scrip: 5000,
       isSavingProgress: true,
-      onFire: fired.add,
+      onFire: (count) {
+        fired.add(count);
+        return true;
+      },
     );
 
     expect(tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed, isNull);
@@ -1034,7 +1048,7 @@ void main() {
             return FlareView(
               scrip: 5000,
               isSavingProgress: saving,
-              onFire: (_) {},
+              onFire: (_) => true,
             );
           },
         ),
@@ -1084,7 +1098,10 @@ void main() {
               return FlareView(
                 scrip: 5000,
                 isSavingProgress: saving,
-                onFire: fired.add,
+                onFire: (count) {
+                  fired.add(count);
+                  return true;
+                },
               );
             },
           ),
@@ -1225,6 +1242,96 @@ void main() {
     }
   });
 
+  testWidgets('a tap the page rejects owns nothing: an unrelated write '
+      'shows quiet SAVING… on both packs, no spinner, no live region', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      var saving = false;
+      var fireCalls = 0;
+      late StateSetter setBusy;
+      tester.view.physicalSize = _productViewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: orionThemeData,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setBusy = setState;
+              return FlareView(
+                scrip: 5000,
+                isSavingProgress: saving,
+                // The page's real contract: false on every rejection
+                // path — here, an unrelated write (a campaign reset) is
+                // already busy, so the tap is refused.
+                onFire: (_) {
+                  fireCalls++;
+                  return false;
+                },
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // A stale enabled pack: isSavingProgress still reads false on this
+      // frame's widget, but the page already refuses the purchase.
+      await tester.tap(_fireButton(1));
+      setBusy(() => saving = true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        fireCalls,
+        1,
+        reason: 'the stale tap reached the page, which rejected it',
+      );
+      // Both packs read the quiet shared saving state — neither spins,
+      // neither announces, because no purchase was accepted here.
+      expect(find.text(_en.commonSaving), findsNWidgets(2));
+      final one = tester.widget<OrionPrimaryButton>(_fireButton(1));
+      final ten = tester.widget<OrionPrimaryButton>(_fireButton(10));
+      expect(one.loading, isFalse, reason: 'the rejected tap owns nothing');
+      expect(one.liveRegion, isFalse);
+      expect(ten.loading, isFalse);
+      expect(ten.liveRegion, isFalse);
+      expect(
+        _liveRegionCount(tester),
+        0,
+        reason: 'a save Flare did not start announces nothing',
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(_en.flareFireOneName, _en.commonSaving),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(_en.flareFirePackName, _en.commonSaving),
+        ),
+        findsOneWidget,
+      );
+
+      // The write drains: both packs re-enable — no claim to release.
+      setBusy(() => saving = false);
+      await tester.pump();
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed,
+        isNotNull,
+      );
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
+        isNotNull,
+      );
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('the held save captures at both shell sizes for AC4', (
     tester,
   ) async {
@@ -1251,7 +1358,7 @@ void main() {
                 return FlareView(
                   scrip: 5000,
                   isSavingProgress: saving,
-                  onFire: (_) {},
+                  onFire: (_) => true,
                 );
               },
             ),
@@ -1325,7 +1432,7 @@ void main() {
         tester,
         scrip: 5000,
         isSavingProgress: true,
-        onFire: (_) {},
+        onFire: (_) => true,
         viewport: const Size(600, 1200),
         textScaler: const TextScaler.linear(2.5),
         locale: locale,
@@ -1365,7 +1472,7 @@ void main() {
               return FlareView(
                 scrip: 5000,
                 isSavingProgress: saving,
-                onFire: (_) {},
+                onFire: (_) => true,
               );
             },
           ),
@@ -1660,7 +1767,7 @@ void main() {
     await _pumpFlare(
       tester,
       scrip: 1240,
-      onFire: (_) {},
+      onFire: (_) => true,
       viewport: viewport,
       textScaler: const TextScaler.linear(2),
     );
@@ -1825,7 +1932,7 @@ void main() {
           await _pumpFlare(
             tester,
             scrip: 1240,
-            onFire: (_) {},
+            onFire: (_) => true,
             firstTenFlareEligible: eligible,
             locale: locale,
             theme: theme,

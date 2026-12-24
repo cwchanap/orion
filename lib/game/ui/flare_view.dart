@@ -62,9 +62,11 @@ class FlareView extends StatefulWidget {
   final bool isSavingProgress;
 
   /// Asks the owner to buy a pack of 1 or 10 flares; the page routes it
-  /// through the committed save queue. Null renders both packs disabled
-  /// (previews, read-only hosts).
-  final ValueChanged<int>? onFire;
+  /// through the committed save queue and reports synchronously whether
+  /// the purchase was accepted — false on every rejection path (another
+  /// write already in flight, a committed batch awaiting reveal). Null
+  /// renders both packs disabled (previews, read-only hosts).
+  final bool Function(int)? onFire;
 
   /// Dismisses the result back to the fire screen (FIRE AGAIN).
   final VoidCallback? onResultDone;
@@ -111,8 +113,13 @@ class _FlareViewState extends State<FlareView> {
         _firedCount != null) {
       return;
     }
+    // Only an accepted purchase owns the claim: a tap the page rejects
+    // (an unrelated write is already in flight) leaves the saving state
+    // exactly as the spec draws it — both packs quiet, nothing announces.
+    if (!widget.onFire!(count)) {
+      return;
+    }
     setState(() => _firedCount = count);
-    widget.onFire!(count);
   }
 
   @override
