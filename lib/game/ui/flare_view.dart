@@ -240,6 +240,19 @@ class _FlareViewState extends State<FlareView> {
     return height;
   }
 
+  double _textWidth(String text, TextStyle style, DefaultTextStyle ambient) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: ambient.style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textHeightBehavior: ambient.textHeightBehavior,
+    )..layout();
+    // The same one-pixel rounding guard as [_textHeight].
+    final width = painter.width.ceilToDouble() + 1;
+    painter.dispose();
+    return width;
+  }
+
   /// The lower sections' height at the live text scale: the odds panel,
   /// the guarantee line and the packs, plus the scroll padding and the
   /// gaps between sections. TextButton chrome is overestimated by a few
@@ -732,7 +745,9 @@ class _FlareViewState extends State<FlareView> {
   /// hair-short portrait is invisible while a scroll at default text is
   /// not. The adaptive title wraps words when they miss the row; the
   /// plain painter counts the same lines or more, so it never lands
-  /// under the painted height.
+  /// under the painted height. The summary measures the branch
+  /// [_buildSummary] actually paints on this width, and only the gaps
+  /// the single-result branch paints.
   double _measureResultChrome(
     OrionUiTheme uiTheme,
     FlareBatch batch, {
@@ -770,38 +785,80 @@ class _FlareViewState extends State<FlareView> {
         );
     // 20 container padding + 3 border.
     const summaryChrome = 23.0;
-    final summary = duplicates == 0
-        ? balanceContent
-        : _summaryDetailsHeight(uiTheme, ambient, rowWidth, batch, duplicates) +
-              8 +
-              balanceContent;
-    return kicker + 2 + title + 12 + 14 + summaryChrome + summary;
+    double summary;
+    if (duplicates == 0) {
+      summary = balanceContent;
+    } else {
+      // Mirror [_buildSummary]'s own branch decision on its inner width
+      // (container padding 28 + border 3): the details measure at the
+      // width that branch actually paints — stacked they take the inner
+      // width above the balance, side by side they share the row with
+      // the balance and measure narrower. Charging the taller branch
+      // when the strip paints side by side would leave the portrait
+      // short of the height the spec hands it.
+      final innerWidth = rowWidth - 31;
+      final stacked =
+          innerWidth < 240 * MediaQuery.textScalerOf(context).scale(10) / 10;
+      final details = _summaryDetailsHeight(
+        uiTheme,
+        ambient,
+        batch,
+        duplicates,
+        detailsWidth: stacked
+            ? innerWidth
+            : innerWidth - 12 - _balanceWidth(uiTheme, ambient),
+      );
+      summary = stacked
+          ? details + 8 + balanceContent
+          : math.max(details, balanceContent);
+    }
+    // The single-result branch paints no gap between the portrait and
+    // the summary — the grid's 14 px gap is a ten-draw concern — so none
+    // is charged here.
+    return kicker + 2 + title + 12 + summaryChrome + summary;
+  }
+
+  /// The painted balance column's width — its wider line — so the
+  /// side-by-side strip's details measure at the width they actually
+  /// keep. Carries [_textHeight]'s one-pixel guard: a hair-short balance
+  /// measure would widen the details' measure past what paints.
+  double _balanceWidth(OrionUiTheme uiTheme, DefaultTextStyle ambient) {
+    return math.max(
+      _textWidth(
+        context.l10n.flareBalance,
+        OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+        ambient,
+      ),
+      _textWidth(
+        grouped(widget.scrip),
+        OrionTypography.readout(size: 17, color: uiTheme.textPrimary),
+        ambient,
+      ),
+    );
   }
 
   /// The trade-in details' height (dog tags line + refund total) at the
-  /// live text scale, measured at the widths the summary paints them at.
-  /// Stacked is the taller branch, so it is the safe estimate for the
-  /// portrait's leftover.
+  /// live text scale, measured at [detailsWidth] — the width the painted
+  /// strip's selected branch gives them.
   double _summaryDetailsHeight(
     OrionUiTheme uiTheme,
     DefaultTextStyle ambient,
-    double rowWidth,
     FlareBatch batch,
-    int duplicates,
-  ) {
-    // 14 container padding and 1.5 border on each side.
-    final innerWidth = rowWidth - 31;
+    int duplicates, {
+    required double detailsWidth,
+  }) {
     final dogTags = _textHeight(
       context.l10n.flareDogTagsTraded(duplicates),
       OrionTypography.prose(context, size: 10, color: uiTheme.textMuted),
       ambient,
-      maxWidth: innerWidth,
+      maxWidth: detailsWidth,
     );
+    // Icon 18 + its 6 gap eat the row the refund paints on.
     final refund = _textHeight(
       context.l10n.flareRefundTotal(grouped(batch.totalScripRefund)),
       OrionTypography.readout(size: 17, color: uiTheme.creditGold),
       ambient,
-      maxWidth: innerWidth - 24,
+      maxWidth: detailsWidth - 24,
     );
     return dogTags + 4 + math.max(18.0, refund);
   }
