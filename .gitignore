@@ -68,13 +68,24 @@ app.*.map.json
 
 # Keep generated evidence images out of Git; use verification-output/ or PR evidence links.
 /docs/superpowers/validation/**/*.png
+/docs/superpowers/validation/**/*.PNG
 /docs/superpowers/validation/**/*.jpg
+/docs/superpowers/validation/**/*.JPG
 /docs/superpowers/validation/**/*.jpeg
+/docs/superpowers/validation/**/*.JPEG
 /docs/superpowers/validation/**/*.webp
+/docs/superpowers/validation/**/*.WEBP
 /docs/superpowers/validation/**/*.gif
+/docs/superpowers/validation/**/*.GIF
 /docs/superpowers/validation/**/*.bmp
+/docs/superpowers/validation/**/*.BMP
 /docs/superpowers/validation/**/*.tif
+/docs/superpowers/validation/**/*.TIF
 /docs/superpowers/validation/**/*.tiff
+/docs/superpowers/validation/**/*.TIFF
 /docs/superpowers/validation/**/*.avif
+/docs/superpowers/validation/**/*.AVIF
 /docs/superpowers/validation/**/*.heic
+/docs/superpowers/validation/**/*.HEIC
 /docs/superpowers/validation/**/*.heif
+/docs/superpowers/validation/**/*.HEIF

@@ -70,4 +70,4 @@ duplicate and off-board rejection, and exercises the wave, Camp and report.
 The final PR checks tab is authoritative for CI on the pushed head; a local
 test or older green run does not establish final-head CI status.
 
-> Evidence retention: screenshot files referenced in this record are preserved in the [pre-cleanup evidence tree](https://github.com/cwchanap/orion/tree/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation). Use that pinned revision for historical filenames and comparisons; generated evidence is no longer tracked in the current checkout.
+> Evidence retention: of the screenshots referenced in this record, the [pre-cleanup evidence tree](https://github.com/cwchanap/orion/tree/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation) preserves only captures whose links use revision `8ab4f7f`. Links naming older revisions are outside that tree and are left unchanged; their availability is not re-verified here. Generated evidence is no longer tracked in the current checkout.
