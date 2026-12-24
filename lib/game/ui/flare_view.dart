@@ -32,9 +32,9 @@ import 'orion_ui_theme.dart';
 /// the resulting balance.
 class FlareView extends StatefulWidget {
   /// The caption-estimate loop's round bound. Production never writes
-  /// this; a test forces it down (to 1 or 2) to reach the bound-exhausted
-  /// fallback deterministically instead of constructing a layout that
-  /// would exhaust 16 rounds.
+  /// this; a test forces it down (to 0, 1 or 2) to reach the
+  /// bound-exhausted fallback deterministically instead of constructing
+  /// a layout that would exhaust 16 rounds.
   @visibleForTesting
   static int captionEstimateBound = 16;
 
@@ -82,10 +82,21 @@ class FlareView extends StatefulWidget {
   final VoidCallback? onOpenRoster;
 
   @override
-  State<FlareView> createState() => _FlareViewState();
+  State<FlareView> createState() => FlareViewState();
 }
 
-class _FlareViewState extends State<FlareView> {
+/// The [FlareView]'s state. Public so a test can read the single-portrait
+/// estimate's own caption reservation off it.
+class FlareViewState extends State<FlareView> {
+  /// The caption reservation the single portrait's estimate last settled
+  /// on — written during the result build; production never reads it.
+  double _lastCaptionReservation = 0;
+
+  /// The reservation behind the painted single portrait — the estimate's
+  /// own value, against which a test asserts the painted caption.
+  @visibleForTesting
+  double get lastCaptionReservation => _lastCaptionReservation;
+
   /// The pack size the player last fired — which button carries the
   /// spinner, the `SAVING…` line and the announcement while the save
   /// drains, and whose tap alone may start it. Cleared when the write
@@ -722,11 +733,12 @@ class _FlareViewState extends State<FlareView> {
     // the reservation only grows and the loop settles in a step or two.
     // The floor and the caps pin the width, and the bound runs far past
     // the few steps a line-count change can take. Running out anyway,
-    // the reservation falls back to the caption at the floor width — the
-    // tallest the caption can possibly paint, because the art never
-    // paints narrower than the 200px floor — and a final measure at the
-    // width the card actually paints shrinks the art by any residue, so
-    // the reservation provably covers the painted caption.
+    // the reservation falls back to the caption at the narrowest width
+    // the card can ever paint — min(200, rowWidth·3/2)·⅔ minus the
+    // caption's side padding — which dominates every width the clamp
+    // and cap can produce, because a wrapped caption is never shorter
+    // at a narrower width. A final shrink-only measure at the width the
+    // card actually paints enforces that coverage mechanically.
     double artHeightFor(double captionHeight) {
       final leftover =
           viewportHeight - actionsHeight - 20 - chrome - captionHeight;
@@ -758,36 +770,63 @@ class _FlareViewState extends State<FlareView> {
       }
       reserved = painted;
     }
+    // The narrowest width the card can ever paint: the art height is
+    // min(clamp(…, 200, 440), rowWidth·3/2), so the smallest art height
+    // is min(200, rowWidth·3/2) — the cap cuts under the floor exactly
+    // when the row is narrower than the floor's two-thirds.
+    final paintFloor = math.min(_portraitMinHeight, rowWidth * 3 / 2);
     if (!settled) {
       // The bound ran out with the reservation still growing: the last
       // iterate was measured above the width that is about to paint. A
       // wrapped caption is never shorter at a narrower width, so reserve
-      // the caption at the floor width — the narrowest the card can ever
-      // paint, because its art bottoms out at the 200px floor — and take
-      // the height left under it, exactly as the loop would have.
+      // the caption at [paintFloor]'s two-thirds minus the caption's
+      // side padding — the narrowest width the card can ever paint — and
+      // take the height left under it, exactly as the loop would have.
+      // Measuring at the 200px floor alone would miss the row-width cap:
+      // when the row is narrower than 133⅓ the cap pins the art below
+      // the floor and the card paints narrower still. The 1px floor
+      // keeps the measure meaningful on a degenerate row.
       reserved = _portraitCaptionHeight(
         uiTheme,
         batch,
         ambient,
-        maxWidth:
-            _portraitMinHeight * 2 / 3 - _PortraitCard.captionPad.horizontal,
+        maxWidth: math.max(
+          paintFloor * 2 / 3 - _PortraitCard.captionPad.horizontal,
+          1,
+        ),
       );
     }
     var height = artHeightFor(reserved);
-    // Belt and braces: measure once at the width the card finally paints.
-    // Both exits above make a miss impossible (the floor reservation
-    // covers every width the clamp can produce and the settled round
-    // measured the final width itself), but if one ever slipped through,
-    // shrink the art by the difference, clamped at the floor.
-    final finalPainted = _portraitCaptionHeight(
-      uiTheme,
-      batch,
-      ambient,
-      maxWidth: height * 2 / 3 - _PortraitCard.captionPad.horizontal,
-    );
-    if (finalPainted > reserved) {
-      height = math.max(height - (finalPainted - reserved), _portraitMinHeight);
+    // Belt and braces: measure at the width the card finally paints and
+    // shrink the art by any residue — never grow it, never past the
+    // row-width cap, never under [paintFloor]. Both exits above already
+    // cover the painted caption (the settled round measured the final
+    // width itself; the fallback reservation dominates every width the
+    // clamp and cap can produce), so this never fires; if one ever
+    // slipped through, each step is re-measured because the narrower
+    // width can wrap another line, and a card pinned at [paintFloor]
+    // leaves the residue to the region's scroll, which the spec allows
+    // when less than 200 is left.
+    for (var step = 0; step < 2; step += 1) {
+      final painted = _portraitCaptionHeight(
+        uiTheme,
+        batch,
+        ambient,
+        maxWidth: math.max(
+          height * 2 / 3 - _PortraitCard.captionPad.horizontal,
+          1,
+        ),
+      );
+      if (painted <= reserved) {
+        break;
+      }
+      final shrunk = math.max(height - (painted - reserved), paintFloor);
+      if (shrunk == height) {
+        break; // Pinned at the paint floor — the region scrolls the rest.
+      }
+      height = shrunk;
     }
+    _lastCaptionReservation = reserved;
     final width = height * 2 / 3;
     return Center(
       child: SizedBox(
