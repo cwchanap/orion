@@ -146,7 +146,12 @@ class _FlareViewState extends State<FlareView> {
                         fitContext: context,
                         ambient: ambient,
                       )
-                    : _buildResultScreen(uiTheme, result);
+                    : _buildResultScreen(
+                        uiTheme,
+                        result,
+                        fitContext: context,
+                        ambient: ambient,
+                      );
               },
             ),
           ),
@@ -214,6 +219,27 @@ class _FlareViewState extends State<FlareView> {
     );
   }
 
+  double _textHeight(
+    String text,
+    TextStyle style,
+    DefaultTextStyle ambient, {
+    double? maxWidth,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: ambient.style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textHeightBehavior: ambient.textHeightBehavior,
+    )..layout(maxWidth: maxWidth ?? double.infinity);
+    // The render paragraph can paint a line a pixel taller than
+    // TextPainter reports (a 10px prose line measures 13.0 and paints
+    // 14.0), so every line carries a one-pixel rounding guard on top of
+    // the ceil — the estimate must never land under the real layout.
+    final height = painter.height.ceilToDouble() + 1;
+    painter.dispose();
+    return height;
+  }
+
   /// The lower sections' height at the live text scale: the odds panel,
   /// the guarantee line and the packs, plus the scroll padding and the
   /// gaps between sections. TextButton chrome is overestimated by a few
@@ -226,26 +252,10 @@ class _FlareViewState extends State<FlareView> {
     required bool compact,
     required bool packsStacked,
   }) {
-    double textHeight(String text, TextStyle style, {double? maxWidth}) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: ambient.style.merge(style)),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        textHeightBehavior: ambient.textHeightBehavior,
-      )..layout(maxWidth: maxWidth ?? double.infinity);
-      // The render paragraph can paint a line a pixel taller than
-      // TextPainter reports (a 10px prose line measures 13.0 and paints
-      // 14.0), so every line carries a one-pixel rounding guard on top of
-      // the ceil — the estimate must never land under the real layout.
-      final height = painter.height.ceilToDouble() + 1;
-      painter.dispose();
-      return height;
-    }
-
     // Odds panel: 10 top pad, chip above rate, divider, refund line, 10 pad.
     final chipHeight = math.max(
       22.0,
-      textHeight('S', OrionTypography.microLabel(size: 11)),
+      _textHeight('S', OrionTypography.microLabel(size: 11), ambient),
     );
     // 20 is the panel's own padding, 3 the sheet border's extra inset.
     final oddsHeight =
@@ -253,18 +263,20 @@ class _FlareViewState extends State<FlareView> {
         1.5 +
         chipHeight +
         5 +
-        textHeight(
+        _textHeight(
           _rateLabel(CharacterRank.s),
           OrionTypography.readout(size: 12, color: uiTheme.textPrimary),
+          ambient,
         ) +
         13 +
-        textHeight(
+        _textHeight(
           _refundLine(),
           OrionTypography.prose(
             context,
             size: compact ? 10 : 11,
             color: uiTheme.textMuted,
           ),
+          ambient,
           maxWidth: contentWidth - 24 - 3,
         ) +
         1.5 +
@@ -273,13 +285,14 @@ class _FlareViewState extends State<FlareView> {
     final guaranteeHeight = widget.firstTenFlareEligible
         ? math.max(
             16.0,
-            textHeight(
+            _textHeight(
               context.l10n.flareGuaranteeLine,
               OrionTypography.prose(
                 context,
                 size: 11,
                 color: uiTheme.creditGold,
               ),
+              ambient,
               // The line paints in the row beside the sparkle icon and
               // its gap — measure it there, or a wrapped line is counted
               // as one.
@@ -303,15 +316,17 @@ class _FlareViewState extends State<FlareView> {
             );
 
     double packHeight(int count) {
-      final nameHeight = textHeight(
+      final nameHeight = _textHeight(
         _packName(count),
         OrionTypography.microLabel(size: 13, color: uiTheme.textMuted),
+        ambient,
         maxWidth: innerWidth,
       );
       final (subline, iconSlot) = _packSubline(count);
-      final sublineHeight = textHeight(
+      final sublineHeight = _textHeight(
         subline,
         OrionTypography.prose(context, size: 11, color: uiTheme.textMuted),
+        ambient,
         maxWidth:
             innerWidth - (iconSlot ? OrionPrimaryButton.sublineIconSlot : 0),
       );
@@ -553,89 +568,236 @@ class _FlareViewState extends State<FlareView> {
 
   // --- Result screen (artboard 13) ----------------------------------------
 
-  Widget _buildResultScreen(OrionUiTheme uiTheme, FlareBatch batch) {
+  static const _portraitMinHeight = 200.0;
+  static const _portraitMaxHeight = 440.0;
+
+  /// One portrait for a single flare; recruit cards and the 5 × 2 face
+  /// grid for ten. The heading lives in the scroll region and wraps (an
+  /// ellipsis would cut large text), the actions stay fixed.
+  Widget _buildResultScreen(
+    OrionUiTheme uiTheme,
+    FlareBatch batch, {
+    required BuildContext fitContext,
+    required DefaultTextStyle ambient,
+  }) {
     final draws = batch.draws;
     final recruits = [
       for (final draw in draws)
         if (draw.isNew) draw,
     ];
     final duplicates = draws.length - recruits.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                context.l10n.flareFiredCount(draws.length),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textScaler: MediaQuery.textScalerOf(
-                  context,
-                ).clamp(maxScaleFactor: 1.3),
-                style: OrionTypography.microLabel(
-                  size: 10,
-                  color: uiTheme.warningOrange,
-                ).copyWith(letterSpacing: 1.2),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The scroll padding takes 14px on each side — measure against
+        // the row that is actually painted, as the fire screen does.
+        final rowWidth = constraints.maxWidth - 28;
+        final actionsStacked = _actionsMustStack(fitContext, rowWidth);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: OrionScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildResultHeading(uiTheme, draws, recruits.length),
+                    const SizedBox(height: 12),
+                    if (draws.length == 1)
+                      _buildSinglePortrait(
+                        uiTheme,
+                        batch,
+                        ambient,
+                        rowWidth: rowWidth,
+                        viewportHeight: constraints.maxHeight,
+                        actionsStacked: actionsStacked,
+                        duplicates: duplicates,
+                      )
+                    else ...[
+                      if (recruits.isNotEmpty) ...[
+                        _buildHeroRow(uiTheme, recruits),
+                        const SizedBox(height: 14),
+                      ],
+                      _buildFaceGrid(fitContext, draws, rowWidth),
+                      const SizedBox(height: 14),
+                    ],
+                    _buildSummary(uiTheme, batch, duplicates),
+                  ],
+                ),
               ),
-              const SizedBox(height: 2),
-              OrionTitle(
-                context.l10n.flareNewRecruitsTitle(recruits.length),
-                size: 24,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                color: uiTheme.textPrimary,
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: OrionScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (recruits.isNotEmpty) ...[
-                  _buildHeroRow(uiTheme, recruits),
-                  const SizedBox(height: 14),
-                ],
-                _buildDrawGrid(uiTheme, draws),
-                const SizedBox(height: 14),
-                _buildSummary(uiTheme, batch, duplicates),
-              ],
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+              child: _buildActions(stacked: actionsStacked),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The result heading — in the scroll region so large text wraps
+  /// instead of squeezing the fixed actions out, and never ellipsizes.
+  Widget _buildResultHeading(
+    OrionUiTheme uiTheme,
+    List<FlareDraw> draws,
+    int recruits,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          context.l10n.flareFiredCount(draws.length),
+          style: OrionTypography.microLabel(
+            size: 10,
+            color: uiTheme.warningOrange,
+          ).copyWith(letterSpacing: 1.2),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              OrionPrimaryButton(
-                key: const ValueKey('flare-again'),
-                label: context.l10n.flareFireAgain,
-                icon: Icons.replay_rounded,
-                onPressed: widget.onResultDone,
-                variant: OrionButtonVariant.secondary,
-                height: 52,
-              ),
-              const SizedBox(height: 8),
-              OrionPrimaryButton(
-                key: const ValueKey('flare-to-roster'),
-                label: context.l10n.flareToRoster,
-                icon: Icons.groups_rounded,
-                onPressed: widget.onOpenRoster,
-                height: 52,
-              ),
-            ],
-          ),
+        const SizedBox(height: 2),
+        OrionTitle(
+          context.l10n.flareNewRecruitsTitle(recruits),
+          size: 24,
+          textAlign: TextAlign.center,
+          color: uiTheme.textPrimary,
         ),
       ],
     );
+  }
+
+  /// The lone pull's one portrait at the art's 2:3 ratio, taking the
+  /// height that is left under the heading and summary between the 200
+  /// floor and the 440 cap. When less than 200 is left the region scrolls
+  /// under the floor — there is no separate draw tile to repeat the same
+  /// member.
+  Widget _buildSinglePortrait(
+    OrionUiTheme uiTheme,
+    FlareBatch batch,
+    DefaultTextStyle ambient, {
+    required double rowWidth,
+    required double viewportHeight,
+    required bool actionsStacked,
+    required int duplicates,
+  }) {
+    final draw = batch.draws.single;
+    final actionsHeight = (actionsStacked ? 52.0 + 8 + 52.0 : 52.0) + 18;
+    final chrome = _measureResultChrome(
+      uiTheme,
+      batch,
+      ambient: ambient,
+      rowWidth: rowWidth,
+      duplicates: duplicates,
+    );
+    final leftover = viewportHeight - actionsHeight - 20 - chrome;
+    final height = math.min(
+      leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
+      rowWidth * 3 / 2,
+    );
+    final width = height * 2 / 3;
+    return Center(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: _PortraitCard(
+          key: ValueKey('flare-hero-${draw.character.name}'),
+          character: draw.character,
+          slotWidth: width,
+          slotHeight: height,
+          semanticsLabel: draw.isNew
+              ? context.l10n.flareDrawNewSemantics(
+                  draw.character.fullName(context.l10n),
+                  draw.rank.label,
+                )
+              : context.l10n.flareDrawDuplicateSemantics(
+                  draw.character.fullName(context.l10n),
+                  draw.rank.label,
+                  grouped(draw.scripRefund),
+                ),
+          outcome: draw.isNew
+              ? context.l10n.flareNewRecruit
+              : context.l10n.flareDrawRefund(grouped(draw.scripRefund)),
+          outcomeColor: draw.isNew ? uiTheme.naniteGreen : uiTheme.creditGold,
+        ),
+      ),
+    );
+  }
+
+  /// The heading, gaps and summary heights at the live text scale — the
+  /// height the single portrait's leftover is measured against. Mirrors
+  /// the fire screen's lower-section estimate: it errs tall, because a
+  /// hair-short portrait is invisible while a scroll at default text is
+  /// not. The adaptive title wraps words when they miss the row; the
+  /// plain painter counts the same lines or more, so it never lands
+  /// under the painted height.
+  double _measureResultChrome(
+    OrionUiTheme uiTheme,
+    FlareBatch batch, {
+    required DefaultTextStyle ambient,
+    required double rowWidth,
+    required int duplicates,
+  }) {
+    final kicker = _textHeight(
+      context.l10n.flareFiredCount(1),
+      OrionTypography.microLabel(
+        size: 10,
+        color: uiTheme.warningOrange,
+      ).copyWith(letterSpacing: 1.2),
+      ambient,
+      maxWidth: rowWidth,
+    );
+    final title = _textHeight(
+      context.l10n.flareNewRecruitsTitle(duplicates > 0 ? 0 : 1).toUpperCase(),
+      OrionTypography.title(color: uiTheme.textPrimary, size: 24),
+      ambient,
+      maxWidth: rowWidth,
+    );
+    final balanceContent =
+        _textHeight(
+          context.l10n.flareBalance,
+          OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+          ambient,
+        ) +
+        4 +
+        _textHeight(
+          grouped(widget.scrip),
+          OrionTypography.readout(size: 17, color: uiTheme.textPrimary),
+          ambient,
+        );
+    // 20 container padding + 3 border.
+    const summaryChrome = 23.0;
+    final summary = duplicates == 0
+        ? balanceContent
+        : _summaryDetailsHeight(uiTheme, ambient, rowWidth, batch, duplicates) +
+              8 +
+              balanceContent;
+    return kicker + 2 + title + 12 + 14 + summaryChrome + summary;
+  }
+
+  /// The trade-in details' height (dog tags line + refund total) at the
+  /// live text scale, measured at the widths the summary paints them at.
+  /// Stacked is the taller branch, so it is the safe estimate for the
+  /// portrait's leftover.
+  double _summaryDetailsHeight(
+    OrionUiTheme uiTheme,
+    DefaultTextStyle ambient,
+    double rowWidth,
+    FlareBatch batch,
+    int duplicates,
+  ) {
+    // 14 container padding and 1.5 border on each side.
+    final innerWidth = rowWidth - 31;
+    final dogTags = _textHeight(
+      context.l10n.flareDogTagsTraded(duplicates),
+      OrionTypography.prose(context, size: 10, color: uiTheme.textMuted),
+      ambient,
+      maxWidth: innerWidth,
+    );
+    final refund = _textHeight(
+      context.l10n.flareRefundTotal(grouped(batch.totalScripRefund)),
+      OrionTypography.readout(size: 17, color: uiTheme.creditGold),
+      ambient,
+      maxWidth: innerWidth - 24,
+    );
+    return dogTags + 4 + math.max(18.0, refund);
   }
 
   /// The new recruits get hero cards above the grid — up to the first three
@@ -693,87 +855,167 @@ class _FlareViewState extends State<FlareView> {
     );
   }
 
-  /// Every draw in pull order: up to five across for the ten-pull grid,
-  /// reflowing to fewer columns (or a single column at large text scales)
-  /// so the wrapped outcome caption stays at its full font size. A lone
-  /// pull keeps a centred card-sized tile.
-  Widget _buildDrawGrid(OrionUiTheme uiTheme, List<FlareDraw> draws) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
-        if (draws.length == 1) {
-          return Center(
-            child: SizedBox(
-              width: math.min(120 * textScale, constraints.maxWidth),
-              child: AspectRatio(
-                aspectRatio: 0.64,
-                child: _DrawTile(draw: draws.single, index: 0),
-              ),
-            ),
-          );
-        }
-        const gap = 8.0;
-        // ~72px leaves room for a wrapped "+1,500 SCRIP" caption segment;
-        // the floor scales with the user's text scale.
-        final minTileWidth = 72 * textScale;
-        final maxTileWidth = 130 * textScale;
-        final columns = math
-            .min(
-              math.min(5, draws.length),
-              ((constraints.maxWidth + gap) / (minTileWidth + gap)).floor(),
-            )
-            .clamp(1, 5);
-        final tileWidth = math.min(
-          (constraints.maxWidth - (columns - 1) * gap) / columns,
-          maxTileWidth,
-        );
-        return Wrap(
-          alignment: WrapAlignment.center,
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final (index, draw) in draws.indexed)
-              SizedBox(
-                width: tileWidth,
-                child: AspectRatio(
-                  aspectRatio: 0.64,
-                  child: _DrawTile(draw: draw, index: index),
-                ),
-              ),
-          ],
-        );
-      },
+  /// Every draw in pull order: square face tiles, five per row at both
+  /// sizes, each with its outcome caption below at the tile's full width.
+  /// At larger text scales the grid drops one column at a time so the
+  /// caption never wraps — see [_faceGridColumns].
+  Widget _buildFaceGrid(
+    BuildContext fitContext,
+    List<FlareDraw> draws,
+    double rowWidth,
+  ) {
+    const gap = 8.0;
+    final columns = _faceGridColumns(fitContext, draws, rowWidth);
+    final tileWidth = (rowWidth - (columns - 1) * gap) / columns;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        for (final (index, draw) in draws.indexed)
+          SizedBox(
+            width: tileWidth,
+            child: _DrawTile(draw: draw, index: index, tileWidth: tileWidth),
+          ),
+      ],
     );
   }
 
-  /// The gold-rimmed trade-in strip: how many duplicates converted, the
-  /// aggregate refund, and the committed post-pack balance. When the strip
-  /// is too narrow (or the text scale too large) for the side-by-side
-  /// layout, the balance drops beneath the refund details instead of
-  /// letting either block ellipsize.
+  /// Starts at five columns and drops one at a time until the widest
+  /// outcome in the batch fits its tile — the tile's inner width minus
+  /// the caption's padding — at the live text scale. Replaces the old
+  /// fixed 72px minimum, which gave three columns at 320px.
+  int _faceGridColumns(
+    BuildContext fitContext,
+    List<FlareDraw> draws,
+    double rowWidth,
+  ) {
+    const gap = 8.0;
+    for (var columns = math.min(5, draws.length); columns > 1; columns -= 1) {
+      final tileWidth = (rowWidth - (columns - 1) * gap) / columns;
+      final fits = characterCellLinesFit(
+        fitContext,
+        [
+          for (final draw in draws)
+            (
+              draw.isNew
+                  ? context.l10n.flareDrawNew
+                  : '+${grouped(draw.scripRefund)}',
+              OrionTypography.microLabel(size: 11),
+              0.0,
+            ),
+        ],
+        cellWidth: tileWidth - 2 * _DrawTile.tileBorder,
+        padding: _DrawTile.captionInset,
+      );
+      if (fits) {
+        return columns;
+      }
+    }
+    return 1;
+  }
+
+  /// FIRE AGAIN in cyan beside TO ROSTER in gold, without icons — with
+  /// one, the Japanese label would not fit half of a 320px screen. They
+  /// stack only when a label misses its half at the live text scale,
+  /// exactly like the packs.
+  Widget _buildActions({required bool stacked}) {
+    final again = OrionPrimaryButton(
+      key: const ValueKey('flare-again'),
+      label: context.l10n.flareFireAgain,
+      onPressed: widget.onResultDone,
+      variant: OrionButtonVariant.secondary,
+      height: 52,
+    );
+    final roster = OrionPrimaryButton(
+      key: const ValueKey('flare-to-roster'),
+      label: context.l10n.flareToRoster,
+      onPressed: widget.onOpenRoster,
+      height: 52,
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          again,
+          const SizedBox(height: _packGap),
+          roster,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: again),
+        const SizedBox(width: _packGap),
+        Expanded(child: roster),
+      ],
+    );
+  }
+
+  /// Whether either result label misses its half of the row at the live
+  /// text scale. [fitContext] is the settled ambient under Material, as
+  /// in [_packsMustStack]; the actions use the button's default 12px
+  /// inset.
+  bool _actionsMustStack(BuildContext fitContext, double rowWidth) {
+    final cellWidth =
+        (rowWidth - _packGap) / 2 -
+        2 *
+            OrionPrimaryButton.scaledHorizontalInset(
+              12,
+              MediaQuery.textScalerOf(fitContext),
+            );
+    return !characterCellLinesFit(
+      fitContext,
+      [
+        (
+          context.l10n.flareFireAgain,
+          OrionTypography.microLabel(size: 13),
+          0.0,
+        ),
+        (context.l10n.flareToRoster, OrionTypography.microLabel(size: 13), 0.0),
+      ],
+      cellWidth: cellWidth,
+      padding: 0,
+    );
+  }
+
+  /// The trade-in strip: how many duplicates converted and the aggregate
+  /// refund on the left — only when the batch has one — and the committed
+  /// post-pack balance on the right, always. When the strip is too narrow
+  /// (or the text scale too large) for the side-by-side layout, the
+  /// balance drops beneath the refund details instead of letting either
+  /// block ellipsize.
   Widget _buildSummary(OrionUiTheme uiTheme, FlareBatch batch, int duplicates) {
+    BoxDecoration decoration() => BoxDecoration(
+      color: uiTheme.hullBlack.withValues(alpha: .88),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: uiTheme.creditGold, width: 1.5),
+    );
+    if (duplicates == 0) {
+      // No duplicate, no trade-in: today's "0 spare dog tags traded" line
+      // goes away and the balance stands alone on the right.
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: decoration(),
+        child: Row(children: [Expanded(child: _buildBalanceColumn(uiTheme))]),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: uiTheme.hullBlack.withValues(alpha: .88),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: uiTheme.creditGold, width: 1.5),
-      ),
+      decoration: decoration(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           // ~240px at 1x covers a wrapped caption, the "+N Scrip" refund
           // and the balance readout; anything less stacks vertically.
           final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
-          final stacked = constraints.maxWidth < 240 * textScale;
           final details = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 context.l10n.flareDogTagsTraded(duplicates),
-                maxLines: 2,
                 softWrap: true,
-                overflow: TextOverflow.ellipsis,
                 style: OrionTypography.prose(
                   context,
                   size: 10,
@@ -795,9 +1037,7 @@ class _FlareViewState extends State<FlareView> {
                       context.l10n.flareRefundTotal(
                         grouped(batch.totalScripRefund),
                       ),
-                      maxLines: 2,
                       softWrap: true,
-                      overflow: TextOverflow.ellipsis,
                       style: OrionTypography.readout(
                         size: 17,
                         color: uiTheme.creditGold,
@@ -808,30 +1048,8 @@ class _FlareViewState extends State<FlareView> {
               ),
             ],
           );
-          final balance = Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                context.l10n.flareBalance,
-                maxLines: 1,
-                style: OrionTypography.microLabel(
-                  size: 10,
-                  color: uiTheme.textMuted,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                grouped(widget.scrip),
-                maxLines: 1,
-                style: OrionTypography.readout(
-                  size: 17,
-                  color: uiTheme.textPrimary,
-                ),
-              ),
-            ],
-          );
-          if (stacked) {
+          final balance = _buildBalanceColumn(uiTheme);
+          if (constraints.maxWidth < 240 * textScale) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -849,22 +1067,59 @@ class _FlareViewState extends State<FlareView> {
       ),
     );
   }
+
+  Widget _buildBalanceColumn(OrionUiTheme uiTheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          context.l10n.flareBalance,
+          maxLines: 1,
+          style: OrionTypography.microLabel(size: 10, color: uiTheme.textMuted),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          grouped(widget.scrip),
+          maxLines: 1,
+          style: OrionTypography.readout(size: 17, color: uiTheme.textPrimary),
+        ),
+      ],
+    );
+  }
 }
 
-/// One draw tile in the result grid: portrait, rank badge top-left and the
-/// outcome label pinned underneath — NEW for a recruit, the rank's Scrip
-/// refund for a duplicate.
+/// One draw tile in the result grid: the square face art with the rank
+/// chip over it, and the outcome caption below at the tile's full width —
+/// a plain `+10`-style refund for a duplicate (the summary below names
+/// the currency), `NEW` for a recruit. A recruit's tile carries the
+/// rank-colour border; a duplicate's is muted.
 class _DrawTile extends StatelessWidget {
-  const _DrawTile({required this.draw, required this.index});
+  const _DrawTile({
+    required this.draw,
+    required this.index,
+    required this.tileWidth,
+  });
+
+  /// The caption's furniture, shared with the column rule: the tile's
+  /// border eats 1.5px on each side and the caption keeps 2px of padding.
+  static const tileBorder = 1.5;
+  static const captionInset = 2.0;
 
   final FlareDraw draw;
   final int index;
+
+  /// The tile's painted width — the face decodes at exactly the box it
+  /// paints, the largest it can have.
+  final double tileWidth;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final rankColor = draw.rank.orionColor(uiTheme);
     final character = draw.character;
+    // Inside the tile's border.
+    final faceSize = tileWidth - 2 * tileBorder;
     return Semantics(
       label: draw.isNew
           ? context.l10n.flareDrawNewSemantics(
@@ -884,64 +1139,49 @@ class _DrawTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: draw.isNew ? rankColor : orionPanelEdge,
-              width: 1.5,
+              width: tileBorder,
             ),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // A duplicate shows the member the player already owns in full
-                // color; the muted border and the Scrip tag mark it as a
-                // trade-in. A dark silhouette here read as a failed pull.
-                Positioned.fill(
-                  child: OrionAtlasSprite(
-                    art: OrionArt.characterPortrait(character),
-                    cacheWidth: 140,
-                  ),
+          child: Column(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(8.5),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  // The scrim covers up to two caption lines so wrapped
-                  // refunds keep their contrast at large text scales.
-                  height:
-                      34 * (MediaQuery.textScalerOf(context).scale(11) / 11),
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            uiTheme.voidBlack.withValues(alpha: 0),
-                            uiTheme.voidBlack.withValues(alpha: .9),
-                          ],
-                        ),
+                child: SizedBox(
+                  width: faceSize,
+                  height: faceSize,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      OrionAtlasSprite(
+                        art: OrionArt.characterFace(character),
+                        cacheWidth:
+                            (faceSize * MediaQuery.devicePixelRatioOf(context))
+                                .ceil(),
+                        fit: BoxFit.cover,
                       ),
-                    ),
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: CharacterRankChip(rank: draw.rank, size: 16),
+                      ),
+                    ],
                   ),
                 ),
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  child: CharacterRankChip(rank: draw.rank, size: 16),
-                ),
-                Positioned(
-                  left: 4,
-                  right: 4,
-                  bottom: 4,
+              ),
+              SizedBox(
+                width: faceSize,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: captionInset,
+                    vertical: 3,
+                  ),
                   child: Text(
                     draw.isNew
                         ? context.l10n.flareDrawNew
-                        : context.l10n.flareDrawRefund(
-                            grouped(draw.scripRefund),
-                          ),
-                    maxLines: 2,
-                    softWrap: true,
-                    overflow: TextOverflow.ellipsis,
+                        : '+${grouped(draw.scripRefund)}',
+                    maxLines: 1,
                     textAlign: TextAlign.center,
                     style: OrionTypography.microLabel(
                       size: 11,
@@ -951,8 +1191,8 @@ class _DrawTile extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1206,11 +1446,11 @@ class _PortraitCard extends StatelessWidget {
                         ),
                         if (outcome != null) ...[
                           const SizedBox(height: 2),
+                          // Wraps freely — text is never cut, and at the
+                          // default scale it is one line under the name.
                           Text(
                             outcome!,
-                            maxLines: 2,
                             softWrap: true,
-                            overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: OrionTypography.microLabel(
                               size: 10,
