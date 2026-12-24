@@ -168,6 +168,11 @@ Future<void> _pumpFlare(
   /// the page's — compact comes from the screen, the box from the shell.
   double? shellViewportHeight,
 
+  /// Hosts the view in the real [OrionMenuShell] the way the page does —
+  /// the body box the shell hands the view (~427 px at 568) is the
+  /// constraint the results actually lay out under.
+  bool realShell = false,
+
   /// Pumps the real [OrionMenuShell] with a message strip over the view —
   /// the actual constraint a save-failure banner imposes on the screen,
   /// instead of shrinking the simulated screen.
@@ -197,6 +202,16 @@ Future<void> _pumpFlare(
       // Align hands the box loose constraints — the route's own
       // tight screen constraints would flatten the shell SizedBox.
       child: SizedBox(height: shellViewportHeight, child: home),
+    );
+  } else if (realShell) {
+    home = OrionMenuShell(
+      destination: OrionMenuDestination.flare,
+      medalEarned: 0,
+      medalTotal: 0,
+      scrip: scrip,
+      onDestinationSelected: (_) {},
+      onOpenSettings: () {},
+      child: home,
     );
   } else if (shellFeedback != null) {
     home = OrionMenuShell(
@@ -2137,6 +2152,16 @@ void main() {
       ),
       findsOneWidget,
     );
+    // B2: the card paints the short display name the mockups show —
+    // "Sayo", not the full "Sayo Kitami". The spoken label keeps the
+    // full name (asserted below).
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-hero-sayo')),
+        matching: find.text('Sayo'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.bySemanticsLabel(
         _en.flareDrawNewSemantics(
@@ -2150,8 +2175,9 @@ void main() {
     expect(find.textContaining('SPARE DOG TAG'), findsNothing);
     expect(find.text('BALANCE'), findsOneWidget);
     expect(find.text('40'), findsOneWidget);
-    // The art fills the leftover height at the 2:3 ratio; the caption
-    // paints below it and grows the card.
+    // The art fills the leftover height at the 2:3 ratio; at default
+    // text the name and outcome ride the art inside the card — the card
+    // is exactly the art box, nothing grows below it.
     final hero = tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
     expect(hero.height, greaterThanOrEqualTo(400));
     final heroArt = tester.getRect(
@@ -2163,7 +2189,21 @@ void main() {
           .first,
     );
     expect(heroArt.top, hero.top);
+    expect(
+      heroArt.height,
+      closeTo(hero.height, 0.5),
+      reason: 'B1: the caption overlays the art — the card equals its art box',
+    );
     expect(heroArt.width / heroArt.height, closeTo(2 / 3, 0.01));
+    // The caption rides the art's bottom half, fully inside the card.
+    final heroName = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-hero-sayo')),
+        matching: find.text('Sayo'),
+      ),
+    );
+    expect(heroName.top, greaterThanOrEqualTo(hero.top + hero.height / 2));
+    expect(heroName.bottom, lessThanOrEqualTo(hero.bottom + 0.5));
 
     await _pumpFlare(
       tester,
@@ -2175,8 +2215,16 @@ void main() {
     expect(findOrionTitle('No new recruits'), findsOneWidget);
     expect(find.byKey(const ValueKey('flare-hero-haruto')), findsOneWidget);
     expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
-    // The wide portrait carries the full refund line in the refund colour.
+    // The wide portrait carries the full refund line in the refund
+    // colour, under the short display name.
     expect(find.text(_en.flareDrawRefund(grouped(10))), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('flare-hero-haruto')),
+        matching: find.text('Haruto'),
+      ),
+      findsOneWidget,
+    );
     final outcome = tester.widget<Text>(
       find.text(_en.flareDrawRefund(grouped(10))),
     );
@@ -2331,31 +2379,29 @@ void main() {
     expectNoCutParagraphs(tester, 'en heading at 3x');
   });
 
-  testWidgets('result portrait names wrap at full size; the fan keeps its '
-      'fit-to-width names', (tester) async {
+  testWidgets('result portrait names paint the short display name at full '
+      'size; the fan keeps its fit-to-width names', (tester) async {
     const viewport = Size(320, 568);
-    // The single result portrait: "Sayo Kitami" at 3x misses its card's
-    // inner width and must wrap at full size, never scale.
+    // The single result portrait: "Haruto" at 3x misses its floor-card's
+    // inner width (a 200px art is 133 wide) and must wrap at full size,
+    // never scale.
     await _pumpFlare(
       tester,
       scrip: 10,
-      result: FlareBatch([_duplicateDraw(Character.sayo)]),
+      result: FlareBatch([_duplicateDraw(Character.haruto)]),
       viewport: viewport,
       textScaler: const TextScaler.linear(3),
     );
     expect(
-      find.ancestor(
-        of: find.text('Sayo Kitami'),
-        matching: find.byType(FittedBox),
-      ),
+      find.ancestor(of: find.text('Haruto'), matching: find.byType(FittedBox)),
       findsNothing,
       reason: 'the result portrait name must not scale to fit',
     );
     final nameParagraph = tester.renderObject<RenderParagraph>(
-      find.text('Sayo Kitami'),
+      find.text('Haruto'),
     );
     final nameBoxes = nameParagraph.getBoxesForSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 'Sayo Kitami'.length),
+      const TextSelection(baseOffset: 0, extentOffset: 'Haruto'.length),
       boxHeightStyle: ui.BoxHeightStyle.max,
     );
     final nameLineTops = nameBoxes.map((box) => box.top.round()).toSet();
@@ -2365,22 +2411,23 @@ void main() {
     expect(
       nameLineTops.length,
       greaterThan(1),
-      reason: 'the long name wraps at full size',
+      reason: 'the display name wraps at full size on the floor card',
     );
     for (final box in nameBoxes) {
       expect(
         box.bottom - box.top,
-        closeTo(39, 0.5),
-        reason: 'the name wraps at full size, never scales',
+        closeTo(48, 0.5),
+        reason: 'the name wraps at full size, never scales (16px at 3x)',
       );
     }
     expect(
       nameParagraph.size.height,
-      closeTo(nameLineTops.length * 39, 1),
+      closeTo(nameLineTops.length * 48, 1),
       reason: 'every line paints at the full 3x height',
     );
 
-    // A recruit card in the ten-draw result: same rule.
+    // A recruit card in the ten-draw result: the short display name, no
+    // fit-to-width box.
     await _pumpFlare(
       tester,
       scrip: 2105,
@@ -2388,11 +2435,10 @@ void main() {
       viewport: viewport,
       textScaler: const TextScaler.linear(3),
     );
+    expect(find.text('Kaito'), findsOneWidget);
+    expect(find.text('Tetsuo'), findsOneWidget);
     expect(
-      find.ancestor(
-        of: find.text('Kaito Narumi'),
-        matching: find.byType(FittedBox),
-      ),
+      find.ancestor(of: find.text('Kaito'), matching: find.byType(FittedBox)),
       findsNothing,
       reason: 'a recruit card name must not scale to fit',
     );
@@ -2976,24 +3022,259 @@ void main() {
     expect(tester.getRect(find.text('BALANCE')).bottom, lessThanOrEqualTo(568));
   });
 
-  testWidgets('the single portrait takes the height the painted layout '
-      'leaves', (tester) async {
-    // The leftover estimate must measure the summary branch that paints
-    // (side by side at this width) and only the gaps the screen paints:
-    // it charged a stacked duplicate summary plus a 14 px gap the single
-    // result never paints, leaving the portrait tens of pixels short of
-    // the space the spec gives it. At 320x568 and default text the
-    // leftover sits between the 200 floor and the 440 cap, so it binds.
+  testWidgets('the single result fits the real shell at 320x568 without a '
+      'scroll — recruit and duplicate in every language', (tester) async {
+    // B1/B8: at default text the name and outcome ride the art inside
+    // the 2:3 box, so the lone pull fits the shell's body box (~427 px
+    // at 568 — what the page actually constrains the view to) with no
+    // scroll. This pumps the real OrionMenuShell the way the capture
+    // test hosts the view, not a bare 568 px screen.
     const viewport = Size(320, 568);
-    for (final batch in [
-      FlareBatch([_duplicateDraw(Character.sayo)]),
-      FlareBatch([_newDraw(Character.kaito)]),
-    ]) {
-      await _pumpFlare(tester, scrip: 10, result: batch, viewport: viewport);
-      final reason = batch.draws.single.isNew
-          ? 'a lone recruit'
-          : 'a lone duplicate';
-      final viewportRect = tester.getRect(_resultScrollable);
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      for (final (label, batch, member) in [
+        ('a lone recruit', FlareBatch([_newDraw(Character.sayo)]), 'sayo'),
+        (
+          'a lone duplicate',
+          FlareBatch([_duplicateDraw(Character.haruto)]),
+          'haruto',
+        ),
+      ]) {
+        await _pumpFlare(
+          tester,
+          scrip: 10,
+          result: batch,
+          viewport: viewport,
+          locale: locale,
+          theme: theme,
+          realShell: true,
+        );
+        final reason = '$label, ${locale.languageCode}';
+        final viewRect = tester.getRect(find.byType(FlareView));
+        expect(
+          viewRect.height,
+          lessThan(viewport.height),
+          reason: 'the shell constrains the view to its body box — $reason',
+        );
+        expect(
+          viewRect.height,
+          greaterThan(400),
+          reason:
+              'the shell body is the ~427 px the page hands the view '
+              '— $reason',
+        );
+        final position = tester
+            .state<ScrollableState>(_resultScrollable)
+            .position;
+        expect(
+          position.maxScrollExtent,
+          lessThan(0.5),
+          reason: 'fits the shell without a scroll at default text — $reason',
+        );
+        final hero = tester.getRect(find.byKey(ValueKey('flare-hero-$member')));
+        final art = tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('flare-hero-$member')),
+                matching: find.byType(OrionAtlasSprite),
+              )
+              .first,
+        );
+        expect(
+          art.height,
+          closeTo(hero.height, 0.5),
+          reason:
+              'the caption rides the art — the card equals its box — $reason',
+        );
+        expect(
+          hero.width / hero.height,
+          closeTo(2 / 3, 0.01),
+          reason: 'the art keeps its 2:3 ratio — $reason',
+        );
+        expect(
+          hero.height,
+          greaterThanOrEqualTo(200),
+          reason: 'the portrait keeps its 200px floor — $reason',
+        );
+        // B4: the mockup's compact gap between the portrait and the
+        // summary strip (14 px at 390, 8 here).
+        final strip = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('BALANCE'),
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is Container && widget.decoration != null,
+                ),
+              )
+              .first,
+        );
+        expect(
+          strip.top - hero.bottom,
+          closeTo(8, 4),
+          reason:
+              'the compact gap above the summary — $reason. The '
+              'estimate carries a deliberate one-pixel guard per measured '
+              'line, so a few px of slack remain.',
+        );
+        final regionRect = tester.getRect(_resultScrollable);
+        expect(
+          strip.bottom,
+          closeTo(regionRect.bottom - 12, 8),
+          reason:
+              'the content fills the region — the portrait takes the '
+              'height that is left — $reason',
+        );
+      }
+    }
+  });
+
+  testWidgets('the ten-pack first tile row and its outcomes are visible '
+      'at 320x568 in the shell; only the second row needs a scroll', (
+    tester,
+  ) async {
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _tenDrawBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+    );
+    final regionRect = tester.getRect(_resultScrollable);
+    // The two recruit cards lead at the mockup's 150x214 box — the
+    // caption rides the art, nothing grows below.
+    for (final member in ['kaito', 'tetsuo']) {
+      final hero = tester.getRect(find.byKey(ValueKey('flare-hero-$member')));
+      expect(hero.width, lessThanOrEqualTo(150.5));
+      expect(hero.height, closeTo(214, 1), reason: "the mockup's hero box");
+      expect(
+        hero.bottom,
+        lessThanOrEqualTo(regionRect.bottom + 0.5),
+        reason: 'the recruit cards are visible without a scroll',
+      );
+    }
+    // The whole first tile row — faces and their outcomes — sits inside
+    // the region without scrolling.
+    for (var i = 0; i < 5; i += 1) {
+      final face = tester.getRect(find.byKey(ValueKey('flare-draw-face-$i')));
+      expect(
+        face.bottom,
+        lessThanOrEqualTo(regionRect.bottom + 0.5),
+        reason: "draw $i's face is visible without a scroll",
+      );
+      final caption = tester.getRect(
+        find
+            .descendant(
+              of: find.byKey(ValueKey('flare-draw-$i')),
+              matching: find.byType(RichText),
+            )
+            .last,
+      );
+      expect(
+        caption.bottom,
+        lessThanOrEqualTo(regionRect.bottom + 0.5),
+        reason: "draw $i's outcome is visible without a scroll",
+      );
+    }
+    // The second row needs a short scroll, not a long one.
+    final position = tester.state<ScrollableState>(_resultScrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    expect(position.maxScrollExtent, lessThan(160), reason: 'a short scroll');
+  });
+
+  testWidgets('the grown caption reserves what it paints; the forced '
+      'bound falls back conservatively', (tester) async {
+    // B1: at default text the caption rides the art and reserves nothing
+    // (covered by the shell test). When the wrapped caption misses the
+    // overlay budget — 3x text here — the card grows below the art and
+    // the estimate must reserve at least what the card finally paints.
+    const viewport = Size(320, 568);
+    Future<double> pumpedReservation(double scale) async {
+      await _pumpFlare(
+        tester,
+        scrip: 10,
+        result: FlareBatch([_duplicateDraw(Character.haruto)]),
+        viewport: viewport,
+        textScaler: TextScaler.linear(scale),
+      );
+      final heroKey = find.byKey(const ValueKey('flare-hero-haruto'));
+      final art = tester.getRect(
+        find
+            .descendant(of: heroKey, matching: find.byType(OrionAtlasSprite))
+            .first,
+      );
+      final name = tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: heroKey,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is RichText && widget.text.toPlainText() == 'Haruto',
+              ),
+            ),
+          )
+          .size
+          .height;
+      final outcome = tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: heroKey,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is RichText &&
+                    widget.text.toPlainText() ==
+                        _en.flareDrawRefund(grouped(10)),
+              ),
+            ),
+          )
+          .size
+          .height;
+      // _PortraitCard's shared caption furniture: the gap between the
+      // lines and the caption's vertical padding.
+      const captionGap = 2.0;
+      const captionPadVertical = 14.0;
+      final painted = name + captionGap + outcome + captionPadVertical;
+      expect(
+        tester.getRect(heroKey).bottom,
+        greaterThan(art.bottom),
+        reason:
+            'at ${scale}x the caption misses the overlay budget and '
+            'grows below the art',
+      );
+      return tester
+              .state<FlareViewState>(find.byType(FlareView))
+              .lastCaptionReservation -
+          painted;
+    }
+
+    expect(await pumpedReservation(3), greaterThanOrEqualTo(-1));
+    _expectCaptionsInsideCards(tester, 'the grown caption at 3x');
+
+    // The estimate's bound, forced to zero, takes the conservative
+    // fallback: the reservation only grows, so the layout stays covered.
+    FlareView.captionEstimateBound = 0;
+    addTearDown(() => FlareView.captionEstimateBound = 16);
+    expect(await pumpedReservation(3), greaterThanOrEqualTo(-1));
+    _expectCaptionsInsideCards(tester, 'the forced-bound fallback at 3x');
+  });
+
+  testWidgets('the measured action block keeps the lone portrait '
+      'scroll-free at huge text', (tester) async {
+    // B7: the actions' `height` is only a floor — at 3.7x the stacked
+    // result labels paint a far taller block than the old 52px constant
+    // assumed, and the portrait it reserved scrolled a layout that fits.
+    // The leftover is now measured against the actions' painted height,
+    // so this constructed viewport (art unclamped, ~300px) fits without
+    // a scroll.
+    const scale = 3.7;
+    Future<(double, double)> contentAt(double viewportHeight) async {
+      await _pumpFlare(
+        tester,
+        scrip: 10,
+        result: FlareBatch([_duplicateDraw(Character.haruto)]),
+        viewport: Size(320, viewportHeight),
+        textScaler: const TextScaler.linear(scale),
+      );
+      final region = tester.getRect(_resultScrollable);
       final strip = tester.getRect(
         find
             .ancestor(
@@ -3004,506 +3285,58 @@ void main() {
             )
             .first,
       );
-      // The content fills the region — no scroll — with the strip's
-      // bottom on the region's own 12px pad and no gap above the strip:
-      // the portrait takes exactly the height that is left.
-      final position = tester
-          .state<ScrollableState>(_resultScrollable)
-          .position;
-      expect(
-        position.maxScrollExtent,
-        lessThan(0.5),
-        reason: 'fits without a scroll — $reason',
+      final hero = tester.getRect(
+        find.byKey(const ValueKey('flare-hero-haruto')),
       );
-      expect(
-        strip.bottom,
-        closeTo(viewportRect.bottom - 12, 8),
-        reason:
-            'the portrait takes the height that is left — $reason. The '
-            'estimate carries a deliberate one-pixel guard per measured '
-            'line, so a few px of slack remain; a gap or a wrong summary '
-            'branch costs 14 px or more.',
-      );
-      expect(
-        tester
-            .getRect(
-              find.byKey(
-                ValueKey('flare-hero-${batch.draws.single.character.name}'),
-              ),
-            )
-            .bottom,
-        closeTo(strip.top, 5),
-        reason:
-            'no painted gap above the summary beyond the estimate\'s '
-            'one-pixel guard per measured caption line — $reason. A wrong '
-            'summary branch or a phantom gap costs 14 px or more.',
-      );
-    }
-  });
-
-  testWidgets('the exhausted estimate bound reserves at least what '
-      'convergence reserves', (tester) async {
-    // The round-3 finding's tail: when the caption-estimate loop runs out
-    // of its bound, the last iterate can leave the reservation measured
-    // a hair above the width that is about to paint, and the card then
-    // grows a caption line that was never reserved. Production cannot
-    // exhaust 16 rounds — every unsettled round adds a whole caption
-    // line and the 200px art floor ends the cascade after a few — so the
-    // test forces the bound down to 1 through the test-visible constant
-    // and aims the painted width where the single measured round wraps:
-    // there the fallback must reserve at least what full convergence
-    // reserves, observable as the forced layout's art height never
-    // exceeding the converged art height. Comparing the two layouts at
-    // the same viewport also cancels the painted-fixed-chrome drift that
-    // a large text scale brings, so the assertion stays about the
-    // estimate alone.
-    FlareView.captionEstimateBound = 1;
-    addTearDown(() => FlareView.captionEstimateBound = 16);
-
-    const heroKey = ValueKey('flare-hero-shiori');
-    final nameText = Character.shiori.nameWithoutEpithet(_en);
-    Finder heroName() => find.descendant(
-      of: find.byKey(heroKey),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is RichText && widget.text.toPlainText() == nameText,
-      ),
-    );
-    Finder heroOutcome() => find.descendant(
-      of: find.byKey(heroKey),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is RichText &&
-            widget.text.toPlainText() == _en.flareNewRecruit,
-      ),
-    );
-    double artHeight() => tester
-        .getRect(
-          find.descendant(
-            of: find.byKey(heroKey),
-            matching: find.byType(OrionAtlasSprite),
-          ),
-        )
-        .height;
-    int paintedLines(Finder finder) {
-      final paragraph = tester.renderObject<RenderParagraph>(finder);
-      return paragraph
-          .getBoxesForSelection(
-            TextSelection(
-              baseOffset: 0,
-              extentOffset: paragraph.text.toPlainText().length,
-            ),
-          )
-          .length;
+      // The painted content without the art (heading, gaps, summary,
+      // scroll pads), and the painted actions block (buttons + their
+      // fixed padding) below the region.
+      final contentNoArt = strip.bottom - region.top + 12 - hero.height;
+      final actionsBlock =
+          tester.getRect(find.byType(FlareView)).bottom - region.bottom;
+      return (contentNoArt, actionsBlock);
     }
 
-    Future<double> pumpScaled(
-      double width,
-      double height, {
-      double scale = 3,
-    }) async {
-      await _pumpFlare(
-        tester,
-        scrip: 40,
-        result: FlareBatch([_newDraw(Character.shiori)]),
-        viewport: Size(width, height),
-        textScaler: TextScaler.linear(scale),
-      );
-      return artHeight();
-    }
-
-    // Control: with the bound forced to 1 the default layout still
-    // settles in round 1 — it measures at the width the card already
-    // paints — so nothing scrolls and no caption is cut.
     await _pumpFlare(
       tester,
-      scrip: 40,
-      result: FlareBatch([_newDraw(Character.shiori)]),
-      viewport: const Size(320, 568),
-    );
-    expect(
-      tester.state<ScrollableState>(_resultScrollable).position.maxScrollExtent,
-      lessThan(0.5),
-      reason: 'the forced bound changes nothing at default text',
-    );
-    _expectCaptionsInsideCards(tester, 'default text with the forced bound');
-
-    // Reference pump: the art rides the row-width cap (292 x 3/2 = 438).
-    // At 3x the name wraps to two lines at the full caption width while
-    // the outcome stays one line there — the baseline the loop's first
-    // measure reserves, which the aimed width must grow past.
-    final cappedArt = await pumpScaled(320, 1600);
-    expect(cappedArt, closeTo(438, 0.5), reason: 'the art rides the cap');
-    final baselineNameLines = paintedLines(heroName());
-    expect(
-      baselineNameLines,
-      lessThanOrEqualTo(2),
-      reason: 'the name is a short wrapping run at the full caption width',
-    );
-    expect(
-      paintedLines(heroOutcome()),
-      1,
-      reason: 'one outcome line at the full caption width',
-    );
-    final actionsBlock = 1600 - tester.getRect(_resultScrollable).height;
-    final region = tester.getRect(_resultScrollable);
-    final strip = tester.getRect(
-      find
-          .ancestor(
-            of: find.text('BALANCE'),
-            matching: find.byWidgetPredicate(
-              (widget) => widget is Container && widget.decoration != null,
-            ),
-          )
-          .first,
-    );
-    final contentHeight = strip.bottom - region.top + 12;
-    final nameLineBox =
-        tester.renderObject<RenderParagraph>(heroName()).size.height /
-        baselineNameLines;
-    final outcomeLineBox = tester
-        .renderObject<RenderParagraph>(heroOutcome())
-        .size
-        .height;
-
-    // The name's wrap threshold in painted caption width. Probe pumps
-    // settle round 1 at their own paint width — it measures exactly the
-    // width the card paints — so the painted line count is the pure
-    // width response.
-    var wide = 320.0;
-    var narrow = 165.0;
-    await pumpScaled(narrow, 1600);
-    expect(
-      paintedLines(heroName()),
-      greaterThanOrEqualTo(3),
-      reason: 'the name wraps by a 125px caption width at 3x text',
-    );
-    while (wide - narrow > 1) {
-      final mid = ((wide + narrow) / 2).floorToDouble();
-      await pumpScaled(mid, 1600);
-      if (paintedLines(heroName()) >= 3) {
-        narrow = mid;
-      } else {
-        wide = mid;
-      }
-    }
-    // The painted width where the name leaves two lines (within a pixel).
-    final wrapWidth = wide - 40;
-
-    // Aim the painted width between the unclamped-floor line (round 1's
-    // art must stay above the 200px floor, or both layouts would clamp
-    // to it and hide the difference) and the wrap threshold (bound-16's
-    // second measure must cross it and grow, which is what the stale
-    // reservation would have to cover). Both bounds tolerate the
-    // estimate's few pixels of slack and the outcome line wrapping or
-    // not — only the name's wrap is load-bearing.
-    final artCostPerLine = (nameLineBox + outcomeLineBox) * 2 / 3;
-    final windowLower = 121.33 + artCostPerLine + 3;
-    final windowUpper = wrapWidth + nameLineBox * 2 / 3 - 2;
-    expect(
-      windowUpper - windowLower,
-      greaterThan(6),
-      reason:
-          'the aiming window ($windowLower..$windowUpper) must clear the '
-          "estimate's few pixels of slack",
-    );
-    final targetWidth = (windowLower + windowUpper) / 2;
-    // Round 1 must measure a caption taller than the first measure: the
-    // outcome wraps at the aimed width (the name there is never fewer
-    // lines than at the full width — narrower only ever adds lines).
-    await pumpScaled(targetWidth + 40, 1600);
-    expect(
-      paintedLines(heroOutcome()),
-      greaterThanOrEqualTo(2),
-      reason:
-          'the outcome wraps at the aimed width, so round 1 reserves '
-          "more than the loop's first measure and the forced bound runs "
-          'out unsettled',
-    );
-    final targetArt = (targetWidth + 12) * 1.5;
-    final viewportHeight = actionsBlock + contentHeight - cappedArt + targetArt;
-
-    final boundArt = await pumpScaled(320, viewportHeight);
-    _expectCaptionsInsideCards(tester, 'forced bound at the aimed width');
-    FlareView.captionEstimateBound = 16;
-    final convergedArt = await pumpScaled(320, viewportHeight);
-    _expectCaptionsInsideCards(tester, 'converged at the aimed width');
-    expect(
-      boundArt,
-      lessThanOrEqualTo(convergedArt + 0.5),
-      reason:
-          'the exhausted bound falls back to the floor-width caption, which '
-          'reserves at least what convergence reserves, so its art '
-          '(${boundArt}x) must not exceed the converged art '
-          '(${convergedArt}x) — a taller art means the fallback kept a '
-          'reservation measured above the width that finally paints',
-    );
-
-    // The cap interaction: the art height is
-    // min(clamp(…, 200, 440), rowWidth·3/2), so a row narrower than
-    // 133⅓ px pins the art BELOW the 200px floor, and the fallback must
-    // then reserve at the width such an art paints — min(200,
-    // rowWidth·3/2)·⅔ minus the caption's side padding — not at the
-    // floor width. The bound goes to zero so the fallback is taken
-    // unconditionally, and the crossing scale is tuned so the outcome
-    // wraps strictly between the two widths: a floor-width reservation
-    // then misses a line of the caption the capped art paints, and the
-    // old correction grew the art to 200 — past the cap, wider than the
-    // row itself.
-    FlareView.captionEstimateBound = 0;
-    const captionPadH = 12.0; // _PortraitCard.captionPad.horizontal
-    const cappedRow = 120.0; // below 133⅓ — the cap cuts under the floor
-    const cappedWidth =
-        cappedRow - captionPadH; // 108 — what the capped art paints
-    const floorWidth =
-        200 * 2 / 3 - captionPadH; // 121.33… — what the floored art paints
-    const crossingTarget = (cappedWidth + floorWidth) / 2;
-
-    // The outcome's one-line painted width at 1x and 2x gives an affine
-    // width(scale) fit, so the crossing scale is solved from the painted
-    // paragraph without duplicating the caption's text style here.
-    Future<double> outcomeWidth(double scale) async {
-      await pumpScaled(320, 1600, scale: scale);
-      expect(
-        paintedLines(heroOutcome()),
-        1,
-        reason: 'the outcome is one line at the 280px caption at ${scale}x',
-      );
-      return tester.renderObject<RenderParagraph>(heroOutcome()).size.width;
-    }
-
-    final widthAt1x = await outcomeWidth(1);
-    final widthAt2x = await outcomeWidth(2);
-    expect(
-      widthAt2x,
-      greaterThan(widthAt1x),
-      reason: 'the outcome widens with the scale',
-    );
-    final crossingScale =
-        1 + (crossingTarget - widthAt1x) / (widthAt2x - widthAt1x);
-
-    // The floor art must stay reachable: a 400-tall viewport leaves less
-    // than 200 of leftover, so a 200px row pins the art at the floor and
-    // paints exactly the floor width the old fallback measured.
-    await pumpScaled(228, 400, scale: crossingScale);
-    expect(
-      paintedLines(heroOutcome()),
-      1,
-      reason:
-          'one outcome line at the floor width — the wrap boundary '
-          'sits strictly between the two widths',
-    );
-
-    // The narrow row itself: 148 wide leaves a 120px row, whose capped
-    // art paints 108px of caption — where the outcome wraps.
-    final narrowArt = await pumpScaled(
-      cappedRow + 28,
-      400,
-      scale: crossingScale,
-    );
-    expect(
-      narrowArt,
-      closeTo(cappedRow * 3 / 2, 0.5),
-      reason:
-          'the row-width cap pins the art at ${cappedRow * 3 / 2}x — a '
-          'correction that raises it to the 200px floor paints wider '
-          'than the row',
-    );
-    expect(
-      paintedLines(heroOutcome()),
-      2,
-      reason:
-          'the outcome wraps at the width the capped art paints, so a '
-          'caption measured at the floor width misses a line',
-    );
-    final narrowCard = tester.getRect(find.byKey(heroKey));
-    expect(
-      narrowCard.width,
-      lessThanOrEqualTo(cappedRow + 0.5),
-      reason:
-          'the card stays inside its row — growing the art past the '
-          'row-width cap widens the card past the row',
-    );
-    _expectCaptionsInsideCards(tester, 'the 120px row at the forced bound');
-    expect(
-      tester
-          .state<FlareViewState>(find.byType(FlareView))
-          .lastCaptionReservation,
-      greaterThanOrEqualTo(narrowCard.height - narrowArt),
-      reason:
-          'the reservation the estimate settled on must cover the caption '
-          'painted at the narrowest width the cap allows',
-    );
-  });
-
-  testWidgets('the caption reservation is measured at the width that is '
-      'finally painted', (tester) async {
-    // The estimate's loop must never settle on a width it has not
-    // measured: a reservation taken a hair above the painted width can
-    // miss a wrap boundary the painted width crosses, and the card would
-    // run one caption line past the estimate — an unintended scroll at a
-    // size that fits. This builds that crossing through the text scale
-    // (the available knob): the drawn name's one-line painted width is
-    // tuned to sit a fraction of a pixel under the caption's full width,
-    // and the viewport is walked down to where the art height lands a
-    // fraction of a pixel under the row-width cap — there the painted
-    // caption width is narrower than the width the loop's first measure
-    // used, and the name wraps onto a line that was never reserved.
-    await _pumpFlare(
-      tester,
-      scrip: 40,
-      result: FlareBatch([_newDraw(Character.shiori)]),
-      viewport: const Size(320, 568),
-    );
-    expect(
-      tester.state<ScrollableState>(_resultScrollable).position.maxScrollExtent,
-      lessThan(0.5),
-      reason: 'default text fits 320x568 without a scroll',
-    );
-    _expectCaptionsInsideCards(tester, 'default text 320x568');
-
-    const rowWidth = 320.0 - 28;
-    const captionWidth = rowWidth - 12; // _PortraitCard.captionPad.horizontal
-    final nameText = Character.shiori.nameWithoutEpithet(_en);
-    Finder heroName() => find.descendant(
-      of: find.byKey(const ValueKey('flare-hero-shiori')),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is RichText && widget.text.toPlainText() == nameText,
-      ),
-    );
-
-    // The name's one-line painted width at 1x and 2x gives an affine
-    // width(scale) fit, so the crossing scale is solved from the painted
-    // paragraphs without duplicating the caption's text style here.
-    Future<double> nameWidth(double scale) async {
-      await _pumpFlare(
-        tester,
-        scrip: 40,
-        result: FlareBatch([_newDraw(Character.shiori)]),
-        viewport: const Size(320, 1600),
-        textScaler: TextScaler.linear(scale),
-      );
-      return tester.renderObject<RenderParagraph>(heroName()).size.width;
-    }
-
-    final atOne = await nameWidth(1.0);
-    final atTwo = await nameWidth(2.0);
-    expect(atTwo, lessThan(captionWidth));
-    // width(scale) is affine in the scale: glyph advances scale with the
-    // scaler, letter spacing (if any) stays constant — two painted points
-    // pin the line, and a retry re-fits from the new point if the first
-    // solve ever misses the window.
-    var slope = atTwo - atOne;
-    var intercept = atOne - slope;
-    const target = captionWidth - 0.2;
-    var scale = (target - intercept) / slope;
-    var measured = 0.0;
-    for (var attempt = 0; attempt < 4; attempt += 1) {
-      measured = await nameWidth(scale);
-      if (measured > captionWidth - 0.45 && measured < captionWidth - 0.05) {
-        break;
-      }
-      slope = (measured - atOne) / (scale - 1);
-      intercept = atOne - slope;
-      scale = (target - intercept) / slope;
-    }
-    expect(
-      measured,
-      allOf(greaterThan(captionWidth - 0.45), lessThan(captionWidth - 0.05)),
-      reason:
-          'the name fits the full caption width but wraps a fraction of a '
-          'pixel below it — the tuned crossing boundary (scale $scale)',
-    );
-
-    // Locate the cap's edge, then sweep its sub-pixel window. Above the
-    // edge the art sits on the row-width cap and the painted caption
-    // width is the full caption width; just under the edge the art is a
-    // fraction of a pixel lower and the painted caption width crosses the
-    // tuned boundary — the loop's stop-before-measuring window.
-    await _pumpFlare(
-      tester,
-      scrip: 40,
-      result: FlareBatch([_newDraw(Character.shiori)]),
+      scrip: 10,
+      result: FlareBatch([_duplicateDraw(Character.haruto)]),
       viewport: const Size(320, 1600),
-      textScaler: TextScaler.linear(scale),
+      textScaler: const TextScaler.linear(scale),
     );
-    final region = tester.getRect(_resultScrollable);
-    final strip = tester.getRect(
-      find
-          .ancestor(
-            of: find.text('BALANCE'),
-            matching: find.byWidgetPredicate(
-              (widget) => widget is Container && widget.decoration != null,
-            ),
-          )
-          .first,
+    final hero = tester.getRect(
+      find.byKey(const ValueKey('flare-hero-haruto')),
     );
-    // The content's full height, including the region's own 12px bottom
-    // pad; the fixed-content cap edge sits where the region shrinks to it.
-    final contentHeight = strip.bottom - region.top + 12;
-    var height = 1600.0 - (region.height - contentHeight) + 16;
+    expect(hero.width, closeTo(292, 1), reason: 'the art rides the row cap');
+    final (contentNoArt, actionsBlock) = await contentAt(1600);
 
-    // Walk down in 2px steps until the estimate uncaps — the art leaves
-    // the row-width cap and the card starts re-fitting its height. The
-    // step skips over the sub-pixel window; it only locates its lower
-    // edge.
-    var heroWidth = rowWidth;
-    var downSteps = 0;
-    while (heroWidth >= rowWidth - 1.5 && downSteps < 60) {
-      await _pumpFlare(
-        tester,
-        scrip: 40,
-        result: FlareBatch([_newDraw(Character.shiori)]),
-        viewport: Size(320, height),
-        textScaler: TextScaler.linear(scale),
-      );
-      heroWidth = tester
-          .getRect(find.byKey(const ValueKey('flare-hero-shiori')))
-          .width;
-      height -= 2;
-      downSteps += 1;
-    }
+    // The viewport whose card total (art + grown caption) is ~600px —
+    // the floor and the cap both stay off, so the action height actually
+    // binds the layout.
+    final target = contentNoArt + actionsBlock + 600;
+    await _pumpFlare(
+      tester,
+      scrip: 10,
+      result: FlareBatch([_duplicateDraw(Character.haruto)]),
+      viewport: Size(320, target),
+      textScaler: const TextScaler.linear(scale),
+    );
+    final position = tester.state<ScrollableState>(_resultScrollable).position;
     expect(
-      heroWidth,
-      lessThan(rowWidth - 1.5),
-      reason: 'the walk found the cap edge (from 320x${height + 2})',
+      position.maxScrollExtent,
+      lessThan(0.5),
+      reason: 'the measured actions keep the constructed layout scroll-free',
     );
-
-    // Sweep back up in quarter-pixel steps across the sub-pixel window
-    // under the cap's edge: there the painted caption width crosses the
-    // tuned boundary, and the reservation must follow it. This is the
-    // adaptive regime — the card re-fits its height — so the only scroll
-    // a step can produce is a caption line the estimate never reserved.
-    // At every step: no scroll, captions inside their cards.
-    var sawCapBound = false;
-    for (var step = 0; step < 16; step += 1) {
-      height += 0.25;
-      await _pumpFlare(
-        tester,
-        scrip: 40,
-        result: FlareBatch([_newDraw(Character.shiori)]),
-        viewport: Size(320, height),
-        textScaler: TextScaler.linear(scale),
-      );
-      heroWidth = tester
-          .getRect(find.byKey(const ValueKey('flare-hero-shiori')))
-          .width;
-      if (heroWidth >= rowWidth - 0.5) sawCapBound = true;
-      final reason =
-          '320x${height.toStringAsFixed(2)} at ${scale}x text '
-          '(hero width ${heroWidth.toStringAsFixed(2)})';
-      expect(
-        tester
-            .state<ScrollableState>(_resultScrollable)
-            .position
-            .maxScrollExtent,
-        lessThan(0.5),
-        reason:
-            'no unintended scroll at $reason — the reservation must '
-            'cover the caption at the width that finally paints',
-      );
-      _expectCaptionsInsideCards(tester, reason);
-    }
-    expect(sawCapBound, isTrue, reason: 'the sweep crossed the cap window');
+    final unclamped = tester.getRect(
+      find.byKey(const ValueKey('flare-hero-haruto')),
+    );
+    expect(
+      unclamped.height,
+      allOf(greaterThan(200), lessThan(440)),
+      reason:
+          'the constructed viewport leaves the art between the floor '
+          'and the cap, where the action height actually binds',
+    );
   });
 
   testWidgets('batches of zero, one, three and five recruits; with five the '
