@@ -1177,9 +1177,10 @@ class FlareViewState extends State<FlareView> {
   }
 
   /// Starts at five columns and drops one at a time until the widest
-  /// outcome in the batch fits its tile — the tile's inner width minus
-  /// the caption's padding — at the live text scale. Replaces the old
-  /// fixed 72px minimum, which gave three columns at 320px.
+  /// outcome in the batch fits its tile at the tile's full width — the
+  /// caption paints outside the face's border, so nothing insets it.
+  /// Replaces the old fixed 72px minimum, which gave three columns at
+  /// 320px.
   int _faceGridColumns(
     BuildContext fitContext,
     List<FlareDraw> draws,
@@ -1200,8 +1201,8 @@ class FlareViewState extends State<FlareView> {
               0.0,
             ),
         ],
-        cellWidth: tileWidth - 2 * _DrawTile.tileBorder,
-        padding: _DrawTile.captionInset,
+        cellWidth: tileWidth,
+        padding: 0,
       );
       if (fits) {
         return columns;
@@ -1387,11 +1388,12 @@ class FlareViewState extends State<FlareView> {
   }
 }
 
-/// One draw tile in the result grid: the square face art with the rank
-/// chip over it, and the outcome caption below at the tile's full width —
-/// a plain `+10`-style refund for a duplicate (the summary below names
-/// the currency), `NEW` for a recruit. A recruit's tile carries the
-/// rank-colour border; a duplicate's is muted.
+/// One draw tile in the result grid: the bordered square face art with
+/// the rank chip over it, and the outcome caption below the border at
+/// the tile's full width — a plain `+10`-style refund for a duplicate
+/// (the summary below names the currency), `NEW` for a recruit. A
+/// recruit's face carries the rank-colour border; a duplicate's is
+/// muted.
 class _DrawTile extends StatelessWidget {
   const _DrawTile({
     required this.draw,
@@ -1399,10 +1401,9 @@ class _DrawTile extends StatelessWidget {
     required this.tileWidth,
   });
 
-  /// The caption's furniture, shared with the column rule: the tile's
-  /// border eats 1.5px on each side and the caption keeps 2px of padding.
+  /// The face's border width. The column rule measures the caption at
+  /// the full tile width — the border no longer insets it.
   static const tileBorder = 1.5;
-  static const captionInset = 2.0;
 
   final FlareDraw draw;
   final int index;
@@ -1416,8 +1417,6 @@ class _DrawTile extends StatelessWidget {
     final uiTheme = OrionUiTheme.of(context);
     final rankColor = draw.rank.orionColor(uiTheme);
     final character = draw.character;
-    // Inside the tile's border.
-    final faceSize = tileWidth - 2 * tileBorder;
     return Semantics(
       label: draw.isNew
           ? context.l10n.flareDrawNewSemantics(
@@ -1430,68 +1429,60 @@ class _DrawTile extends StatelessWidget {
               grouped(draw.scripRefund),
             ),
       child: ExcludeSemantics(
-        child: Container(
+        child: Column(
           key: ValueKey('flare-draw-$index'),
-          decoration: BoxDecoration(
-            color: uiTheme.hullBlack,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: draw.isNew ? rankColor : orionPanelEdge,
-              width: tileBorder,
-            ),
-          ),
-          child: Column(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(8.5),
-                ),
-                child: SizedBox(
-                  width: faceSize,
-                  height: faceSize,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      OrionAtlasSprite(
-                        art: OrionArt.characterFace(character),
-                        cacheWidth:
-                            (faceSize * MediaQuery.devicePixelRatioOf(context))
-                                .ceil(),
-                        fit: BoxFit.cover,
-                      ),
-                      Positioned(
-                        top: 4,
-                        left: 4,
-                        child: CharacterRankChip(rank: draw.rank, size: 16),
-                      ),
-                    ],
-                  ),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The mockup's .fc: the border encloses the square face only.
+            Container(
+              key: ValueKey('flare-draw-face-$index'),
+              width: tileWidth,
+              height: tileWidth,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: draw.isNew ? rankColor : orionPanelEdge,
+                  width: tileBorder,
                 ),
               ),
-              SizedBox(
-                width: faceSize,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: captionInset,
-                    vertical: 3,
-                  ),
-                  child: Text(
-                    draw.isNew
-                        ? context.l10n.flareDrawNew
-                        : '+${grouped(draw.scripRefund)}',
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: OrionTypography.microLabel(
-                      size: 11,
-                      color: draw.isNew
-                          ? uiTheme.naniteGreen
-                          : uiTheme.creditGold,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6.5),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    OrionAtlasSprite(
+                      art: OrionArt.characterFace(character),
+                      cacheWidth:
+                          (tileWidth * MediaQuery.devicePixelRatioOf(context))
+                              .ceil(),
+                      fit: BoxFit.cover,
                     ),
-                  ),
+                    Positioned(
+                      top: 4,
+                      left: 4,
+                      child: CharacterRankChip(rank: draw.rank, size: 16),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+            // The outcome rides below the face, outside the border, at
+            // the tile's full width — the mockup's .dr small.
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                draw.isNew
+                    ? context.l10n.flareDrawNew
+                    : '+${grouped(draw.scripRefund)}',
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: OrionTypography.microLabel(
+                  size: 11,
+                  color: draw.isNew ? uiTheme.naniteGreen : uiTheme.creditGold,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
