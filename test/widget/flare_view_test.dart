@@ -23,6 +23,7 @@ import 'package:orion/l10n/app_localizations_delegates.dart';
 
 import '../support/orion_finders.dart';
 import '../support/backdrop_cover_probe.dart';
+import '../support/reactor_rim_visual_capture.dart';
 import '../support/real_fonts.dart';
 
 const _productViewport = Size(390, 844);
@@ -68,12 +69,13 @@ AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
 
 /// The fan height in the 1200px-tall, width-tight saving state of the
 /// wrapping-saving test, per locale: the estimate counts the fired pack's
-/// saving line at its spinner-narrowed painted width, so the line wraps
-/// and the fan reserves the second line's height.
+/// wrapping saving line at its spinner-narrowed painted width, and the
+/// other pack's price line at its own icon-narrowed width (the tapped
+/// pack alone shows SAVING…), so both feed the reserved height.
 final _fanWithWrappedSaving = <Locale, double>{
-  Locale('en'): 459.0,
-  Locale('ja'): 298.0,
-  Locale('zh'): 408.0,
+  Locale('en'): 420.0,
+  Locale('ja'): 221.0,
+  Locale('zh'): 370.0,
 };
 
 /// The view's own rate format, applied to the shared table so the test
@@ -250,6 +252,32 @@ double _paintedEdgeX(WidgetTester tester, Finder finder, {required bool left}) {
   return left ? xs.reduce(math.min) : xs.reduce(math.max);
 }
 
+/// The live-region nodes in the screen's whole semantics tree — the
+/// saving state's announcement must be the only one (or, for a write
+/// this screen did not start, there must be none).
+int _liveRegionCount(WidgetTester tester) {
+  final root = tester
+      .renderObject<RenderObject>(find.byType(FlareView))
+      .owner!
+      .semanticsOwner!
+      .rootSemanticsNode!;
+  return _semanticsNodes(root)
+      .where((node) => node.getSemanticsData().flagsCollection.isLiveRegion)
+      .length;
+}
+
+Iterable<SemanticsNode> _semanticsNodes(SemanticsNode root) sync* {
+  yield root;
+  final children = <SemanticsNode>[];
+  root.visitChildren((child) {
+    children.add(child);
+    return true;
+  });
+  for (final child in children) {
+    yield* _semanticsNodes(child);
+  }
+}
+
 void main() {
   testWidgets('fire screen shows the six GameBalance rank rates, the refund '
       'range and the priced packs', (tester) async {
@@ -318,9 +346,38 @@ void main() {
 
   testWidgets('both fire buttons report their pack size', (tester) async {
     final fired = <int>[];
-    await _pumpFlare(tester, scrip: 5000, onFire: fired.add);
+    var saving = false;
+    late StateSetter setBusy;
+    tester.view.physicalSize = _productViewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: orionThemeData,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setBusy = setState;
+            return FlareView(
+              scrip: 5000,
+              isSavingProgress: saving,
+              onFire: fired.add,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(_fireButton(1));
+    expect(fired, [1]);
+    // The fired pack holds the saving state until the write drains — a
+    // same-frame tap on the other pack is ignored (the held-save test
+    // pins that); only the drained write releases the claim, and the
+    // other pack then reports its own size.
+    setBusy(() => saving = true);
+    await tester.pump();
+    setBusy(() => saving = false);
+    await tester.pump();
     await tester.tap(_fireButton(10));
     expect(fired, [1, 10]);
   });
@@ -1007,6 +1064,228 @@ void main() {
     expect(tester.widget<OrionPrimaryButton>(_fireButton(1)).loading, isFalse);
   });
 
+  testWidgets('the tapped pack alone shows the spinner and SAVING…, speaks '
+      'it, and is the only live region; a write Flare did not start shows '
+      'it on both with none', (tester) async {
+    final fired = <int>[];
+    final semantics = tester.ensureSemantics();
+    try {
+      var saving = false;
+      late StateSetter setBusy;
+      tester.view.physicalSize = _productViewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: orionThemeData,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setBusy = setState;
+              return FlareView(
+                scrip: 5000,
+                isSavingProgress: saving,
+                onFire: fired.add,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The second tap lands the same frame — before the page rebuilds
+      // and raises isSavingProgress — and must not steal the saving
+      // state from the pack the player fired first.
+      await tester.tap(_fireButton(1));
+      await tester.tap(_fireButton(10));
+      setBusy(() => saving = true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(fired, [1], reason: 'the second same-frame tap is ignored');
+      final one = tester.widget<OrionPrimaryButton>(_fireButton(1));
+      final ten = tester.widget<OrionPrimaryButton>(_fireButton(10));
+      expect(one.loading, isTrue);
+      expect(one.liveRegion, isTrue);
+      expect(one.onPressed, isNull);
+      expect(ten.loading, isFalse);
+      expect(ten.liveRegion, isFalse);
+      expect(ten.onPressed, isNull);
+
+      // Painted: only the tapped pack reads SAVING…; the other keeps its
+      // price line.
+      expect(
+        find.descendant(
+          of: _fireButton(1),
+          matching: find.text(_en.commonSaving),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _fireButton(10),
+          matching: find.text(_en.commonSaving),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: _fireButton(10),
+          matching: find.text(_en.commonScripSemantics(grouped(1000))),
+        ),
+        findsOneWidget,
+      );
+
+      // Spoken: the tapped pack speaks the saving state and is the
+      // screen's only live region; the other speaks its painted price.
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(_en.flareFireOneName, _en.commonSaving),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .getSemantics(
+              find.bySemanticsLabel(
+                _en.flarePackStateSemantics(
+                  _en.flareFireOneName,
+                  _en.commonSaving,
+                ),
+              ),
+            )
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(
+            _en.flareFirePackName,
+            _en.commonScripSemantics(grouped(1000)),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        _liveRegionCount(tester),
+        1,
+        reason: 'the fired pack is the only live region on screen',
+      );
+
+      // The write drains: the packs become available again and the
+      // announcement goes quiet (the save-fails path keeps working).
+      setBusy(() => saving = false);
+      await tester.pump();
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(1)).onPressed,
+        isNotNull,
+      );
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
+        isNotNull,
+      );
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(1)).liveRegion,
+        isFalse,
+      );
+
+      // A write this screen did not start — nothing fired — shows
+      // SAVING… on both packs, spins neither, and announces nothing.
+      setBusy(() => saving = true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(_en.commonSaving), findsNWidgets(2));
+      final oneAgain = tester.widget<OrionPrimaryButton>(_fireButton(1));
+      final tenAgain = tester.widget<OrionPrimaryButton>(_fireButton(10));
+      expect(oneAgain.loading, isFalse);
+      expect(oneAgain.liveRegion, isFalse);
+      expect(tenAgain.loading, isFalse);
+      expect(tenAgain.liveRegion, isFalse);
+      expect(
+        _liveRegionCount(tester),
+        0,
+        reason: 'neither pack announces a save it did not start',
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(_en.flareFireOneName, _en.commonSaving),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          _en.flarePackStateSemantics(_en.flareFirePackName, _en.commonSaving),
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('the held save captures at both shell sizes for AC4', (
+    tester,
+  ) async {
+    await tester.runAsync(loadRealFonts);
+    for (final viewport in const [_productViewport, Size(320, 568)]) {
+      // Drop any sprite memo inherited from an earlier test: the backdrop
+      // decode must start in this test's zone or the FutureBuilder never
+      // resolves (see OrionArtDescriptor.resetSpriteCache).
+      OrionArtDescriptor.resetSpriteCache();
+      var saving = false;
+      late StateSetter setBusy;
+      final boundaryKey = GlobalKey();
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: orionThemeData,
+          home: RepaintBoundary(
+            key: boundaryKey,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                setBusy = setState;
+                return FlareView(
+                  scrip: 5000,
+                  isSavingProgress: saving,
+                  onFire: (_) {},
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The held save: one fired pack, the write still draining.
+      await tester.tap(_fireButton(1));
+      setBusy(() => saving = true);
+      await tester.pump();
+      await tester.pump();
+
+      // Warm the art the screen paints: the backdrop sprite (Flame) and
+      // the fan portraits (Image.asset decodes), so the capture shows the
+      // real screen for the AC4 visual check. Each helper manages its own
+      // runAsync — they must not nest.
+      await tester.runAsync(() => OrionArt.scene(OrionSceneArt.camp).sprite);
+      await _awaitImageFrames(tester, find.byType(Image));
+      await tester.pump();
+
+      // No-op unless ORION_CAPTURE_DIR is set. runAsync: PNG encoding is
+      // real async engine work and deadlocks the FakeAsync zone otherwise.
+      await tester.runAsync(
+        () => captureReactorRimFixture(
+          boundaryKey,
+          'flare-saving-'
+          '${viewport.width.toInt()}x${viewport.height.toInt()}.png',
+        ),
+      );
+    }
+  });
+
   testWidgets('a wrapping saving line is measured at the fired pack\'s '
       'spinner-narrowed width — no avoidable scroll, fan within the '
       'leftover', (tester) async {
@@ -1153,8 +1432,8 @@ void main() {
       );
       // Reconciliation pin (the finding-4 pattern): the estimate's
       // wrapped-line count moves the fan. Without the spinner slot the
-      // estimate counts one saving line here and the fan lands 39px
-      // taller (498/337/445) — the pin catches that in every language.
+      // estimate counts one saving line here and the fan lands visibly
+      // taller — the pin catches that in every language.
       expect(
         fanRect.height,
         closeTo(_fanWithWrappedSaving[locale]!, 1),
@@ -1535,37 +1814,63 @@ void main() {
   });
 
   testWidgets('the odds keep one semantics node over the six columns only; '
-      'the refund and guarantee lines read as plain text', (tester) async {
+      'the refund line reads exactly once, in every language, with and '
+      'without the guarantee', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
-      await _pumpFlare(
-        tester,
-        scrip: 1240,
-        onFire: (_) {},
-        firstTenFlareEligible: true,
-      );
+      for (final eligible in const [false, true]) {
+        for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+          final l10n = lookupAppLocalizations(locale);
+          final theme = locale == const Locale('en') ? null : _cjkTheme();
+          await _pumpFlare(
+            tester,
+            scrip: 1240,
+            onFire: (_) {},
+            firstTenFlareEligible: eligible,
+            locale: locale,
+            theme: theme,
+          );
+          final reason = '${locale.languageCode}, guarantee $eligible';
 
-      expect(
-        find.bySemanticsLabel(RegExp(r'^Drop rates: S 0\.1%')),
-        findsOneWidget,
-      );
-      // The old heading no longer exists anywhere in the tree.
-      expect(find.bySemanticsLabel('WHO ANSWERS'), findsNothing);
-      expect(find.bySemanticsLabel('0.1%'), findsNothing);
+          // One odds node over the six columns; the raw rates are not
+          // separately reachable.
+          final rates = _rarenessOrder
+              .map((rank) => '${rank.label} ${_rateLabel(rank)}')
+              .join(l10n.commonListSeparator);
+          expect(
+            find.bySemanticsLabel(l10n.flareRatesSemantics(rates)),
+            findsOneWidget,
+            reason: 'odds node — $reason',
+          );
+          expect(
+            find.bySemanticsLabel(_rateLabel(CharacterRank.s)),
+            findsNothing,
+            reason: 'no separate rate node — $reason',
+          );
 
-      // Below the odds node, the refund and guarantee lines are plain
-      // text — reachable, not swallowed by the odds' exclusion.
-      final refunds = GameBalance.flareDuplicateScripRefund.values;
-      expect(
-        find.bySemanticsLabel(
-          _en.flareRefundRange(
-            grouped(refunds.reduce(math.min)),
-            grouped(refunds.reduce(math.max)),
-          ),
-        ),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel(_en.flareGuaranteeLine), findsOneWidget);
+          // The refund line is plain text below the odds node — reachable
+          // exactly once, never swallowed by the odds' exclusion.
+          final refunds = GameBalance.flareDuplicateScripRefund.values;
+          expect(
+            find.bySemanticsLabel(
+              l10n.flareRefundRange(
+                grouped(refunds.reduce(math.min)),
+                grouped(refunds.reduce(math.max)),
+              ),
+            ),
+            findsOneWidget,
+            reason: 'refund line once — $reason',
+          );
+
+          // The guarantee line reads once while it holds, and is gone
+          // otherwise — its presence never duplicates either line above.
+          expect(
+            find.bySemanticsLabel(l10n.flareGuaranteeLine),
+            eligible ? findsOneWidget : findsNothing,
+            reason: 'guarantee line — $reason',
+          );
+        }
+      }
     } finally {
       semantics.dispose();
     }

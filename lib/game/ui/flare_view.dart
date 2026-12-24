@@ -78,7 +78,9 @@ class FlareView extends StatefulWidget {
 
 class _FlareViewState extends State<FlareView> {
   /// The pack size the player last fired — which button carries the
-  /// spinner while the save drains. Cleared when the write resolves.
+  /// spinner, the `SAVING…` line and the announcement while the save
+  /// drains, and whose tap alone may start it. Cleared when the write
+  /// resolves, so a later unrelated busy state cannot revive it.
   int? _firedCount;
 
   static const _rarenessOrder = [
@@ -102,7 +104,11 @@ class _FlareViewState extends State<FlareView> {
   }
 
   void _fire(int count) {
-    if (widget.onFire == null || widget.isSavingProgress) {
+    if (widget.onFire == null ||
+        widget.isSavingProgress ||
+        // A tap whose write the page has not acknowledged yet holds the
+        // saving state: a second same-frame tap must not steal it.
+        _firedCount != null) {
       return;
     }
     setState(() => _firedCount = count);
@@ -340,7 +346,14 @@ class _FlareViewState extends State<FlareView> {
   /// estimate under-counts a wrapped line.
   (String, bool) _packSubline(int count) {
     final price = grouped(count * GameBalance.flareCost);
-    if (widget.isSavingProgress) {
+    // The pack that fired the save shows SAVING… (the spinner rides its
+    // icon slot), and so does a write this screen did not start — both
+    // packs, no spinner. A write another pack fired leaves this pack its
+    // own line: the tapped pack alone shows SAVING… (spec §2).
+    final saving =
+        widget.isSavingProgress &&
+        (_firedCount == null || _firedCount == count);
+    if (saving) {
       return (context.l10n.commonSaving, _firedCount == count);
     }
     if (widget.scrip >= count * GameBalance.flareCost) {
@@ -516,6 +529,7 @@ class _FlareViewState extends State<FlareView> {
       label: _packName(count),
       onPressed: enabled ? () => _fire(count) : null,
       loading: busy && _firedCount == count,
+      liveRegion: busy && _firedCount == count,
       variant: OrionButtonVariant.primary,
       bevelled: true,
       height: compact ? 65 : 78,
