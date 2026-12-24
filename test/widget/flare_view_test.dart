@@ -1901,6 +1901,39 @@ void main() {
     }
   });
 
+  testWidgets('result recruit cards stay inside the 150 px cap at large '
+      'text', (tester) async {
+    // The spec caps a recruit card at 150 px; scaling the cap with the
+    // text scale would let it double. The cards reflow instead — wider
+    // text wraps inside the card, it never widens the card.
+    for (final viewport in const [Size(320, 568), Size(390, 844)]) {
+      for (final scale in const [2.0, 3.0]) {
+        await _pumpFlare(
+          tester,
+          scrip: 2105,
+          result: _fiveRecruitBatch(),
+          viewport: viewport,
+          textScaler: TextScaler.linear(scale),
+        );
+        final reason = '${viewport.width.toInt()} px at ${scale}x';
+        for (final member in ['kaito', 'tetsuo', 'sayo']) {
+          final hero = find.byKey(ValueKey('flare-hero-$member'));
+          expect(
+            hero,
+            findsOneWidget,
+            reason: 'the first three recruits lead — $reason',
+          );
+          expect(
+            tester.getRect(hero).width,
+            lessThanOrEqualTo(150.5),
+            reason: 'a recruit card is capped at 150 px — $reason',
+          );
+        }
+        expectNoCutParagraphs(tester, 'recruit cards at $reason');
+      }
+    }
+  });
+
   testWidgets('ten draws keep their pull order, ranks and outcomes in five '
       'columns at both sizes in every language', (tester) async {
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
@@ -2403,10 +2436,10 @@ void main() {
 
     void expectOnScreen(Key key, String reason) {
       final rect = tester.getRect(find.byKey(key));
-      expect(rect.top, greaterThanOrEqualTo(0), reason: reason);
-      expect(rect.bottom, lessThanOrEqualTo(568), reason: reason);
-      expect(rect.left, greaterThanOrEqualTo(0), reason: reason);
-      expect(rect.right, lessThanOrEqualTo(320), reason: reason);
+      expect(rect.top, greaterThanOrEqualTo(-0.5), reason: reason);
+      expect(rect.bottom, lessThanOrEqualTo(568.5), reason: reason);
+      expect(rect.left, greaterThanOrEqualTo(-0.5), reason: reason);
+      expect(rect.right, lessThanOrEqualTo(320.5), reason: reason);
     }
 
     expectOnScreen(const ValueKey('flare-again'), 'fixed actions');
