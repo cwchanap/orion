@@ -1967,28 +1967,36 @@ void main() {
           reason: reason,
         );
 
-        // All ten draws, five face tiles per row in pull order: 0–4 share
-        // the first row, 5–9 the second.
+        // All ten draws, five face tiles per row in pull order: 0–4
+        // share the first row, 5–9 the second — both rows left-to-right
+        // on the same five columns.
         final rects = [
           for (var i = 0; i < 10; i += 1)
             tester.getRect(find.byKey(ValueKey('flare-draw-$i'))),
         ];
-        for (var i = 0; i < 4; i += 1) {
-          expect(
-            rects[i].top,
-            closeTo(rects[i + 1].top, 0.5),
-            reason: 'five across, row one — $reason',
-          );
-          expect(
-            rects[i].left,
-            lessThan(rects[i + 1].left),
-            reason: 'pull order — $reason',
-          );
+        for (final row in [0, 5]) {
+          for (var i = row; i < row + 4; i += 1) {
+            expect(
+              rects[i].top,
+              closeTo(rects[i + 1].top, 0.5),
+              reason: 'five across, row ${row == 0 ? 'one' : 'two'} — $reason',
+            );
+            expect(
+              rects[i].left,
+              lessThan(rects[i + 1].left),
+              reason: 'pull order — $reason',
+            );
+          }
         }
         expect(
           rects[5].top,
           greaterThan(rects[0].top),
           reason: 'the second row holds draws 5–9 — $reason',
+        );
+        expect(
+          rects[5].left,
+          closeTo(rects[0].left, 0.5),
+          reason: 'both rows align on the same five columns — $reason',
         );
         expect(
           rects[0].width,
@@ -2051,65 +2059,99 @@ void main() {
           reason: 'a recruit tile carries its rank colour — $reason',
         );
 
-        // Outcomes: plain refunds in the tiles, NEW marks on recruits.
-        expect(find.text('+10'), findsNWidgets(7), reason: reason);
-        expect(find.text('+2,000'), findsNWidgets(1), reason: reason);
-        expect(find.text(l10n.flareDrawNew), findsNWidgets(2), reason: reason);
-
-        // Every draw speaks its name, rank and outcome.
-        expect(
-          find.bySemanticsLabel(
-            l10n.flareDrawDuplicateSemantics(
-              Character.haruto.displayName(l10n),
-              Character.haruto.rank.label,
-              grouped(10),
+        // Every indexed tile paints its own draw in pull order: its face
+        // art, rank chip, outcome caption and spoken label. Swapping two
+        // later draws — or their contents — must not pass unnoticed, so
+        // nothing here is counted batch-wide.
+        const pullOrder = [
+          (Character.haruto, false),
+          (Character.kaito, true),
+          (Character.mio, false),
+          (Character.hikari, false),
+          (Character.tetsuo, true),
+          (Character.mio, false),
+          (Character.haruto, false),
+          (Character.mio, false),
+          (Character.haruto, false),
+          (Character.mio, false),
+        ];
+        for (var i = 0; i < pullOrder.length; i += 1) {
+          final (character, isNew) = pullOrder[i];
+          final refund = GameBalance.flareDuplicateScripRefund[character.rank]!;
+          final caption = isNew ? l10n.flareDrawNew : '+${grouped(refund)}';
+          final label = isNew
+              ? l10n.flareDrawNewSemantics(
+                  character.displayName(l10n),
+                  character.rank.label,
+                )
+              : l10n.flareDrawDuplicateSemantics(
+                  character.displayName(l10n),
+                  character.rank.label,
+                  grouped(refund),
+                );
+          final tile = find.byKey(ValueKey('flare-draw-$i'));
+          expect(
+            find.descendant(of: tile, matching: find.text(caption)),
+            findsOneWidget,
+            reason: 'draw $i shows its outcome in pull order — $reason',
+          );
+          expect(
+            find.ancestor(of: tile, matching: find.bySemanticsLabel(label)),
+            findsOneWidget,
+            reason: 'draw $i speaks its member, rank and outcome — $reason',
+          );
+          expect(
+            tester
+                .widget<CharacterRankChip>(
+                  find.descendant(
+                    of: tile,
+                    matching: find.byType(CharacterRankChip),
+                  ),
+                )
+                .rank,
+            character.rank,
+            reason: 'draw $i keeps its rank — $reason',
+          );
+          expect(
+            identical(
+              tester
+                  .widget<OrionAtlasSprite>(
+                    find
+                        .descendant(
+                          of: tile,
+                          matching: find.byType(OrionAtlasSprite),
+                        )
+                        .first,
+                  )
+                  .art,
+              OrionArt.characterFace(character),
             ),
-          ),
-          findsNWidgets(3),
-          reason: reason,
-        );
-        expect(
-          find.bySemanticsLabel(
-            l10n.flareDrawDuplicateSemantics(
-              Character.mio.displayName(l10n),
-              Character.mio.rank.label,
-              grouped(10),
-            ),
-          ),
-          findsNWidgets(4),
-          reason: reason,
-        );
-        expect(
-          find.bySemanticsLabel(
-            l10n.flareDrawDuplicateSemantics(
-              Character.hikari.displayName(l10n),
-              Character.hikari.rank.label,
-              grouped(2000),
-            ),
-          ),
-          findsOneWidget,
-          reason: reason,
-        );
-        expect(
-          find.bySemanticsLabel(
-            l10n.flareDrawNewSemantics(
-              Character.kaito.displayName(l10n),
-              Character.kaito.rank.label,
-            ),
-          ),
-          findsOneWidget,
-          reason: reason,
-        );
-        expect(
-          find.bySemanticsLabel(
-            l10n.flareDrawNewSemantics(
-              Character.tetsuo.displayName(l10n),
-              Character.tetsuo.rank.label,
-            ),
-          ),
-          findsOneWidget,
-          reason: reason,
-        );
+            isTrue,
+            reason: 'draw $i shows its face — $reason',
+          );
+          // The caption paints one unclipped line at full size: a
+          // constrained text box can measure fine while the painted
+          // paragraph clips (didExceedMaxLines is what fails).
+          final captionParagraph =
+              find
+                      .descendant(
+                        of: tile,
+                        matching: find.byWidgetPredicate(
+                          (widget) =>
+                              widget is RichText &&
+                              widget.text.toPlainText() == caption,
+                        ),
+                      )
+                      .evaluate()
+                      .single
+                      .renderObject!
+                  as RenderParagraph;
+          expect(
+            captionParagraph.didExceedMaxLines,
+            isFalse,
+            reason: "draw $i's caption paints unclipped — $reason",
+          );
+        }
 
         // The widest caption fits its 320px tile: +2,000 inside the
         // tile's border and caption padding, never clipped.
