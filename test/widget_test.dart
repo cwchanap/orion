@@ -7356,10 +7356,12 @@ void main() {
       await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
       await tester.pump();
 
-      // The write is still in flight: nothing is revealed, both packs
-      // read SAVING… and the fired one holds its spinner.
+      // The write is still in flight: nothing is revealed, the fired
+      // pack reads SAVING… and holds its spinner, the other keeps its
+      // own price line.
       expect(find.text('1 FLARE FIRED'), findsNothing);
-      expect(find.text('SAVING…'), findsNWidgets(2));
+      expect(find.text('SAVING…'), findsOneWidget);
+      expect(find.text('1,000 Scrip'), findsOneWidget);
       expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
       expect(
         tester.widget<OrionPrimaryButton>(fireButton(1)).onPressed,
@@ -7371,6 +7373,107 @@ void main() {
 
       expect(find.text('1 FLARE FIRED'), findsOneWidget);
       expect(find.byKey(const ValueKey('flare-hero-sayo')), findsOneWidget);
+    });
+
+    testWidgets('a second pack tap before the page updates is ignored: one '
+        'write, one debit, one result, and only Fire Flare loads and '
+        'announces', (tester) async {
+      final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // D-rank roll, first D pick → sayo, new to the starter roster.
+          flareRandom: _ScriptedRandom([6740, 0]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      // No pump between the taps: isSavingProgress is still false when
+      // the second lands, so the view's own claim must reject it.
+      await tester.tap(fireButton(1));
+      await tester.tap(fireButton(10));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      await tester.pump();
+
+      // One write accepted; the fired pack alone is loading and live.
+      expect(store.saveCalls, 1);
+      final one = tester.widget<OrionPrimaryButton>(fireButton(1));
+      final ten = tester.widget<OrionPrimaryButton>(fireButton(10));
+      expect(one.loading, isTrue);
+      expect(one.liveRegion, isTrue);
+      expect(ten.loading, isFalse);
+      expect(ten.liveRegion, isFalse);
+
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+
+      // The debit and the result are for one flare.
+      expect(store.saveCalls, 1);
+      expect(store.scrip, 1140);
+      expect(find.text('1 FLARE FIRED'), findsOneWidget);
+    });
+
+    testWidgets('the same held save holds with Fire 10 first: one write, '
+        'one debit, one result, and only Fire 10 loads and announces', (
+      tester,
+    ) async {
+      final store = _TestCampaignProgressStore(scrip: 1240, delaySaves: true);
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          // Rank roll then same-rank pick per draw: sayo NEW, haruto
+          // dup+10, tetsuo NEW, mio dup+10, hikari NEW, sayo in-batch
+          // dup+25, haruto dup+10, kaito NEW, mio dup+10, elena NEW → 5
+          // recruits, 65 refunded: 1,240 − 1,000 + 65 = balance 305.
+          flareRandom: _ScriptedRandom([
+            6740,
+            0,
+            0,
+            0,
+            6740,
+            1,
+            0,
+            1,
+            9990,
+            0,
+            6740,
+            0,
+            0,
+            0,
+            8740,
+            1,
+            0,
+            1,
+            9740,
+            0,
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFlare(tester);
+
+      await tester.tap(fireButton(10));
+      await tester.tap(fireButton(1));
+      await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+      await tester.pump();
+
+      expect(store.saveCalls, 1);
+      final one = tester.widget<OrionPrimaryButton>(fireButton(1));
+      final ten = tester.widget<OrionPrimaryButton>(fireButton(10));
+      expect(ten.loading, isTrue);
+      expect(ten.liveRegion, isTrue);
+      expect(one.loading, isFalse);
+      expect(one.liveRegion, isFalse);
+
+      store.saveCompletions[0].complete();
+      await tester.pumpAndSettle();
+
+      // The debit and the result are for ten flares — 1,000 once, the
+      // 65 duplicate refund credited back.
+      expect(store.saveCalls, 1);
+      expect(store.scrip, 305);
+      expect(find.text('10 FLARES FIRED'), findsOneWidget);
     });
 
     testWidgets('a failed save keeps balance, roster and place; a retry '
