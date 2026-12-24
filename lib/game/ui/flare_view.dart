@@ -645,6 +645,7 @@ class _FlareViewState extends State<FlareView> {
   ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           context.l10n.flareFiredCount(draws.length),
