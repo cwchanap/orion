@@ -2787,6 +2787,35 @@ void main() {
     );
   });
 
+  testWidgets('the result kicker is centred over its title and both '
+      'actions use the bevelled frame', (tester) async {
+    // The supplementary mockup centres the kicker ("1 FLARE FIRED") over
+    // the centred title, and bevels FIRE AGAIN / TO ROSTER like the
+    // packs.
+    await _pumpFlare(
+      tester,
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.sayo)]),
+    );
+
+    final kicker = tester.getRect(find.text('1 FLARE FIRED'));
+    expect(
+      kicker.center.dx,
+      closeTo(_productViewport.width / 2, 1),
+      reason: 'the kicker is centred over the title, not left-aligned',
+    );
+    for (final key in const [
+      ValueKey('flare-again'),
+      ValueKey('flare-to-roster'),
+    ]) {
+      expect(
+        tester.widget<OrionPrimaryButton>(find.byKey(key)).bevelled,
+        isTrue,
+        reason: '$key bevels like the packs',
+      );
+    }
+  });
+
   testWidgets('FIRE AGAIN dismisses the result; TO ROSTER asks for the '
       'roster', (tester) async {
     var done = 0;
