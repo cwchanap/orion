@@ -660,6 +660,9 @@ class _FlareViewState extends State<FlareView> {
           size: 24,
           textAlign: TextAlign.center,
           color: uiTheme.textPrimary,
+          // Run-on Japanese and Chinese headings wrap between glyphs at
+          // full size instead of scaling to the row.
+          wraps: true,
         ),
       ],
     );
@@ -717,6 +720,7 @@ class _FlareViewState extends State<FlareView> {
               ? context.l10n.flareNewRecruit
               : context.l10n.flareDrawRefund(grouped(draw.scripRefund)),
           outcomeColor: draw.isNew ? uiTheme.naniteGreen : uiTheme.creditGold,
+          nameWraps: true,
         ),
       ),
     );
@@ -848,6 +852,7 @@ class _FlareViewState extends State<FlareView> {
                     ),
                     outcome: context.l10n.flareNewRecruit,
                     outcomeColor: uiTheme.naniteGreen,
+                    nameWraps: true,
                   ),
                 ),
               ),
@@ -1346,6 +1351,7 @@ class _PortraitCard extends StatelessWidget {
     this.nameInsets = const EdgeInsets.symmetric(horizontal: 6),
     this.outcome,
     this.outcomeColor,
+    this.nameWraps = false,
   }) : assert(slotWidth > 0 && slotHeight > 0);
 
   final Character character;
@@ -1363,6 +1369,11 @@ class _PortraitCard extends StatelessWidget {
   /// An optional line under the name — NEW RECRUIT on the result screens.
   final String? outcome;
   final Color? outcomeColor;
+
+  /// The name wraps at full size instead of scaling to fit: the spec lets
+  /// only the fan's names scale down, so the result cards opt in. The fan
+  /// keeps the default.
+  final bool nameWraps;
 
   @override
   Widget build(BuildContext context) {
@@ -1434,18 +1445,29 @@ class _PortraitCard extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
+                        if (nameWraps)
+                          Text(
                             character.nameWithoutEpithet(context.l10n),
-                            maxLines: 1,
+                            softWrap: true,
                             textAlign: TextAlign.center,
                             style: OrionTypography.readout(
                               size: 13,
                               color: uiTheme.textPrimary,
                             ),
+                          )
+                        else
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              character.nameWithoutEpithet(context.l10n),
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: OrionTypography.readout(
+                                size: 13,
+                                color: uiTheme.textPrimary,
+                              ),
+                            ),
                           ),
-                        ),
                         if (outcome != null) ...[
                           const SizedBox(height: 2),
                           // Wraps freely — text is never cut, and at the

@@ -138,6 +138,7 @@ class OrionTitle extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.textScaler,
+    this.wraps = false,
   });
 
   final String data;
@@ -149,6 +150,12 @@ class OrionTitle extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
   final TextScaler? textScaler;
+
+  /// Wrap instead of fitting the row. The default fits a run-on line (a
+  /// heading with no spaces — Japanese and Chinese) to the row by scaling
+  /// it down; the wrapping mode breaks such a line between glyphs at full
+  /// size. Multi-word copy already word-wraps at full size in both modes.
+  final bool wraps;
 
   @override
   Widget build(BuildContext context) {
@@ -167,15 +174,17 @@ class OrionTitle extends StatelessWidget {
     if (maxLines == null && overflow == null) {
       final words = upper.split(' ');
       if (words.length <= 1) {
-        title = FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: switch (textAlign) {
-            TextAlign.right || TextAlign.end => Alignment.centerRight,
-            TextAlign.center => Alignment.center,
-            _ => Alignment.centerLeft,
-          },
-          child: plainTitle,
-        );
+        title = wraps
+            ? plainTitle
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: switch (textAlign) {
+                  TextAlign.right || TextAlign.end => Alignment.centerRight,
+                  TextAlign.center => Alignment.center,
+                  _ => Alignment.centerLeft,
+                },
+                child: plainTitle,
+              );
       } else {
         title = _AdaptiveMultiWordTitle(
           upper: upper,
