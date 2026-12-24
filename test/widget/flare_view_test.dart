@@ -2300,6 +2300,68 @@ void main() {
     expect(tester.getRect(find.text('BALANCE')).bottom, lessThanOrEqualTo(568));
   });
 
+  testWidgets('the single portrait takes the height the painted layout '
+      'leaves', (tester) async {
+    // The leftover estimate must measure the summary branch that paints
+    // (side by side at this width) and only the gaps the screen paints:
+    // it charged a stacked duplicate summary plus a 14 px gap the single
+    // result never paints, leaving the portrait tens of pixels short of
+    // the space the spec gives it. At 320x568 and default text the
+    // leftover sits between the 200 floor and the 440 cap, so it binds.
+    const viewport = Size(320, 568);
+    for (final batch in [
+      FlareBatch([_duplicateDraw(Character.sayo)]),
+      FlareBatch([_newDraw(Character.kaito)]),
+    ]) {
+      await _pumpFlare(tester, scrip: 10, result: batch, viewport: viewport);
+      final reason = batch.draws.single.isNew
+          ? 'a lone recruit'
+          : 'a lone duplicate';
+      final viewportRect = tester.getRect(_resultScrollable);
+      final strip = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('BALANCE'),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Container && widget.decoration != null,
+              ),
+            )
+            .first,
+      );
+      // The content fills the region — no scroll — with the strip's
+      // bottom on the region's own 12px pad and no gap above the strip:
+      // the portrait takes exactly the height that is left.
+      final position = tester
+          .state<ScrollableState>(_resultScrollable)
+          .position;
+      expect(
+        position.maxScrollExtent,
+        lessThan(0.5),
+        reason: 'fits without a scroll — $reason',
+      );
+      expect(
+        strip.bottom,
+        closeTo(viewportRect.bottom - 12, 8),
+        reason:
+            'the portrait takes the height that is left — $reason. The '
+            'estimate carries a deliberate one-pixel guard per measured '
+            'line, so a few px of slack remain; a gap or a wrong summary '
+            'branch costs 14 px or more.',
+      );
+      expect(
+        tester
+            .getRect(
+              find.byKey(
+                ValueKey('flare-hero-${batch.draws.single.character.name}'),
+              ),
+            )
+            .bottom,
+        closeTo(strip.top, 0.5),
+        reason: 'no painted gap above the summary — $reason',
+      );
+    }
+  });
+
   testWidgets('batches of zero, one, three and five recruits; with five the '
       'last two stay NEW in the grid', (tester) async {
     await _pumpFlare(tester, scrip: 2105, result: _allDuplicateBatch());
