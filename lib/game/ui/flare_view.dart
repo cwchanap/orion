@@ -762,6 +762,8 @@ class FlareViewState extends State<FlareView> {
       children: [
         Text(
           context.l10n.flareFiredCount(draws.length),
+          // The mockup centres the kicker over the centred title.
+          textAlign: TextAlign.center,
           style: OrionTypography.microLabel(
             size: 10,
             color: uiTheme.warningOrange,
@@ -1219,12 +1221,15 @@ class FlareViewState extends State<FlareView> {
       onPressed: widget.onResultDone,
       variant: OrionButtonVariant.secondary,
       height: 52,
+      // The mockup bevels the result actions like the packs.
+      bevelled: true,
     );
     final roster = OrionPrimaryButton(
       key: const ValueKey('flare-to-roster'),
       label: context.l10n.flareToRoster,
       onPressed: widget.onOpenRoster,
       height: 52,
+      bevelled: true,
     );
     if (stacked) {
       return Column(
