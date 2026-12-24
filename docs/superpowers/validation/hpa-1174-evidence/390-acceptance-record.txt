@@ -84,19 +84,19 @@ exact 100-gold LV 1→2 debit. The immediate read-only campaign probe was:
 
 The decoded artifact is [`campaign-after-preliminary-haruto-radial.json`](campaign-after-preliminary-haruto-radial.json).
 This purchase explains why the later mission started with Haruto already LV 2. It was earned in browser play,
-not preset. The supplementary contact sheet [`13-supplement-haruto-purchases.jpg`](retained/13-supplement-haruto-purchases.jpg)
+not preset. The supplementary contact sheet [`13-supplement-haruto-purchases.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/13-supplement-haruto-purchases.jpg)
 shows this radial debit and the later Haruto inspector debit; the intermediate inspector save floor is
 [`campaign-after-haruto-inspector.json`](campaign-after-haruto-inspector.json).
 
 ### Final mission entry and normal gold earning
 
 After the browser restart and corrected viewport, the same profile entered a fresh Ember Road mission at
-2026-12-10T17:55Z. [`01-mission-start-haruto-lv2.jpg`](retained/01-mission-start-haruto-lv2.jpg) shows 150 starting
+2026-12-10T17:55Z. [`01-mission-start-haruto-lv2.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/01-mission-start-haruto-lv2.jpg) shows 150 starting
 gold, wave 1 build phase, Haruto's persistent LV 2 card and Mio's persistent LV 1 card. Haruto (50) and Mio
 (80) were deployed normally.
 
 Gold was then earned through normal waves and field-module choices; no gold was injected:
-[`00-gold-earned-normally-contact.jpg`](retained/00-gold-earned-normally-contact.jpg).
+[`00-gold-earned-normally-contact.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/00-gold-earned-normally-contact.jpg).
 
 - Wave 1 clear: 114 gold.
 - Wave 2 draft: Emergency Supplies offered `Gain 90 gold immediately`; after the wave/module the HUD was 320.
@@ -108,16 +108,16 @@ injected outcome manipulation.
 
 ## Required purchase 1 — Mio radial LV 1→2, exact 100 debit
 
-Before the purchase, [`02-mio-radial-before-lv2.jpg`](retained/02-mio-radial-before-lv2.jpg) shows the five-action
+Before the purchase, [`02-mio-radial-before-lv2.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/02-mio-radial-before-lv2.jpg) shows the five-action
 radial open for Mio at LV 1, HUD gold 120, tier Upgrade 100 and permanent `LV+ 100` beside it.
 
 At 2026-12-10T18:12:49Z the `LV+ 100` control was tapped while recording
 [`mio-radial-lv2.mp4`](mio-radial-lv2.mp4) (390×844 AV1, about 4.9 seconds). Two transient frames were
 extracted from that video:
 
-- [`03-mio-radial-ring.jpg`](retained/03-mio-radial-ring.jpg): shape-only gold ring at Mio's feet. The radial has
+- [`03-mio-radial-ring.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/03-mio-radial-ring.jpg): shape-only gold ring at Mio's feet. The radial has
   already republished the next price (`LV+ 200`), while the tier Upgrade price remains 100.
-- [`04-mio-radial-toast-gold20.jpg`](retained/04-mio-radial-toast-gold20.jpg): toast `Mio LV 2 · saved to your roster`,
+- [`04-mio-radial-toast-gold20.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/04-mio-radial-toast-gold20.jpg): toast `Mio LV 2 · saved to your roster`,
   HUD gold exactly 20, Mio dock card LV 2.
 
 Exact debit: `120 − 100 = 20`. The immediate read-only save probe changed Mio's persistent roster floor to 2
@@ -126,14 +126,14 @@ and left Scrip/stage results unchanged:
 
 ## Required purchase 2 — Mio inspector LV 2→3, exact 200 debit
 
-After waves 3 and 4, the HUD had 263 gold. [`05-mio-inspector-before-lv3.jpg`](retained/05-mio-inspector-before-lv3.jpg)
+After waves 3 and 4, the HUD had 263 gold. [`05-mio-inspector-before-lv3.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/05-mio-inspector-before-lv3.jpg)
 shows Mio `Lv.2 · Tier 1`, damage 27.3, the permanence copy, `LEVEL UP - LV 3`, preview `DAMAGE 27.3 → 28.6`,
 and two separate footer actions: tier `Upgrade 100` and permanent `LV+ 200`.
 
 At 2026-12-10T18:18:25Z the inspector `LV+ 200` action was tapped while recording
 [`mio-inspector-lv3.mp4`](mio-inspector-lv3.mp4) (390×844 AV1, about 4.6 seconds). The direct post-click
 screenshot missed the transient toast because of CLI capture latency, so the toast evidence is the extracted
-screencast frame [`06-mio-inspector-toast-lv3.jpg`](retained/06-mio-inspector-toast-lv3.jpg). It shows:
+screencast frame [`06-mio-inspector-toast-lv3.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/06-mio-inspector-toast-lv3.jpg). It shows:
 
 - HUD gold exactly 63 (`263 − 200`).
 - Header `MIO Lv.3 · Tier 1`: permanent level increased, battle tier unchanged.
@@ -142,7 +142,7 @@ screencast frame [`06-mio-inspector-toast-lv3.jpg`](retained/06-mio-inspector-to
 - Toast `Mio LV 3 · saved to your roster` above the still-open inspector sheet, not covering either footer
   control.
 
-The settled direct screenshot [`07-mio-inspector-after-lv3.jpg`](retained/07-mio-inspector-after-lv3.jpg) confirms the
+The settled direct screenshot [`07-mio-inspector-after-lv3.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/07-mio-inspector-after-lv3.jpg) confirms the
 same gold/level/tier/damage state after the transient toast expired. The immediate read-only save probe is
 [`campaign-after-mio-inspector.json`](campaign-after-mio-inspector.json): Haruto 3, Mio 3, Scrip 0,
 `stageResults` empty.
@@ -151,19 +151,19 @@ same gold/level/tier/damage state after the transient toast expired. The immedia
 
 Mio was still the LV 3 purchased member when Recall was exercised through the app's keyboard confirmation path:
 
-- [`08-recall-confirm-refund56.jpg`](retained/08-recall-confirm-refund56.jpg): confirmation reads `MIO · LV 3` and
+- [`08-recall-confirm-refund56.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/08-recall-confirm-refund56.jpg): confirmation reads `MIO · LV 3` and
   `REFUND +56`.
-- [`09-after-recall-119.jpg`](retained/09-after-recall-119.jpg): gold is 119, exactly `63 + 56`. Mio had spent
+- [`09-after-recall-119.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/09-after-recall-119.jpg): gold is 119, exactly `63 + 56`. Mio had spent
   100 + 200 permanent-level gold; none of that 300 appears in the refund. The +56 is the existing 70% refund
   of the 80 deploy investment at tier 1.
-- [`10-after-redeploy-39.jpg`](retained/10-after-redeploy-39.jpg): after normal redeploy, gold is 39, exactly
+- [`10-after-redeploy-39.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/10-after-redeploy-39.jpg): after normal redeploy, gold is 39, exactly
   `119 − 80`; Mio is on the field again and the dock card still shows LV 3.
 
-The player then left through the normal map affordance. [`11-map-after-leaving.jpg`](retained/11-map-after-leaving.jpg)
+The player then left through the normal map affordance. [`11-map-after-leaving.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/11-map-after-leaving.jpg)
 shows the Patrol Map, not a victory/loss report. The browser page was reloaded. The read-only post-reload
 campaign probe is [`campaign-after-browser-reload.json`](campaign-after-browser-reload.json), still Haruto 3,
 Mio 3, Scrip 0, empty stage results. Continuing from the title screen produced
-[`12-camp-after-reload.jpg`](retained/12-camp-after-reload.jpg): Camp shows Haruto `Lv 3` and Mio `Lv 3`, with the
+[`12-camp-after-reload.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/12-camp-after-reload.jpg): Camp shows Haruto `Lv 3` and Mio `Lv 3`, with the
 Scrip wallet still 0. Because `stageResults` remained empty, this is direct evidence that the purchases
 persisted independently of mission outcome.
 
@@ -171,7 +171,7 @@ persisted independently of mission outcome.
 
 After the main save-durability chain, one additional non-purchase mission was entered only to probe edge
 layout. Haruto was deployed at the far right side of the board and the radial opened.
-[`14-radial-right-edge.jpg`](retained/14-radial-right-edge.jpg) shows all five controls visible and clamped inside the
+[`14-radial-right-edge.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/14-radial-right-edge.jpg) shows all five controls visible and clamped inside the
 390px viewport: tier Upgrade, permanent LV+, Inspect, Recall and targeting. The control labels remain readable;
 there is no viewport clipping or dock overlap. The visible `Hold to recall +35` tooltip is a coordinate-input
 hover artifact because the mouse position remains over the control; it is not a gameplay purchase or mutation.
@@ -181,8 +181,8 @@ This extra mission made no purchase and is not part of the save ledger.
 
 | Step | Observed arithmetic | Evidence |
 |---|---:|---|
-| Supplementary Haruto radial LV 1→2 | 106 − 100 = 6 | `retained/13-supplement-haruto-purchases.jpg` |
-| Supplementary Haruto inspector LV 2→3 | 320 − 200 = 120 | `retained/13-supplement-haruto-purchases.jpg` |
+| Supplementary Haruto radial LV 1→2 | 106 − 100 = 6 | `13` |
+| Supplementary Haruto inspector LV 2→3 | 320 − 200 = 120 | `13` |
 | Mio radial LV 1→2 | 120 − 100 = 20 | `02`, `03`, `04`, `mio-radial-lv2.mp4` |
 | Mio inspector LV 2→3 | 263 − 200 = 63 | `05`, `06`, `07`, `mio-inspector-lv3.mp4` |
 | Recall Mio LV 3 | 63 + 56 = 119 | `08`, `09` |
@@ -196,18 +196,18 @@ This extra mission made no purchase and is not part of the save ledger.
 
 The original Linear mockup was rendered from its attached HTML/source and compared against the live frames:
 
-1. [`compare-01-radial.jpg`](retained/compare-01-radial.jpg) — mockup radial vs live lower-member radial vs live
+1. [`compare-01-radial.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/compare-01-radial.jpg) — mockup radial vs live lower-member radial vs live
    right-edge radial. Matches: five controls, permanent LV+ with gold price beside tier Upgrade, circular
    control hierarchy, readable cost labels, no board/dock overlap. The live implementation keeps the plan's
    existing 56dp radial control height rather than the mockup's larger illustrative circles; the targets remain
    above 48dp. Real game prices/levels differ from the mockup's LV 5 example.
-2. [`compare-02-inspector.jpg`](retained/compare-02-inspector.jpg) — mockup inspector vs live before/after. Matches:
+2. [`compare-02-inspector.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/compare-02-inspector.jpg) — mockup inspector vs live before/after. Matches:
    split tier/permanent footer actions, permanent copy, level step and damage preview, post-purchase damage and
    saved toast above the still-open sheet. The live English compact label is `LV+ 200` rather than the mockup's
    wider `LV+ Level up 500`, and live uses the existing Orion gold/amber primary-button treatment rather than
    introducing the mockup's violet example color. The ticket text requires the split, price, permanence copy,
    damage preview and feedback; it does not mandate the violet color or the mockup's exact example numbers.
-3. [`compare-03-postpurchase.jpg`](retained/compare-03-postpurchase.jpg) — mockup post-purchase composite vs live ring
+3. [`compare-03-postpurchase.jpg`](https://github.com/cwchanap/orion/blob/8ab4f7ffec38d437bc4d11aedd47cf2b92501a01/docs/superpowers/validation/hpa-1174-evidence/retained/compare-03-postpurchase.jpg) — mockup post-purchase composite vs live ring
    and toast. The mockup's `LEVEL UP!` text flash is explicitly superseded by the ticket's shapes-only ring
    decision. The live evidence shows that ring plus the localized saved toast and reduced HUD gold.
 

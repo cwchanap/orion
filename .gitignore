@@ -55,13 +55,6 @@ app.*.map.json
 
 # Keep raw verification output under verification-output/ (never committed).
 /verification-output/
-# Evidence images are never committed (not to Git, not to DVC): share them in
-# the PR's review thread or the Linear ticket instead.
-/docs/superpowers/validation/hpa-*-evidence/**/*.png
-/docs/superpowers/validation/hpa-*-evidence/**/*.jpg
-/docs/superpowers/validation/hpa-*-evidence/**/*.jpeg
-/docs/superpowers/validation/hpa-*-evidence/**/*.webp
-/docs/superpowers/validation/hpa-*-evidence/**/*.gif
 
 # DVC local credentials — never commit (auth lives in .dvc/config.local, ignored by .dvc/.gitignore)
 /.dvc-gdrive-token.json

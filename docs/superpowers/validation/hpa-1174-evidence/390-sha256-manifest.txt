@@ -1,4 +1,6 @@
-8ec1dec9b5c7bfb38565f91ab95ed7371e3bc403f475005c20f0104cc25122ce  390-acceptance-record.txt
+# The retained/*.jpg entries are no longer tracked in the current checkout.
+# To verify the complete manifest, restore those files from revision 8ab4f7ffec38d437bc4d11aedd47cf2b92501a01.
+d77115226f334ba2a41071b312fe8dc24e03628243f8b3e72ff66260de3ae42a  390-acceptance-record.txt
 43d850f22814f88707b6c5d8bbacba731a0132fc514f06453b48a237e669142a  390-actions.jsonl
 aee5a90fe6d5153d42a4418478279d23d79e103f53b23c6527da478b32b7456b  390-build-server-provenance.txt
 05a0c252a8a248298f454f3304395d9a45517810cafdfc461cbfc973e4cabe5f  390-viewport-profile-probes.txt
