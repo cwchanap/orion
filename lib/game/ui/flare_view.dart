@@ -746,7 +746,8 @@ class _FlareViewState extends State<FlareView> {
     );
     final title = _textHeight(
       context.l10n.flareNewRecruitsTitle(duplicates > 0 ? 0 : 1).toUpperCase(),
-      OrionTypography.title(color: uiTheme.textPrimary, size: 24),
+      // Measuring only — the painted title is an OrionTitle.
+      OrionTypography.measuredTitle(color: uiTheme.textPrimary, size: 24),
       ambient,
       maxWidth: rowWidth,
     );

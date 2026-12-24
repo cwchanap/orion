@@ -247,6 +247,7 @@ void main() {
     expect(find.text(l10n.flareGuaranteeLine), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
+    await tester.pumpAndSettle();
     if (size == compactViewport) {
       // The five-across face grid takes a short scroll on compact screens;
       // check the result with its last draw actually reached.
