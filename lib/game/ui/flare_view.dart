@@ -31,6 +31,13 @@ import 'orion_ui_theme.dart';
 /// with its NEW/duplicate outcome and refund, the aggregate trade-in and
 /// the resulting balance.
 class FlareView extends StatefulWidget {
+  /// The caption-estimate loop's round bound. Production never writes
+  /// this; a test forces it down (to 1 or 2) to reach the bound-exhausted
+  /// fallback deterministically instead of constructing a layout that
+  /// would exhaust 16 rounds.
+  @visibleForTesting
+  static int captionEstimateBound = 16;
+
   const FlareView({
     super.key,
     required this.scrip,
@@ -714,9 +721,12 @@ class _FlareViewState extends State<FlareView> {
     // own reservation produces; a narrower measure wraps no shorter, so
     // the reservation only grows and the loop settles in a step or two.
     // The floor and the caps pin the width, and the bound runs far past
-    // the few steps a line-count change can take — running out, the
-    // reservation simply ends at the tallest caption measured, and the
-    // height below takes what is left under it.
+    // the few steps a line-count change can take. Running out anyway,
+    // the reservation falls back to the caption at the floor width — the
+    // tallest the caption can possibly paint, because the art never
+    // paints narrower than the 200px floor — and a final measure at the
+    // width the card actually paints shrinks the art by any residue, so
+    // the reservation provably covers the painted caption.
     double artHeightFor(double captionHeight) {
       final leftover =
           viewportHeight - actionsHeight - 20 - chrome - captionHeight;
@@ -732,7 +742,8 @@ class _FlareViewState extends State<FlareView> {
       ambient,
       maxWidth: rowWidth - _PortraitCard.captionPad.horizontal,
     );
-    for (var round = 0; round < 16; round += 1) {
+    var settled = false;
+    for (var round = 0; round < FlareView.captionEstimateBound; round += 1) {
       final painted = _portraitCaptionHeight(
         uiTheme,
         batch,
@@ -741,10 +752,42 @@ class _FlareViewState extends State<FlareView> {
             artHeightFor(reserved) * 2 / 3 -
             _PortraitCard.captionPad.horizontal,
       );
-      if (painted <= reserved) break;
+      if (painted <= reserved) {
+        settled = true;
+        break;
+      }
       reserved = painted;
     }
-    final height = artHeightFor(reserved);
+    if (!settled) {
+      // The bound ran out with the reservation still growing: the last
+      // iterate was measured above the width that is about to paint. A
+      // wrapped caption is never shorter at a narrower width, so reserve
+      // the caption at the floor width — the narrowest the card can ever
+      // paint, because its art bottoms out at the 200px floor — and take
+      // the height left under it, exactly as the loop would have.
+      reserved = _portraitCaptionHeight(
+        uiTheme,
+        batch,
+        ambient,
+        maxWidth:
+            _portraitMinHeight * 2 / 3 - _PortraitCard.captionPad.horizontal,
+      );
+    }
+    var height = artHeightFor(reserved);
+    // Belt and braces: measure once at the width the card finally paints.
+    // Both exits above make a miss impossible (the floor reservation
+    // covers every width the clamp can produce and the settled round
+    // measured the final width itself), but if one ever slipped through,
+    // shrink the art by the difference, clamped at the floor.
+    final finalPainted = _portraitCaptionHeight(
+      uiTheme,
+      batch,
+      ambient,
+      maxWidth: height * 2 / 3 - _PortraitCard.captionPad.horizontal,
+    );
+    if (finalPainted > reserved) {
+      height = math.max(height - (finalPainted - reserved), _portraitMinHeight);
+    }
     final width = height * 2 / 3;
     return Center(
       child: SizedBox(

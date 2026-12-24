@@ -2570,6 +2570,200 @@ void main() {
     }
   });
 
+  testWidgets('the exhausted estimate bound reserves at least what '
+      'convergence reserves', (tester) async {
+    // The round-3 finding's tail: when the caption-estimate loop runs out
+    // of its bound, the last iterate can leave the reservation measured
+    // a hair above the width that is about to paint, and the card then
+    // grows a caption line that was never reserved. Production cannot
+    // exhaust 16 rounds — every unsettled round adds a whole caption
+    // line and the 200px art floor ends the cascade after a few — so the
+    // test forces the bound down to 1 through the test-visible constant
+    // and aims the painted width where the single measured round wraps:
+    // there the fallback must reserve at least what full convergence
+    // reserves, observable as the forced layout's art height never
+    // exceeding the converged art height. Comparing the two layouts at
+    // the same viewport also cancels the painted-fixed-chrome drift that
+    // a large text scale brings, so the assertion stays about the
+    // estimate alone.
+    FlareView.captionEstimateBound = 1;
+    addTearDown(() => FlareView.captionEstimateBound = 16);
+
+    const heroKey = ValueKey('flare-hero-shiori');
+    final nameText = Character.shiori.nameWithoutEpithet(_en);
+    Finder heroName() => find.descendant(
+      of: find.byKey(heroKey),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is RichText && widget.text.toPlainText() == nameText,
+      ),
+    );
+    Finder heroOutcome() => find.descendant(
+      of: find.byKey(heroKey),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText() == _en.flareNewRecruit,
+      ),
+    );
+    double artHeight() => tester
+        .getRect(
+          find.descendant(
+            of: find.byKey(heroKey),
+            matching: find.byType(OrionAtlasSprite),
+          ),
+        )
+        .height;
+    int paintedLines(Finder finder) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      return paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: 0,
+              extentOffset: paragraph.text.toPlainText().length,
+            ),
+          )
+          .length;
+    }
+
+    Future<double> pumpScaled(double width, double height) async {
+      await _pumpFlare(
+        tester,
+        scrip: 40,
+        result: FlareBatch([_newDraw(Character.shiori)]),
+        viewport: Size(width, height),
+        textScaler: const TextScaler.linear(3),
+      );
+      return artHeight();
+    }
+
+    // Control: with the bound forced to 1 the default layout still
+    // settles in round 1 — it measures at the width the card already
+    // paints — so nothing scrolls and no caption is cut.
+    await _pumpFlare(
+      tester,
+      scrip: 40,
+      result: FlareBatch([_newDraw(Character.shiori)]),
+      viewport: const Size(320, 568),
+    );
+    expect(
+      tester.state<ScrollableState>(_resultScrollable).position.maxScrollExtent,
+      lessThan(0.5),
+      reason: 'the forced bound changes nothing at default text',
+    );
+    _expectCaptionsInsideCards(tester, 'default text with the forced bound');
+
+    // Reference pump: the art rides the row-width cap (292 x 3/2 = 438).
+    // At 3x the name wraps to two lines at the full caption width while
+    // the outcome stays one line there — the baseline the loop's first
+    // measure reserves, which the aimed width must grow past.
+    final cappedArt = await pumpScaled(320, 1600);
+    expect(cappedArt, closeTo(438, 0.5), reason: 'the art rides the cap');
+    final baselineNameLines = paintedLines(heroName());
+    expect(
+      baselineNameLines,
+      lessThanOrEqualTo(2),
+      reason: 'the name is a short wrapping run at the full caption width',
+    );
+    expect(
+      paintedLines(heroOutcome()),
+      1,
+      reason: 'one outcome line at the full caption width',
+    );
+    final actionsBlock = 1600 - tester.getRect(_resultScrollable).height;
+    final region = tester.getRect(_resultScrollable);
+    final strip = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('BALANCE'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Container && widget.decoration != null,
+            ),
+          )
+          .first,
+    );
+    final contentHeight = strip.bottom - region.top + 12;
+    final nameLineBox =
+        tester.renderObject<RenderParagraph>(heroName()).size.height /
+        baselineNameLines;
+    final outcomeLineBox = tester
+        .renderObject<RenderParagraph>(heroOutcome())
+        .size
+        .height;
+
+    // The name's wrap threshold in painted caption width. Probe pumps
+    // settle round 1 at their own paint width — it measures exactly the
+    // width the card paints — so the painted line count is the pure
+    // width response.
+    var wide = 320.0;
+    var narrow = 165.0;
+    await pumpScaled(narrow, 1600);
+    expect(
+      paintedLines(heroName()),
+      greaterThanOrEqualTo(3),
+      reason: 'the name wraps by a 125px caption width at 3x text',
+    );
+    while (wide - narrow > 1) {
+      final mid = ((wide + narrow) / 2).floorToDouble();
+      await pumpScaled(mid, 1600);
+      if (paintedLines(heroName()) >= 3) {
+        narrow = mid;
+      } else {
+        wide = mid;
+      }
+    }
+    // The painted width where the name leaves two lines (within a pixel).
+    final wrapWidth = wide - 40;
+
+    // Aim the painted width between the unclamped-floor line (round 1's
+    // art must stay above the 200px floor, or both layouts would clamp
+    // to it and hide the difference) and the wrap threshold (bound-16's
+    // second measure must cross it and grow, which is what the stale
+    // reservation would have to cover). Both bounds tolerate the
+    // estimate's few pixels of slack and the outcome line wrapping or
+    // not — only the name's wrap is load-bearing.
+    final artCostPerLine = (nameLineBox + outcomeLineBox) * 2 / 3;
+    final windowLower = 121.33 + artCostPerLine + 3;
+    final windowUpper = wrapWidth + nameLineBox * 2 / 3 - 2;
+    expect(
+      windowUpper - windowLower,
+      greaterThan(6),
+      reason:
+          'the aiming window ($windowLower..$windowUpper) must clear the '
+          "estimate's few pixels of slack",
+    );
+    final targetWidth = (windowLower + windowUpper) / 2;
+    // Round 1 must measure a caption taller than the first measure: the
+    // outcome wraps at the aimed width (the name there is never fewer
+    // lines than at the full width — narrower only ever adds lines).
+    await pumpScaled(targetWidth + 40, 1600);
+    expect(
+      paintedLines(heroOutcome()),
+      greaterThanOrEqualTo(2),
+      reason:
+          'the outcome wraps at the aimed width, so round 1 reserves '
+          "more than the loop's first measure and the forced bound runs "
+          'out unsettled',
+    );
+    final targetArt = (targetWidth + 12) * 1.5;
+    final viewportHeight = actionsBlock + contentHeight - cappedArt + targetArt;
+
+    final boundArt = await pumpScaled(320, viewportHeight);
+    _expectCaptionsInsideCards(tester, 'forced bound at the aimed width');
+    FlareView.captionEstimateBound = 16;
+    final convergedArt = await pumpScaled(320, viewportHeight);
+    _expectCaptionsInsideCards(tester, 'converged at the aimed width');
+    expect(
+      boundArt,
+      lessThanOrEqualTo(convergedArt + 0.5),
+      reason:
+          'the exhausted bound falls back to the floor-width caption, which '
+          'reserves at least what convergence reserves, so its art '
+          '(${boundArt}x) must not exceed the converged art '
+          '(${convergedArt}x) — a taller art means the fallback kept a '
+          'reservation measured above the width that finally paints',
+    );
+  });
+
   testWidgets('the caption reservation is measured at the width that is '
       'finally painted', (tester) async {
     // The estimate's loop must never settle on a width it has not
