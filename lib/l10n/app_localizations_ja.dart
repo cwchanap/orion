@@ -2407,7 +2407,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String flareRefundRange(String min, String max) {
-    return '重複時はランクに応じて$min～$maxスクリップが還元されます。';
+    return '重複はランクに応じて$min～$maxスクリップ還元';
   }
 
   @override

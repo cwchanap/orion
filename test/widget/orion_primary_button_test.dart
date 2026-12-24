@@ -17,6 +17,7 @@ Widget host({
   int? cost,
   String? subline,
   bool sublineScrip = false,
+  bool sublineLabelStyle = false,
   String? semanticsLabel,
   bool liveRegion = false,
   bool bevelled = false,
@@ -36,6 +37,7 @@ Widget host({
     cost: cost,
     subline: subline,
     sublineScrip: sublineScrip,
+    sublineLabelStyle: sublineLabelStyle,
     semanticsLabel: semanticsLabel,
     liveRegion: liveRegion,
     bevelled: bevelled,
@@ -912,6 +914,45 @@ void main() {
         greaterThan(labelY),
         reason: 'the Scrip icon rides on the second line',
       );
+    });
+
+    testWidgets('sublineLabelStyle paints the price line in the 13px label '
+        'style; the default stays the 11px reason style', (t) async {
+      await t.pumpWidget(
+        host(
+          onPressed: () {},
+          label: 'FIRE 10',
+          subline: '1,000',
+          sublineLabelStyle: true,
+          semanticsLabel: 'Fire 10 · 1,000',
+          width: 240,
+        ),
+      );
+      final priceStyle = t
+          .renderObject<RenderParagraph>(find.text('1,000'))
+          .text
+          .style!;
+      expect(priceStyle.fontSize, 13, reason: 'the price line at 13px');
+      expect(
+        priceStyle.letterSpacing,
+        closeTo(1.3, 0.01),
+        reason: 'the label style keeps its tracking',
+      );
+
+      // The default subline stays the 11px prose style for reasons.
+      await t.pumpWidget(
+        host(
+          onPressed: null,
+          subline: 'NEEDS 1,000 SCRIP',
+          semanticsLabel: 'Fire 10, needs 1,000 Scrip',
+          width: 240,
+        ),
+      );
+      final reasonStyle = t
+          .renderObject<RenderParagraph>(find.text('NEEDS 1,000 SCRIP'))
+          .text
+          .style!;
+      expect(reasonStyle.fontSize, 11, reason: 'the reason stays at 11px');
     });
 
     testWidgets('draws without the Scrip icon when not asked', (t) async {

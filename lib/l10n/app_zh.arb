@@ -698,7 +698,7 @@
   "campLevelGainSemantics": "等級 {level} 升至 {next}，{stat} {current} 升至 {nextValue}",
 
   "flareRatesSemantics": "出現機率：{rates}",
-  "flareRefundRange": "重複的成員會依評級退還 {min}～{max} 營券。",
+  "flareRefundRange": "重複成員依評級退還 {min}–{max} 營券",
   "flareFireOne": "發射信號彈 · {cost}",
   "flareFireOneName": "發射信號彈",
   "flareFirePack": "發射 {count} 發 · {cost}",

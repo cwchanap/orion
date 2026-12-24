@@ -14,6 +14,7 @@ import 'package:orion/game/ui/flare_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
+import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_scroll_view.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
@@ -108,9 +109,9 @@ AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
 /// other pack's price line at its own icon-narrowed width (the tapped
 /// pack alone shows SAVING…), so both feed the reserved height.
 final _fanWithWrappedSaving = <Locale, double>{
-  Locale('en'): 420.0,
-  Locale('ja'): 221.0,
-  Locale('zh'): 370.0,
+  Locale('en'): 399.0,
+  Locale('ja'): 278.0,
+  Locale('zh'): 349.0,
 };
 
 /// The view's own rate format, applied to the shared table so the test
@@ -420,16 +421,21 @@ void main() {
       findsOneWidget,
     );
 
-    // Pack names above their visible Scrip price lines.
+    // Pack names above their price lines: the Scrip icon plus the grouped
+    // amount — no currency word on the painted line.
     expect(find.text(_en.flareFireOneName), findsOneWidget);
     expect(
-      find.text(_en.commonScripSemantics(grouped(GameBalance.flareCost))),
+      find.descendant(
+        of: _fireButton(1),
+        matching: find.text(grouped(GameBalance.flareCost)),
+      ),
       findsOneWidget,
     );
     expect(find.text(_en.flareFirePackName), findsOneWidget);
     expect(
-      find.text(
-        _en.commonScripSemantics(
+      find.descendant(
+        of: _fireButton(10),
+        matching: find.text(
           grouped(FlareRules.guaranteedPackCount * GameBalance.flareCost),
         ),
       ),
@@ -546,7 +552,7 @@ void main() {
     ];
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
       final l10n = lookupAppLocalizations(locale);
-      final akaneName = Character.akane.nameWithoutEpithet(l10n);
+      final akaneName = Character.akane.displayName(l10n);
       for (final (viewport, shellHeight) in shells) {
         await _pumpFlare(
           tester,
@@ -571,6 +577,15 @@ void main() {
           of: _fanCard('akane'),
           matching: find.text(akaneName),
         );
+        // The fan card paints the short display name, not the plain name.
+        expect(
+          find.descendant(
+            of: _fanCard('akane'),
+            matching: find.text(Character.akane.nameWithoutEpithet(l10n)),
+          ),
+          findsNothing,
+          reason: 'the fan paints the display name at $locale $viewport',
+        );
         expect(
           _paintedEdgeX(tester, chip, left: true),
           greaterThan(hikariRight),
@@ -582,6 +597,415 @@ void main() {
           reason: 'akane name clear of hikari at $locale $viewport',
         );
       }
+    }
+  });
+
+  testWidgets('fan names paint the short display name at a readable size '
+      'at both viewports in every language', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    const shells = <(Size, double)>[
+      (_productViewport, 705),
+      (Size(320, 568), 429),
+    ];
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      for (final (viewport, shellHeight) in shells) {
+        await _pumpFlare(
+          tester,
+          scrip: 1240,
+          onFire: (_) => true,
+          viewport: viewport,
+          shellViewportHeight: shellHeight,
+          locale: locale,
+          theme: theme,
+        );
+        final reason = '${locale.languageCode} ${viewport.width}';
+        final members = {
+          'jin': Character.jin,
+          'hikari': Character.hikari,
+          'akane': Character.akane,
+        };
+        for (final entry in members.entries) {
+          final name = entry.value.displayName(l10n);
+          final finder = find.descendant(
+            of: _fanCard(entry.key),
+            matching: find.text(name),
+          );
+          expect(finder, findsOneWidget, reason: '$name paints — $reason');
+          // Painted at the mockup's readable 16px — one line, full size,
+          // no scale-to-fit kick-in at either viewport.
+          final paragraph = tester.renderObject<RenderParagraph>(finder);
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: name.length),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          );
+          expect(boxes, isNotEmpty, reason: '$name painted — $reason');
+          expect(
+            boxes.map((box) => box.top.round()).toSet().length,
+            1,
+            reason: '$name stays on one line — $reason',
+          );
+          for (final box in boxes) {
+            expect(
+              box.bottom - box.top,
+              closeTo(16, 1),
+              reason: '$name paints at the readable 16px — $reason',
+            );
+          }
+        }
+      }
+    }
+  });
+
+  testWidgets('the fan spans the full viewport width and centres its '
+      'cards', (tester) async {
+    const shells = <(Size, double)>[
+      (_productViewport, 705),
+      (Size(320, 568), 429),
+    ];
+    for (final (viewport, shellHeight) in shells) {
+      await _pumpFlare(
+        tester,
+        scrip: 1240,
+        onFire: (_) => true,
+        viewport: viewport,
+        shellViewportHeight: shellHeight,
+      );
+      final reason = '${viewport.width} viewport';
+      final fan = tester.getRect(_fan);
+      expect(
+        fan.left,
+        0.0,
+        reason: 'the fan starts at the viewport edge — $reason',
+      );
+      expect(
+        fan.width,
+        viewport.width,
+        reason: 'the fan sizes on the full viewport width — $reason',
+      );
+      final hikari = tester.getRect(_fanCard('hikari'));
+      expect(
+        hikari.width,
+        closeTo(viewport.width * .37, 1),
+        reason: 'Hikari is 37% of the full width — $reason',
+      );
+      expect(
+        hikari.top - fan.top,
+        closeTo((fan.height - hikari.height) / 2, 1),
+        reason: 'Hikari is centred in the fan — $reason',
+      );
+      // The sides are tilted: measure the unrotated layout rect through
+      // the Transform ancestor, not the rotated paint bounds.
+      final jinRect = tester.getRect(
+        find
+            .ancestor(of: _fanCard('jin'), matching: find.byType(Transform))
+            .first,
+      );
+      expect(
+        jinRect.width,
+        closeTo(viewport.width * .31, 1),
+        reason: 'Jin is 31% of the full width — $reason',
+      );
+      expect(
+        jinRect.top - fan.top,
+        closeTo((fan.height - jinRect.height) / 2, 1),
+        reason: 'Jin is centred, not bottom-aligned — $reason',
+      );
+    }
+  });
+
+  testWidgets('the odds panel is a plain bordered panel with plain '
+      'rank-coloured letters above the rates', (tester) async {
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);
+    // No sheet chrome: the cyan corner brackets belong to OrionSurface's
+    // sheet role, and the panel is a plain bordered card now.
+    expect(find.byType(OrionSurface), findsNothing);
+    final panel = find.byKey(const ValueKey('flare-odds-panel'));
+    expect(panel, findsOneWidget);
+    final decoration =
+        tester.widget<Container>(panel).decoration! as BoxDecoration;
+    expect(
+      decoration.border,
+      isNotNull,
+      reason: 'a plain border frames the panel',
+    );
+    // Plain letters in their rank colour — no chip plates inside the panel.
+    expect(
+      find.descendant(of: panel, matching: find.byType(CharacterRankChip)),
+      findsNothing,
+    );
+    for (final rank in _rarenessOrder) {
+      final letter = find.descendant(
+        of: panel,
+        matching: find.text(rank.label),
+      );
+      expect(letter, findsOneWidget, reason: '${rank.label} letter');
+      final uiTheme = OrionUiTheme.of(tester.element(letter));
+      expect(
+        tester.widget<Text>(letter).style!.color,
+        rank.orionColor(uiTheme),
+        reason: '${rank.label} letter wears its rank colour, no plate',
+      );
+      final boxes = tester
+          .renderObject<RenderParagraph>(letter)
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: rank.label.length),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          );
+      for (final box in boxes) {
+        expect(
+          box.bottom - box.top,
+          closeTo(20, 1),
+          reason: '${rank.label} letter paints at the readable 20px',
+        );
+      }
+    }
+
+    // Compact screens drop the letter to 18px, per the mockup.
+    await _pumpFlare(
+      tester,
+      scrip: 1240,
+      onFire: (_) => true,
+      viewport: const Size(320, 568),
+      shellViewportHeight: 429,
+    );
+    final compactLetter = find.descendant(
+      of: find.byKey(const ValueKey('flare-odds-panel')),
+      matching: find.text('S'),
+    );
+    final compactBoxes = tester
+        .renderObject<RenderParagraph>(compactLetter)
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 1),
+          boxHeightStyle: ui.BoxHeightStyle.max,
+        );
+    for (final box in compactBoxes) {
+      expect(
+        box.bottom - box.top,
+        closeTo(18, 1),
+        reason: 'compact letter paints at 18px',
+      );
+    }
+  });
+
+  testWidgets('the refund line carries its Scrip icon before the text', (
+    tester,
+  ) async {
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);
+    final panel = find.byKey(const ValueKey('flare-odds-panel'));
+    final icon = find.descendant(
+      of: panel,
+      matching: find.byIcon(Icons.payments_rounded),
+    );
+    expect(icon, findsOneWidget);
+    final refunds = GameBalance.flareDuplicateScripRefund.values;
+    final text = find.descendant(
+      of: panel,
+      matching: find.text(
+        _en.flareRefundRange(
+          grouped(refunds.reduce(math.min)),
+          grouped(refunds.reduce(math.max)),
+        ),
+      ),
+    );
+    expect(text, findsOneWidget);
+    expect(
+      tester.getCenter(icon).dy,
+      closeTo(tester.getCenter(text).dy, 2),
+      reason: 'the icon rides on the refund line',
+    );
+    expect(
+      tester.getCenter(icon).dx,
+      lessThan(tester.getRect(text).left),
+      reason: 'the icon precedes the text',
+    );
+  });
+
+  testWidgets('the guarantee line is centred white text with a cyan '
+      'sparkle', (tester) async {
+    await _pumpFlare(
+      tester,
+      scrip: 30,
+      onFire: (_) => true,
+      firstTenFlareEligible: true,
+    );
+    final line = find.byKey(const ValueKey('flare-guarantee-line'));
+    final icon = tester.widget<Icon>(
+      find.descendant(of: line, matching: find.byIcon(Icons.auto_awesome)),
+    );
+    final uiTheme = OrionUiTheme.of(tester.element(line));
+    expect(icon.color, uiTheme.systemCyan, reason: 'the sparkle is cyan');
+    final text = tester.renderObject<RenderParagraph>(
+      find.descendant(of: line, matching: find.text(_en.flareGuaranteeLine)),
+    );
+    expect(
+      text.text.style!.color,
+      uiTheme.textPrimary,
+      reason: 'the guarantee text is white, not gold',
+    );
+    // Centred over the padded row, like the mockup (the fan is full-width,
+    // so its centre is the viewport's). The painted trio is icon + gap +
+    // text, so centre the span they cover.
+    final fan = tester.getRect(_fan);
+    final iconRect = tester.getRect(
+      find.descendant(of: line, matching: find.byIcon(Icons.auto_awesome)),
+    );
+    final textLeft = text.localToGlobal(Offset.zero).dx;
+    expect(
+      (iconRect.left + textLeft + text.size.width) / 2,
+      closeTo(fan.center.dx, 1),
+      reason: 'the guarantee line is centred',
+    );
+  });
+
+  testWidgets('pack prices paint the Scrip icon and the grouped amount in '
+      'the 13px label style; reasons stay 11px prose', (tester) async {
+    await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);
+    final prices = <int, int>{
+      1: GameBalance.flareCost,
+      10: FlareRules.guaranteedPackCount * GameBalance.flareCost,
+    };
+    for (final entry in prices.entries) {
+      final price = find.descendant(
+        of: _fireButton(entry.key),
+        matching: find.text(grouped(entry.value)),
+      );
+      expect(
+        price,
+        findsOneWidget,
+        reason: 'pack ${entry.key} paints icon + amount',
+      );
+      expect(
+        find.descendant(
+          of: _fireButton(entry.key),
+          matching: find.byIcon(Icons.payments_rounded),
+        ),
+        findsOneWidget,
+        reason: 'pack ${entry.key} keeps the Scrip icon on its price line',
+      );
+      final style = tester.renderObject<RenderParagraph>(price).text.style!;
+      expect(style.fontSize, 13, reason: 'pack ${entry.key} price at 13px');
+      expect(
+        style.letterSpacing,
+        closeTo(1.3, 0.01),
+        reason: 'pack ${entry.key} price in the label style',
+      );
+    }
+    // No currency word on the painted price line.
+    expect(
+      find.text(_en.commonScripSemantics(grouped(GameBalance.flareCost))),
+      findsNothing,
+    );
+
+    // A disabled reason keeps the 11px prose style.
+    await _pumpFlare(tester, scrip: 30, onFire: (_) => true);
+    final reason = find.descendant(
+      of: _fireButton(10),
+      matching: find.text(_en.commonNeedsScrip(grouped(1000))),
+    );
+    expect(reason, findsOneWidget);
+    final reasonStyle = tester
+        .renderObject<RenderParagraph>(reason)
+        .text
+        .style!;
+    expect(reasonStyle.fontSize, 11, reason: 'the reason stays at 11px');
+  });
+
+  testWidgets('both packs take the taller height when a disabled reason '
+      'wraps at larger text', (tester) async {
+    const cases = <(Size, double, double)>[
+      (Size(320, 568), 429, 1.3),
+      (_productViewport, 705, 1.5),
+    ];
+    for (final (viewport, shellHeight, scale) in cases) {
+      await _pumpFlare(
+        tester,
+        scrip: 30,
+        onFire: (_) => true,
+        viewport: viewport,
+        shellViewportHeight: shellHeight,
+        textScaler: TextScaler.linear(scale),
+      );
+      final reason = '$viewport at ${scale}x';
+      final one = tester.getRect(_fireButton(1));
+      final ten = tester.getRect(_fireButton(10));
+      // Side by side: name and price still fit their halves...
+      expect(
+        one.right,
+        lessThan(ten.left),
+        reason: 'packs stay side by side — $reason',
+      );
+      // ...but the NEEDS reason wraps inside Fire 10.
+      final reasonText = find.descendant(
+        of: _fireButton(10),
+        matching: find.text(_en.commonNeedsScrip(grouped(1000))),
+      );
+      expect(reasonText, findsOneWidget, reason: 'reason — $reason');
+      final paragraph = tester.renderObject<RenderParagraph>(reasonText);
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: 0,
+              extentOffset: paragraph.text.toPlainText().length,
+            ),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(
+        lines.length,
+        greaterThan(1),
+        reason: 'the reason wraps — $reason',
+      );
+      // And both packs share the taller height — Expanded alone equalizes
+      // widths, so the row must stretch to the wrapped pack's height.
+      expect(one.height, ten.height, reason: 'equal pack heights — $reason');
+      expect(tester.takeException(), isNull, reason: reason);
+    }
+  });
+
+  testWidgets('the Japanese and Chinese refund lines use the mockup\'s '
+      'short copy and stay on one line at 320', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    const expected = <String, String>{
+      'ja': '重複はランクに応じて{min}～{max}スクリップ還元',
+      'zh': '重複成員依評級退還 {min}–{max} 營券',
+    };
+    for (final locale in const [Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
+      expect(
+        l10n.flareRefundRange('{min}', '{max}'),
+        expected[locale.languageCode],
+        reason: '${locale.languageCode} keeps the mockup\'s wording',
+      );
+      await _pumpFlare(
+        tester,
+        scrip: 30,
+        onFire: (_) => true,
+        viewport: const Size(320, 568),
+        shellViewportHeight: 429,
+        locale: locale,
+        theme: _cjkTheme(),
+      );
+      final refunds = GameBalance.flareDuplicateScripRefund.values;
+      final line = l10n.flareRefundRange(
+        grouped(refunds.reduce(math.min)),
+        grouped(refunds.reduce(math.max)),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(line));
+      final tops = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: line.length),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(
+        tops.length,
+        1,
+        reason: '${locale.languageCode} refund line paints one line at 320',
+      );
     }
   });
 
@@ -620,19 +1044,10 @@ void main() {
       final widest = [
         paintedLineWidth(find.text(l10n.flareFireOneName)),
         paintedLineWidth(find.text(l10n.flareFirePackName)),
+        paintedLineWidth(find.text(grouped(GameBalance.flareCost))) + 20,
         paintedLineWidth(
               find.text(
-                l10n.commonScripSemantics(grouped(GameBalance.flareCost)),
-              ),
-            ) +
-            20,
-        paintedLineWidth(
-              find.text(
-                l10n.commonScripSemantics(
-                  grouped(
-                    FlareRules.guaranteedPackCount * GameBalance.flareCost,
-                  ),
-                ),
+                grouped(FlareRules.guaranteedPackCount * GameBalance.flareCost),
               ),
             ) +
             20,
@@ -975,12 +1390,13 @@ void main() {
     );
     // Reconciled with the spec, which derives "about 235" (§5): every
     // stated section size holds — the compact refund line paints one line
-    // at 10px, the compact packs paint exactly 65, the guarantee row 16 —
-    // but the real shell leaves less than the derivation assumed for the
-    // odds panel (89 painted), so the fan lands at 208. Pinned beside the
-    // >=180 and no-scroll assertions above so a measurement that over- or
-    // under-counts a line moves the fan and is caught here.
-    expect(tester.getRect(_fan).height, closeTo(208, .5));
+    // at 10px beside its Scrip icon, the compact packs paint exactly 65,
+    // the guarantee row 16 — but the real shell leaves less than the
+    // derivation assumed for the odds panel, so the fan lands at 210.
+    // Pinned beside the >=180 and no-scroll assertions above so a
+    // measurement that over- or under-counts a line moves the fan and is
+    // caught here.
+    expect(tester.getRect(_fan).height, closeTo(210, .5));
   });
 
   testWidgets('at 1.5x, 2x and 3x text, at both viewports, bare and with a '
@@ -1257,7 +1673,7 @@ void main() {
       expect(
         find.descendant(
           of: _fireButton(10),
-          matching: find.text(_en.commonScripSemantics(grouped(1000))),
+          matching: find.text(grouped(1000)),
         ),
         findsOneWidget,
       );
@@ -1287,12 +1703,10 @@ void main() {
       );
       expect(
         find.bySemanticsLabel(
-          _en.flarePackStateSemantics(
-            _en.flareFirePackName,
-            _en.commonScripSemantics(grouped(1000)),
-          ),
+          _en.flareFirePack(FlareRules.guaranteedPackCount, grouped(1000)),
         ),
         findsOneWidget,
+        reason: 'the non-fired pack keeps its priced spoken label',
       );
       expect(
         _liveRegionCount(tester),
@@ -1574,15 +1988,14 @@ void main() {
       // Measure the saving line's single-line width at 2.5x, then land
       // the viewport mid-window: the painted second line (inner width
       // minus the spinner slot) misses the line while an estimate without
-      // the slot still fits it. The stacked full-row cell is the only
-      // place this wrap can exist — side by side, a price line that fits
-      // its half always leaves the shorter saving line room
-      // (probe-measured in every language). The 1200px height keeps the
-      // fan off its 180px floor, so the under-count would show as
-      // avoidable scroll. At 2.5x the button's tapered padding is 4 a
-      // side, so the painted line runs inner − 20 wide against the
-      // untapered estimate's inner: the window is [width + 44,
-      // width + 56), mid + 50.
+      // the slot still fits it. The 1200px height keeps the fan off its
+      // 180px floor, so the under-count would show as avoidable scroll.
+      // At 2.5x the button's tapered padding is 4 a side, so the painted
+      // line runs inner − 20 wide against the untapered estimate's inner:
+      // the window is [width + 44, width + 56), mid + 50. (The packs sit
+      // side by side or stacked here depending on where each language's
+      // price lines land — the wrap and the width the estimate measures
+      // it at are what is pinned, in either layout.)
       await _pumpFlare(
         tester,
         scrip: 5000,
@@ -1988,9 +2401,9 @@ void main() {
     // The fan keeps today's fit-to-width names.
     await _pumpFlare(tester, scrip: 0);
     for (final name in [
-      _en.characterHikariPlainName,
-      _en.characterJinPlainName,
-      _en.characterAkanePlainName,
+      _en.characterHikariShortName,
+      _en.characterJinShortName,
+      _en.characterAkaneShortName,
     ]) {
       expect(
         find.ancestor(of: find.text(name), matching: find.byType(FittedBox)),

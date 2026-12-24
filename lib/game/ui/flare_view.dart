@@ -11,7 +11,6 @@ import 'character_detail_parts.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_primary_button.dart';
 import 'orion_scroll_view.dart';
-import 'orion_surface.dart';
 import 'orion_typography.dart';
 import 'orion_ui_theme.dart';
 
@@ -202,8 +201,10 @@ class FlareViewState extends State<FlareView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = MediaQuery.sizeOf(context).height < 740;
-        // The scroll padding takes 14px on each side: measure — and stack
-        // — against the row that is actually painted, not the viewport.
+        // The lower sections take 14px of side padding; the fan is sized
+        // on the full viewport width, as the mockups draw it. Measure —
+        // and stack — the sections against the row that is actually
+        // painted, not the viewport.
         final rowWidth = constraints.maxWidth - 28;
         final stacked = _packsMustStack(fitContext, rowWidth);
         final lowerHeight = _measureLowerSections(
@@ -217,19 +218,27 @@ class FlareViewState extends State<FlareView> {
             ? math.max(_fanMinHeight, constraints.maxHeight - lowerHeight)
             : _fanMinHeight;
         return OrionScrollView(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _PortraitFan(width: rowWidth, height: fanHeight),
-              const SizedBox(height: 12),
-              _buildRatesPanel(uiTheme, compact: compact),
-              if (widget.firstTenFlareEligible) ...[
-                const SizedBox(height: 8),
-                _buildGuaranteeLine(uiTheme),
-              ],
-              const SizedBox(height: 8),
-              _buildPacks(compact: compact, stacked: stacked),
+              _PortraitFan(width: constraints.maxWidth, height: fanHeight),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 12),
+                    _buildRatesPanel(uiTheme, compact: compact),
+                    if (widget.firstTenFlareEligible) ...[
+                      const SizedBox(height: 8),
+                      _buildGuaranteeLine(uiTheme, compact: compact),
+                    ],
+                    const SizedBox(height: 8),
+                    _buildPacks(compact: compact, stacked: stacked),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -283,51 +292,63 @@ class FlareViewState extends State<FlareView> {
     required bool compact,
     required bool packsStacked,
   }) {
-    // Odds panel: 10 top pad, chip above rate, divider, refund line, 10 pad.
-    final chipHeight = math.max(
-      22.0,
-      _textHeight('S', OrionTypography.microLabel(size: 11), ambient),
+    // Odds panel: letter above rate, divider, refund line with its Scrip
+    // icon, and the panel's own padding and border guard.
+    final letterHeight = _textHeight(
+      'S',
+      OrionTypography.readout(
+        size: compact ? 18 : 20,
+        color: uiTheme.textPrimary,
+      ),
+      ambient,
     );
-    // 20 is the panel's own padding, 3 the sheet border's extra inset.
     final oddsHeight =
         10 +
-        1.5 +
-        chipHeight +
+        letterHeight +
         5 +
         _textHeight(
           _rateLabel(CharacterRank.s),
-          OrionTypography.readout(size: 12, color: uiTheme.textPrimary),
+          OrionTypography.readout(
+            size: compact ? 12 : 13,
+            color: uiTheme.textPrimary,
+          ),
           ambient,
         ) +
         13 +
-        _textHeight(
-          _refundLine(),
-          OrionTypography.prose(
-            context,
-            size: compact ? 10 : 11,
-            color: uiTheme.textMuted,
+        math.max(
+          _refundIconSize,
+          _textHeight(
+            _refundLine(),
+            OrionTypography.prose(
+              context,
+              size: compact ? 10 : 11,
+              color: uiTheme.textMuted,
+            ),
+            ambient,
+            // The refund row paints the icon and its gap beside the text.
+            maxWidth: contentWidth - 24 - 3 - _refundIconRowWidth,
           ),
-          ambient,
-          maxWidth: contentWidth - 24 - 3,
         ) +
-        1.5 +
-        10;
+        10 +
+        3;
 
     final guaranteeHeight = widget.firstTenFlareEligible
         ? math.max(
             16.0,
             _textHeight(
               context.l10n.flareGuaranteeLine,
+              // The line paints as a white label over the muted style —
+              // measure the same merged style it paints.
               OrionTypography.prose(
                 context,
-                size: 11,
-                color: uiTheme.creditGold,
-              ),
+                size: compact ? 12 : 13,
+                color: uiTheme.textMuted,
+              ).copyWith(color: uiTheme.textPrimary),
               ambient,
               // The line paints in the row beside the sparkle icon and
               // its gap — measure it there, or a wrapped line is counted
               // as one.
-              maxWidth: contentWidth - 16 - 8,
+              maxWidth: contentWidth - 16 - _guaranteeIconGap,
             ),
           )
         : 0.0;
@@ -353,10 +374,16 @@ class FlareViewState extends State<FlareView> {
         ambient,
         maxWidth: innerWidth,
       );
-      final (subline, iconSlot) = _packSubline(count);
+      final (subline, iconSlot, priceStyle) = _packSubline(count);
       final sublineHeight = _textHeight(
         subline,
-        OrionTypography.prose(context, size: 11, color: uiTheme.textMuted),
+        priceStyle
+            ? OrionTypography.microLabel(size: 13, color: uiTheme.textMuted)
+            : OrionTypography.prose(
+                context,
+                size: 11,
+                color: uiTheme.textMuted,
+              ),
         ambient,
         maxWidth:
             innerWidth - (iconSlot ? OrionPrimaryButton.sublineIconSlot : 0),
@@ -379,6 +406,15 @@ class FlareViewState extends State<FlareView> {
     return 8 + 12 + oddsHeight + 8 + guaranteeHeight + 8 + packsHeight + 12;
   }
 
+  /// The refund row's Scrip icon and its gap — the text paints beside
+  /// them, so width-measuring callers subtract [_refundIconRowWidth].
+  static const _refundIconSize = 14.0;
+  static const _refundIconGap = 6.0;
+  static const _refundIconRowWidth = _refundIconSize + _refundIconGap;
+
+  /// The guarantee row's icon gap (the icon itself is 16).
+  static const _guaranteeIconGap = 6.0;
+
   /// The refund bounds, straight from the shared duplicate table.
   String _refundLine() {
     final refunds = GameBalance.flareDuplicateScripRefund.values;
@@ -392,12 +428,13 @@ class FlareViewState extends State<FlareView> {
       ? context.l10n.flareFireOneName
       : context.l10n.flareFirePackName;
 
-  /// The second line a pack paints — its price when affordable, otherwise
-  /// the disabled or saving reason — and whether a leading icon slot rides
-  /// beside it: the Scrip icon, or the fired pack's spinner in its place.
-  /// Painting and measuring must agree here, or the lower section
-  /// estimate under-counts a wrapped line.
-  (String, bool) _packSubline(int count) {
+  /// The second line a pack paints — its price (icon + amount, 13px label
+  /// style) when affordable, otherwise the disabled or saving reason at
+  /// 11px prose — and whether a leading icon slot rides beside it: the
+  /// Scrip icon, or the fired pack's spinner in its place. Painting and
+  /// measuring must agree here, or the lower section estimate under-counts
+  /// a wrapped line.
+  (String, bool, bool) _packSubline(int count) {
     final price = grouped(count * GameBalance.flareCost);
     // The pack that fired the save shows SAVING… (the spinner rides its
     // icon slot), and so does a write this screen did not start — both
@@ -407,12 +444,12 @@ class FlareViewState extends State<FlareView> {
         widget.isSavingProgress &&
         (_firedCount == null || _firedCount == count);
     if (saving) {
-      return (context.l10n.commonSaving, _firedCount == count);
+      return (context.l10n.commonSaving, _firedCount == count, false);
     }
     if (widget.scrip >= count * GameBalance.flareCost) {
-      return (context.l10n.commonScripSemantics(price), true);
+      return (price, true, true);
     }
-    return (context.l10n.commonNeedsScrip(price), false);
+    return (context.l10n.commonNeedsScrip(price), false, false);
   }
 
   /// The packs stack only when a pack's name or its price cannot fit half
@@ -434,10 +471,8 @@ class FlareViewState extends State<FlareView> {
         [
           (_packName(count), OrionTypography.microLabel(size: 13), 0.0),
           (
-            context.l10n.commonScripSemantics(
-              grouped(count * GameBalance.flareCost),
-            ),
-            OrionTypography.prose(context, size: 11),
+            grouped(count * GameBalance.flareCost),
+            OrionTypography.microLabel(size: 13),
             OrionPrimaryButton.sublineIconSlot, // Scrip icon + gap
           ),
         ],
@@ -452,9 +487,18 @@ class FlareViewState extends State<FlareView> {
   }
 
   Widget _buildRatesPanel(OrionUiTheme uiTheme, {required bool compact}) {
-    return OrionSurface(
-      role: OrionSurfaceRole.sheet,
+    // A plain bordered panel — no sheet brackets — with plain rank-coloured
+    // letters above the rates, as the mockups draw it.
+    return Container(
+      key: const ValueKey('flare-odds-panel'),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        gradient: orionPanelFill,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.fromBorderSide(
+          BorderSide(color: orionPanelEdge, width: 1.5),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -475,7 +519,17 @@ class FlareViewState extends State<FlareView> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CharacterRankChip(rank: rank, size: 22),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            rank.label,
+                            maxLines: 1,
+                            style: OrionTypography.readout(
+                              size: compact ? 18 : 20,
+                              color: rank.orionColor(uiTheme),
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 5),
                         FittedBox(
                           fit: BoxFit.scaleDown,
@@ -483,7 +537,7 @@ class FlareViewState extends State<FlareView> {
                             _rateLabel(rank),
                             maxLines: 1,
                             style: OrionTypography.readout(
-                              size: 12,
+                              size: compact ? 12 : 13,
                               color: uiTheme.textPrimary,
                             ),
                           ),
@@ -499,14 +553,27 @@ class FlareViewState extends State<FlareView> {
             thickness: 1,
             color: uiTheme.textMuted.withValues(alpha: .3),
           ),
-          Text(
-            _refundLine(),
-            textAlign: TextAlign.center,
-            style: OrionTypography.prose(
-              context,
-              size: compact ? 10 : 11,
-              color: uiTheme.textMuted,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.payments_rounded,
+                size: _refundIconSize,
+                color: uiTheme.creditGold,
+              ),
+              const SizedBox(width: _refundIconGap),
+              Flexible(
+                child: Text(
+                  _refundLine(),
+                  textAlign: TextAlign.center,
+                  style: OrionTypography.prose(
+                    context,
+                    size: compact ? 10 : 11,
+                    color: uiTheme.textMuted,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -520,20 +587,24 @@ class FlareViewState extends State<FlareView> {
     return percent % 1 == 0 ? '${percent.toInt()}%' : '$percent%';
   }
 
-  Widget _buildGuaranteeLine(OrionUiTheme uiTheme) {
+  Widget _buildGuaranteeLine(OrionUiTheme uiTheme, {required bool compact}) {
     return Row(
       key: const ValueKey('flare-guarantee-line'),
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.auto_awesome, size: 16, color: uiTheme.creditGold),
-        const SizedBox(width: 8),
-        Expanded(
+        Icon(Icons.auto_awesome, size: 16, color: uiTheme.systemCyan),
+        const SizedBox(width: _guaranteeIconGap),
+        Flexible(
           child: Text(
             context.l10n.flareGuaranteeLine,
+            textAlign: TextAlign.center,
+            // The mockup draws the promise in white; the label style is
+            // muted by construction, so the colour rides on top of it.
             style: OrionTypography.prose(
               context,
-              size: 11,
-              color: uiTheme.creditGold,
-            ),
+              size: compact ? 12 : 13,
+              color: uiTheme.textMuted,
+            ).copyWith(color: uiTheme.textPrimary),
           ),
         ),
       ],
@@ -560,13 +631,20 @@ class FlareViewState extends State<FlareView> {
         ],
       );
     }
-    return Row(
-      children: [
-        for (final (index, pack) in packs.indexed) ...[
-          if (index > 0) const SizedBox(width: _packGap),
-          Expanded(child: pack),
+    // Side by side the packs share the row's taller height: Expanded alone
+    // equalizes widths, so the row stretches to whichever pack is taller
+    // (a wrapped reason, say) — crossing 1,000 Scrip can never move the
+    // layout by resizing only one pack.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, pack) in packs.indexed) ...[
+            if (index > 0) const SizedBox(width: _packGap),
+            Expanded(child: pack),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -576,7 +654,7 @@ class FlareViewState extends State<FlareView> {
     final affordable = widget.scrip >= cost;
     final enabled = widget.onFire != null && !busy && affordable;
     final price = grouped(cost);
-    final (subline, iconSlot) = _packSubline(count);
+    final (subline, iconSlot, priceStyle) = _packSubline(count);
     return OrionPrimaryButton(
       key: ValueKey('flare-fire-$count'),
       label: _packName(count),
@@ -589,7 +667,11 @@ class FlareViewState extends State<FlareView> {
       horizontalPadding: _packSideInset,
       subline: subline,
       sublineScrip: iconSlot,
-      semanticsLabel: affordable && !busy
+      sublineLabelStyle: priceStyle,
+      // A pack reads its name with its price, or its name with the reason
+      // it is disabled or saving (spec §2) — the priced spoken labels stay
+      // exactly what the affordable idle packs have always spoken.
+      semanticsLabel: priceStyle
           ? (count == 1
                 ? context.l10n.flareFireOne(price)
                 : context.l10n.flareFirePack(count, price))
@@ -1453,6 +1535,10 @@ class _PortraitFan extends StatelessWidget {
     // under-Hikari inset buys back the shift on top of the 10px clearance
     // (worst case at the card's bottom, so the estimate errs outward).
     final tiltShift = (sideHeight / 2) * math.sin(_tilt);
+    // The mockups centre the three cards vertically in the fan — the
+    // shorter tilted sides are centred, not bottom-aligned.
+    final sideTop = (height - sideHeight) / 2;
+    final frontTop = (height - frontHeight) / 2;
 
     return SizedBox(
       key: const ValueKey('flare-fan'),
@@ -1463,7 +1549,7 @@ class _PortraitFan extends StatelessWidget {
         children: [
           Positioned(
             left: jinLeft,
-            bottom: 0,
+            top: sideTop,
             width: sideWidth,
             height: sideHeight,
             child: Transform.rotate(
@@ -1488,7 +1574,7 @@ class _PortraitFan extends StatelessWidget {
           ),
           Positioned(
             left: akaneLeft,
-            bottom: 0,
+            top: sideTop,
             width: sideWidth,
             height: sideHeight,
             child: Transform.rotate(
@@ -1514,7 +1600,7 @@ class _PortraitFan extends StatelessWidget {
           ),
           Positioned(
             left: frontLeft,
-            bottom: 0,
+            top: frontTop,
             width: frontWidth,
             height: frontHeight,
             child: _PortraitCard(
@@ -1642,7 +1728,7 @@ class _PortraitCard extends StatelessWidget {
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      height: (outcome == null ? 40.0 : 74.0) * textScale,
+                      height: (outcome == null ? 44.0 : 74.0) * textScale,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -1669,11 +1755,11 @@ class _PortraitCard extends StatelessWidget {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              character.nameWithoutEpithet(context.l10n),
+                              character.displayName(context.l10n),
                               maxLines: 1,
                               textAlign: TextAlign.center,
                               style: OrionTypography.readout(
-                                size: 13,
+                                size: 16,
                                 color: uiTheme.textPrimary,
                               ),
                             ),

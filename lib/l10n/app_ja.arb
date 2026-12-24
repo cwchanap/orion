@@ -698,7 +698,7 @@
   "campLevelGainSemantics": "レベル{level}から{next}へ、{stat} {current}から{nextValue}へ",
 
   "flareRatesSemantics": "提供割合：{rates}",
-  "flareRefundRange": "重複時はランクに応じて{min}～{max}スクリップが還元されます。",
+  "flareRefundRange": "重複はランクに応じて{min}～{max}スクリップ還元",
   "flareFireOne": "信号弾を撃つ · {cost}",
   "flareFireOneName": "信号弾を撃つ",
   "flareFirePack": "{count}連発 · {cost}",
