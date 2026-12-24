@@ -2527,52 +2527,93 @@ void main() {
 
   testWidgets('at 320x568 and 3x text the last outcome and the balance '
       'scroll into view and both actions stay on screen', (tester) async {
+    // The fixed actions occupy the bottom of the screen, so "inside the
+    // screen" is not "readable": the last outcome and the balance must
+    // land fully inside the scroll viewport — the region above the
+    // actions — after scrolling. The shell's reduced viewport (429 px at
+    // 568, spec §3) constrains that region harder than the bare screen,
+    // so both cases are exercised.
     const viewport = Size(320, 568);
-    await _pumpFlare(
-      tester,
-      scrip: 2105,
-      result: _tenDrawBatch(),
-      viewport: viewport,
-      textScaler: const TextScaler.linear(3),
-      onResultDone: () {},
-      onOpenRoster: () {},
-    );
+    const shells = <(String, double?)>[
+      ('the full screen', null),
+      ('the shell-constrained screen', 429.0),
+    ];
+    for (final (label, shellViewportHeight) in shells) {
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: _tenDrawBatch(),
+        viewport: viewport,
+        shellViewportHeight: shellViewportHeight,
+        textScaler: const TextScaler.linear(3),
+        onResultDone: () {},
+        onOpenRoster: () {},
+      );
+      final reason = label;
+      final viewportRect = tester.getRect(_resultScrollable);
+      final shellRect = tester.getRect(find.byType(FlareView));
 
-    void expectOnScreen(Key key, String reason) {
-      final rect = tester.getRect(find.byKey(key));
-      expect(rect.top, greaterThanOrEqualTo(-0.5), reason: reason);
-      expect(rect.bottom, lessThanOrEqualTo(568.5), reason: reason);
-      expect(rect.left, greaterThanOrEqualTo(-0.5), reason: reason);
-      expect(rect.right, lessThanOrEqualTo(320.5), reason: reason);
+      void expectActionsFixed(String at) {
+        for (final key in const [
+          ValueKey('flare-again'),
+          ValueKey('flare-to-roster'),
+        ]) {
+          final rect = tester.getRect(find.byKey(key));
+          expect(
+            rect.top,
+            greaterThanOrEqualTo(viewportRect.bottom - 0.5),
+            reason: 'the actions sit below the region $at — $reason',
+          );
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(shellRect.bottom + 0.5),
+            reason: 'the actions stay on screen $at — $reason',
+          );
+        }
+      }
+
+      expectActionsFixed('before scrolling');
+
+      final position = tester
+          .state<ScrollableState>(_resultScrollable)
+          .position;
+      expect(
+        position.maxScrollExtent,
+        greaterThan(0),
+        reason: 'the middle scrolls — $reason',
+      );
+      void expectInsideViewport(Finder finder, String what) {
+        final rect = tester.getRect(finder);
+        expect(
+          rect.top,
+          greaterThanOrEqualTo(viewportRect.top - 0.5),
+          reason: '$what inside the scroll viewport — $reason',
+        );
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(viewportRect.bottom + 0.5),
+          reason: '$what inside the scroll viewport — $reason',
+        );
+      }
+
+      // Each is reachable on its own: the spec asks for the last
+      // outcome and the balance to be scrollable into view, and at 3x
+      // the trade-in strip alone outgrows the region, so they cannot
+      // share the screen. Full containment, not a mere intersection —
+      // a box that intersects the region can keep its outcome clipped
+      // at the region's edge, where the fixed actions sit.
+      await tester.ensureVisible(find.byKey(const ValueKey('flare-draw-9')));
+      await tester.pumpAndSettle();
+      expectInsideViewport(
+        find.byKey(const ValueKey('flare-draw-9')),
+        'the last outcome lands',
+      );
+      await tester.ensureVisible(find.text('BALANCE'));
+      await tester.pumpAndSettle();
+      expectInsideViewport(find.text('BALANCE'), 'the balance label lands');
+      expectInsideViewport(find.text(grouped(2105)), 'the balance value lands');
+      expectActionsFixed('after scrolling');
     }
-
-    expectOnScreen(const ValueKey('flare-again'), 'fixed actions');
-    expectOnScreen(const ValueKey('flare-to-roster'), 'fixed actions');
-
-    // The last draw's outcome (draw 9) and the balance are reachable.
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('flare-draw-9')),
-      200,
-      scrollable: _resultScrollable,
-    );
-    expectOnScreen(const ValueKey('flare-draw-9'), 'last outcome reached');
-    await tester.scrollUntilVisible(
-      find.text('BALANCE'),
-      200,
-      scrollable: _resultScrollable,
-    );
-    expect(
-      tester.getRect(find.text('BALANCE')).bottom,
-      lessThanOrEqualTo(568),
-      reason: 'the balance scrolls into view',
-    );
-
-    // Scrolling the region never moves the fixed actions.
-    expectOnScreen(const ValueKey('flare-again'), 'still fixed after scroll');
-    expectOnScreen(
-      const ValueKey('flare-to-roster'),
-      'still fixed after scroll',
-    );
   });
 
   testWidgets('the odds keep one semantics node over the six columns only; '
