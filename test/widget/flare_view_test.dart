@@ -2567,8 +2567,10 @@ void main() {
           reason: '52px tiles at 320, 66px at 390 — $reason',
         );
 
-        // The tiles show the square face art; a duplicate is muted and a
-        // recruit carries its rank-colour border.
+        // The tiles show the square face art inside its own border; a
+        // duplicate is muted and a recruit carries its rank-colour
+        // border. The outcome paints below the face, outside the border,
+        // at the tile's full width — the mockup's .fc + small.
         final duplicateSprite = tester.widget<OrionAtlasSprite>(
           find
               .descendant(
@@ -2585,29 +2587,24 @@ void main() {
           isTrue,
           reason: 'face art — $reason',
         );
-        final faceRect = tester.getRect(
-          find
-              .descendant(
-                of: find.byKey(const ValueKey('flare-draw-0')),
-                matching: find.byType(Image),
-              )
-              .first,
-        );
+        Finder drawFace(int index) =>
+            find.byKey(ValueKey('flare-draw-face-$index'));
+        final faceRect = tester.getRect(drawFace(0));
         expect(
           faceRect.width,
           closeTo(faceRect.height, 0.5),
           reason: 'the face is square — $reason',
         );
-        BoxDecoration tileDecoration(int index) =>
-            tester
-                    .widget<Container>(
-                      find.byKey(ValueKey('flare-draw-$index')),
-                    )
-                    .decoration!
-                as BoxDecoration;
-        final uiTheme = OrionUiTheme.of(
-          tester.element(find.byKey(const ValueKey('flare-draw-1'))),
+        expect(
+          faceRect.width,
+          closeTo(rects[0].width, 0.5),
+          reason:
+              'the border encloses the face only, at the tile width — $reason',
         );
+        BoxDecoration tileDecoration(int index) =>
+            tester.widget<Container>(drawFace(index)).decoration!
+                as BoxDecoration;
+        final uiTheme = OrionUiTheme.of(tester.element(drawFace(1)));
         expect(
           tileDecoration(0).border,
           Border.all(color: orionPanelEdge, width: 1.5),
@@ -2621,6 +2618,37 @@ void main() {
           ),
           reason: 'a recruit tile carries its rank colour — $reason',
         );
+        // Every outcome rides below its face, outside the border, and
+        // spans the tile's full width: the caption rect starts under the
+        // bordered face and is centred on the tile.
+        for (var i = 0; i < 10; i += 1) {
+          final face = tester.getRect(drawFace(i));
+          final caption = tester.getRect(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey('flare-draw-$i')),
+                  matching: find.byType(RichText),
+                )
+                .last,
+          );
+          expect(
+            caption.top,
+            greaterThanOrEqualTo(face.bottom - 0.5),
+            reason:
+                'draw $i: the outcome sits below the bordered face — $reason',
+          );
+          expect(
+            caption.width,
+            lessThanOrEqualTo(rects[i].width + 0.5),
+            reason:
+                'draw $i: the outcome paints at the full tile width — $reason',
+          );
+          expect(
+            caption.center.dx,
+            closeTo(rects[i].center.dx, 0.5),
+            reason: 'draw $i: the outcome is centred on its tile — $reason',
+          );
+        }
 
         // Every indexed tile paints its own draw in pull order: its face
         // art, rank chip, outcome caption and spoken label. Swapping two
@@ -2716,8 +2744,9 @@ void main() {
           );
         }
 
-        // The widest caption fits its 320px tile: +2,000 inside the
-        // tile's border and caption padding, never clipped.
+        // The widest caption fits its 320px tile at the tile's full
+        // width: +2,000 never clips, and it paints under the bordered
+        // face, not inside it.
         if (viewport.width == 320) {
           final tile = tester.getRect(
             find.byKey(const ValueKey('flare-draw-3')),
@@ -2730,8 +2759,8 @@ void main() {
           );
           expect(
             caption.width,
-            lessThanOrEqualTo(tile.width - 3 - 4 + 0.5),
-            reason: '+2,000 fits its tile — $reason',
+            lessThanOrEqualTo(tile.width + 0.5),
+            reason: '+2,000 fits the full tile width — $reason',
           );
           expect(caption.left, greaterThanOrEqualTo(tile.left), reason: reason);
           expect(caption.right, lessThanOrEqualTo(tile.right), reason: reason);
@@ -2765,7 +2794,7 @@ void main() {
     );
     expect(firstRowCount, greaterThanOrEqualTo(1));
     // The dropped layout widens the tiles, and the widest caption still
-    // paints one unwrapped, full-size line inside its tile.
+    // paints one unwrapped, full-size line at the tile's full width.
     expect(rects[0].width, greaterThan(52));
     final tile = rects[3];
     final caption = tester.getRect(
@@ -2774,7 +2803,7 @@ void main() {
         matching: find.text('+2,000'),
       ),
     );
-    expect(caption.width, lessThanOrEqualTo(tile.width - 3 - 4 + 0.5));
+    expect(caption.width, lessThanOrEqualTo(tile.width + 0.5));
     // One microLabel line at 2x paints ~31px; two lines would be ~62.
     expect(caption.height, lessThan(32), reason: 'one caption line');
     expect(
@@ -3509,14 +3538,14 @@ void main() {
     expect(find.byKey(const ValueKey('flare-hero-rin')), findsNothing);
     expect(find.text('NEW'), findsNWidgets(5));
     final uiTheme = OrionUiTheme.of(
-      tester.element(find.byKey(const ValueKey('flare-draw-5'))),
+      tester.element(find.byKey(const ValueKey('flare-draw-face-5'))),
     );
     final batch = _fiveRecruitBatch();
     for (final index in [5, 6]) {
       expect(
         (tester
                     .widget<Container>(
-                      find.byKey(ValueKey('flare-draw-$index')),
+                      find.byKey(ValueKey('flare-draw-face-$index')),
                     )
                     .decoration!
                 as BoxDecoration)
