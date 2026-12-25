@@ -681,10 +681,20 @@ void main() {
             reason: '$name stays on one line — $reason',
           );
           for (final box in boxes) {
+            // getBoxesForSelection reports the paragraph's own
+            // coordinates, before any ancestor FittedBox scaling — the
+            // painted size must be measured through the paragraph's
+            // global transform (the card tilt included).
+            final top = paragraph.localToGlobal(Offset(box.left, box.top));
+            final bottom = paragraph.localToGlobal(
+              Offset(box.left, box.bottom),
+            );
             expect(
-              box.bottom - box.top,
+              (bottom - top).distance,
               closeTo(16, 1),
-              reason: '$name paints at the readable 16px — $reason',
+              reason:
+                  '$name paints at the readable 16px after any '
+                  'transform — $reason',
             );
           }
         }
@@ -788,8 +798,16 @@ void main() {
             boxHeightStyle: ui.BoxHeightStyle.max,
           );
       for (final box in boxes) {
+        // Painted size through the global transform: a FittedBox
+        // squeeze leaves the paragraph's own boxes at full size.
+        final top = tester
+            .renderObject<RenderParagraph>(letter)
+            .localToGlobal(Offset(box.left, box.top));
+        final bottom = tester
+            .renderObject<RenderParagraph>(letter)
+            .localToGlobal(Offset(box.left, box.bottom));
         expect(
-          box.bottom - box.top,
+          (bottom - top).distance,
           closeTo(20, 1),
           reason: '${rank.label} letter paints at the readable 20px',
         );
@@ -815,8 +833,15 @@ void main() {
           boxHeightStyle: ui.BoxHeightStyle.max,
         );
     for (final box in compactBoxes) {
+      // Painted size through the global transform, as above.
+      final top = tester
+          .renderObject<RenderParagraph>(compactLetter)
+          .localToGlobal(Offset(box.left, box.top));
+      final bottom = tester
+          .renderObject<RenderParagraph>(compactLetter)
+          .localToGlobal(Offset(box.left, box.bottom));
       expect(
-        box.bottom - box.top,
+        (bottom - top).distance,
         closeTo(18, 1),
         reason: 'compact letter paints at 18px',
       );
@@ -2774,7 +2799,7 @@ void main() {
           );
           expect(
             caption.width,
-            lessThanOrEqualTo(rects[i].width + 0.5),
+            closeTo(rects[i].width, 0.5),
             reason:
                 'draw $i: the outcome paints at the full tile width — $reason',
           );
@@ -2962,11 +2987,33 @@ void main() {
       result: FlareBatch([_newDraw(Character.sayo)]),
     );
 
-    final kicker = tester.getRect(find.text('1 FLARE FIRED'));
+    // The painted glyphs, not the stretched widget rect: the kicker's
+    // Text fills the row by the Column's stretch, so a left-aligned
+    // kicker would still centre that rectangle. Measure the painted
+    // glyph box through the paragraph's global transform.
+    final kickerParagraph = tester.renderObject<RenderParagraph>(
+      find.text('1 FLARE FIRED'),
+    );
+    final kickerBoxes = kickerParagraph.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: '1 FLARE FIRED'.length),
+    );
+    expect(kickerBoxes, isNotEmpty);
+    var glyphLeft = double.infinity;
+    var glyphRight = double.negativeInfinity;
+    for (final box in kickerBoxes) {
+      glyphLeft = math.min(
+        glyphLeft,
+        kickerParagraph.localToGlobal(Offset(box.left, box.top)).dx,
+      );
+      glyphRight = math.max(
+        glyphRight,
+        kickerParagraph.localToGlobal(Offset(box.right, box.top)).dx,
+      );
+    }
     expect(
-      kicker.center.dx,
+      (glyphLeft + glyphRight) / 2,
       closeTo(_productViewport.width / 2, 1),
-      reason: 'the kicker is centred over the title, not left-aligned',
+      reason: 'the painted kicker glyphs are centred over the title',
     );
     for (final key in const [
       ValueKey('flare-again'),
