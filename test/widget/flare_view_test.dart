@@ -400,6 +400,62 @@ void _expectCaptionsInsideCards(WidgetTester tester, String at) {
   }
 }
 
+/// Every word of every recruit-card caption paints on one line: the
+/// selection boxes one word produces must share a top. RenderParagraph
+/// exposes no public line metrics on this Flutter; max-height selection
+/// boxes per word do — a word broken across lines paints boxes with
+/// distinct tops (the house line-counting pattern).
+void _expectHeroWordsWhole(WidgetTester tester, String at) {
+  final heroes = find
+      .byWidgetPredicate(
+        (widget) => widget.key?.toString().contains('flare-hero-') ?? false,
+      )
+      .evaluate();
+  expect(heroes, isNotEmpty, reason: 'a recruit card to check at $at');
+  for (final hero in heroes) {
+    final member = (hero.widget.key! as ValueKey<String>).value;
+    for (final element
+        in find
+            .descendant(
+              of: find.byWidget(hero.widget),
+              matching: find.byType(RichText),
+            )
+            .evaluate()) {
+      final paragraph = element.renderObject! as RenderParagraph;
+      final text = paragraph.text.toPlainText();
+      var start = 0;
+      while (start < text.length) {
+        while (start < text.length &&
+            (text[start] == ' ' || text[start] == '\n')) {
+          start += 1;
+        }
+        if (start >= text.length) break;
+        var end = start;
+        while (end < text.length && text[end] != ' ' && text[end] != '\n') {
+          end += 1;
+        }
+        final tops = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: start, extentOffset: end),
+              boxHeightStyle: ui.BoxHeightStyle.max,
+            )
+            .map((box) => box.top)
+            .toSet();
+        for (final top in tops) {
+          expect(
+            (top - tops.first).abs() < 0.5,
+            isTrue,
+            reason:
+                '"${text.substring(start, end)}" breaks mid-word in '
+                '"$text" — R5, $member, $at',
+          );
+        }
+        start = end;
+      }
+    }
+  }
+}
+
 /// The live-region nodes in the screen's whole semantics tree — the
 /// saving state's announcement must be the only one (or, for a write
 /// this screen did not start, there must be none).
@@ -2659,13 +2715,18 @@ void main() {
     }
   });
 
-  testWidgets('at 2x text the three 320px recruits reflow so every caption '
-      'word stays whole, at most two cards per row', (tester) async {
+  testWidgets('at 2x text the three 320px recruits reflow to exactly two '
+      '141px cards on the first row, the third below, words whole', (
+    tester,
+  ) async {
     // R5: the one-row rule gives three recruits 91px cards at 320 —
     // too narrow for "RECRUIT" at 2x, which used to wrap mid-word
-    // inside the caption. The row reflows to as many columns as the
-    // measured longest word allows, so every caption line breaks only
-    // at spaces — read off the painted line boxes, not the widget tree.
+    // inside the caption. The measured minimum card width at 2x is
+    // 108px, so the row must reflow to exactly two columns — each
+    // (292 − 10) / 2 = 141px wide, the third card on the second row.
+    // Pinning the geometry keeps a regression that always stacks one
+    // column from passing; the words are read off the painted line
+    // boxes, not the widget tree.
     await _pumpFlare(
       tester,
       scrip: 2105,
@@ -2680,60 +2741,178 @@ void main() {
       for (final member in members)
         tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
     ];
+    expect(
+      heroes[0].top,
+      closeTo(heroes[1].top, 0.5),
+      reason: 'the first two recruits share the first reflowed row',
+    );
+    expect(
+      heroes[2].top,
+      greaterThan(heroes[1].top + 0.5),
+      reason:
+          'the third recruit wraps to the second row — exactly two '
+          'cards per row at 2x text',
+    );
     for (final rect in heroes) {
-      final rowCount = heroes
-          .where((other) => (other.top - rect.top).abs() < 0.5)
-          .length;
       expect(
-        rowCount,
-        lessThanOrEqualTo(2),
-        reason: 'the reflow grants at most two cards a row at 2x text',
+        rect.width,
+        closeTo(141, 0.5),
+        reason: 'a reflowed card is (292 − 10) / 2 = 141px wide',
       );
     }
-    for (final member in members) {
-      for (final element
-          in find
-              .descendant(
-                of: find.byKey(ValueKey('flare-hero-$member')),
-                matching: find.byType(RichText),
-              )
-              .evaluate()) {
-        final paragraph = element.renderObject! as RenderParagraph;
-        final text = paragraph.text.toPlainText();
-        // RenderParagraph exposes no public line metrics on this
-        // Flutter; max-height selection boxes per word do — a word
-        // broken across lines paints boxes with distinct tops.
-        var start = 0;
-        while (start < text.length) {
-          while (start < text.length &&
-              (text[start] == ' ' || text[start] == '\n')) {
-            start += 1;
-          }
-          if (start >= text.length) break;
-          var end = start;
-          while (end < text.length && text[end] != ' ' && text[end] != '\n') {
-            end += 1;
-          }
-          final tops = paragraph
-              .getBoxesForSelection(
-                TextSelection(baseOffset: start, extentOffset: end),
-                boxHeightStyle: ui.BoxHeightStyle.max,
-              )
-              .map((box) => box.top)
-              .toSet();
-          for (final top in tops) {
-            expect(
-              (top - tops.first).abs() < 0.5,
-              isTrue,
-              reason:
-                  '"${text.substring(start, end)}" breaks mid-word in '
-                  '"$text" — R5, $member',
-            );
-          }
-          start = end;
-        }
-      }
+    _expectHeroWordsWhole(tester, 'recruit captions at 2x, 320');
+  });
+
+  testWidgets('at 2.9x text — the 150 px whole-word boundary — the three '
+      '320px recruits stack into one column of capped cards, words '
+      'whole', (tester) async {
+    // The reflow's whole-word guarantee ends at the spec's 150 px cap:
+    // the measured minimum card width ("RECRUIT" + padding) is 150px
+    // at 2.9x — exactly the cap — and 154px at 3x. At the boundary the
+    // row reflows to one column of 150px cards and every caption word
+    // still paints whole (150 ≥ 150); past it, the exceed-scale test
+    // below takes over.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      textScaler: const TextScaler.linear(2.9),
+    );
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    final heroes = [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+    for (final rect in heroes) {
+      expect(
+        rect.width,
+        closeTo(150, 0.5),
+        reason: 'a boundary-scale card is the capped 150px width',
+      );
     }
+    expect(
+      heroes[1].top,
+      greaterThan(heroes[0].top + 0.5),
+      reason: 'one column — the second card paints below the first',
+    );
+    expect(
+      heroes[2].top,
+      greaterThan(heroes[1].top + 0.5),
+      reason: 'one column — the third card paints below the second',
+    );
+    _expectHeroWordsWhole(tester, 'recruit captions at 2.9x, 320');
+  });
+
+  testWidgets('past the boundary, at 3x, the capped 150px recruit cards '
+      'keep their captions inside — wrapped, never cut', (tester) async {
+    // The spec's 150 px cap outranks whole words (the controller's
+    // ruling): the measured minimum card width is 154px at 3x — past
+    // the cap — so the captions wrap mid-word inside the capped cards
+    // and grow them below the art; text is never cut. Whole words are
+    // asserted only up to the boundary (2.9x), never here.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      textScaler: const TextScaler.linear(3),
+    );
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    final heroes = [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+    for (final rect in heroes) {
+      expect(
+        rect.width,
+        closeTo(150, 0.5),
+        reason:
+            'a card past the boundary stays at the capped 150px '
+            'width — the cap never widens with text',
+      );
+    }
+    expect(
+      heroes[1].top,
+      greaterThan(heroes[0].top + 0.5),
+      reason: 'one column — the second card paints below the first',
+    );
+    expect(
+      heroes[2].top,
+      greaterThan(heroes[1].top + 0.5),
+      reason: 'one column — the third card paints below the second',
+    );
+    _expectCaptionsInsideCards(tester, 'recruit cards at 3x, 320');
+  });
+
+  testWidgets('the recruit row reflows exactly at the measured whole-word '
+      'minimum (63px at default text)', (tester) async {
+    // The measured minimum card width at default text is 63px (R5).
+    // One row of three recruits offers (rowWidth − 20) / 3 per card:
+    // at a 236px viewport that is 62.67px — just below the minimum —
+    // so the row reflows to two (208 − 10) / 2 = 99px columns; at
+    // 238px it is 63.33px — at or above the minimum — so all three
+    // share one row. Words stay whole on both sides of the threshold.
+    Future<void> pumpAt(double viewportWidth) {
+      return _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: _threeRecruitBatch(),
+        viewport: Size(viewportWidth, 568),
+        realShell: true,
+      );
+    }
+
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    List<Rect> heroRects() => [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+
+    await pumpAt(236);
+    var rects = heroRects();
+    expect(
+      rects[0].top,
+      closeTo(rects[1].top, 0.5),
+      reason:
+          'just below the minimum, the first two recruits share the '
+          'reflowed row',
+    );
+    expect(
+      rects[2].top,
+      greaterThan(rects[1].top + 0.5),
+      reason:
+          'just below the minimum, the third recruit wraps to the '
+          'second row',
+    );
+    for (final rect in rects) {
+      expect(
+        rect.width,
+        closeTo(99, 0.5),
+        reason: 'a reflowed card is (208 − 10) / 2 = 99px wide',
+      );
+    }
+    _expectHeroWordsWhole(tester, 'recruit captions at 236px, 1x');
+
+    await pumpAt(238);
+    rects = heroRects();
+    for (final rect in rects) {
+      expect(
+        rect.top,
+        closeTo(rects.first.top, 0.5),
+        reason:
+            'at or above the minimum, all three recruits share one '
+            'row',
+      );
+      expect(
+        rect.width,
+        closeTo(63.33, 0.5),
+        reason: 'a one-row card is (210 − 20) / 3 ≈ 63.33px wide',
+      );
+    }
+    _expectHeroWordsWhole(tester, 'recruit captions at 238px, 1x');
   });
 
   testWidgets('NEW RECRUIT paints one line on the default-text recruit '
