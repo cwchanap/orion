@@ -3331,10 +3331,38 @@ void main() {
     // tile row with its outcomes behind the compact shell's scroll.
     // Painted geometry only: card, tile, outcome and action rects.
     const compactViewport = Size(320, 568);
+    // The real Japanese and Chinese advances: this test fits captions
+    // and headings in ja/zh, so a focused run must measure what a
+    // device paints — not the harness's ~0.6em notdef boxes (海斗
+    // 17px instead of 30px). The title style carries its own fallback
+    // family — the theme-level metrics font never reaches it, so the
+    // heading needs its own face.
+    await tester.runAsync(() async {
+      await loadCjkMetricsFont();
+      await loadCjkTitleMetrics();
+    });
     final batches = [
       ('two recruits', _tenDrawBatch(), ['kaito', 'tetsuo']),
       ('three recruits', _threeRecruitBatch(), ['kaito', 'tetsuo', 'sayo']),
     ];
+    // The painted row the shown cards share, per pump: the hero row's
+    // own LayoutBuilder is stretched to the full row width by the
+    // scroll content, and the space between the first two painted cards
+    // is the row's gap — both measured, never guessed, so the R1
+    // formula below is asserted against the row the cards really paint
+    // in (292px at 320, 362px at 390).
+    (double, double) paintedRow(List<Rect> rects, String firstMember) {
+      final rowRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.byKey(ValueKey('flare-hero-$firstMember')),
+              matching: find.byType(LayoutBuilder),
+            )
+            .first,
+      );
+      return (rowRect.width, rects[1].left - rects[0].right);
+    }
+
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
       final theme = locale == const Locale('en') ? null : _cjkTheme();
       for (final (label, batch, members) in batches) {
@@ -3349,11 +3377,19 @@ void main() {
         );
         final reason = '$label, ${locale.languageCode}, 320x568';
         final regionRect = tester.getRect(_resultScrollable);
-        // One hero row: equal tops, equal widths, inside the 150 px cap.
+        // One hero row: equal tops, and every card exactly the R1
+        // formula min(150, (rowWidth − gap·(n−1))/n) at the painted
+        // row's width and gap — equal-width cards alone would let a
+        // narrower row pass.
         final heroRects = [
           for (final member in members)
             tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
         ];
+        final (rowWidth, gap) = paintedRow(heroRects, members.first);
+        final expectedCardWidth = math.min(
+          150.0,
+          (rowWidth - gap * (members.length - 1)) / members.length,
+        );
         for (final rect in heroRects) {
           expect(
             rect.top,
@@ -3362,13 +3398,15 @@ void main() {
           );
           expect(
             rect.width,
-            lessThanOrEqualTo(150.5),
-            reason: 'a recruit card stays inside the 150 px cap — $reason',
+            closeTo(expectedCardWidth, 0.5),
+            reason:
+                'each card is min(150, (rowWidth − gap·(n−1))/n) — '
+                '$reason',
           );
           expect(
             rect.width,
-            closeTo(heroRects.first.width, 0.5),
-            reason: 'the row splits evenly — $reason',
+            lessThanOrEqualTo(150.5),
+            reason: 'a recruit card stays inside the 150 px cap — $reason',
           );
         }
         // The whole first tile row — faces and their outcomes — sits
@@ -3391,29 +3429,131 @@ void main() {
                 .last,
           );
           expect(
+            outcome.top,
+            greaterThanOrEqualTo(regionRect.top - 0.5),
+            reason: "draw $i's outcome is fully inside the region — $reason",
+          );
+          expect(
             outcome.bottom,
             lessThanOrEqualTo(regionRect.bottom + 0.5),
             reason: "draw $i's outcome shows without a scroll — $reason",
           );
         }
-        // Only the second tile row needs a scroll, and the fixed
-        // actions stay below the region.
+        // The second tile row's position is pinned per batch — the
+        // scroll extent must come from that row, not merely from
+        // something. Two recruits (the mockup's batch, 201px hero art)
+        // push it below the fold: their outcomes wait at 472px, well
+        // below the region's 426px bottom, and only the scroll brings
+        // them in. Three recruits shrink to 91px cards on the fixed
+        // 150×214 ratio — the hero row is 129px tall, the grid lands
+        // 72px higher, and the whole second row already shows; the
+        // scroll is the summary tail alone. Asserting the fold for both
+        // batches would demand the old wrapped hero row back.
+        for (var i = 5; i < 10; i += 1) {
+          final outcome = tester.getRect(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey('flare-draw-$i')),
+                  matching: find.byType(RichText),
+                )
+                .last,
+          );
+          if (members.length == 2) {
+            expect(
+              outcome.top,
+              greaterThanOrEqualTo(regionRect.bottom - 0.5),
+              reason: "draw $i's outcome waits below the fold — $reason",
+            );
+          } else {
+            expect(
+              outcome.bottom,
+              lessThanOrEqualTo(regionRect.bottom + 0.5),
+              reason:
+                  "draw $i's outcome already shows without a scroll — "
+                  '$reason',
+            );
+          }
+        }
+        // Only the region's tail needs a scroll (the second row for
+        // two recruits, the summary for three), and the fixed actions
+        // stay below the region.
         final position = tester
             .state<ScrollableState>(_resultScrollable)
             .position;
         expect(
           position.maxScrollExtent,
           greaterThan(0),
-          reason: 'the second tile row needs a scroll — $reason',
+          reason: 'the compact shell still needs a scroll — $reason',
         );
-        final again = tester.getRect(find.byKey(const ValueKey('flare-again')));
+        final againBefore = tester.getRect(
+          find.byKey(const ValueKey('flare-again')),
+        );
         expect(
-          again.top,
+          againBefore.top,
           greaterThanOrEqualTo(regionRect.bottom),
           reason: 'the actions stay fixed below the region — $reason',
         );
 
-        // The same batches fit the full-size shell without a scroll.
+        // Scrolling to the end brings the second row fully into view:
+        // its outcomes and the summary paint inside the region while
+        // both actions stay fixed on screen.
+        await tester.drag(
+          _resultScrollable,
+          Offset(0, -position.maxScrollExtent),
+        );
+        await tester.pumpAndSettle();
+        for (var i = 5; i < 10; i += 1) {
+          final outcome = tester.getRect(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey('flare-draw-$i')),
+                  matching: find.byType(RichText),
+                )
+                .last,
+          );
+          expect(
+            outcome.top,
+            greaterThanOrEqualTo(regionRect.top - 0.5),
+            reason: "draw $i's outcome survives the scroll — $reason",
+          );
+          expect(
+            outcome.bottom,
+            lessThanOrEqualTo(regionRect.bottom + 0.5),
+            reason: "draw $i's outcome survives the scroll — $reason",
+          );
+        }
+        final summary = tester.getRect(
+          find.byKey(const ValueKey('flare-summary')),
+        );
+        expect(
+          summary.top,
+          greaterThanOrEqualTo(regionRect.top - 0.5),
+          reason: 'the summary shows with the second row — $reason',
+        );
+        expect(
+          summary.bottom,
+          lessThanOrEqualTo(regionRect.bottom + 0.5),
+          reason: 'the summary shows with the second row — $reason',
+        );
+        final again = tester.getRect(find.byKey(const ValueKey('flare-again')));
+        final roster = tester.getRect(
+          find.byKey(const ValueKey('flare-to-roster')),
+        );
+        expect(
+          again.top,
+          greaterThanOrEqualTo(regionRect.bottom - 0.5),
+          reason:
+              'the actions stay fixed below the region after the scroll '
+              '— $reason',
+        );
+        expect(
+          roster.bottom,
+          lessThanOrEqualTo(compactViewport.height + 0.5),
+          reason: 'both actions stay on screen after the scroll — $reason',
+        );
+
+        // The same batches fit the full-size shell without a scroll —
+        // and keep the same one-row geometry at the wider 362px row.
         await _pumpFlare(
           tester,
           scrip: 2105,
@@ -3422,15 +3562,40 @@ void main() {
           theme: theme,
           realShell: true,
         );
+        final fullReason = '$label, ${locale.languageCode}, 390x844';
+        final fullHeroRects = [
+          for (final member in members)
+            tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+        ];
+        final (fullRowWidth, fullGap) = paintedRow(
+          fullHeroRects,
+          members.first,
+        );
+        final fullExpectedCardWidth = math.min(
+          150.0,
+          (fullRowWidth - fullGap * (members.length - 1)) / members.length,
+        );
+        for (final rect in fullHeroRects) {
+          expect(
+            rect.top,
+            closeTo(fullHeroRects.first.top, 0.5),
+            reason: 'the recruits share one row at 390 — $fullReason',
+          );
+          expect(
+            rect.width,
+            closeTo(fullExpectedCardWidth, 0.5),
+            reason:
+                'each card is min(150, (rowWidth − gap·(n−1))/n) at 390 '
+                '— $fullReason',
+          );
+        }
         final fullPosition = tester
             .state<ScrollableState>(_resultScrollable)
             .position;
         expect(
           fullPosition.maxScrollExtent,
           lessThan(0.5),
-          reason:
-              'everything fits at 390x844 — $label, '
-              '${locale.languageCode}',
+          reason: 'everything fits at 390x844 — $fullReason',
         );
       }
     }
