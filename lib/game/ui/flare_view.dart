@@ -1172,13 +1172,13 @@ class FlareViewState extends State<FlareView> {
     return dogTags + 4 + math.max(18.0, refund);
   }
 
-  /// The new recruits get hero cards above the grid — up to the first three
-  /// in pull order, matching the artboard's showcase row. The row gives up
-  /// columns rather than shrinking type: each card must stay wide enough
-  /// for its name and NEW RECRUIT line at the user's text scale. The
-  /// caption rides the art (the mockup's 150x214 box) when it fits the
-  /// overlay budget at the card's width; a wrapped caption past it grows
-  /// the card below the art instead.
+  /// The new recruits get hero cards above the grid — up to the first
+  /// three in pull order, sharing one row (R1): each card is min(150,
+  /// (row − gap·(n−1))/n), so the row never wraps — three cards shrink
+  /// to ≈92px at 320 instead of reflowing and hiding the first tile row
+  /// behind a scroll. The caption rides the art (the mockup's 150x214
+  /// box) when it fits the overlay budget at the card's width; a wrapped
+  /// caption past it grows the card below the art instead.
   Widget _buildHeroRow(
     OrionUiTheme uiTheme,
     List<FlareDraw> recruits, {
@@ -1187,21 +1187,13 @@ class FlareViewState extends State<FlareView> {
     final shown = recruits.take(3).toList();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
+        // The spec caps the card at 150 px in logical pixels — wider
+        // text wraps inside the card (the name and outcome wrap), it
+        // never widens the card.
         const gap = 10.0;
-        final minCardWidth = 104 * textScale;
-        // The spec caps the card at 150 px in logical pixels — wider text
-        // wraps inside the card (the name and outcome wrap), it never
-        // widens the card.
         const maxCardWidth = 150.0;
-        final columns = math
-            .min(
-              shown.length,
-              ((constraints.maxWidth + gap) / (minCardWidth + gap)).floor(),
-            )
-            .clamp(1, 3);
         final cardWidth = math.min(
-          (constraints.maxWidth - (columns - 1) * gap) / columns,
+          (constraints.maxWidth - gap * (shown.length - 1)) / shown.length,
           maxCardWidth,
         );
         return Wrap(
