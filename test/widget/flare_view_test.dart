@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -129,6 +130,24 @@ ThemeData _cjkTheme() {
       fontFamilyFallback: const [cjkMetricsFamily],
     ),
   );
+}
+
+/// Registers the CJK metrics font as a second face of the title style's
+/// own fallback family. [OrionTypography.title] hard-codes
+/// `fontFamilyFallback: ['ChakraPetch']`, so the theme-level fallback
+/// ([_cjkTheme]/[loadCjkMetricsFont]) never reaches it — without this
+/// loader a CJK heading paints the harness's 0.59em notdef boxes and any
+/// "it fits/wraps" assertion is measured 40% narrower than a device.
+Future<void> loadCjkTitleMetrics() async {
+  final loader = FontLoader('ChakraPetch')
+    ..addFont(
+      Future.value(
+        ByteData.view(
+          File('test/support/fonts/cjk_metrics.ttf').readAsBytesSync().buffer,
+        ),
+      ),
+    );
+  await loader.load();
 }
 
 Finder _fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
@@ -2251,16 +2270,28 @@ void main() {
   testWidgets('the result heading wraps at full size instead of shrinking', (
     tester,
   ) async {
+    await tester.runAsync(() async {
+      await loadCjkMetricsFont();
+      // The title style carries its own fallback family — the theme-level
+      // metrics font never reaches it, so the title needs its own face.
+      await loadCjkTitleMetrics();
+    });
     const viewport = Size(320, 568);
-    // The row is 292 wide at 320. Japanese and Chinese headings are one
-    // run-on word: the fit-to-width default scales the whole line to the
-    // row at large text; the wrapping mode must break it between glyphs
-    // at full size instead.
+    // The row the heading paints in: the scroll region's 14px padding
+    // on each side.
+    final rowWidth = viewport.width - 28;
+    // Japanese and Chinese headings are one run-on word: the
+    // fit-to-width default scales the whole line to the row at large
+    // text; the wrapping mode must break it between glyphs at full size
+    // instead. Painted breaks under the real 1em advances: at 3x the
+    // title runs 77.76px per glyph (72px em + scaled tracking), so the
+    // 292px row holds three — 新たな仲間なし (8 glyphs) paints 3 lines and
+    // 沒有新成員 (5 glyphs) paints 2. The 0.59em notdef boxes the harness
+    // paints without the metrics font fit 沒有新成員 on one line, which is
+    // exactly the vacuous pass this test used to make.
     final cases = <(Locale, FlareBatch Function(), double, String, int)>[
-      // "新たな仲間なし" misses the row at 3x — two full-size lines.
-      (const Locale('ja'), _allDuplicateBatch, 3.0, '新たな仲間なし', 2),
-      // "沒有新成員" fits even at 3x — one line, never scaled.
-      (const Locale('zh'), _allDuplicateBatch, 3.0, '沒有新成員', 1),
+      (const Locale('ja'), _allDuplicateBatch, 3.0, '新たな仲間なし', 3),
+      (const Locale('zh'), _allDuplicateBatch, 3.0, '沒有新成員', 2),
     ];
     for (final (locale, batch, scale, heading, lines) in cases) {
       await _pumpFlare(
@@ -2279,11 +2310,27 @@ void main() {
         findsNothing,
         reason: '$reason heading must not scale to the row',
       );
+      final headingFinder = find.text(heading);
+      final paragraph = tester.renderObject<RenderParagraph>(headingFinder);
+      // The wrap must be necessary under the real metrics: the heading's
+      // own single-line run exceeds the row. Without the metrics font
+      // (0.59em boxes) this guard cannot hold for 沒有新成員 — the vacuous
+      // one-line pass this test replaces.
+      final singleLine = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(tester.element(headingFinder)),
+      )..layout();
+      expect(
+        singleLine.width,
+        greaterThan(rowWidth),
+        reason:
+            '$reason heading would fit the row — the metrics font is '
+            'not in effect',
+      );
+      singleLine.dispose();
       // Painted scale and line breaks: every line at the title's full
       // text size, broken into exactly [lines] painted lines.
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.text(heading),
-      );
       final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: 0, extentOffset: heading.length),
         boxHeightStyle: ui.BoxHeightStyle.max,
@@ -2298,6 +2345,20 @@ void main() {
           reason: '$reason paints at full text size',
         );
       }
+      // Uncut: the wrapped heading exceeds no max lines and stays inside
+      // the viewport.
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: '$reason heading is cut off',
+      );
+      final left = paragraph.localToGlobal(Offset.zero).dx;
+      expect(
+        left >= -0.5 && left + paragraph.size.width <= viewport.width + 0.5,
+        isTrue,
+        reason:
+            '$reason heading leaves the viewport ($left..${left + paragraph.size.width})',
+      );
     }
     // English keeps its full-size word wrap (regression guard: the
     // multi-word path already wrapped before the wrapping mode).
