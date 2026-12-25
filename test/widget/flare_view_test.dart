@@ -3031,6 +3031,7 @@ void main() {
     // test hosts the view, not a bare 568 px screen.
     const viewport = Size(320, 568);
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final l10n = lookupAppLocalizations(locale);
       final theme = locale == const Locale('en') ? null : _cjkTheme();
       for (final (label, batch, member) in [
         ('a lone recruit', FlareBatch([_newDraw(Character.sayo)]), 'sayo'),
@@ -3101,7 +3102,7 @@ void main() {
         final strip = tester.getRect(
           find
               .ancestor(
-                of: find.text('BALANCE'),
+                of: find.text(l10n.flareBalance),
                 matching: find.byWidgetPredicate(
                   (widget) => widget is Container && widget.decoration != null,
                 ),
@@ -3140,12 +3141,17 @@ void main() {
       realShell: true,
     );
     final regionRect = tester.getRect(_resultScrollable);
-    // The two recruit cards lead at the mockup's 150x214 box — the
-    // caption rides the art, nothing grows below.
+    // The two recruit cards lead at the mockup's hero box: the row's
+    // halves at 320 (141px wide, the art at its 0.7 ratio) — the caption
+    // rides the art, nothing grows below.
     for (final member in ['kaito', 'tetsuo']) {
       final hero = tester.getRect(find.byKey(ValueKey('flare-hero-$member')));
       expect(hero.width, lessThanOrEqualTo(150.5));
-      expect(hero.height, closeTo(214, 1), reason: "the mockup's hero box");
+      expect(
+        hero.height,
+        closeTo(hero.width / 0.7, 1),
+        reason: "the mockup's hero box — the art at its 0.7 ratio",
+      );
       expect(
         hero.bottom,
         lessThanOrEqualTo(regionRect.bottom + 0.5),
