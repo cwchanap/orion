@@ -853,22 +853,19 @@ class FlareViewState extends State<FlareView> {
       );
     }
     // The grown card lays its caption (name + outcome) below the art and
-    // grows with it, so the art reserves the caption's wrapped height — measured
-    // at the width the card finally paints, never at an earlier iterate:
-    // a measure taken a hair above that width can miss a wrap boundary
-    // the painted width crosses, and the painted caption would gain a
-    // line that was never reserved (the card and the summary would scroll
-    // at sizes that fit). Each round checks the caption at the width its
-    // own reservation produces; a narrower measure wraps no shorter, so
-    // the reservation only grows and the loop settles in a step or two.
-    // The floor and the caps pin the width, and the bound runs far past
-    // the few steps a line-count change can take. Running out anyway,
-    // the reservation falls back to the caption at the narrowest width
-    // the card can ever paint — min(200, rowWidth·3/2)·⅔ minus the
-    // caption's side padding — which dominates every width the clamp
-    // and cap can produce, because a wrapped caption is never shorter
-    // at a narrower width. A final shrink-only measure at the width the
-    // card actually paints enforces that coverage mechanically.
+    // grows with it, so the art reserves the caption's wrapped height.
+    // Each round measures the caption at the width its own reservation
+    // produces — the painted width or narrower — and adopts it when it
+    // grows: a narrower measure wraps no shorter, so the reservation
+    // only grows and the loop settles in a step or two. The floor and
+    // the caps pin the width, and the bound runs far past the few steps
+    // a line-count change can take. Running out anyway, the reservation
+    // falls back to the caption at the narrowest width the card can
+    // ever paint — min(200, rowWidth·3/2)·⅔ minus the caption's side
+    // padding — which dominates every width the clamp and cap can
+    // produce, because a wrapped caption is never shorter at a narrower
+    // width. There is no measure past the bound or the fallback: both
+    // exits already dominate the width the card will paint.
     var reserved = _portraitCaptionHeight(
       uiTheme,
       batch,
@@ -918,14 +915,14 @@ class FlareViewState extends State<FlareView> {
       );
     }
     final height = artHeightFor(reserved);
-    // No correction pass beyond this point: [height] is the width the
-    // card finally paints, and both exits above already cover it — the
-    // settled round measured the caption at exactly this width itself,
-    // and the fallback reservation is measured at the narrowest width
-    // the card can ever paint (height ≥ paintFloor, so the final width
-    // is never narrower and a wrapped caption is never taller there).
-    // A caption height is monotone in its measure width, so a re-measure
-    // here could only ever return what is already reserved.
+    // No re-measure beyond this point: both exits above reserve at
+    // least what any width the card can paint wraps — the settled round
+    // adopted a measure taken at its width or narrower, and the
+    // fallback is measured at the narrowest width the card can ever
+    // paint ([height] ≥ [paintFloor], so the painted width is never
+    // narrower and a wrapped caption is never taller there). A caption
+    // height is monotone in its measure width, so a re-measure here
+    // could only ever return what is already reserved.
     _lastCaptionReservation = reserved;
     return _singlePortraitCard(uiTheme, draw, height, captionBelow: true);
   }
