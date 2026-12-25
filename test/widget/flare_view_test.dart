@@ -1930,6 +1930,9 @@ void main() {
                   onOpenSettings: () {},
                   child: FlareView(
                     scrip: 5000,
+                    // The supplementary mockup's saving state: Fire 10
+                    // tapped while its first-ten guarantee still holds.
+                    firstTenFlareEligible: true,
                     isSavingProgress: saving,
                     onFire: (_) => true,
                   ),
@@ -1953,8 +1956,17 @@ void main() {
             'constraints, not the full viewport',
       );
 
-      // The held save: one fired pack, the write still draining.
-      await tester.tap(_fireButton(1));
+      // The capture's state, before the tap: the guarantee line is up
+      // and Fire 10 is affordable — the mockup taps it while eligible.
+      expect(_guaranteeLine, findsOneWidget);
+      expect(
+        tester.widget<OrionPrimaryButton>(_fireButton(10)).onPressed,
+        isNotNull,
+      );
+
+      // The held save: Fire 10 fired, the write still draining. The
+      // other pack keeps its price while the tapped one saves.
+      await tester.tap(_fireButton(10));
       setBusy(() => saving = true);
       await tester.pump();
       await tester.pump();
@@ -1971,10 +1983,15 @@ void main() {
       await _awaitImageFrames(tester, find.byType(Image));
       // Pumps, not pumpAndSettle: the held save's spinner animates
       // forever, so settle would never return. Three frames rebuild the
-      // backdrop FutureBuilder and paint its sprite.
+      // backdrop FutureBuilder and paint its sprite — the last one
+      // advances the fake clock by a fixed 400 ms, the spinner's
+      // deterministic mid-rotation frame: the indeterminate arc's head
+      // sweeps its first half-cycle in ≈667 ms, so 400 ms paints a wide
+      // visible arc, never the first-frame dot. No sleeps: the captured
+      // frame is identical on every run.
       await tester.pump();
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('flare-backdrop-art')),
@@ -1983,6 +2000,17 @@ void main() {
         findsOneWidget,
         reason: 'the backdrop sprite never resolved into painted art',
       );
+
+      // The captured state, pinned: Fire 10 carries the spinner and its
+      // SAVING… line, Fire 1 keeps its 100 price, the guarantee line
+      // still holds — the supplementary mockup's saving state.
+      final savingTen = tester.widget<OrionPrimaryButton>(_fireButton(10));
+      expect(savingTen.loading, isTrue);
+      expect(savingTen.subline, _en.commonSaving);
+      final pricedOne = tester.widget<OrionPrimaryButton>(_fireButton(1));
+      expect(pricedOne.loading, isFalse);
+      expect(pricedOne.subline, grouped(100));
+      expect(_guaranteeLine, findsOneWidget);
 
       // No-op unless ORION_CAPTURE_DIR is set. runAsync: PNG encoding is
       // real async engine work and deadlocks the FakeAsync zone otherwise.
