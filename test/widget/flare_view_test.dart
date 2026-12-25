@@ -1028,7 +1028,7 @@ void main() {
       'short copy and stay on one line at 320', (tester) async {
     await tester.runAsync(loadCjkMetricsFont);
     const expected = <String, String>{
-      'ja': '重複はランクに応じて{min}～{max}スクリップ還元',
+      'ja': '重複はランクに応じて{min}〜{max}スクリップ還元',
       'zh': '重複成員依評級退還 {min}–{max} 營券',
     };
     for (final locale in const [Locale('ja'), Locale('zh')]) {
