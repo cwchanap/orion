@@ -2627,8 +2627,10 @@ void main() {
   testWidgets('result recruit cards stay inside the 150 px cap at large '
       'text', (tester) async {
     // The spec caps a recruit card at 150 px; scaling the cap with the
-    // text scale would let it double. The cards reflow instead — wider
-    // text wraps inside the card, it never widens the card.
+    // text scale would let it double. Wider text wraps inside the card,
+    // it never widens the card — and when a whole caption word would
+    // not fit the shared row any more (R5), the row reflows into
+    // fewer, wider columns so the word stays whole.
     for (final viewport in const [Size(320, 568), Size(390, 844)]) {
       for (final scale in const [2.0, 3.0]) {
         await _pumpFlare(
@@ -3745,13 +3747,6 @@ void main() {
       return (contentNoArt, actionsBlock);
     }
 
-    await _pumpFlare(
-      tester,
-      scrip: 10,
-      result: FlareBatch([_duplicateDraw(Character.haruto)]),
-      viewport: const Size(320, 1600),
-      textScaler: const TextScaler.linear(scale),
-    );
     final (contentNoArt, actionsBlock) = await contentAt(1600);
     expect(
       actionsBlock,
