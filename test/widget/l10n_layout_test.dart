@@ -452,14 +452,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.flareDogTagsTraded(1)), findsOneWidget);
-    // The summary's refund total; in Japanese and Chinese it reads the
-    // same string as the portrait's caption, so one match may be either.
+    // The result summary, keyed so the summary's own readouts can be
+    // asserted exactly: in Japanese and Chinese the refund total reads
+    // the same string as the portrait's caption, and the balance reads
+    // the same as the shell's Scrip chip — neither may leak into these
+    // matchers.
+    final summary = find.byKey(const ValueKey('flare-summary'));
     expect(
-      find.text(l10n.flareRefundTotal(grouped(duplicate.scripRefund))),
-      findsAtLeastNWidgets(1),
+      find.descendant(
+        of: summary,
+        matching: find.text(
+          l10n.flareRefundTotal(grouped(duplicate.scripRefund)),
+        ),
+      ),
+      findsOneWidget,
     );
-    // 1,240 − 2 × 100 + 60: the summary readout and the shell's Scrip chip.
-    expect(find.text(grouped(1100)), findsWidgets);
+    // 1,240 − 2 × 100 + 60: the summary's balance readout, scoped so the
+    // shell's Scrip chip cannot satisfy it.
+    expect(
+      find.descendant(of: summary, matching: find.text(grouped(1100))),
+      findsOneWidget,
+    );
 
     screens.expectNoProblems();
   }
