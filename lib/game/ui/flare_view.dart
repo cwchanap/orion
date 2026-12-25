@@ -705,6 +705,9 @@ class FlareViewState extends State<FlareView> {
         // the row that is actually painted, as the fire screen does.
         final rowWidth = constraints.maxWidth - 28;
         final actionsStacked = _actionsMustStack(fitContext, rowWidth);
+        // The mockup's section gap: 14, or 8 on a compact screen.
+        final compact = MediaQuery.sizeOf(context).height < 740;
+        final sectionGap = compact ? 8.0 : 14.0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -716,7 +719,7 @@ class FlareViewState extends State<FlareView> {
                   children: [
                     _buildResultHeading(uiTheme, draws, recruits.length),
                     const SizedBox(height: 12),
-                    if (draws.length == 1)
+                    if (draws.length == 1) ...[
                       _buildSinglePortrait(
                         uiTheme,
                         batch,
@@ -725,14 +728,16 @@ class FlareViewState extends State<FlareView> {
                         viewportHeight: constraints.maxHeight,
                         actionsStacked: actionsStacked,
                         duplicates: duplicates,
-                      )
-                    else ...[
+                        compact: compact,
+                      ),
+                      SizedBox(height: sectionGap),
+                    ] else ...[
                       if (recruits.isNotEmpty) ...[
-                        _buildHeroRow(uiTheme, recruits),
-                        const SizedBox(height: 14),
+                        _buildHeroRow(uiTheme, recruits, ambient: ambient),
+                        SizedBox(height: sectionGap),
                       ],
                       _buildFaceGrid(fitContext, draws, rowWidth),
-                      const SizedBox(height: 14),
+                      SizedBox(height: sectionGap),
                     ],
                     _buildSummary(uiTheme, batch, duplicates),
                   ],
@@ -796,18 +801,56 @@ class FlareViewState extends State<FlareView> {
     required double viewportHeight,
     required bool actionsStacked,
     required int duplicates,
+    required bool compact,
   }) {
     final draw = batch.draws.single;
-    final actionsHeight = (actionsStacked ? 52.0 + 8 + 52.0 : 52.0) + 18;
+    // B7: the actions block is measured at the live text scale — the
+    // buttons' `height` is only a floor, and a large label paints a far
+    // taller block than any constant assumes.
+    final actionsHeight =
+        _measureResultActionsHeight(actionsStacked, rowWidth, ambient) + 18;
     final chrome = _measureResultChrome(
       uiTheme,
       batch,
       ambient: ambient,
       rowWidth: rowWidth,
       duplicates: duplicates,
+      compact: compact,
     );
-    // The card lays its caption (name + outcome) below the art and grows
-    // with it, so the art reserves the caption's wrapped height — measured
+    double artHeightFor(double captionHeight) {
+      final leftover =
+          viewportHeight - actionsHeight - 20 - chrome - captionHeight;
+      return math.min(
+        leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
+        rowWidth * 3 / 2,
+      );
+    }
+
+    // B1: the caption first rides the art inside the 2:3 box — the
+    // mockup's overlay — when it fits the overlay budget at the width
+    // the overlay-mode card paints; only then does the card grow below
+    // the art and the estimate charge the caption. The overlay-mode art
+    // is the largest the screen can give, so a caption that misses its
+    // budget there never fits a smaller one: the decision is ordered,
+    // never oscillates.
+    final overlayArt = artHeightFor(0);
+    final overlayCaption = _portraitCaptionHeight(
+      uiTheme,
+      batch,
+      ambient,
+      maxWidth: overlayArt * 2 / 3 - _PortraitCard.captionPad.horizontal,
+    );
+    if (overlayCaption <= overlayArt * _PortraitCard.captionOverlayBudget) {
+      _lastCaptionReservation = 0;
+      return _singlePortraitCard(
+        uiTheme,
+        draw,
+        overlayArt,
+        captionBelow: false,
+      );
+    }
+    // The grown card lays its caption (name + outcome) below the art and
+    // grows with it, so the art reserves the caption's wrapped height — measured
     // at the width the card finally paints, never at an earlier iterate:
     // a measure taken a hair above that width can miss a wrap boundary
     // the painted width crosses, and the painted caption would gain a
@@ -823,15 +866,6 @@ class FlareViewState extends State<FlareView> {
     // and cap can produce, because a wrapped caption is never shorter
     // at a narrower width. A final shrink-only measure at the width the
     // card actually paints enforces that coverage mechanically.
-    double artHeightFor(double captionHeight) {
-      final leftover =
-          viewportHeight - actionsHeight - 20 - chrome - captionHeight;
-      return math.min(
-        leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
-        rowWidth * 3 / 2,
-      );
-    }
-
     var reserved = _portraitCaptionHeight(
       uiTheme,
       batch,
@@ -911,6 +945,18 @@ class FlareViewState extends State<FlareView> {
       height = shrunk;
     }
     _lastCaptionReservation = reserved;
+    return _singlePortraitCard(uiTheme, draw, height, captionBelow: true);
+  }
+
+  /// The lone pull's portrait card at the given art height — the 2:3
+  /// slot both branches share. [captionBelow] is the B1 overlay
+  /// decision: false rides the art, true grows the card below it.
+  Widget _singlePortraitCard(
+    OrionUiTheme uiTheme,
+    FlareDraw draw,
+    double height, {
+    required bool captionBelow,
+  }) {
     final width = height * 2 / 3;
     return Center(
       child: SizedBox(
@@ -935,6 +981,7 @@ class FlareViewState extends State<FlareView> {
               : context.l10n.flareDrawRefund(grouped(draw.scripRefund)),
           outcomeColor: draw.isNew ? uiTheme.naniteGreen : uiTheme.creditGold,
           nameWraps: true,
+          captionBelow: captionBelow,
         ),
       ),
     );
@@ -955,6 +1002,7 @@ class FlareViewState extends State<FlareView> {
     required DefaultTextStyle ambient,
     required double rowWidth,
     required int duplicates,
+    required bool compact,
   }) {
     final kicker = _textHeight(
       context.l10n.flareFiredCount(1),
@@ -1013,10 +1061,48 @@ class FlareViewState extends State<FlareView> {
           ? details + 8 + balanceContent
           : math.max(details, balanceContent);
     }
-    // The single-result branch paints no gap between the portrait and
-    // the summary — the grid's 14 px gap is a ten-draw concern — so none
-    // is charged here.
-    return kicker + 2 + title + 12 + summaryChrome + summary;
+    // B4: the mockup's gap between the portrait and the summary —
+    // 14px, 8 compact — which the single branch paints.
+    final sectionGap = compact ? 8.0 : 14.0;
+    return kicker + 2 + title + 12 + sectionGap + summaryChrome + summary;
+  }
+
+  /// The result actions' painted height at the live text scale. B7: the
+  /// buttons' `height` is only a floor, and a large label paints a far
+  /// taller block, so the single portrait's leftover is measured against
+  /// what the actions actually paint — the packs' measurement pattern,
+  /// one line at the width the label wraps, with the label's own guard
+  /// so the estimate never lands under the painted block.
+  double _measureResultActionsHeight(
+    bool stacked,
+    double rowWidth,
+    DefaultTextStyle ambient,
+  ) {
+    double buttonHeight(String label, double innerWidth) => math.max(
+      52.0,
+      _textHeight(
+            label,
+            OrionTypography.microLabel(size: 13),
+            ambient,
+            maxWidth: innerWidth,
+          ) +
+          16,
+    );
+    final inset = OrionPrimaryButton.scaledHorizontalInset(
+      12,
+      MediaQuery.textScalerOf(context),
+    );
+    if (stacked) {
+      final inner = rowWidth - 2 * inset;
+      return buttonHeight(context.l10n.flareFireAgain, inner) +
+          _packGap +
+          buttonHeight(context.l10n.flareToRoster, inner);
+    }
+    final inner = (rowWidth - _packGap) / 2 - 2 * inset;
+    return math.max(
+      buttonHeight(context.l10n.flareFireAgain, inner),
+      buttonHeight(context.l10n.flareToRoster, inner),
+    );
   }
 
   /// The painted balance column's width — its wider line — so the
@@ -1038,30 +1124,37 @@ class FlareViewState extends State<FlareView> {
     );
   }
 
-  /// The wrapped caption (name + outcome) a result card paints below its
-  /// art, at [maxWidth] — the card's inner width. The single portrait's
-  /// height reserves exactly what [_PortraitCard] grows to: the estimate
-  /// must never land under the painted card, or the default no-scroll
-  /// layout would overflow.
+  /// The wrapped caption (name + outcome) a result card paints, at
+  /// [maxWidth] — the card's inner width. Shared by the single
+  /// portrait's overlay decision and reservation and the hero row's
+  /// overlay decision, which must agree with what [_PortraitCard]
+  /// paints: the displayName at the card's [nameSize], the outcome at
+  /// its micro label, plus the caption's own furniture.
   double _portraitCaptionHeight(
     OrionUiTheme uiTheme,
     FlareBatch batch,
     DefaultTextStyle ambient, {
     required double maxWidth,
+    double nameSize = 16,
+    String? outcomeText,
+    Character? character,
   }) {
     final draw = batch.draws.single;
+    final outcome =
+        outcomeText ??
+        (draw.isNew
+            ? context.l10n.flareNewRecruit
+            : context.l10n.flareDrawRefund(grouped(draw.scripRefund)));
     return _PortraitCard.captionPad.vertical +
         _PortraitCard.captionGap +
         _textHeight(
-          draw.character.nameWithoutEpithet(context.l10n),
-          OrionTypography.readout(size: 13, color: uiTheme.textPrimary),
+          (character ?? draw.character).displayName(context.l10n),
+          OrionTypography.readout(size: nameSize, color: uiTheme.textPrimary),
           ambient,
           maxWidth: maxWidth,
         ) +
         _textHeight(
-          draw.isNew
-              ? context.l10n.flareNewRecruit
-              : context.l10n.flareDrawRefund(grouped(draw.scripRefund)),
+          outcome,
           OrionTypography.microLabel(
             size: 10,
             color: draw.isNew ? uiTheme.naniteGreen : uiTheme.creditGold,
@@ -1100,8 +1193,15 @@ class FlareViewState extends State<FlareView> {
   /// The new recruits get hero cards above the grid — up to the first three
   /// in pull order, matching the artboard's showcase row. The row gives up
   /// columns rather than shrinking type: each card must stay wide enough
-  /// for its name and NEW RECRUIT line at the user's text scale.
-  Widget _buildHeroRow(OrionUiTheme uiTheme, List<FlareDraw> recruits) {
+  /// for its name and NEW RECRUIT line at the user's text scale. The
+  /// caption rides the art (the mockup's 150x214 box) when it fits the
+  /// overlay budget at the card's width; a wrapped caption past it grows
+  /// the card below the art instead.
+  Widget _buildHeroRow(
+    OrionUiTheme uiTheme,
+    List<FlareDraw> recruits, {
+    required DefaultTextStyle ambient,
+  }) {
     final shown = recruits.take(3).toList();
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1128,8 +1228,8 @@ class FlareViewState extends State<FlareView> {
           runSpacing: gap,
           children: [
             // The card sizes itself: the art keeps the 0.7 box its decode
-            // was sized for and the caption grows below it — at large
-            // text the card grows taller, never wider or soft.
+            // was sized for, and at large text the caption grows below
+            // it — the card grows taller, never wider or soft.
             for (final draw in shown)
               _PortraitCard(
                 key: ValueKey('flare-hero-${draw.character.name}'),
@@ -1143,6 +1243,18 @@ class FlareViewState extends State<FlareView> {
                 outcome: context.l10n.flareNewRecruit,
                 outcomeColor: uiTheme.naniteGreen,
                 nameWraps: true,
+                captionBelow:
+                    _portraitCaptionHeight(
+                      uiTheme,
+                      FlareBatch([draw]),
+                      ambient,
+                      maxWidth: cardWidth - _PortraitCard.captionPad.horizontal,
+                      nameSize: 14,
+                      outcomeText: context.l10n.flareNewRecruit,
+                      character: draw.character,
+                    ) >
+                    (cardWidth / 0.7) * _PortraitCard.captionOverlayBudget,
+                nameSize: 14,
               ),
           ],
         );
@@ -1638,6 +1750,8 @@ class _PortraitCard extends StatelessWidget {
     this.outcome,
     this.outcomeColor,
     this.nameWraps = false,
+    this.captionBelow = false,
+    this.nameSize = 16,
   }) : assert(slotWidth > 0 && slotHeight > 0);
 
   final Character character;
@@ -1659,16 +1773,35 @@ class _PortraitCard extends StatelessWidget {
   final Color? outcomeColor;
 
   /// The result cards opt in: the name and outcome lay out as a caption
-  /// below the art and the card grows with the text, so wrapping text is
-  /// never clipped by the card. The fan keeps the default — the name
-  /// scales to fit over the art.
+  /// and the name wraps at full size, so wrapping text is never clipped
+  /// by the card. The fan keeps the default — the name scales to fit
+  /// over the art.
   final bool nameWraps;
 
+  /// Where the result caption paints: over the bottom of the art inside
+  /// the slot box (the mockup's overlay — the default), or below the art
+  /// with the card growing past it, for a wrapped caption the caller
+  /// measured past the overlay budget.
+  final bool captionBelow;
+
+  /// The name's size on the result cards — the mockup's 16px solo
+  /// portrait, 14px recruit cards. The fan scales its own name.
+  final double nameSize;
+
   /// The caption's furniture below the art — its padding and the gap
-  /// between the name and the outcome — shared with the single
-  /// portrait's height estimate, which reserves exactly what paints.
+  /// between the name and the outcome — shared with the callers'
+  /// caption measure, which reserves exactly what paints.
   static const captionPad = EdgeInsets.fromLTRB(6, 6, 6, 8);
   static const captionGap = 2.0;
+
+  /// The share of the art box the overlay caption may cover before the
+  /// caller grows the card below the art: the mockup's caption rides the
+  /// art's bottom, so a wrapped caption taller than this budget paints
+  /// under the card instead of blanketing the portrait.
+  static const captionOverlayBudget = 0.40;
+
+  /// The overlay caption's bottom inset — the mockup's 8px.
+  static const overlayBottomPad = 8.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1797,10 +1930,110 @@ class _PortraitCard extends StatelessWidget {
         ),
       );
     }
-    // The result cards' caption below the art: wrapping text must never
-    // be clipped by a fixed-height card, so the card grows with its
-    // caption (name + outcome) and the rank edge wraps art and caption
-    // alike — again painted last, over the opaque sprite.
+    // The result cards' caption: at default text it rides the art's
+    // bottom inside the slot box over a scrim — the mockup's overlay —
+    // with the name wrapping at full size. The caller grows the card
+    // (captionBelow) only when the wrapped text misses the overlay
+    // budget, and the caption then paints below the art with the rank
+    // edge wrapping art and caption alike — again painted last, over
+    // the opaque sprite. Either way the text is never clipped by a
+    // fixed box.
+    final caption = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          character.displayName(context.l10n),
+          softWrap: true,
+          textAlign: TextAlign.center,
+          style: OrionTypography.readout(
+            size: nameSize,
+            color: uiTheme.textPrimary,
+          ),
+        ),
+        if (outcome != null) ...[
+          const SizedBox(height: captionGap),
+          // Wraps freely — text is never cut, and at the default scale
+          // it is one line under the name.
+          Text(
+            outcome!,
+            softWrap: true,
+            textAlign: TextAlign.center,
+            style: OrionTypography.microLabel(
+              size: 10,
+              color: outcomeColor ?? uiTheme.naniteGreen,
+            ).copyWith(letterSpacing: 1.1),
+          ),
+        ],
+      ],
+    );
+    if (!captionBelow) {
+      return Semantics(
+        label: semanticsLabel,
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: slotWidth,
+            height: slotHeight,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: uiTheme.hullBlack,
+                shape: bevel,
+              ),
+              child: ClipPath(
+                clipper: clipper,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    art,
+                    // The scrim behind the caption — the budget-sized
+                    // region the caption was measured to stay inside.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: slotHeight * captionOverlayBudget,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                uiTheme.voidBlack.withValues(alpha: 0),
+                                uiTheme.voidBlack.withValues(alpha: .9),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    chip,
+                    Positioned(
+                      left: captionPad.left,
+                      right: captionPad.right,
+                      bottom: overlayBottomPad,
+                      child: IgnorePointer(child: caption),
+                    ),
+                    // The rank edge paints last, over the art: a border on
+                    // the background box sits behind the full-size clipped
+                    // sprite and never shows over opaque portraits. This is
+                    // CharacterFaceTile's foreground-edge pattern.
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(shape: bevel),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    // The grown card: the caption paints below the art and the card
+    // grows with it.
     return Semantics(
       label: semanticsLabel,
       child: ExcludeSemantics(
@@ -1824,37 +2057,7 @@ class _PortraitCard extends StatelessWidget {
                       height: slotHeight,
                       child: Stack(fit: StackFit.expand, children: [art, chip]),
                     ),
-                    Padding(
-                      padding: captionPad,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            character.nameWithoutEpithet(context.l10n),
-                            softWrap: true,
-                            textAlign: TextAlign.center,
-                            style: OrionTypography.readout(
-                              size: 13,
-                              color: uiTheme.textPrimary,
-                            ),
-                          ),
-                          if (outcome != null) ...[
-                            const SizedBox(height: captionGap),
-                            // Wraps freely — text is never cut, and at the
-                            // default scale it is one line under the name.
-                            Text(
-                              outcome!,
-                              softWrap: true,
-                              textAlign: TextAlign.center,
-                              style: OrionTypography.microLabel(
-                                size: 10,
-                                color: outcomeColor ?? uiTheme.naniteGreen,
-                              ).copyWith(letterSpacing: 1.1),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                    Padding(padding: captionPad, child: caption),
                   ],
                 ),
               ),
