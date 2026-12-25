@@ -3493,12 +3493,15 @@ void main() {
   testWidgets('the measured action block keeps the lone portrait '
       'scroll-free at huge text', (tester) async {
     // B7: the actions' `height` is only a floor — at 3.7x the stacked
-    // result labels paint a far taller block than the old 52px constant
-    // assumed, and the portrait it reserved scrolled a layout that fits.
-    // The leftover is now measured against the actions' painted height,
-    // so this constructed viewport (art unclamped, ~300px) fits without
-    // a scroll.
+    // result labels paint a far taller block (164px painted here) than
+    // the old 52px-per-button constant assumed (134px), and a portrait
+    // reserved on the constant rides the width cap no matter how tall
+    // the actions really paint. The viewport below leaves the card
+    // 450px: enough that the art settles strictly between the 200px
+    // floor and the 438px row-width cap, where the action height is
+    // what limits it — the old constant lands the art on the cap.
     const scale = 3.7;
+    const rowWidth = 320.0 - 28;
     Future<(double, double)> contentAt(double viewportHeight) async {
       await _pumpFlare(
         tester,
@@ -3537,16 +3540,16 @@ void main() {
       viewport: const Size(320, 1600),
       textScaler: const TextScaler.linear(scale),
     );
-    final hero = tester.getRect(
-      find.byKey(const ValueKey('flare-hero-haruto')),
-    );
-    expect(hero.width, closeTo(292, 1), reason: 'the art rides the row cap');
     final (contentNoArt, actionsBlock) = await contentAt(1600);
+    expect(
+      actionsBlock,
+      greaterThan(134),
+      reason: 'the stacked actions paint past the old 52px constant',
+    );
 
-    // The viewport whose card total (art + grown caption) is ~600px —
-    // the floor and the cap both stay off, so the action height actually
-    // binds the layout.
-    final target = contentNoArt + actionsBlock + 600;
+    // The viewport that leaves the card 450px — the art lands strictly
+    // between the floor and the width cap, so the action height binds.
+    final target = contentNoArt + actionsBlock + 450;
     await _pumpFlare(
       tester,
       scrip: 10,
@@ -3560,16 +3563,78 @@ void main() {
       lessThan(0.5),
       reason: 'the measured actions keep the constructed layout scroll-free',
     );
-    final unclamped = tester.getRect(
-      find.byKey(const ValueKey('flare-hero-haruto')),
+    final art = tester.getRect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('flare-hero-haruto')),
+            matching: find.byType(OrionAtlasSprite),
+          )
+          .first,
     );
     expect(
-      unclamped.height,
-      allOf(greaterThan(200), lessThan(440)),
-      reason:
-          'the constructed viewport leaves the art between the floor '
-          'and the cap, where the action height actually binds',
+      art.height,
+      greaterThan(200),
+      reason: 'the art stays clear of the floor',
     );
+    expect(
+      art.height,
+      lessThan(rowWidth * 3 / 2),
+      reason:
+          'the art stays strictly below the width-derived cap — the '
+          'measured action block, not the cap, limits it',
+    );
+  });
+
+  testWidgets('a caption that misses its overlay budget is reserved away '
+      'from the 200px floor', (tester) async {
+    // The grown-caption reservation at a comfortable card height: at 6x
+    // the duplicate caption wraps past the overlay budget even at the
+    // settled art's width, so the card grows below the art — and the
+    // viewport below (320x3200) leaves the settled art ~317px, well
+    // clear of the 200px floor. The estimate must charge the wrapped
+    // caption (no scroll, reservation covers the painted caption), the
+    // way the deleted fix-wave sweep did.
+    const scale = 6.0;
+    await _pumpFlare(
+      tester,
+      scrip: 10,
+      result: FlareBatch([_duplicateDraw(Character.haruto)]),
+      viewport: const Size(320, 3200),
+      textScaler: const TextScaler.linear(scale),
+    );
+    final heroKey = find.byKey(const ValueKey('flare-hero-haruto'));
+    final hero = tester.getRect(heroKey);
+    final art = tester.getRect(
+      find
+          .descendant(of: heroKey, matching: find.byType(OrionAtlasSprite))
+          .first,
+    );
+    expect(
+      hero.bottom,
+      greaterThan(art.bottom + 0.5),
+      reason: 'the caption misses the overlay budget and grows below the art',
+    );
+    expect(
+      art.height,
+      allOf(greaterThan(220), lessThan(292 * 3 / 2)),
+      reason:
+          'the settled art is away from the 200px floor and below the '
+          'width cap — the reservation, not a clamp, sizes it',
+    );
+    expect(
+      tester.state<ScrollableState>(_resultScrollable).position.maxScrollExtent,
+      lessThan(0.5),
+      reason: 'the grown caption is fully reserved — no scroll',
+    );
+    final paintedCaption = hero.height - art.height;
+    expect(
+      tester
+          .state<FlareViewState>(find.byType(FlareView))
+          .lastCaptionReservation,
+      greaterThanOrEqualTo(paintedCaption - 1),
+      reason: 'the estimate reserves at least the painted caption',
+    );
+    _expectCaptionsInsideCards(tester, 'the grown caption off the floor');
   });
 
   testWidgets('batches of zero, one, three and five recruits; with five the '
