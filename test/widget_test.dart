@@ -8050,9 +8050,11 @@ void main() {
       expect(store.ownedLevels, CampaignSave.starterOwnedLevels);
     });
 
-    testWidgets('a purchase attempted while the profile is unreadable is '
-        'never accepted: the Flare screen offers no packs, queues no '
-        'write, and the retry restores them untouched', (tester) async {
+    testWidgets('an unreadable profile gates the Flare screen: the '
+        'CAMPAIGN PROGRESS UNAVAILABLE panel replaces the packs, nothing '
+        'queues a write, and the retry restores them untouched', (
+      tester,
+    ) async {
       // The acceptance contract is "true exactly when the write was
       // queued": with no store, _persistSave declines before enqueueing,
       // so the verdict must be false. The page gates that state outright —
