@@ -1389,12 +1389,14 @@ class FlareViewState extends State<FlareView> {
       // No duplicate, no trade-in: today's "0 spare dog tags traded" line
       // goes away and the balance stands alone on the right.
       return Container(
+        key: const ValueKey('flare-summary'),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: decoration(),
         child: Row(children: [Expanded(child: _buildBalanceColumn(uiTheme))]),
       );
     }
     return Container(
+      key: const ValueKey('flare-summary'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: decoration(),
       child: LayoutBuilder(
