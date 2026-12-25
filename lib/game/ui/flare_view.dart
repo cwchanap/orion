@@ -48,14 +48,15 @@ class FlareView extends StatefulWidget {
     this.onOpenRoster,
   });
 
-  /// The committed Scrip wallet — pack affordability and the standalone
-  /// balance chip read it verbatim.
+  /// The committed Scrip wallet — pack affordability and the result
+  /// summary's balance read it verbatim.
   final int scrip;
 
   /// Whether the profile's first committed ten-pull still guarantees a new
-  /// recruit (HPA-1284). The promise pill shows only while this is true and
-  /// the fire screen is up; a full roster or a used guarantee hides it.
-  /// Display only — `withFlareBatch` is the transaction authority.
+  /// recruit (HPA-1284). The guarantee line above the packs shows only
+  /// while this is true and the fire screen is up; a full roster or a used
+  /// guarantee hides it. Display only — `withFlareBatch` is the
+  /// transaction authority.
   final bool firstTenFlareEligible;
 
   /// The committed batch to reveal; null renders the fire screen. The page
@@ -613,8 +614,10 @@ class FlareViewState extends State<FlareView> {
 
   /// Two equal gold bevelled packs — single at the full 100, the ten at
   /// 1,000 with no discount. An affordable pack shows its price on the
-  /// second line; an unaffordable one its NEEDS… reason; while a save is
-  /// in flight both read SAVING… and the fired one carries the spinner.
+  /// second line; an unaffordable one its NEEDS… reason; a save this
+  /// screen fired shows SAVING… on the fired pack alone (its spinner in
+  /// the price's icon slot) while the other keeps its price, and a write
+  /// the screen did not start shows SAVING… on both, spinning neither.
   Widget _buildPacks({required bool compact, required bool stacked}) {
     final packs = [
       for (final count in FlareRules.allowedPackCounts)
@@ -914,36 +917,15 @@ class FlareViewState extends State<FlareView> {
         ),
       );
     }
-    var height = artHeightFor(reserved);
-    // Belt and braces: measure at the width the card finally paints and
-    // shrink the art by any residue — never grow it, never past the
-    // row-width cap, never under [paintFloor]. Both exits above already
-    // cover the painted caption (the settled round measured the final
-    // width itself; the fallback reservation dominates every width the
-    // clamp and cap can produce), so this never fires; if one ever
-    // slipped through, each step is re-measured because the narrower
-    // width can wrap another line, and a card pinned at [paintFloor]
-    // leaves the residue to the region's scroll, which the spec allows
-    // when less than 200 is left.
-    for (var step = 0; step < 2; step += 1) {
-      final painted = _portraitCaptionHeight(
-        uiTheme,
-        batch,
-        ambient,
-        maxWidth: math.max(
-          height * 2 / 3 - _PortraitCard.captionPad.horizontal,
-          1,
-        ),
-      );
-      if (painted <= reserved) {
-        break;
-      }
-      final shrunk = math.max(height - (painted - reserved), paintFloor);
-      if (shrunk == height) {
-        break; // Pinned at the paint floor — the region scrolls the rest.
-      }
-      height = shrunk;
-    }
+    final height = artHeightFor(reserved);
+    // No correction pass beyond this point: [height] is the width the
+    // card finally paints, and both exits above already cover it — the
+    // settled round measured the caption at exactly this width itself,
+    // and the fallback reservation is measured at the narrowest width
+    // the card can ever paint (height ≥ paintFloor, so the final width
+    // is never narrower and a wrapped caption is never taller there).
+    // A caption height is monotone in its measure width, so a re-measure
+    // here could only ever return what is already reserved.
     _lastCaptionReservation = reserved;
     return _singlePortraitCard(uiTheme, draw, height, captionBelow: true);
   }
@@ -1857,7 +1839,7 @@ class _PortraitCard extends StatelessWidget {
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      height: (outcome == null ? 44.0 : 74.0) * textScale,
+                      height: 44.0 * textScale,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -1878,37 +1860,17 @@ class _PortraitCard extends StatelessWidget {
                       left: nameInsets.left,
                       right: nameInsets.right,
                       bottom: 6,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              character.displayName(context.l10n),
-                              maxLines: 1,
-                              textAlign: TextAlign.center,
-                              style: OrionTypography.readout(
-                                size: 16,
-                                color: uiTheme.textPrimary,
-                              ),
-                            ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          character.displayName(context.l10n),
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: OrionTypography.readout(
+                            size: 16,
+                            color: uiTheme.textPrimary,
                           ),
-                          if (outcome != null) ...[
-                            const SizedBox(height: 2),
-                            // Wraps freely — text is never cut, and at
-                            // the default scale it is one line under
-                            // the name.
-                            Text(
-                              outcome!,
-                              softWrap: true,
-                              textAlign: TextAlign.center,
-                              style: OrionTypography.microLabel(
-                                size: 10,
-                                color: outcomeColor ?? uiTheme.naniteGreen,
-                              ).copyWith(letterSpacing: 1.1),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
                     ),
                     // The rank edge paints last, over the art: a border on

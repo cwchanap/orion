@@ -4108,7 +4108,7 @@ abstract class AppLocalizations {
   /// **'{name}, {reason}'**
   String flarePackStateSemantics(String name, String reason);
 
-  /// Line under the packs while the profile's first committed ten-pull includes at least one new recruit.
+  /// Line above the packs while the profile's first committed ten-pull includes at least one new recruit.
   ///
   /// In en, this message translates to:
   /// **'1 new recruit guaranteed with Fire 10'**

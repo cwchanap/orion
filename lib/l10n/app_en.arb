@@ -882,7 +882,7 @@
   "flarePackStateSemantics": "{name}, {reason}",
   "@flarePackStateSemantics": {"placeholders": {"name": {"type": "String"}, "reason": {"type": "String"}}, "description": "Spoken label for a pack button: {name} is a pack name and {reason} its state, such as NEEDS 1,000 SCRIP."},
   "flareGuaranteeLine": "1 new recruit guaranteed with Fire 10",
-  "@flareGuaranteeLine": {"description": "Line under the packs while the profile's first committed ten-pull includes at least one new recruit."},
+  "@flareGuaranteeLine": {"description": "Line above the packs while the profile's first committed ten-pull includes at least one new recruit."},
   "flareFiredCount": "{count, plural, one{{count} FLARE FIRED} other{{count} FLARES FIRED}}",
   "@flareFiredCount": {"placeholders": {"count": {"type": "int"}}},
   "flareNewRecruitsTitle": "{count, plural, =0{No new recruits} one{New recruit} other{{count} new recruits}}",
