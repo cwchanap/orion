@@ -3276,6 +3276,144 @@ void main() {
     expect(position.maxScrollExtent, lessThan(160), reason: 'a short scroll');
   });
 
+  testWidgets('two and three recruits share one hero row: the first tile '
+      'row stays visible at 320x568 and the batches fit at 390x844, in '
+      'every language', (tester) async {
+    // R1: up to three recruit cards share one row, each card min(150,
+    // (row − gap·(n−1))/n) — a wrapped hero row must not push the first
+    // tile row with its outcomes behind the compact shell's scroll.
+    // Painted geometry only: card, tile, outcome and action rects.
+    const compactViewport = Size(320, 568);
+    final batches = [
+      ('two recruits', _tenDrawBatch(), ['kaito', 'tetsuo']),
+      ('three recruits', _threeRecruitBatch(), ['kaito', 'tetsuo', 'sayo']),
+    ];
+    for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {
+      final theme = locale == const Locale('en') ? null : _cjkTheme();
+      for (final (label, batch, members) in batches) {
+        await _pumpFlare(
+          tester,
+          scrip: 2105,
+          result: batch,
+          viewport: compactViewport,
+          locale: locale,
+          theme: theme,
+          realShell: true,
+        );
+        final reason = '$label, ${locale.languageCode}, 320x568';
+        final regionRect = tester.getRect(_resultScrollable);
+        // One hero row: equal tops, equal widths, inside the 150 px cap.
+        final heroRects = [
+          for (final member in members)
+            tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+        ];
+        for (final rect in heroRects) {
+          expect(
+            rect.top,
+            closeTo(heroRects.first.top, 0.5),
+            reason: 'the recruits share one row — $reason',
+          );
+          expect(
+            rect.width,
+            lessThanOrEqualTo(150.5),
+            reason: 'a recruit card stays inside the 150 px cap — $reason',
+          );
+          expect(
+            rect.width,
+            closeTo(heroRects.first.width, 0.5),
+            reason: 'the row splits evenly — $reason',
+          );
+        }
+        // The whole first tile row — faces and their outcomes — sits
+        // inside the region without scrolling.
+        for (var i = 0; i < 5; i += 1) {
+          final face = tester.getRect(
+            find.byKey(ValueKey('flare-draw-face-$i')),
+          );
+          expect(
+            face.bottom,
+            lessThanOrEqualTo(regionRect.bottom + 0.5),
+            reason: "draw $i's face shows without a scroll — $reason",
+          );
+          final outcome = tester.getRect(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey('flare-draw-$i')),
+                  matching: find.byType(RichText),
+                )
+                .last,
+          );
+          expect(
+            outcome.bottom,
+            lessThanOrEqualTo(regionRect.bottom + 0.5),
+            reason: "draw $i's outcome shows without a scroll — $reason",
+          );
+        }
+        // Only the second tile row needs a scroll, and the fixed
+        // actions stay below the region.
+        final position = tester
+            .state<ScrollableState>(_resultScrollable)
+            .position;
+        expect(
+          position.maxScrollExtent,
+          greaterThan(0),
+          reason: 'the second tile row needs a scroll — $reason',
+        );
+        final again = tester.getRect(find.byKey(const ValueKey('flare-again')));
+        expect(
+          again.top,
+          greaterThanOrEqualTo(regionRect.bottom),
+          reason: 'the actions stay fixed below the region — $reason',
+        );
+
+        // The same batches fit the full-size shell without a scroll.
+        await _pumpFlare(
+          tester,
+          scrip: 2105,
+          result: batch,
+          locale: locale,
+          theme: theme,
+          realShell: true,
+        );
+        final fullPosition = tester
+            .state<ScrollableState>(_resultScrollable)
+            .position;
+        expect(
+          fullPosition.maxScrollExtent,
+          lessThan(0.5),
+          reason:
+              'everything fits at 390x844 — $label, '
+              '${locale.languageCode}',
+        );
+      }
+    }
+
+    // A single recruit keeps the 150 px cap at 390.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: FlareBatch([
+        _newDraw(Character.sayo),
+        _duplicateDraw(Character.haruto),
+        _duplicateDraw(Character.mio),
+        _duplicateDraw(Character.hikari),
+        _duplicateDraw(Character.akane),
+        _duplicateDraw(Character.jin),
+        _duplicateDraw(Character.shiori),
+        _duplicateDraw(Character.kaito),
+        _duplicateDraw(Character.tetsuo),
+        _duplicateDraw(Character.elena),
+      ]),
+      realShell: true,
+    );
+    final solo = tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
+    expect(
+      solo.width,
+      closeTo(150, 0.5),
+      reason: 'a lone recruit stays at the 150 px cap at 390',
+    );
+  });
+
   testWidgets('the grown caption reserves what it paints; the forced '
       'bound falls back conservatively', (tester) async {
     // B1: at default text the caption rides the art and reserves nothing
