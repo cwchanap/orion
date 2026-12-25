@@ -2659,6 +2659,118 @@ void main() {
     }
   });
 
+  testWidgets('at 2x text the three 320px recruits reflow so every caption '
+      'word stays whole, at most two cards per row', (tester) async {
+    // R5: the one-row rule gives three recruits 91px cards at 320 —
+    // too narrow for "RECRUIT" at 2x, which used to wrap mid-word
+    // inside the caption. The row reflows to as many columns as the
+    // measured longest word allows, so every caption line breaks only
+    // at spaces — read off the painted line boxes, not the widget tree.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      textScaler: const TextScaler.linear(2),
+    );
+    expectNoCutParagraphs(tester, 'recruit captions at 2x, 320');
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    final heroes = [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+    for (final rect in heroes) {
+      final rowCount = heroes
+          .where((other) => (other.top - rect.top).abs() < 0.5)
+          .length;
+      expect(
+        rowCount,
+        lessThanOrEqualTo(2),
+        reason: 'the reflow grants at most two cards a row at 2x text',
+      );
+    }
+    for (final member in members) {
+      for (final element
+          in find
+              .descendant(
+                of: find.byKey(ValueKey('flare-hero-$member')),
+                matching: find.byType(RichText),
+              )
+              .evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        final text = paragraph.text.toPlainText();
+        // RenderParagraph exposes no public line metrics on this
+        // Flutter; max-height selection boxes per word do — a word
+        // broken across lines paints boxes with distinct tops.
+        var start = 0;
+        while (start < text.length) {
+          while (start < text.length &&
+              (text[start] == ' ' || text[start] == '\n')) {
+            start += 1;
+          }
+          if (start >= text.length) break;
+          var end = start;
+          while (end < text.length && text[end] != ' ' && text[end] != '\n') {
+            end += 1;
+          }
+          final tops = paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: start, extentOffset: end),
+                boxHeightStyle: ui.BoxHeightStyle.max,
+              )
+              .map((box) => box.top)
+              .toSet();
+          for (final top in tops) {
+            expect(
+              (top - tops.first).abs() < 0.5,
+              isTrue,
+              reason:
+                  '"${text.substring(start, end)}" breaks mid-word in '
+                  '"$text" — R5, $member',
+            );
+          }
+          start = end;
+        }
+      }
+    }
+  });
+
+  testWidgets('NEW RECRUIT paints one line on the default-text recruit '
+      'cards at 320 and 390', (tester) async {
+    // R5 keeps the default-scale one-row cards (91px at 320) — the
+    // outcome line must still fit on one line there, the budget the
+    // reflow exists to protect at larger text.
+    for (final viewport in const [Size(320, 568), Size(390, 844)]) {
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: _threeRecruitBatch(),
+        viewport: viewport,
+        realShell: true,
+      );
+      expect(find.text('NEW RECRUIT'), findsNWidgets(3));
+      for (final element in find.text('NEW RECRUIT').evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        final text = paragraph.text.toPlainText();
+        // Distinct max-height box tops count painted lines (the house
+        // line-counting pattern; see the saving-line wrap test).
+        final lineTops = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: text.length),
+              boxHeightStyle: ui.BoxHeightStyle.max,
+            )
+            .map((box) => box.top)
+            .toSet();
+        expect(
+          lineTops.length,
+          1,
+          reason: 'NEW RECRUIT stays on one line at ${viewport.width} px',
+        );
+      }
+    }
+  });
+
   testWidgets('ten draws keep their pull order, ranks and outcomes in five '
       'columns at both sizes in every language', (tester) async {
     for (final locale in const [Locale('en'), Locale('ja'), Locale('zh')]) {

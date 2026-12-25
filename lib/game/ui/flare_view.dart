@@ -1143,6 +1143,56 @@ class FlareViewState extends State<FlareView> {
         );
   }
 
+  /// The longest unbreakable word in [text] at [style] — the width a
+  /// caption needs for [text] even when it wraps.
+  double _longestWordWidth(
+    String text,
+    TextStyle style,
+    DefaultTextStyle ambient,
+  ) {
+    var widest = 0.0;
+    for (final word in text.split(' ')) {
+      if (word.isEmpty) continue;
+      widest = math.max(widest, _textWidth(word, style, ambient));
+    }
+    return widest;
+  }
+
+  /// R5: the narrowest recruit-card width that keeps every caption word
+  /// whole — the shown recruits' longest name word at the hero cards'
+  /// 14px readout, or the outcome's longest word (`RECRUIT`) at its
+  /// 10px micro label, plus the caption's horizontal padding. Measured
+  /// at the live text scale, so it replaces the old scaled constant.
+  double _heroMinCardWidth(
+    OrionUiTheme uiTheme,
+    List<FlareDraw> recruits,
+    DefaultTextStyle ambient,
+  ) {
+    var widest = 0.0;
+    for (final draw in recruits) {
+      widest = math.max(
+        widest,
+        _longestWordWidth(
+          draw.character.displayName(context.l10n),
+          OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
+          ambient,
+        ),
+      );
+    }
+    widest = math.max(
+      widest,
+      _longestWordWidth(
+        context.l10n.flareNewRecruit,
+        OrionTypography.microLabel(
+          size: 10,
+          color: uiTheme.naniteGreen,
+        ).copyWith(letterSpacing: 1.1),
+        ambient,
+      ),
+    );
+    return widest + _PortraitCard.captionPad.horizontal;
+  }
+
   /// The trade-in details' height (dog tags line + refund total) at the
   /// live text scale, measured at [detailsWidth] — the width the painted
   /// strip's selected branch gives them.
@@ -1170,12 +1220,15 @@ class FlareViewState extends State<FlareView> {
   }
 
   /// The new recruits get hero cards above the grid — up to the first
-  /// three in pull order, sharing one row (R1): each card is min(150,
-  /// (row − gap·(n−1))/n), so the row never wraps — three cards shrink
-  /// to ≈92px at 320 instead of reflowing and hiding the first tile row
-  /// behind a scroll. The caption rides the art (the mockup's 150x214
-  /// box) when it fits the overlay budget at the card's width; a wrapped
-  /// caption past it grows the card below the art instead.
+  /// three in pull order, each card min(150, (row − gap·(n−1))/n) with
+  /// gap 10 (R1). R5: when even the longest caption word — the name at
+  /// its size, `RECRUIT` at its own — misses that shared width together
+  /// with the caption's padding, the row reflows to as many equal
+  /// columns as fit the measured minimum, so a word never breaks
+  /// mid-word on a recruit card. The caption rides the art (the
+  /// mockup's 150x214 box) when it fits the overlay budget at the
+  /// card's width; a wrapped caption past it grows the card below the
+  /// art instead.
   Widget _buildHeroRow(
     OrionUiTheme uiTheme,
     List<FlareDraw> recruits, {
@@ -1189,8 +1242,20 @@ class FlareViewState extends State<FlareView> {
         // never widens the card.
         const gap = 10.0;
         const maxCardWidth = 150.0;
+        // R5: reflow the row when the one-row width would break a
+        // caption word — as many equal columns as fit the measured
+        // minimum card width (one column always does); the Wrap takes
+        // [columns] cards per run.
+        final minCardWidth = _heroMinCardWidth(uiTheme, shown, ambient);
+        final rowWidth = constraints.maxWidth;
+        var columns = shown.length;
+        while (columns > 1 &&
+            math.min((rowWidth - gap * (columns - 1)) / columns, maxCardWidth) <
+                minCardWidth) {
+          columns -= 1;
+        }
         final cardWidth = math.min(
-          (constraints.maxWidth - gap * (shown.length - 1)) / shown.length,
+          (rowWidth - gap * (columns - 1)) / columns,
           maxCardWidth,
         );
         return Wrap(
