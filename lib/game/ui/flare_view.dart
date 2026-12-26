@@ -1284,11 +1284,13 @@ class FlareViewState extends State<FlareView> {
   /// gap 10 (R1). R5: when even the longest caption word — the name at
   /// its size, `RECRUIT` at its own — misses that shared width together
   /// with the caption's padding, the row reflows to as many equal
-  /// columns as fit the measured minimum, so a word never breaks
-  /// mid-word on a recruit card. The caption rides the art (the
-  /// mockup's 150x214 box) when it fits the overlay budget at the
-  /// card's width; a wrapped caption past it grows the card below the
-  /// art instead.
+  /// columns as fit the measured minimum, so within the row's width
+  /// and the 150 px cap a word never breaks mid-word on a recruit
+  /// card (past both, the one-column fallback below may wrap a word
+  /// mid-word — the card grows below the art, never cut). The
+  /// caption rides the art (the mockup's 150x214 box) when it fits
+  /// the overlay budget at the card's width; a wrapped caption past
+  /// it grows the card below the art instead.
   Widget _buildHeroRow(
     OrionUiTheme uiTheme,
     List<FlareDraw> recruits, {
