@@ -3916,23 +3916,30 @@ void main() {
     // Where the premise holds — the content fills the viewport — the
     // geometry is the pre-wave one: only the estimate's few-px
     // residual remains as slack, so the wrapper adds no slack, the
-    // block starts at the scroll content's start within it, and the
-    // result stays scroll-free.
+    // block starts at the scroll content's start within it and never
+    // above it — both bounds are two-sided, so neither a compact-only
+    // upward paint translation clipping the content above the
+    // viewport (negative top margin) nor any downward shift can
+    // pass — and the result stays scroll-free.
     final hero320 = await pumpSingle(const Size(320, 568));
     final margins320 = _resultContentMargins(tester, heading);
     expect(
       margins320.top + margins320.bottom,
-      lessThan(5),
+      closeTo(0, 5),
       reason:
           'the content still fills the region — the wrapper adds '
-          'no slack for the single result',
+          'no slack for the single result, and the residual is '
+          'bounded by absolute value so a block shifted up or '
+          'down cannot pass',
     );
     expect(
       margins320.top,
-      lessThan(5),
+      inInclusiveRange(-0.5, 5),
       reason:
           "the block starts at the scroll content's start — only the "
-          "estimate's few-px residual sits above it",
+          "estimate's few-px residual sits above it; the bound is "
+          'two-sided, so a compact-only upward translation that '
+          'clips the content above the viewport fails too',
     );
     expect(
       margins320.maxScrollExtent,
