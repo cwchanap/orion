@@ -433,6 +433,13 @@ void _expectHeroWordsWhole(WidgetTester tester, String at) {
             .evaluate()) {
       final paragraph = element.renderObject! as RenderParagraph;
       final text = paragraph.text.toPlainText();
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason:
+            '"$text" is truncated at $at — $member\'s caption may wrap, '
+            'never be cut',
+      );
       var start = 0;
       while (start < text.length) {
         while (start < text.length &&
@@ -451,6 +458,13 @@ void _expectHeroWordsWhole(WidgetTester tester, String at) {
             )
             .map((box) => box.top)
             .toSet();
+        expect(
+          tops,
+          isNotEmpty,
+          reason:
+              '"${text.substring(start, end)}" paints no selection boxes '
+              'in "$text" — $member, $at: a whole word must paint',
+        );
         for (final top in tops) {
           expect(
             (top - tops.first).abs() < 0.5,
@@ -2868,7 +2882,8 @@ void main() {
     // the real 150 px boundary. A font-metrics change moves the boundary
     // and fails loudly here with concrete numbers. At sFit the three
     // recruits stack into one column of capped 150px cards and every
-    // caption word paints whole; at sFit × 1.02 the cap outranks whole
+    // caption word paints whole and untruncated; at sFit × 1.02 the cap
+    // outranks whole
     // words — captions wrap inside the capped cards, never cut (no
     // whole-word assertion there).
     const members = ['kaito', 'tetsuo', 'sayo'];
@@ -2899,12 +2914,35 @@ void main() {
 
     final minAt1x = minCardWidthAt(TextScaler.noScaling);
     expect(minAt1x, greaterThan(0), reason: 'the measured minimum at 1x');
+    // The search is bounded: changed metrics could keep the measured
+    // minimum below 150 at every sampled scale (or above it everywhere
+    // below the seed) — 64 probes bound both refinement directions and
+    // the explicit failure tells the next reader instead of hanging.
+    const maxProbes = 64;
+    var probes = 0;
     var sFit = 150 / minAt1x;
     while (minCardWidthAt(TextScaler.linear(sFit)) > 150) {
       sFit -= 0.02;
+      probes += 1;
+      if (probes > maxProbes) {
+        fail(
+          'boundary search did not converge: the measured minimum never '
+          'reached 150 px below the ${150 / minAt1x}x seed (still '
+          '${minCardWidthAt(TextScaler.linear(sFit))} px at ${sFit}x)',
+        );
+      }
     }
     while (minCardWidthAt(TextScaler.linear(sFit + 0.01)) <= 150) {
       sFit += 0.01;
+      probes += 1;
+      if (probes > maxProbes) {
+        fail(
+          'boundary search did not converge: the measured minimum never '
+          'rose past 150 px above the ${150 / minAt1x}x seed (still '
+          '${minCardWidthAt(TextScaler.linear(sFit + 0.01))} px at '
+          '${sFit + 0.01}x)',
+        );
+      }
     }
     final minFit = minCardWidthAt(TextScaler.linear(sFit));
     final minOver = minCardWidthAt(TextScaler.linear(sFit * 1.02));
@@ -2955,6 +2993,10 @@ void main() {
       reason: 'one column — the third card paints below the second',
     );
     _expectHeroWordsWhole(
+      tester,
+      'recruit captions at the derived boundary scale',
+    );
+    _expectCaptionsInsideCards(
       tester,
       'recruit captions at the derived boundary scale',
     );
