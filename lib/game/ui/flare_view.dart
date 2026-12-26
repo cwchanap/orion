@@ -268,11 +268,16 @@ class FlareViewState extends State<FlareView> {
     return height;
   }
 
-  double _textWidth(String text, TextStyle style, DefaultTextStyle ambient) {
+  double _textWidth(
+    String text,
+    TextStyle style,
+    DefaultTextStyle ambient, {
+    TextScaler? textScaler,
+  }) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: ambient.style.merge(style)),
       textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      textScaler: textScaler ?? MediaQuery.textScalerOf(context),
       textHeightBehavior: ambient.textHeightBehavior,
     )..layout();
     // The same one-pixel rounding guard as [_textHeight].
@@ -1148,12 +1153,16 @@ class FlareViewState extends State<FlareView> {
   double _longestWordWidth(
     String text,
     TextStyle style,
-    DefaultTextStyle ambient,
-  ) {
+    DefaultTextStyle ambient, {
+    TextScaler? textScaler,
+  }) {
     var widest = 0.0;
     for (final word in text.split(' ')) {
       if (word.isEmpty) continue;
-      widest = math.max(widest, _textWidth(word, style, ambient));
+      widest = math.max(
+        widest,
+        _textWidth(word, style, ambient, textScaler: textScaler),
+      );
     }
     return widest;
   }
@@ -1166,8 +1175,9 @@ class FlareViewState extends State<FlareView> {
   double _heroMinCardWidth(
     OrionUiTheme uiTheme,
     List<FlareDraw> recruits,
-    DefaultTextStyle ambient,
-  ) {
+    DefaultTextStyle ambient, {
+    TextScaler? textScaler,
+  }) {
     var widest = 0.0;
     for (final draw in recruits) {
       widest = math.max(
@@ -1176,6 +1186,7 @@ class FlareViewState extends State<FlareView> {
           draw.character.displayName(context.l10n),
           OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
           ambient,
+          textScaler: textScaler,
         ),
       );
     }
@@ -1188,9 +1199,31 @@ class FlareViewState extends State<FlareView> {
           color: uiTheme.naniteGreen,
         ).copyWith(letterSpacing: 1.1),
         ambient,
+        textScaler: textScaler,
       ),
     );
     return widest + _PortraitCard.captionPad.horizontal;
+  }
+
+  /// The hero row's measured minimum card width for [recruits] at
+  /// [textScaler] — the exact measurement [_buildHeroRow] reflows on,
+  /// exposed so tests derive the 150 px whole-word boundary from the
+  /// measurement instead of pinned constants. [ambient] must be the
+  /// settled style the row paints with (read it from under the
+  /// Material; this state's own context would under-measure, see
+  /// [build]).
+  @visibleForTesting
+  double debugHeroMinCardWidth(
+    List<FlareDraw> recruits, {
+    required DefaultTextStyle ambient,
+    TextScaler? textScaler,
+  }) {
+    return _heroMinCardWidth(
+      OrionUiTheme.of(context),
+      recruits.take(3).toList(),
+      ambient,
+      textScaler: textScaler,
+    );
   }
 
   /// The trade-in details' height (dog tags line + refund total) at the
