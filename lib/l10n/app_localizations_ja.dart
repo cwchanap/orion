@@ -2432,7 +2432,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get flareGuaranteeLine => '10連発なら新規1名が確定';
+  String get flareGuaranteeLine => '10連発で新規1名確定';
 
   @override
   String flareFiredCount(int count) {

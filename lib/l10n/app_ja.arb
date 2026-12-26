@@ -704,7 +704,7 @@
   "flareFirePack": "{count}連発 · {cost}",
   "flareFirePackName": "10連発",
   "flarePackStateSemantics": "{name}、{reason}",
-  "flareGuaranteeLine": "10連発なら新規1名が確定",
+  "flareGuaranteeLine": "10連発で新規1名確定",
   "flareFiredCount": "{count, plural, other{信号弾{count}発を発射}}",
   "flareNewRecruitsTitle": "{count, plural, =0{新たな仲間なし} =1{新たな仲間} other{新たな仲間{count}人}}",
   "flareFireAgain": "もう一度撃つ",
