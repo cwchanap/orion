@@ -597,14 +597,15 @@ double _deriveWholeWordBoundaryScale(
   return sFit;
 }
 
-/// Pumps the three-recruit ten-pack in the real 320x568 shell once at
-/// 1x and derives the recruit row's 150 px whole-word boundary scale
-/// from its own measured minimum. The ambient style comes from under
-/// the Material (the state's own context would under-measure, see
-/// [FlareView.build]); the returned closure measures the row's
-/// minimum at any scale without pumping.
-Future<({double sFit, double Function(TextScaler scaler) minCardWidthAt})>
-_pumpBoundaryScale(WidgetTester tester) async {
+/// Pumps the three-recruit ten-pack in the real 320x568 shell once and
+/// returns the closure measuring the recruit row's minimum card width at
+/// any scale — the exact measurement `_buildHeroRow` reflows on. The
+/// ambient style comes from under the Material (the state's own context
+/// would under-measure, see [FlareView.build]); measuring needs no
+/// further pumping.
+Future<double Function(TextScaler scaler)> _pumpHeroRowMeasure(
+  WidgetTester tester,
+) async {
   final recruits = _threeRecruitBatch().draws
       .where((draw) => draw.isNew)
       .toList();
@@ -625,9 +626,20 @@ _pumpBoundaryScale(WidgetTester tester) async {
       ),
     ),
   );
-  double minCardWidthAt(TextScaler scaler) => tester
+  return (TextScaler scaler) => tester
       .state<FlareViewState>(find.byType(FlareView))
       .debugHeroMinCardWidth(recruits, ambient: ambient, textScaler: scaler);
+}
+
+/// Pumps the three-recruit ten-pack in the real 320x568 shell once at
+/// 1x and derives the recruit row's 150 px whole-word boundary scale
+/// from its own measured minimum. The ambient style comes from under
+/// the Material (the state's own context would under-measure, see
+/// [FlareView.build]); the returned closure measures the row's
+/// minimum at any scale without pumping.
+Future<({double sFit, double Function(TextScaler scaler) minCardWidthAt})>
+_pumpBoundaryScale(WidgetTester tester) async {
+  final minCardWidthAt = await _pumpHeroRowMeasure(tester);
   return (
     sFit: _deriveWholeWordBoundaryScale(minCardWidthAt),
     minCardWidthAt: minCardWidthAt,
@@ -3054,19 +3066,34 @@ void main() {
   });
 
   testWidgets('the recruit row reflows exactly at the measured whole-word '
-      'minimum (63px at default text)', (tester) async {
-    // The measured minimum card width at default text is 63px (R5).
-    // One row of three recruits offers (rowWidth − 20) / 3 per card:
-    // at a 236px viewport that is 62.67px — just below the minimum —
-    // so the row reflows to two (208 − 10) / 2 = 99px columns; at
-    // 238px it is 63.33px — at or above the minimum — so all three
-    // share one row. Words stay whole on both sides of the threshold.
-    Future<void> pumpAt(double viewportWidth) {
+      'minimum at 1x', (tester) async {
+    // The boundary viewports and expected widths derive from the row's
+    // measured 1x minimum (read the way the derived-boundary test does,
+    // via debugHeroMinCardWidth), so a font-metrics change moves them
+    // with it instead of failing pins. Three recruits share one row at
+    // (row − 2·gap) / 3 per card — row = viewport − the results scroll
+    // padding (14 + 14), the row's gap 10, the card formula capped at
+    // 150. A viewport whose one-row share is a third of a pixel below
+    // the minimum reflows to two (row − gap) / 2 columns; one a third
+    // of a pixel above keeps all three on one row. Words stay whole on
+    // both sides of the threshold.
+    final minCardWidthAt = await _pumpHeroRowMeasure(tester);
+    final min1x = minCardWidthAt(TextScaler.noScaling);
+    const scrollPad = 28.0; // the results scroll padding, 14 + 14
+    const gap = 10.0;
+    // The row's own card formula: min((row − gap·(n−1)) / n, 150).
+    double cardWidthAt(Size viewport, int columns) => math.min(
+      (viewport.width - scrollPad - gap * (columns - 1)) / columns,
+      150.0,
+    );
+    final belowViewport = Size(3 * (min1x - 1 / 3) + 2 * gap + scrollPad, 568);
+    final aboveViewport = Size(3 * (min1x + 1 / 3) + 2 * gap + scrollPad, 568);
+    Future<void> pumpAt(Size viewport) {
       return _pumpFlare(
         tester,
         scrip: 2105,
         result: _threeRecruitBatch(),
-        viewport: Size(viewportWidth, 568),
+        viewport: viewport,
         realShell: true,
       );
     }
@@ -3077,7 +3104,7 @@ void main() {
         tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
     ];
 
-    await pumpAt(236);
+    await pumpAt(belowViewport);
     var rects = heroRects();
     expect(
       rects[0].top,
@@ -3096,13 +3123,19 @@ void main() {
     for (final rect in rects) {
       expect(
         rect.width,
-        closeTo(99, 0.5),
-        reason: 'a reflowed card is (208 − 10) / 2 = 99px wide',
+        closeTo(cardWidthAt(belowViewport, 2), 0.5),
+        reason:
+            'a reflowed card is (row − 10) / 2 wide — the measured 1x '
+            'minimum is $min1x px, so the two columns share '
+            '${cardWidthAt(belowViewport, 2)} px',
       );
     }
-    _expectHeroWordsWhole(tester, 'recruit captions at 236px, 1x');
+    _expectHeroWordsWhole(
+      tester,
+      'recruit captions just below the 1x whole-word minimum',
+    );
 
-    await pumpAt(238);
+    await pumpAt(aboveViewport);
     rects = heroRects();
     for (final rect in rects) {
       expect(
@@ -3114,11 +3147,17 @@ void main() {
       );
       expect(
         rect.width,
-        closeTo(63.33, 0.5),
-        reason: 'a one-row card is (210 − 20) / 3 ≈ 63.33px wide',
+        closeTo(cardWidthAt(aboveViewport, 3), 0.5),
+        reason:
+            'a one-row card is (row − 20) / 3 wide — the measured 1x '
+            'minimum is $min1x px, so the share is '
+            '${cardWidthAt(aboveViewport, 3)} px',
       );
     }
-    _expectHeroWordsWhole(tester, 'recruit captions at 238px, 1x');
+    _expectHeroWordsWhole(
+      tester,
+      'recruit captions just above the 1x whole-word minimum',
+    );
   });
 
   testWidgets('NEW RECRUIT paints one line on the default-text recruit '
@@ -3929,8 +3968,9 @@ void main() {
       reason:
           'the content still fills the region — the wrapper adds '
           'no slack for the single result, and the residual is '
-          'bounded by absolute value so a block shifted up or '
-          'down cannot pass',
+          'bounded by absolute value; a vertical translation keeps '
+          'the sum, so the two-sided top margin below is what '
+          'fails a shifted block',
     );
     expect(
       margins320.top,
