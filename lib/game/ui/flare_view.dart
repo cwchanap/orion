@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show BoxWidthStyle;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -1175,30 +1176,51 @@ class FlareViewState extends State<FlareView> {
         );
   }
 
-  /// The longest unbreakable word in [text] at [style] — the width a
-  /// caption needs for [text] even when it wraps.
-  double _longestWordWidth(
+  /// The widest run of [text] the text engine itself cannot break at
+  /// [style] — the width a caption needs for [text] even when it
+  /// wraps. The engine's locale-aware break iterator draws the runs
+  /// (words in English, between glyphs in Japanese and Chinese — a
+  /// spaceless caption is never one run) and the same painter measures
+  /// each run's box at full width, where every run lays out whole.
+  /// Display text is never split on spaces to find them.
+  double _widestUnbreakableRunWidth(
     String text,
     TextStyle style,
     DefaultTextStyle ambient, {
     TextScaler? textScaler,
   }) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: ambient.style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler ?? MediaQuery.textScalerOf(context),
+      textHeightBehavior: ambient.textHeightBehavior,
+    )..layout();
+    final measured = <int>{};
     var widest = 0.0;
-    for (final word in text.split(' ')) {
-      if (word.isEmpty) continue;
-      widest = math.max(
-        widest,
-        _textWidth(word, style, ambient, textScaler: textScaler),
-      );
+    for (var offset = 0; offset <= text.length; offset += 1) {
+      final range = painter.getWordBoundary(TextPosition(offset: offset));
+      if (range.start == range.end || !measured.add(range.start)) continue;
+      for (final box in painter.getBoxesForSelection(
+        TextSelection(baseOffset: range.start, extentOffset: range.end),
+        boxWidthStyle: BoxWidthStyle.max,
+      )) {
+        widest = math.max(widest, box.right - box.left);
+      }
     }
+    painter.dispose();
     return widest;
   }
 
-  /// R5: the narrowest recruit-card width that keeps every caption word
-  /// whole — the shown recruits' longest name word at the hero cards'
-  /// 14px readout, or the outcome's longest word (`RECRUIT`) at its
-  /// 10px micro label, plus the caption's horizontal padding. Measured
-  /// at the live text scale, so it replaces the old scaled constant.
+  /// R5: the narrowest recruit-card width that keeps every caption run
+  /// the text engine cannot break whole — the shown recruits' widest
+  /// name run at the hero cards' 14px readout, or the outcome's widest
+  /// run (`RECRUIT`) at its 10px micro label, plus the caption's
+  /// horizontal padding. Measured at the live text scale, so it
+  /// replaces the old scaled constant. Japanese and Chinese captions
+  /// carry no spaces, and their engine-measured runs are per-glyph —
+  /// the row no longer reflows merely because a spaceless caption is
+  /// wider than its share; the caption then wraps between glyphs
+  /// inside the card, as CJK text normally does.
   double _heroMinCardWidth(
     OrionUiTheme uiTheme,
     List<FlareDraw> recruits,
@@ -1209,7 +1231,7 @@ class FlareViewState extends State<FlareView> {
     for (final draw in recruits) {
       widest = math.max(
         widest,
-        _longestWordWidth(
+        _widestUnbreakableRunWidth(
           draw.character.displayName(context.l10n),
           OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
           ambient,
@@ -1219,7 +1241,7 @@ class FlareViewState extends State<FlareView> {
     }
     widest = math.max(
       widest,
-      _longestWordWidth(
+      _widestUnbreakableRunWidth(
         context.l10n.flareNewRecruit,
         OrionTypography.microLabel(
           size: 10,
@@ -1231,6 +1253,13 @@ class FlareViewState extends State<FlareView> {
     );
     return widest + _PortraitCard.captionPad.horizontal;
   }
+
+  /// The recruit caption's horizontal padding — exposed so tests
+  /// derive the measured minimum's relation (widest engine run plus
+  /// this) without pinning the padding.
+  @visibleForTesting
+  static double get debugCaptionHorizontalPad =>
+      _PortraitCard.captionPad.horizontal;
 
   /// The hero row's measured minimum card width for [recruits] at
   /// [textScaler] — the exact measurement [_buildHeroRow] reflows on,
@@ -1281,13 +1310,17 @@ class FlareViewState extends State<FlareView> {
 
   /// The new recruits get hero cards above the grid — up to the first
   /// three in pull order, each card min(150, (row − gap·(n−1))/n) with
-  /// gap 10 (R1). R5: when even the longest caption word — the name at
-  /// its size, `RECRUIT` at its own — misses that shared width together
-  /// with the caption's padding, the row reflows to as many equal
-  /// columns as fit the measured minimum, so within the row's width
-  /// and the 150 px cap a word never breaks mid-word on a recruit
-  /// card (past both, the one-column fallback below may wrap a word
-  /// mid-word — the card grows below the art, never cut). The
+  /// gap 10 (R1). R5: when even the widest run of caption text the
+  /// engine cannot break — the name at its size, `RECRUIT` at its own
+  /// — misses that shared width together with the caption's padding,
+  /// the row reflows to as many equal columns as fit the measured
+  /// minimum, so within the row's width and the 150 px cap a caption
+  /// run never breaks mid-run on a recruit card (past both, the
+  /// one-column fallback below may break a run mid-run — the card
+  /// grows below the art, never cut). Japanese and Chinese captions
+  /// carry no spaces, so their engine-measured runs are per-glyph and
+  /// the row keeps its columns at large text; the caption wraps
+  /// between glyphs inside the card, as CJK text normally does. The
   /// caption rides the art (the mockup's 150x214 box) when it fits
   /// the overlay budget at the card's width; a wrapped caption past
   /// it grows the card below the art instead.
@@ -1305,15 +1338,16 @@ class FlareViewState extends State<FlareView> {
         const gap = 10.0;
         const maxCardWidth = 150.0;
         // R5: reflow the row when the one-row width would break a
-        // caption word: the loop picks the greatest column count
-        // whose equal-share card width is at least the measured
-        // minimum and at most the 150 px cap; Wrap then lays out as
-        // many of those cards per run as the row holds (past the
-        // whole-word boundary a 362px row still holds two capped
-        // 150px cards). If no count satisfies the measured minimum
-        // the loop falls back to one column — cards as wide as the
-        // row allows, capped at 150 — and the caption then wraps
-        // inside the capped card: words may break only in that
+        // caption run the engine cannot split (words in English,
+        // between glyphs in Japanese and Chinese): the loop picks the
+        // greatest column count whose equal-share card width is at
+        // least the measured minimum and at most the 150 px cap; Wrap
+        // then lays out as many of those cards per run as the row
+        // holds (past the whole-run boundary a 362px row still holds
+        // two capped 150px cards). If no count satisfies the measured
+        // minimum the loop falls back to one column — cards as wide
+        // as the row allows, capped at 150 — and the caption then
+        // wraps inside the capped card: runs may break only in that
         // fallback, and the card grows below the art, never cut.
         final minCardWidth = _heroMinCardWidth(uiTheme, shown, ambient);
         final rowWidth = constraints.maxWidth;
