@@ -2879,8 +2879,10 @@ void main() {
     // 150 / minAt1x, then refine it against live measurements — the
     // minimum is affine in the scale (glyph widths scale, the outcome's
     // letterSpacing and the caption padding do not) — until it brackets
-    // the real 150 px boundary. A font-metrics change moves the boundary
-    // and fails loudly here with concrete numbers. At sFit the three
+    // the real 150 px boundary. A font-metrics change moves the
+    // boundary and this test re-derives it, so it can stay green —
+    // the bracket assertions are what name the new boundary with
+    // concrete numbers when it stops being one. At sFit the three
     // recruits stack into one column of capped 150px cards and every
     // caption word paints whole and untruncated; at sFit × 1.02 the cap
     // outranks whole
