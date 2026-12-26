@@ -597,15 +597,87 @@ double _deriveWholeWordBoundaryScale(
   return sFit;
 }
 
+/// The settled style the hero row paints with: the state's own context
+/// sits above the Material and would under-measure (see
+/// [FlareView.build]).
+DefaultTextStyle _ambientUnderMaterial(WidgetTester tester) {
+  return DefaultTextStyle.of(
+    tester.element(
+      find.descendant(
+        of: find.byType(FlareView),
+        matching: find.byType(SafeArea),
+      ),
+    ),
+  );
+}
+
+/// The widest run of [text] the text engine itself cannot break, at
+/// [style] — the same measurement the row performs: the engine's
+/// locale-aware break iterator draws the runs (words in English,
+/// between glyphs in Japanese and Chinese) and the painter's boxes
+/// measure each run at full width, where every run lays out whole.
+double _widestEngineRun(
+  String text,
+  TextStyle style,
+  DefaultTextStyle ambient,
+  TextScaler textScaler,
+) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: ambient.style.merge(style)),
+    textDirection: ui.TextDirection.ltr,
+    textScaler: textScaler,
+  )..layout();
+  final measured = <int>{};
+  var widest = 0.0;
+  for (var offset = 0; offset <= text.length; offset += 1) {
+    final range = painter.getWordBoundary(TextPosition(offset: offset));
+    if (range.start == range.end || !measured.add(range.start)) continue;
+    for (final box in painter.getBoxesForSelection(
+      TextSelection(baseOffset: range.start, extentOffset: range.end),
+      boxWidthStyle: ui.BoxWidthStyle.max,
+    )) {
+      widest = math.max(widest, box.right - box.left);
+    }
+  }
+  painter.dispose();
+  return widest;
+}
+
+/// The widest whole (unwrapped) caption width painted in the hero
+/// cards — the engine's intrinsic measure of each caption as one
+/// full-width line.
+double _widestHeroCaptionWhole(WidgetTester tester) {
+  var widest = 0.0;
+  for (final element
+      in find
+          .descendant(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget.key?.toString().contains('flare-hero-') ?? false,
+            ),
+            matching: find.byType(RichText),
+          )
+          .evaluate()) {
+    widest = math.max(
+      widest,
+      (element.renderObject! as RenderParagraph).getMaxIntrinsicWidth(0),
+    );
+  }
+  return widest;
+}
+
 /// Pumps the three-recruit ten-pack in the real 320x568 shell once and
 /// returns the closure measuring the recruit row's minimum card width at
 /// any scale — the exact measurement `_buildHeroRow` reflows on. The
 /// ambient style comes from under the Material (the state's own context
 /// would under-measure, see [FlareView.build]); measuring needs no
-/// further pumping.
+/// further pumping. Pass [locale]/[theme] to measure in Japanese or
+/// Traditional Chinese.
 Future<double Function(TextScaler scaler)> _pumpHeroRowMeasure(
-  WidgetTester tester,
-) async {
+  WidgetTester tester, {
+  Locale? locale,
+  ThemeData? theme,
+}) async {
   final recruits = _threeRecruitBatch().draws
       .where((draw) => draw.isNew)
       .toList();
@@ -615,20 +687,16 @@ Future<double Function(TextScaler scaler)> _pumpHeroRowMeasure(
     result: _threeRecruitBatch(),
     viewport: const Size(320, 568),
     realShell: true,
-  );
-  // The settled style the row paints with: the state's own context
-  // sits above the Material and would under-measure (see its build).
-  final ambient = DefaultTextStyle.of(
-    tester.element(
-      find.descendant(
-        of: find.byType(FlareView),
-        matching: find.byType(SafeArea),
-      ),
-    ),
+    locale: locale,
+    theme: theme,
   );
   return (TextScaler scaler) => tester
       .state<FlareViewState>(find.byType(FlareView))
-      .debugHeroMinCardWidth(recruits, ambient: ambient, textScaler: scaler);
+      .debugHeroMinCardWidth(
+        recruits,
+        ambient: _ambientUnderMaterial(tester),
+        textScaler: scaler,
+      );
 }
 
 /// Pumps the three-recruit ten-pack in the real 320x568 shell once at
@@ -3158,6 +3226,206 @@ void main() {
       tester,
       'recruit captions just above the 1x whole-word minimum',
     );
+  });
+
+  testWidgets('Japanese captions wrap between glyphs: at 2x text the three '
+      '320px recruits share one row, three columns, nothing cut', (
+    tester,
+  ) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    // The engine breaks Japanese between glyphs, so the row's measured
+    // minimum is one glyph wide — not the whole spaceless 新規加入 — and
+    // the row keeps its three columns where treating the caption as one
+    // unbreakable word reflowed it to two. The captions then wrap
+    // between glyphs inside their cards, as CJK text normally does;
+    // text is never cut and nothing is truncated.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      locale: const Locale('ja'),
+      theme: _cjkTheme(),
+      textScaler: const TextScaler.linear(2),
+    );
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    final heroes = [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+    for (final rect in heroes) {
+      expect(
+        rect.top,
+        closeTo(heroes.first.top, 0.5),
+        reason: 'all three recruits share one row at 2x text in Japanese',
+      );
+      expect(
+        rect.width,
+        lessThanOrEqualTo(150.5),
+        reason: 'a recruit card stays inside the 150 px cap',
+      );
+    }
+    for (var i = 1; i < heroes.length; i += 1) {
+      expect(
+        heroes[i].left,
+        greaterThan(heroes[i - 1].left + 0.5),
+        reason: 'three distinct columns at 2x text in Japanese',
+      );
+    }
+    expectNoCutParagraphs(tester, 'Japanese recruits at 2x, 320');
+    _expectCaptionsInsideCards(tester, 'Japanese recruits at 2x, 320');
+  });
+
+  testWidgets('Traditional Chinese keeps its three columns at the scale '
+      'where the whole caption used to miss its one-row share', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    // Derive the smallest scale where the row reflowed while the
+    // measurement treated the whole spaceless caption as one run: the
+    // widest painted caption's whole (unwrapped) width crossing the
+    // one-row share, everything measured live — no pinned font metric
+    // (the whole width is affine in the scale: glyph advances scale,
+    // the outcome's letterSpacing does not). Post-fix the engine's
+    // runs there are per-glyph, so the row keeps its three columns and
+    // the caption wraps between glyphs instead.
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    Rect heroRect(String member) =>
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member')));
+    Future<void> pumpZh(double scale) => _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      locale: const Locale('zh'),
+      theme: _cjkTheme(),
+      textScaler: TextScaler.linear(scale),
+    );
+
+    // One row's share at 320 in the real shell: the painted card width
+    // at default text, where three uncapped columns split the row.
+    await pumpZh(1);
+    final share = heroRect('kaito').width;
+    final whole1 = _widestHeroCaptionWhole(tester);
+    await pumpZh(2);
+    final whole2 = _widestHeroCaptionWhole(tester);
+    final slope = whole2 - whole1;
+    expect(slope, greaterThan(0), reason: 'the caption grows with the scale');
+    final sReflow =
+        1 +
+        (share - FlareViewState.debugCaptionHorizontalPad - whole1) / slope +
+        0.05;
+    expect(
+      sReflow,
+      greaterThan(1.0),
+      reason: 'the default scale must not reflow the row in Chinese',
+    );
+
+    await pumpZh(sReflow);
+    final heroes = [for (final member in members) heroRect(member)];
+    for (final rect in heroes) {
+      expect(
+        rect.top,
+        closeTo(heroes.first.top, 0.5),
+        reason:
+            'all three recruits share one row at ${sReflow.toStringAsFixed(2)}x '
+            'in Chinese — the engine-measured runs are per-glyph there',
+      );
+    }
+    for (var i = 1; i < heroes.length; i += 1) {
+      expect(
+        heroes[i].left,
+        greaterThan(heroes[i - 1].left + 0.5),
+        reason:
+            'three distinct columns at ${sReflow.toStringAsFixed(2)}x in Chinese',
+      );
+    }
+    expectNoCutParagraphs(tester, 'Chinese recruits at the derived scale');
+    _expectCaptionsInsideCards(tester, 'Chinese recruits at the derived scale');
+  });
+
+  testWidgets("the English minimum is the outcome's widest engine run plus "
+      'the caption padding', (tester) async {
+    final minCardWidthAt = await _pumpHeroRowMeasure(tester);
+    final min1x = minCardWidthAt(TextScaler.noScaling);
+    // The relation, not a pixel pin: let the engine draw the outcome's
+    // runs and measure `RECRUIT` — the widest one — exactly the way the
+    // row measures its runs.
+    TextStyle? outcomeStyle;
+    for (final element
+        in find
+            .descendant(
+              of: find.byWidgetPredicate(
+                (widget) =>
+                    widget.key?.toString().contains('flare-hero-') ?? false,
+              ),
+              matching: find.byType(RichText),
+            )
+            .evaluate()) {
+      final rich = element.widget as RichText;
+      if (rich.text.toPlainText() == _en.flareNewRecruit) {
+        outcomeStyle = (rich.text as TextSpan).style;
+        break;
+      }
+    }
+    expect(outcomeStyle, isNotNull, reason: 'the painted outcome style');
+    final widestRun = _widestEngineRun(
+      _en.flareNewRecruit,
+      outcomeStyle!,
+      _ambientUnderMaterial(tester),
+      TextScaler.noScaling,
+    );
+    expect(
+      min1x,
+      closeTo(widestRun + FlareViewState.debugCaptionHorizontalPad, 0.01),
+      reason:
+          "the English minimum is RECRUIT's own width ($widestRun) plus the "
+          'caption padding — the engine keeps it whole, as before',
+    );
+  });
+
+  testWidgets('the measured minimum splits CJK captions the way the engine '
+      'does — at most half the whole caption plus the padding', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    // The engine breaks the spaceless captions between glyphs; the
+    // row's minimum must follow it — never again treat a whole caption
+    // as one unbreakable run (the property that fails while code
+    // splits on spaces).
+    final recruits = _threeRecruitBatch().draws
+        .where((draw) => draw.isNew)
+        .toList();
+    for (final locale in const [Locale('ja'), Locale('zh')]) {
+      for (final scale in [1.0, 2.0]) {
+        await _pumpFlare(
+          tester,
+          scrip: 2105,
+          result: _threeRecruitBatch(),
+          viewport: const Size(320, 568),
+          realShell: true,
+          locale: locale,
+          theme: _cjkTheme(),
+          textScaler: TextScaler.linear(scale),
+        );
+        final whole = _widestHeroCaptionWhole(tester);
+        final min = tester
+            .state<FlareViewState>(find.byType(FlareView))
+            .debugHeroMinCardWidth(
+              recruits,
+              ambient: _ambientUnderMaterial(tester),
+              textScaler: TextScaler.linear(scale),
+            );
+        expect(
+          min,
+          lessThanOrEqualTo(
+            whole / 2 + FlareViewState.debugCaptionHorizontalPad,
+          ),
+          reason:
+              '${locale.languageCode} at ${scale}x: the measured minimum '
+              '$min must not treat the whole caption ($whole px) as one '
+              'run — the engine breaks it between glyphs',
+        );
+      }
+    }
   });
 
   testWidgets('NEW RECRUIT paints one line on the default-text recruit '
