@@ -720,36 +720,63 @@ class FlareViewState extends State<FlareView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: OrionScrollView(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildResultHeading(uiTheme, draws, recruits.length),
-                    const SizedBox(height: 12),
-                    if (draws.length == 1) ...[
-                      _buildSinglePortrait(
-                        uiTheme,
-                        batch,
-                        ambient,
-                        rowWidth: rowWidth,
-                        viewportHeight: constraints.maxHeight,
-                        actionsStacked: actionsStacked,
-                        duplicates: duplicates,
-                        compact: compact,
+              child: LayoutBuilder(
+                builder: (context, viewport) {
+                  // The mockup centres the result content in the scroll
+                  // region when it fits (.mid's justify-content:center)
+                  // and starts it at the top when it scrolls (compact
+                  // flex-start): forcing the column to at least the
+                  // viewport's inner height and centring its children
+                  // gives both — a taller column has no free space and
+                  // keeps today's top-aligned scroll. The viewport
+                  // height is taken once here, outside the recruit row
+                  // and the grid.
+                  const scrollPadding = EdgeInsets.fromLTRB(14, 8, 14, 12);
+                  return OrionScrollView(
+                    padding: scrollPadding,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(
+                          0.0,
+                          viewport.maxHeight - scrollPadding.vertical,
+                        ),
                       ),
-                      SizedBox(height: sectionGap),
-                    ] else ...[
-                      if (recruits.isNotEmpty) ...[
-                        _buildHeroRow(uiTheme, recruits, ambient: ambient),
-                        SizedBox(height: sectionGap),
-                      ],
-                      _buildFaceGrid(fitContext, draws, rowWidth),
-                      SizedBox(height: sectionGap),
-                    ],
-                    _buildSummary(uiTheme, batch, duplicates),
-                  ],
-                ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildResultHeading(uiTheme, draws, recruits.length),
+                          const SizedBox(height: 12),
+                          if (draws.length == 1) ...[
+                            _buildSinglePortrait(
+                              uiTheme,
+                              batch,
+                              ambient,
+                              rowWidth: rowWidth,
+                              viewportHeight: constraints.maxHeight,
+                              actionsStacked: actionsStacked,
+                              duplicates: duplicates,
+                              compact: compact,
+                            ),
+                            SizedBox(height: sectionGap),
+                          ] else ...[
+                            if (recruits.isNotEmpty) ...[
+                              _buildHeroRow(
+                                uiTheme,
+                                recruits,
+                                ambient: ambient,
+                              ),
+                              SizedBox(height: sectionGap),
+                            ],
+                            _buildFaceGrid(fitContext, draws, rowWidth),
+                            SizedBox(height: sectionGap),
+                          ],
+                          _buildSummary(uiTheme, batch, duplicates),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
             Padding(
