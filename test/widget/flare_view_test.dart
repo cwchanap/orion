@@ -2923,51 +2923,59 @@ void main() {
     const maxProbes = 64;
     const minScale = 0.05;
     final seed = 150 / minAt1x;
+    // Invariant through both loops: `measured` is the minimum at `sFit`,
+    // and every next scale is floor- and budget-checked before it is
+    // measured — so a failure always pairs a scale with its own
+    // measurement, never with the next scale's.
     var probes = 0;
     var sFit = seed;
     var measured = minCardWidthAt(TextScaler.linear(sFit));
     while (measured > 150) {
-      if (sFit - 0.02 < minScale) {
+      final next = sFit - 0.02;
+      if (next < minScale) {
         fail(
           'boundary search did not converge: the measured minimum never '
           'reached 150 px — seeded at ${seed}x, the last scale tried '
           'was ${sFit}x measuring $measured px, and the next step '
-          '${sFit - 0.02}x would fall below the $minScale floor',
+          '${next}x would fall below the $minScale floor',
         );
       }
-      sFit -= 0.02;
-      probes += 1;
-      if (probes > maxProbes) {
+      if (probes >= maxProbes) {
         fail(
           'boundary search did not converge: the measured minimum never '
           'reached 150 px within $maxProbes probes — seeded at ${seed}x, '
-          'the last scale tried was ${sFit}x measuring '
-          '${minCardWidthAt(TextScaler.linear(sFit))} px',
+          'the last scale tried was ${sFit}x measuring $measured px',
         );
       }
+      probes += 1;
+      sFit = next;
       measured = minCardWidthAt(TextScaler.linear(sFit));
     }
-    measured = minCardWidthAt(TextScaler.linear(sFit + 0.01));
-    while (measured <= 150) {
-      if (sFit + 0.01 < minScale) {
+    while (true) {
+      final next = sFit + 0.01;
+      if (next < minScale) {
         fail(
           'boundary search did not converge: the measured minimum never '
           'rose past 150 px — seeded at ${seed}x, the last scale tried '
           'was ${sFit}x measuring $measured px, and the next step '
-          '${sFit + 0.01}x would fall below the $minScale floor',
+          '${next}x would fall below the $minScale floor',
         );
       }
-      sFit += 0.01;
-      probes += 1;
-      if (probes > maxProbes) {
+      if (probes >= maxProbes) {
         fail(
           'boundary search did not converge: the measured minimum never '
           'rose past 150 px within $maxProbes probes — seeded at '
           '${seed}x, the last scale tried was ${sFit}x measuring '
-          '${minCardWidthAt(TextScaler.linear(sFit))} px',
+          '$measured px',
         );
       }
-      measured = minCardWidthAt(TextScaler.linear(sFit + 0.01));
+      probes += 1;
+      final nextMeasured = minCardWidthAt(TextScaler.linear(next));
+      if (nextMeasured > 150) {
+        break;
+      }
+      sFit = next;
+      measured = nextMeasured;
     }
     final minFit = minCardWidthAt(TextScaler.linear(sFit));
     final minOver = minCardWidthAt(TextScaler.linear(sFit * 1.02));
