@@ -2395,18 +2395,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get flareBannerCopy => '朝著雪原發射一發信號彈，看見的人便會循光前來加入營地。';
-
-  @override
-  String get flareDuplicateNote => '已經在營地了？多出來的狗牌會自動換成營券。';
-
-  @override
   String flareRatesSemantics(String rates) {
     return '出現機率：$rates';
   }
 
   @override
-  String get flareWhoAnswers => '誰會回應';
+  String flareRefundRange(String min, String max) {
+    return '重複成員依評級退還 $min–$max 營券';
+  }
 
   @override
   String flareFireOne(String cost) {
@@ -2414,15 +2410,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get flareFireOneName => '發射信號彈';
+
+  @override
   String flareFirePack(int count, String cost) {
     return '發射 $count 發 · $cost';
   }
 
   @override
-  String get flareGuaranteeBadge => '保證 1 名新成員';
+  String get flareFirePackName => '發射 10 發';
 
   @override
-  String get flareBeaconSemantics => '信號彈升向夜空';
+  String flarePackStateSemantics(String name, String reason) {
+    return '$name，$reason';
+  }
+
+  @override
+  String get flareGuaranteeLine => '發射 10 發保證 1 名新成員';
 
   @override
   String flareFiredCount(int count) {

@@ -2401,18 +2401,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get flareBannerCopy => '雪空に信号弾を撃ち上げます。それを見た誰かが、キャンプに加わりにやって来ます。';
-
-  @override
-  String get flareDuplicateNote => 'すでにキャンプにいる仲間の予備のドッグタグは、自動でスクリップに交換されます。';
-
-  @override
   String flareRatesSemantics(String rates) {
     return '提供割合：$rates';
   }
 
   @override
-  String get flareWhoAnswers => '駆けつける者';
+  String flareRefundRange(String min, String max) {
+    return '重複はランクに応じて$min〜$maxスクリップ還元';
+  }
 
   @override
   String flareFireOne(String cost) {
@@ -2420,15 +2416,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get flareFireOneName => '信号弾を撃つ';
+
+  @override
   String flareFirePack(int count, String cost) {
     return '$count連発 · $cost';
   }
 
   @override
-  String get flareGuaranteeBadge => '新規1名確定';
+  String get flareFirePackName => '10連発';
 
   @override
-  String get flareBeaconSemantics => '夜空へ昇っていく信号弾';
+  String flarePackStateSemantics(String name, String reason) {
+    return '$name、$reason';
+  }
+
+  @override
+  String get flareGuaranteeLine => '10連発で新規1名確定';
 
   @override
   String flareFiredCount(int count) {
@@ -2491,7 +2495,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String flareDrawRefund(String amount) {
-    return '+$amount\nスクリップ';
+    return '+$amountスクリップ';
   }
 
   @override

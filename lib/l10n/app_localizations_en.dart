@@ -2484,20 +2484,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get flareBannerCopy =>
-      'Fire a flare over the snow. Whoever sees it walks in to join the camp.';
-
-  @override
-  String get flareDuplicateNote =>
-      'Already in camp? Their spare dog tag is traded for Scrip automatically.';
-
-  @override
   String flareRatesSemantics(String rates) {
     return 'Drop rates: $rates';
   }
 
   @override
-  String get flareWhoAnswers => 'WHO ANSWERS';
+  String flareRefundRange(String min, String max) {
+    return 'Duplicates refund $min–$max Scrip by rank';
+  }
 
   @override
   String flareFireOne(String cost) {
@@ -2505,15 +2499,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get flareFireOneName => 'FIRE FLARE';
+
+  @override
   String flareFirePack(int count, String cost) {
     return 'FIRE $count · $cost';
   }
 
   @override
-  String get flareGuaranteeBadge => '1 NEW GUARANTEED';
+  String get flareFirePackName => 'FIRE 10';
 
   @override
-  String get flareBeaconSemantics => 'Signal flare climbing into the night sky';
+  String flarePackStateSemantics(String name, String reason) {
+    return '$name, $reason';
+  }
+
+  @override
+  String get flareGuaranteeLine => '1 new recruit guaranteed with Fire 10';
 
   @override
   String flareFiredCount(int count) {

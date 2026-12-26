@@ -1,4 +1,7 @@
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/ui/orion_typography.dart';
 import 'package:orion/game/ui/orion_ui_theme.dart';
@@ -255,6 +258,146 @@ void main() {
       final size = tester.getSize(find.byType(OrionTitle));
       expect(size.width, greaterThan(0));
       expect(size.height, greaterThan(0));
+    }
+  });
+
+  testWidgets('OrionTitle wraps run-on copy at full size in wrapping mode', (
+    tester,
+  ) async {
+    await loadRealFonts();
+
+    Widget heading({required bool wraps}) => MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(3)),
+      child: MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 292,
+              child: OrionTitle(
+                '新たな仲間なし',
+                color: const Color(0xFFF4F8FB),
+                size: 24,
+                wraps: wraps,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Future<int> lineCount() async {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text('新たな仲間なし'),
+      );
+      return paragraph
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 7),
+            boxHeightStyle: BoxHeightStyle.max,
+          )
+          .map((box) => box.top.round())
+          .toSet()
+          .length;
+    }
+
+    // The default keeps today's fit-to-width behaviour: the run-on line
+    // scales down inside a FittedBox instead of breaking.
+    await tester.pumpWidget(heading(wraps: false));
+    await tester.pump();
+    expect(
+      find.ancestor(of: find.text('新たな仲間なし'), matching: find.byType(FittedBox)),
+      findsOneWidget,
+      reason: 'the default still fits the row',
+    );
+    expect(await lineCount(), 1);
+
+    // The wrapping mode breaks the run-on line between glyphs at full
+    // size — two 72px lines at 3x, no fit-to-width box.
+    await tester.pumpWidget(heading(wraps: true));
+    await tester.pump();
+    expect(
+      find.ancestor(of: find.text('新たな仲間なし'), matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    expect(await lineCount(), 2);
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.text('新たな仲間なし'),
+    );
+    for (final box in paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 7),
+      boxHeightStyle: BoxHeightStyle.max,
+    )) {
+      expect(box.bottom - box.top, closeTo(72, 0.5));
+    }
+  });
+
+  testWidgets('OrionTitle wrapping mode breaks a multi-word title\'s '
+      'over-wide word at full size too', (tester) async {
+    await loadRealFonts();
+
+    Widget heading({required bool wraps}) => MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(3)),
+      child: MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 292,
+              child: OrionTitle(
+                'Recruits everywhere',
+                color: const Color(0xFFF4F8FB),
+                size: 24,
+                wraps: wraps,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // The default keeps the multi-word fit-to-width behaviour: the
+    // widest word scales down inside its own FittedBox.
+    await tester.pumpWidget(heading(wraps: false));
+    await tester.pump();
+    expect(
+      find.text('RECRUITS EVERYWHERE'),
+      findsNothing,
+      reason: 'the default splits the title into words',
+    );
+    expect(
+      find.ancestor(
+        of: find.text('RECRUITS'),
+        matching: find.byType(FittedBox),
+      ),
+      findsOneWidget,
+      reason: 'the default scales the over-wide word down',
+    );
+
+    // The wrapping mode keeps one full-size run of text: the over-wide
+    // word breaks between glyphs instead of shrinking.
+    await tester.pumpWidget(heading(wraps: true));
+    await tester.pump();
+    expect(find.text('RECRUITS EVERYWHERE'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('RECRUITS EVERYWHERE'),
+        matching: find.byType(FittedBox),
+      ),
+      findsNothing,
+      reason: 'the wrapping mode never scales down',
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.text('RECRUITS EVERYWHERE'),
+    );
+    final boxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 19),
+      boxHeightStyle: BoxHeightStyle.max,
+    );
+    expect(
+      boxes.map((box) => box.top.round()).toSet().length,
+      greaterThan(1),
+      reason: 'the over-wide word breaks onto several lines',
+    );
+    for (final box in boxes) {
+      expect(box.bottom - box.top, closeTo(72, 0.5));
     }
   });
 }

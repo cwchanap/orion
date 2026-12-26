@@ -908,7 +908,6 @@ class _OrionGamePageState extends State<OrionGamePage> {
                 setState(() => _flareResult = null);
                 _openMenuDestination(OrionMenuDestination.camp);
               },
-              embeddedInMenuShell: true,
             ),
             _ => WorldMapView(
               stages: OrionCampaign.stages,
@@ -2312,58 +2311,73 @@ class _OrionGamePageState extends State<OrionGamePage> {
   /// retryable without any navigation. `withFlareBatch` re-validates pack
   /// size, upfront affordability and every declared outcome inside the
   /// queue — an invalid roll reports through the same failure path.
-  Future<bool> _fireFlare(int count) {
+  /// Reports synchronously whether the purchase was queued — false on
+  /// every rejection path, including a missing store (where
+  /// `_persistSave` declines before enqueueing anything) — so the view
+  /// claims its saving state only for a purchase the page accepted.
+  bool _fireFlare(int count) {
     if (_isBusy || _flareResult != null) {
-      return Future<bool>.value(false);
+      return false;
     }
+    // The verdict mirrors `_persistSave`'s only pre-enqueue exit: a
+    // missing store reports the persistence failure and returns before
+    // queueing, so true means exactly "queued". Every later decline
+    // (stale generation, rejected roll, failed write) happens inside the
+    // already-queued task and reports through its own callbacks.
+    final queued = _store != null;
     FlareBatch? batch;
-    return _persistSave(
-      buildSave: (committed) {
-        batch = FlareRules.roll(
-          committed.ownedLevels.keys,
-          count,
-          _flareRandom,
-          // The committed aggregate is the transaction authority: the UI
-          // flag above only chooses whether to advertise the promise.
-          guaranteeNew: committed.firstTenFlareEligible,
-        );
-        final payload = committed.withFlareBatch(batch!);
-        // The payload validated → accepted attempt cue. Emitted after
-        // withFlareBatch so an invalid roll never launches; a store
-        // failure from here on may leave the launch played with no
-        // reveal — accepted layering, never the reverse.
-        _emitFeedbackBestEffort(_gameFeedback.flareLaunched);
-        return payload;
-      },
-      onCommitted: (_) {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _flareResult = batch;
-          if (_isPurchaseFeedback(_shellFeedback)) {
-            _shellFeedback = null;
+    // The view needs the acceptance verdict this frame; the write itself
+    // drains on the queue exactly as before.
+    unawaited(
+      _persistSave(
+        buildSave: (committed) {
+          batch = FlareRules.roll(
+            committed.ownedLevels.keys,
+            count,
+            _flareRandom,
+            // The committed aggregate is the transaction authority: the UI
+            // flag above only chooses whether to advertise the promise.
+            guaranteeNew: committed.firstTenFlareEligible,
+          );
+          final payload = committed.withFlareBatch(batch!);
+          // The payload validated → accepted attempt cue. Emitted after
+          // withFlareBatch so an invalid roll never launches; a store
+          // failure from here on may leave the launch played with no
+          // reveal — accepted layering, never the reverse.
+          _emitFeedbackBestEffort(_gameFeedback.flareLaunched);
+          return payload;
+        },
+        onCommitted: (_) {
+          if (!mounted) {
+            return;
           }
-        });
-        // Exactly one reveal per commit — duplicate-only batches reveal
-        // too, and any A/S draw flips it to the rare variant. No
-        // per-tile cues, and the duplicate refund stays silent.
-        final rare = batch!.draws.any(
-          (draw) =>
-              draw.rank == CharacterRank.a || draw.rank == CharacterRank.s,
-        );
-        _emitFeedbackBestEffort(
-          () => _gameFeedback.recruitRevealed(rare: rare),
-        );
-      },
-      onRejected: (_) {
-        if (!mounted) return;
-        setState(() {
-          _setActiveDestinationFeedback(_flareRejection(count));
-        });
-      },
-      onFailed: _setPersistenceFailureFeedback,
+          setState(() {
+            _flareResult = batch;
+            if (_isPurchaseFeedback(_shellFeedback)) {
+              _shellFeedback = null;
+            }
+          });
+          // Exactly one reveal per commit — duplicate-only batches reveal
+          // too, and any A/S draw flips it to the rare variant. No
+          // per-tile cues, and the duplicate refund stays silent.
+          final rare = batch!.draws.any(
+            (draw) =>
+                draw.rank == CharacterRank.a || draw.rank == CharacterRank.s,
+          );
+          _emitFeedbackBestEffort(
+            () => _gameFeedback.recruitRevealed(rare: rare),
+          );
+        },
+        onRejected: (_) {
+          if (!mounted) return;
+          setState(() {
+            _setActiveDestinationFeedback(_flareRejection(count));
+          });
+        },
+        onFailed: _setPersistenceFailureFeedback,
+      ),
     );
+    return queued;
   }
 
   Future<void> _openFeedbackSettings() async {

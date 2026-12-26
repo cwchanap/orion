@@ -44,6 +44,12 @@ abstract final class OrionTypography {
     shadows: const [shadow],
   );
 
+  /// The [title] style for a caller that only measures a layout around
+  /// an [OrionTitle] it does not paint itself — the flare result's
+  /// single-portrait height estimate. Rendering stays with [OrionTitle].
+  static TextStyle measuredTitle({required Color color, double size = 15}) =>
+      title(color: color, size: size);
+
   /// Every label. Muted by construction: the sheet says "muted, never white".
   ///
   /// The sheet describes this role as a 7-9px range, but there is no role
@@ -132,6 +138,7 @@ class OrionTitle extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.textScaler,
+    this.wraps = false,
   });
 
   final String data;
@@ -143,6 +150,14 @@ class OrionTitle extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
   final TextScaler? textScaler;
+
+  /// Wrap instead of fitting the row. The default fits a run-on line (a
+  /// heading with no spaces — Japanese and Chinese) to the row by scaling
+  /// it down, and scales a multi-word heading's over-wide word down
+  /// inside its own box; the wrapping mode breaks both between glyphs at
+  /// full size. The spec scales down only the odds percentages and the
+  /// fan's names — result headings never shrink.
+  final bool wraps;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +175,10 @@ class OrionTitle extends StatelessWidget {
     Widget title = plainTitle;
     if (maxLines == null && overflow == null) {
       final words = upper.split(' ');
-      if (words.length <= 1) {
+      if (wraps) {
+        // Wrapping mode never scales down: the plain run of text breaks
+        // between glyphs — an over-wide word included — at full size.
+      } else if (words.length <= 1) {
         title = FittedBox(
           fit: BoxFit.scaleDown,
           alignment: switch (textAlign) {

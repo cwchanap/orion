@@ -18,11 +18,13 @@ import 'package:orion/game/onboarding/first_mission_guide.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/rules/flare_rules.dart';
 import 'package:orion/game/ui/acquired_run_module_control.dart';
 import 'package:orion/game/ui/first_mission_guide_callout.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/util/format.dart';
 import 'package:orion/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,7 +38,9 @@ import '../widget_test.dart' as fixtures;
 /// 320x568 in Japanese, Traditional Chinese and English; the Camp flow also
 /// runs at 390x844 in English. The Camp flow covers the roster, the
 /// squad-filtered roster, the expanded signature, the Profile dialog and the
-/// locked dialog.
+/// locked dialog. The Flare screens get their own flows at both sizes in
+/// every language: one committed single flare (a recruit, then a duplicate
+/// fired again) and the fire screen with both packs unaffordable.
 ///
 /// The screens are pumped through the real localization delegates and the
 /// real page, and a layout exception (an overflowing Row or Column, an
@@ -137,7 +141,7 @@ void main() {
     Size size,
   ) async {
     await prepare(tester, size: size);
-    // Leave one member unowned so the first-ten guarantee pill is up,
+    // Leave one member unowned so the first-ten guarantee line is up,
     // exercising its metrics and overflow in this flow.
     await pumpHost(
       tester,
@@ -243,10 +247,16 @@ void main() {
       'signal flare',
       find.byKey(const ValueKey('flare-fire-10')),
     );
-    // The localized guarantee pill is part of this screen's layout.
-    expect(find.text(l10n.flareGuaranteeBadge), findsOneWidget);
+    // The localized guarantee line is part of this screen's layout.
+    expect(find.text(l10n.flareGuaranteeLine), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('flare-fire-10')));
+    await tester.pumpAndSettle();
+    if (size == compactViewport) {
+      // The five-across face grid takes a short scroll on compact screens;
+      // check the result with its last draw actually reached.
+      await tester.ensureVisible(find.byKey(const ValueKey('flare-draw-9')));
+    }
     await screens.check(
       tester,
       'ten-pull result',
@@ -371,6 +381,148 @@ void main() {
     screens.expectNoProblems();
   }
 
+  /// The seed whose first single pull recruits the omitted Sayo and whose
+  /// second (fired from the result's Fire Again) duplicates Kaito for +60
+  /// — replayed through `FlareRules` below so the test names both draws.
+  const flareResultSeed = 14;
+
+  /// One committed single flare at [size]: first a new recruit, then —
+  /// after Fire Again — a duplicate with its refund and trade-in summary.
+  /// The page's seeded rolls are replayed through `FlareRules` with the
+  /// same random so each hero portrait is named exactly.
+  Future<void> runFlareResultFlow(
+    WidgetTester tester,
+    _Screens screens,
+    Size size,
+  ) async {
+    await prepare(tester, size: size);
+    final rolls = math.Random(flareResultSeed);
+    final ownedWithoutSayo = {
+      for (final character in Character.values)
+        if (character != Character.sayo) character,
+    };
+    final recruit = FlareRules.roll(ownedWithoutSayo, 1, rolls).draws.single;
+    final duplicate = FlareRules.roll(Character.values, 1, rolls).draws.single;
+    await pumpHost(
+      tester,
+      screens.language,
+      screens,
+      store: screens.richStore(omitCharacter: Character.sayo),
+      flareRandom: math.Random(flareResultSeed),
+    );
+    final l10n = screens.l10n;
+
+    await tester.tap(findOrionTooltip(l10n.menuTabFlare));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('flare-fire-1')));
+    await screens.check(
+      tester,
+      'single result (new recruit)',
+      find.byKey(ValueKey('flare-hero-${recruit.character.name}')),
+    );
+    expect(find.text(l10n.flareFiredCount(1)), findsOneWidget);
+    // The outcome caption rides the portrait; the result heading title
+    // reads the same "NEW RECRUIT" string, so scope the caption to it.
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('flare-hero-${recruit.character.name}')),
+        matching: find.text(l10n.flareNewRecruit),
+      ),
+      findsOneWidget,
+    );
+    // A duplicate-free single pull paints no draw tile and no trade-in.
+    expect(find.byKey(const ValueKey('flare-draw-0')), findsNothing);
+    expect(find.text(l10n.flareDogTagsTraded(1)), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('flare-again')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('flare-fire-1')));
+    await screens.check(
+      tester,
+      'single result (duplicate)',
+      find.byKey(ValueKey('flare-hero-${duplicate.character.name}')),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('flare-hero-${duplicate.character.name}')),
+        matching: find.text(
+          l10n.flareDrawRefund(grouped(duplicate.scripRefund)),
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.flareDogTagsTraded(1)), findsOneWidget);
+    // The result summary, keyed so the summary's own readouts can be
+    // asserted exactly: in Japanese and Chinese the refund total reads
+    // the same string as the portrait's caption, and the balance reads
+    // the same as the shell's Scrip chip — neither may leak into these
+    // matchers.
+    final summary = find.byKey(const ValueKey('flare-summary'));
+    expect(
+      find.descendant(
+        of: summary,
+        matching: find.text(
+          l10n.flareRefundTotal(grouped(duplicate.scripRefund)),
+        ),
+      ),
+      findsOneWidget,
+    );
+    // 1,240 − 2 × 100 + 60: the summary's balance readout, scoped so the
+    // shell's Scrip chip cannot satisfy it.
+    expect(
+      find.descendant(of: summary, matching: find.text(grouped(1100))),
+      findsOneWidget,
+    );
+
+    screens.expectNoProblems();
+  }
+
+  /// The fire screen with a wallet short of both packs at [size]: each
+  /// pack is disabled with its NEEDS… reason, and Sayo still being
+  /// unowned keeps the first-ten guarantee line up.
+  Future<void> runUnderfundedFlare(
+    WidgetTester tester,
+    _Screens screens,
+    Size size,
+  ) async {
+    await prepare(tester, size: size);
+    await pumpHost(
+      tester,
+      screens.language,
+      screens,
+      store: screens.richStore(omitCharacter: Character.sayo, scrip: 90),
+    );
+    final l10n = screens.l10n;
+
+    await tester.tap(findOrionTooltip(l10n.menuTabFlare));
+    await screens.check(
+      tester,
+      'underfunded flare',
+      find.text(l10n.commonNeedsScrip(grouped(10 * GameBalance.flareCost))),
+    );
+    expect(find.text(l10n.flareGuaranteeLine), findsOneWidget);
+    for (final count in FlareRules.allowedPackCounts) {
+      expect(
+        find.text(
+          l10n.commonNeedsScrip(grouped(count * GameBalance.flareCost)),
+        ),
+        findsOneWidget,
+        reason: 'flare-fire-$count',
+      );
+      expect(
+        tester
+            .widget<OrionPrimaryButton>(
+              find.byKey(ValueKey('flare-fire-$count')),
+            )
+            .onPressed,
+        isNull,
+        reason: 'flare-fire-$count',
+      );
+    }
+
+    screens.expectNoProblems();
+  }
+
   for (final language in [AppLanguage.ja, AppLanguage.zhHant]) {
     group(language.label, () {
       late _Screens screens;
@@ -425,6 +577,14 @@ void main() {
 
         testWidgets('codex tabs and details$sizeSuffix', (tester) async {
           await runCodexDetailFlow(tester, screens, size);
+        });
+
+        testWidgets('flare single result$sizeSuffix', (tester) async {
+          await runFlareResultFlow(tester, screens, size);
+        });
+
+        testWidgets('underfunded flare$sizeSuffix', (tester) async {
+          await runUnderfundedFlare(tester, screens, size);
         });
       }
 
@@ -847,6 +1007,14 @@ void main() {
       ) async {
         await runCampSheetFlow(tester, screens, size);
       });
+
+      testWidgets('flare single result$sizeSuffix', (tester) async {
+        await runFlareResultFlow(tester, screens, size);
+      });
+
+      testWidgets('underfunded flare$sizeSuffix', (tester) async {
+        await runUnderfundedFlare(tester, screens, size);
+      });
     }
 
     testWidgets('codex tabs and details (320x568)', (tester) async {
@@ -1021,13 +1189,14 @@ class _Screens {
   }
 
   /// A save with a full squad, a medal for Ember Road (unless
-  /// [emberCleared] is false) and enough Scrip for a ten-pull, so the roster,
-  /// flare and Codex are all populated. Every member is owned unless
-  /// [omitCharacter] leaves one out — the flare flow then has a first-ten
-  /// guarantee to show.
+  /// [emberCleared] is false) and enough Scrip for a ten-pull (unless
+  /// [scrip] lowers the wallet), so the roster, flare and Codex are all
+  /// populated. Every member is owned unless [omitCharacter] leaves one
+  /// out — the flare flow then has a first-ten guarantee to show.
   CampaignProgressStore richStore({
     bool emberCleared = true,
     Character? omitCharacter,
+    int scrip = 1240,
   }) {
     final store = InMemoryCampaignProgressStore(
       knownStages: OrionCampaign.stages,
@@ -1053,7 +1222,7 @@ class _Screens {
           Character.hikari,
           Character.jin,
         ],
-        scrip: 1240,
+        scrip: scrip,
       ),
     );
     return store;
