@@ -359,9 +359,12 @@ void expectNoCutParagraphs(WidgetTester tester, String at) {
 }
 
 /// Every paragraph painted inside a result card stays inside that card's
-/// painted bounds. The cards clip their children, so a caption that
-/// outgrows the card would be cut rather than painted outside — this
-/// reads the paint, which the layout harness would not notice.
+/// painted bounds and paints its whole text — no `maxLines` truncation or
+/// ellipsis. The cards clip their children, so a caption that outgrew the
+/// card would be cut rather than painted outside; a `maxLines`/ellipsis
+/// caption could stay inside while dropping its tail. Both would defeat
+/// "never cut" silently — this reads the paint, which the layout harness
+/// would not notice.
 void _expectCaptionsInsideCards(WidgetTester tester, String at) {
   final heroes = find
       .byWidgetPredicate(
@@ -380,6 +383,13 @@ void _expectCaptionsInsideCards(WidgetTester tester, String at) {
             )
             .evaluate()) {
       final box = text.renderObject! as RenderParagraph;
+      expect(
+        box.didExceedMaxLines,
+        isFalse,
+        reason:
+            '"${box.text.toPlainText()}" is truncated at $at — a caption '
+            'may wrap inside its card, never be cut',
+      );
       final rect = Rect.fromPoints(
         box.localToGlobal(Offset.zero),
         box.localToGlobal(Offset(box.size.width, box.size.height)),
@@ -2845,6 +2855,145 @@ void main() {
       reason: 'one column — the third card paints below the second',
     );
     _expectCaptionsInsideCards(tester, 'recruit cards at 3x, 320');
+  });
+
+  testWidgets('the whole-word boundary scale is derived from the row\'s own '
+      'measured minimum — one column of capped cards, words whole up to '
+      'sFit, wrapped capped cards past it', (tester) async {
+    // The boundary scales must come from the measurement, not pinned
+    // constants: read the row's minimum at 1x, seed the linear estimate
+    // 150 / minAt1x, then refine it against live measurements — the
+    // minimum is affine in the scale (glyph widths scale, the outcome's
+    // letterSpacing and the caption padding do not) — until it brackets
+    // the real 150 px boundary. A font-metrics change moves the boundary
+    // and fails loudly here with concrete numbers. At sFit the three
+    // recruits stack into one column of capped 150px cards and every
+    // caption word paints whole; at sFit × 1.02 the cap outranks whole
+    // words — captions wrap inside the capped cards, never cut (no
+    // whole-word assertion there).
+    const members = ['kaito', 'tetsuo', 'sayo'];
+    final recruits = _threeRecruitBatch().draws
+        .where((draw) => draw.isNew)
+        .toList();
+
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+    );
+    // The settled style the row paints with: the state's own context
+    // sits above the Material and would under-measure (see its build).
+    final ambient = DefaultTextStyle.of(
+      tester.element(
+        find.descendant(
+          of: find.byType(FlareView),
+          matching: find.byType(SafeArea),
+        ),
+      ),
+    );
+    double minCardWidthAt(TextScaler scaler) => tester
+        .state<FlareViewState>(find.byType(FlareView))
+        .debugHeroMinCardWidth(recruits, ambient: ambient, textScaler: scaler);
+
+    final minAt1x = minCardWidthAt(TextScaler.noScaling);
+    expect(minAt1x, greaterThan(0), reason: 'the measured minimum at 1x');
+    var sFit = 150 / minAt1x;
+    while (minCardWidthAt(TextScaler.linear(sFit)) > 150) {
+      sFit -= 0.02;
+    }
+    while (minCardWidthAt(TextScaler.linear(sFit + 0.01)) <= 150) {
+      sFit += 0.01;
+    }
+    final minFit = minCardWidthAt(TextScaler.linear(sFit));
+    final minOver = minCardWidthAt(TextScaler.linear(sFit * 1.02));
+    expect(
+      minFit,
+      lessThanOrEqualTo(150),
+      reason:
+          'at the derived boundary scale $sFit the measured minimum is '
+          '$minFit — it must keep the 150 px cap',
+    );
+    expect(
+      minOver,
+      greaterThan(150),
+      reason:
+          'the boundary is bracketed: at sFit × 1.02 (${sFit * 1.02}) the '
+          'measured minimum $minOver must miss the 150 px cap — if the '
+          'metrics moved, re-derive the scale instead of trusting pins',
+    );
+
+    // Up to the boundary: one column of capped 150px cards, words whole.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      textScaler: TextScaler.linear(sFit),
+    );
+    final heroes = [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+    for (final rect in heroes) {
+      expect(
+        rect.width,
+        closeTo(150, 0.5),
+        reason: 'at the boundary the row is one column of capped 150px cards',
+      );
+    }
+    expect(
+      heroes[1].top,
+      greaterThan(heroes[0].top + 0.5),
+      reason: 'one column — the second card paints below the first',
+    );
+    expect(
+      heroes[2].top,
+      greaterThan(heroes[1].top + 0.5),
+      reason: 'one column — the third card paints below the second',
+    );
+    _expectHeroWordsWhole(
+      tester,
+      'recruit captions at the derived boundary scale',
+    );
+
+    // Past it: the cap outranks whole words — captions wrap inside the
+    // capped cards and grow them below the art, never cut.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+      textScaler: TextScaler.linear(sFit * 1.02),
+    );
+    final pastHeroes = [
+      for (final member in members)
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
+    ];
+    for (final rect in pastHeroes) {
+      expect(
+        rect.width,
+        closeTo(150, 0.5),
+        reason: 'past the boundary the card stays at the capped 150px width',
+      );
+    }
+    expect(
+      pastHeroes[1].top,
+      greaterThan(pastHeroes[0].top + 0.5),
+      reason: 'one column — the second card paints below the first',
+    );
+    expect(
+      pastHeroes[2].top,
+      greaterThan(pastHeroes[1].top + 0.5),
+      reason: 'one column — the third card paints below the second',
+    );
+    _expectCaptionsInsideCards(
+      tester,
+      'recruit cards past the derived boundary',
+    );
   });
 
   testWidgets('the recruit row reflows exactly at the measured whole-word '
