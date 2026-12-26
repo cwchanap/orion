@@ -480,6 +480,121 @@ void _expectHeroWordsWhole(WidgetTester tester, String at) {
   }
 }
 
+/// The 150 px whole-word boundary scale, derived from the recruit
+/// row's own measured minimum: seeded at 150 / minAt1x, then refined
+/// against live measurements — the minimum is affine in the scale
+/// (glyph widths scale, the outcome's letterSpacing and the caption
+/// padding do not) — in 0.02-down / 0.01-up steps until the measured
+/// minimum crosses the cap. Returns the greatest scale whose measured
+/// minimum still fits 150 px.
+double _deriveWholeWordBoundaryScale(
+  double Function(TextScaler scaler) minCardWidthAt,
+) {
+  final minAt1x = minCardWidthAt(TextScaler.noScaling);
+  expect(minAt1x, greaterThan(0), reason: 'the measured minimum at 1x');
+  // The search is bounded: changed metrics could keep the measured
+  // minimum below 150 at every sampled scale (or above it everywhere
+  // below the seed) — 64 probes and a positive scale floor bound both
+  // refinement directions, and the explicit failures tell the next
+  // reader the seed, the last scale tried and its measurement instead
+  // of hanging or tripping TextScaler's own non-positive assertion.
+  const maxProbes = 64;
+  const minScale = 0.05;
+  final seed = 150 / minAt1x;
+  // Invariant through both loops: `measured` is the minimum at `sFit`,
+  // and every next scale is floor- and budget-checked before it is
+  // measured — so a failure always pairs a scale with its own
+  // measurement, never with the next scale's.
+  var probes = 0;
+  var sFit = seed;
+  var measured = minCardWidthAt(TextScaler.linear(sFit));
+  while (measured > 150) {
+    final next = sFit - 0.02;
+    if (next < minScale) {
+      fail(
+        'boundary search did not converge: the measured minimum never '
+        'reached 150 px — seeded at ${seed}x, the last scale tried '
+        'was ${sFit}x measuring $measured px, and the next step '
+        '${next}x would fall below the $minScale floor',
+      );
+    }
+    if (probes >= maxProbes) {
+      fail(
+        'boundary search did not converge: the measured minimum never '
+        'reached 150 px within $maxProbes probes — seeded at ${seed}x, '
+        'the last scale tried was ${sFit}x measuring $measured px',
+      );
+    }
+    probes += 1;
+    sFit = next;
+    measured = minCardWidthAt(TextScaler.linear(sFit));
+  }
+  while (true) {
+    final next = sFit + 0.01;
+    if (next < minScale) {
+      fail(
+        'boundary search did not converge: the measured minimum never '
+        'rose past 150 px — seeded at ${seed}x, the last scale tried '
+        'was ${sFit}x measuring $measured px, and the next step '
+        '${next}x would fall below the $minScale floor',
+      );
+    }
+    if (probes >= maxProbes) {
+      fail(
+        'boundary search did not converge: the measured minimum never '
+        'rose past 150 px within $maxProbes probes — seeded at '
+        '${seed}x, the last scale tried was ${sFit}x measuring '
+        '$measured px',
+      );
+    }
+    probes += 1;
+    final nextMeasured = minCardWidthAt(TextScaler.linear(next));
+    if (nextMeasured > 150) {
+      break;
+    }
+    sFit = next;
+    measured = nextMeasured;
+  }
+  return sFit;
+}
+
+/// Pumps the three-recruit ten-pack in the real 320x568 shell once at
+/// 1x and derives the recruit row's 150 px whole-word boundary scale
+/// from its own measured minimum. The ambient style comes from under
+/// the Material (the state's own context would under-measure, see
+/// [FlareView.build]); the returned closure measures the row's
+/// minimum at any scale without pumping.
+Future<({double sFit, double Function(TextScaler scaler) minCardWidthAt})>
+_pumpBoundaryScale(WidgetTester tester) async {
+  final recruits = _threeRecruitBatch().draws
+      .where((draw) => draw.isNew)
+      .toList();
+  await _pumpFlare(
+    tester,
+    scrip: 2105,
+    result: _threeRecruitBatch(),
+    viewport: const Size(320, 568),
+    realShell: true,
+  );
+  // The settled style the row paints with: the state's own context
+  // sits above the Material and would under-measure (see its build).
+  final ambient = DefaultTextStyle.of(
+    tester.element(
+      find.descendant(
+        of: find.byType(FlareView),
+        matching: find.byType(SafeArea),
+      ),
+    ),
+  );
+  double minCardWidthAt(TextScaler scaler) => tester
+      .state<FlareViewState>(find.byType(FlareView))
+      .debugHeroMinCardWidth(recruits, ambient: ambient, textScaler: scaler);
+  return (
+    sFit: _deriveWholeWordBoundaryScale(minCardWidthAt),
+    minCardWidthAt: minCardWidthAt,
+  );
+}
+
 /// The live-region nodes in the screen's whole semantics tree — the
 /// saving state's announcement must be the only one (or, for a write
 /// this screen did not start, there must be none).
@@ -2787,198 +2902,24 @@ void main() {
     _expectHeroWordsWhole(tester, 'recruit captions at 2x, 320');
   });
 
-  testWidgets('at 2.9x text — the 150 px whole-word boundary — the three '
-      '320px recruits stack into one column of capped cards, words '
-      'whole', (tester) async {
-    // The reflow's whole-word guarantee ends at the spec's 150 px cap:
-    // the measured minimum card width ("RECRUIT" + padding) is 150px
-    // at 2.9x — exactly the cap — and 154px at 3x. At the boundary the
-    // row reflows to one column of 150px cards and every caption word
-    // still paints whole (150 ≥ 150); past it, the exceed-scale test
-    // below takes over.
-    await _pumpFlare(
-      tester,
-      scrip: 2105,
-      result: _threeRecruitBatch(),
-      viewport: const Size(320, 568),
-      realShell: true,
-      textScaler: const TextScaler.linear(2.9),
-    );
-    const members = ['kaito', 'tetsuo', 'sayo'];
-    final heroes = [
-      for (final member in members)
-        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
-    ];
-    for (final rect in heroes) {
-      expect(
-        rect.width,
-        closeTo(150, 0.5),
-        reason: 'a boundary-scale card is the capped 150px width',
-      );
-    }
-    expect(
-      heroes[1].top,
-      greaterThan(heroes[0].top + 0.5),
-      reason: 'one column — the second card paints below the first',
-    );
-    expect(
-      heroes[2].top,
-      greaterThan(heroes[1].top + 0.5),
-      reason: 'one column — the third card paints below the second',
-    );
-    _expectHeroWordsWhole(tester, 'recruit captions at 2.9x, 320');
-  });
-
-  testWidgets('past the boundary, at 3x, the capped 150px recruit cards '
-      'keep their captions inside — wrapped, never cut', (tester) async {
-    // The spec's 150 px cap outranks whole words (the controller's
-    // ruling): the measured minimum card width is 154px at 3x — past
-    // the cap — so the captions wrap mid-word inside the capped cards
-    // and grow them below the art; text is never cut. Whole words are
-    // asserted only up to the boundary (2.9x), never here.
-    await _pumpFlare(
-      tester,
-      scrip: 2105,
-      result: _threeRecruitBatch(),
-      viewport: const Size(320, 568),
-      realShell: true,
-      textScaler: const TextScaler.linear(3),
-    );
-    const members = ['kaito', 'tetsuo', 'sayo'];
-    final heroes = [
-      for (final member in members)
-        tester.getRect(find.byKey(ValueKey('flare-hero-$member'))),
-    ];
-    for (final rect in heroes) {
-      expect(
-        rect.width,
-        closeTo(150, 0.5),
-        reason:
-            'a card past the boundary stays at the capped 150px '
-            'width — the cap never widens with text',
-      );
-    }
-    expect(
-      heroes[1].top,
-      greaterThan(heroes[0].top + 0.5),
-      reason: 'one column — the second card paints below the first',
-    );
-    expect(
-      heroes[2].top,
-      greaterThan(heroes[1].top + 0.5),
-      reason: 'one column — the third card paints below the second',
-    );
-    _expectCaptionsInsideCards(tester, 'recruit cards at 3x, 320');
-  });
-
   testWidgets('the whole-word boundary scale is derived from the row\'s own '
       'measured minimum — one column of capped cards, words whole up to '
       'sFit, wrapped capped cards past it', (tester) async {
     // The boundary scales must come from the measurement, not pinned
-    // constants: read the row's minimum at 1x, seed the linear estimate
-    // 150 / minAt1x, then refine it against live measurements — the
-    // minimum is affine in the scale (glyph widths scale, the outcome's
-    // letterSpacing and the caption padding do not) — until it brackets
-    // the real 150 px boundary. A font-metrics change moves the
-    // boundary and this test re-derives it, so it can stay green —
-    // the bracket assertions are what name the new boundary with
-    // concrete numbers when it stops being one. At sFit the three
-    // recruits stack into one column of capped 150px cards and every
-    // caption word paints whole and untruncated; at sFit × 1.02 the cap
-    // outranks whole
+    // constants — the seeds, probes, floor and budget live in
+    // _pumpBoundaryScale. A font-metrics change moves the boundary and
+    // this test re-derives it, so it can stay green; the bracket
+    // assertions are what name the new boundary with concrete numbers
+    // when it stops being one. At sFit the three recruits stack into
+    // one column of capped 150px cards and every caption word paints
+    // whole and untruncated; at sFit × 1.03 the cap outranks whole
     // words — captions wrap inside the capped cards, never cut (no
-    // whole-word assertion there).
+    // whole-word assertion there). This test carries the whole
+    // boundary since F2 folded the pinned 2.9x fit-side and 3x
+    // past-boundary cases into it — these two legs are their
+    // assertions, at derived scales.
     const members = ['kaito', 'tetsuo', 'sayo'];
-    final recruits = _threeRecruitBatch().draws
-        .where((draw) => draw.isNew)
-        .toList();
-
-    await _pumpFlare(
-      tester,
-      scrip: 2105,
-      result: _threeRecruitBatch(),
-      viewport: const Size(320, 568),
-      realShell: true,
-    );
-    // The settled style the row paints with: the state's own context
-    // sits above the Material and would under-measure (see its build).
-    final ambient = DefaultTextStyle.of(
-      tester.element(
-        find.descendant(
-          of: find.byType(FlareView),
-          matching: find.byType(SafeArea),
-        ),
-      ),
-    );
-    double minCardWidthAt(TextScaler scaler) => tester
-        .state<FlareViewState>(find.byType(FlareView))
-        .debugHeroMinCardWidth(recruits, ambient: ambient, textScaler: scaler);
-
-    final minAt1x = minCardWidthAt(TextScaler.noScaling);
-    expect(minAt1x, greaterThan(0), reason: 'the measured minimum at 1x');
-    // The search is bounded: changed metrics could keep the measured
-    // minimum below 150 at every sampled scale (or above it everywhere
-    // below the seed) — 64 probes and a positive scale floor bound both
-    // refinement directions, and the explicit failures tell the next
-    // reader the seed, the last scale tried and its measurement instead
-    // of hanging or tripping TextScaler's own non-positive assertion.
-    const maxProbes = 64;
-    const minScale = 0.05;
-    final seed = 150 / minAt1x;
-    // Invariant through both loops: `measured` is the minimum at `sFit`,
-    // and every next scale is floor- and budget-checked before it is
-    // measured — so a failure always pairs a scale with its own
-    // measurement, never with the next scale's.
-    var probes = 0;
-    var sFit = seed;
-    var measured = minCardWidthAt(TextScaler.linear(sFit));
-    while (measured > 150) {
-      final next = sFit - 0.02;
-      if (next < minScale) {
-        fail(
-          'boundary search did not converge: the measured minimum never '
-          'reached 150 px — seeded at ${seed}x, the last scale tried '
-          'was ${sFit}x measuring $measured px, and the next step '
-          '${next}x would fall below the $minScale floor',
-        );
-      }
-      if (probes >= maxProbes) {
-        fail(
-          'boundary search did not converge: the measured minimum never '
-          'reached 150 px within $maxProbes probes — seeded at ${seed}x, '
-          'the last scale tried was ${sFit}x measuring $measured px',
-        );
-      }
-      probes += 1;
-      sFit = next;
-      measured = minCardWidthAt(TextScaler.linear(sFit));
-    }
-    while (true) {
-      final next = sFit + 0.01;
-      if (next < minScale) {
-        fail(
-          'boundary search did not converge: the measured minimum never '
-          'rose past 150 px — seeded at ${seed}x, the last scale tried '
-          'was ${sFit}x measuring $measured px, and the next step '
-          '${next}x would fall below the $minScale floor',
-        );
-      }
-      if (probes >= maxProbes) {
-        fail(
-          'boundary search did not converge: the measured minimum never '
-          'rose past 150 px within $maxProbes probes — seeded at '
-          '${seed}x, the last scale tried was ${sFit}x measuring '
-          '$measured px',
-        );
-      }
-      probes += 1;
-      final nextMeasured = minCardWidthAt(TextScaler.linear(next));
-      if (nextMeasured > 150) {
-        break;
-      }
-      sFit = next;
-      measured = nextMeasured;
-    }
+    final (:sFit, :minCardWidthAt) = await _pumpBoundaryScale(tester);
     final minFit = minCardWidthAt(TextScaler.linear(sFit));
     final minOver = minCardWidthAt(TextScaler.linear(sFit * 1.02));
     expect(
@@ -3044,7 +2985,7 @@ void main() {
       result: _threeRecruitBatch(),
       viewport: const Size(320, 568),
       realShell: true,
-      textScaler: TextScaler.linear(sFit * 1.02),
+      textScaler: TextScaler.linear(sFit * 1.03),
     );
     final pastHeroes = [
       for (final member in members)
