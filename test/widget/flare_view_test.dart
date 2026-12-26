@@ -3837,24 +3837,68 @@ void main() {
 
   testWidgets('the single result: centred at 390x844, unchanged where it '
       'fills its height at 320x568', (tester) async {
-    // The brief's premise — the single fills its height — holds where
-    // the art settles between its 200px floor and its 440 cap (320x568:
-    // the estimate lands the content on the viewport, so centring has
-    // no free space and nothing moves). At 390x844 the art rides its
-    // 440 cap and 49px of slack remain; the mockup centres that
-    // residual too (justify-content:center over .solo's flex:1
-    // max-height), so the rule applies here as well.
-    await _pumpFlare(
-      tester,
-      scrip: 2105,
-      result: FlareBatch([_newDraw(Character.sayo)]),
-      viewport: _productViewport,
-      realShell: true,
+    // The brief's "the single fills its height" was an assumption, and
+    // it is false at 390x844 default text: the portrait reaches the
+    // spec's 440px cap and leaves ~49px of slack. The mockup centres
+    // the middle region on both result screens, so the same centring
+    // rule applies to the single result. What must be unchanged is the
+    // portrait's size (the 2:3 box, capped at 440 here) and the
+    // internal layout (heading -> portrait -> gap -> summary, same
+    // gaps): only the block's vertical position moves by half the
+    // slack. At 320x568 the content fills the viewport — the
+    // estimate's few-px residual is all the slack there is, so the
+    // geometry stays the pre-wave one and the block starts at the
+    // scroll content's start within it.
+    Future<Rect> pumpSingle(Size viewport) async {
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: FlareBatch([_newDraw(Character.sayo)]),
+        viewport: viewport,
+        realShell: true,
+      );
+      return tester.getRect(find.byKey(const ValueKey('flare-hero-sayo')));
+    }
+
+    final heading = find.text(_en.flareFiredCount(1));
+    // OrionTitle uppercases its data, and "NEW RECRUIT" also paints as
+    // the card's outcome — match the heading's OrionTitle widget.
+    final title = findOrionTitle(_en.flareNewRecruitsTitle(1));
+    final summary = find.byKey(const ValueKey('flare-summary'));
+    final hero390 = await pumpSingle(_productViewport);
+    // The portrait's painted size is the top-aligned layout's: at 390
+    // default text the estimate's leftover clears the spec's 440px
+    // cap, so the art rides the cap on its 2:3 box (293⅓ x 440).
+    expect(
+      hero390.height,
+      closeTo(440, 0.5),
+      reason: 'the measured 440px cap at 390 default text',
     );
-    var margins = _resultContentMargins(
-      tester,
-      find.text(_en.flareFiredCount(1)),
+    expect(
+      hero390.width,
+      closeTo(hero390.height * 2 / 3, 0.5),
+      reason: "the art's 2:3 box",
     );
+    // The internal gaps are the layout's constants — the same values
+    // the top-aligned layout painted.
+    expect(
+      tester.getRect(title).top - tester.getRect(heading).bottom,
+      closeTo(2, 0.5),
+      reason: 'kicker -> title',
+    );
+    expect(
+      hero390.top - tester.getRect(title).bottom,
+      closeTo(12, 0.5),
+      reason: 'heading -> portrait',
+    );
+    expect(
+      tester.getRect(summary).top - hero390.bottom,
+      closeTo(14, 0.5),
+      reason: 'portrait -> summary at the full-size section gap',
+    );
+    // Only the block's position moved: the ~49px of slack splits
+    // equally around the content, like the ten-pack's.
+    final margins = _resultContentMargins(tester, heading);
     expect(
       margins.top,
       closeTo(margins.bottom, 0.5),
@@ -3863,45 +3907,44 @@ void main() {
           '(top ${margins.top}, bottom ${margins.bottom}) — the mockup '
           'centres the residual under the capped 440px art',
     );
-    final hero390 = tester.getRect(
-      find.byKey(const ValueKey('flare-hero-sayo')),
-    );
-    expect(hero390.height, closeTo(440, 0.5), reason: 'the 440px cap');
-
-    // Where the premise holds — the art between floor and cap — the
-    // content fills the region and centring changes nothing.
-    await _pumpFlare(
-      tester,
-      scrip: 2105,
-      result: FlareBatch([_newDraw(Character.sayo)]),
-      viewport: const Size(320, 568),
-      realShell: true,
-    );
-    margins = _resultContentMargins(tester, find.text(_en.flareFiredCount(1)));
-    // The content still fills the region: only the estimate's few-px
-    // residual remains as slack, so centring moves nothing material —
-    // the art keeps its height between the floor and the width cap and
-    // the result stays scroll-free, exactly as before the wrapper. The
-    // residual itself is centred like any fitting content's slack.
     expect(
-      margins.top + margins.bottom,
+      margins.maxScrollExtent,
+      lessThan(0.5),
+      reason: 'the content still fits — centring must not scroll',
+    );
+
+    // Where the premise holds — the content fills the viewport — the
+    // geometry is the pre-wave one: only the estimate's few-px
+    // residual remains as slack, so the wrapper adds no slack, the
+    // block starts at the scroll content's start within it, and the
+    // result stays scroll-free.
+    final hero320 = await pumpSingle(const Size(320, 568));
+    final margins320 = _resultContentMargins(tester, heading);
+    expect(
+      margins320.top + margins320.bottom,
       lessThan(5),
       reason:
           'the content still fills the region — the wrapper adds '
           'no slack for the single result',
     );
     expect(
-      margins.top,
-      closeTo(margins.bottom, 0.5),
-      reason: 'the residual is centred like any fitting content',
+      margins320.top,
+      lessThan(5),
+      reason:
+          "the block starts at the scroll content's start — only the "
+          "estimate's few-px residual sits above it",
     );
     expect(
-      margins.maxScrollExtent,
+      margins320.maxScrollExtent,
       lessThan(0.5),
       reason: 'the single result stays scroll-free at 320x568',
     );
-    final hero320 = tester.getRect(
-      find.byKey(const ValueKey('flare-hero-sayo')),
+    // The pre-wave size guarantees hold, and the internal gaps are the
+    // same constants as at 390 (compact section gap included).
+    expect(
+      hero320.height,
+      closeTo(hero320.width * 3 / 2, 1),
+      reason: "the art's 2:3 box at 320 too",
     );
     expect(
       hero320.height,
@@ -3912,6 +3955,21 @@ void main() {
       hero320.height,
       lessThan((320 - 28) * 3 / 2),
       reason: 'the art stays below the 438px width cap',
+    );
+    expect(
+      tester.getRect(title).top - tester.getRect(heading).bottom,
+      closeTo(2, 0.5),
+      reason: 'kicker -> title',
+    );
+    expect(
+      hero320.top - tester.getRect(title).bottom,
+      closeTo(12, 0.5),
+      reason: 'heading -> portrait',
+    );
+    expect(
+      tester.getRect(summary).top - hero320.bottom,
+      closeTo(8, 0.5),
+      reason: 'portrait -> summary at the compact section gap',
     );
   });
 
