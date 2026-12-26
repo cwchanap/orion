@@ -60,6 +60,20 @@ FlareBatch _allDuplicateBatch() => FlareBatch([
   for (var i = 0; i < 10; i += 1) _duplicateDraw(Character.haruto),
 ]);
 
+/// A ten-draw batch with a single new recruit among duplicates.
+FlareBatch _oneRecruitBatch() => FlareBatch([
+  _duplicateDraw(Character.haruto),
+  _duplicateDraw(Character.mio),
+  _newDraw(Character.kaito),
+  _duplicateDraw(Character.hikari),
+  _duplicateDraw(Character.tetsuo),
+  _duplicateDraw(Character.mio),
+  _duplicateDraw(Character.haruto),
+  _duplicateDraw(Character.mio),
+  _duplicateDraw(Character.haruto),
+  _duplicateDraw(Character.mio),
+]);
+
 /// Three recruits interleaved with duplicates.
 FlareBatch _threeRecruitBatch() => FlareBatch([
   _newDraw(Character.kaito),
@@ -162,6 +176,31 @@ Finder get _resultScrollable => find.descendant(
   of: find.byType(OrionScrollView),
   matching: find.byType(Scrollable),
 );
+
+/// The result content's margins inside the scroll region's padded
+/// content box — the painted distances from the region's top padding
+/// (8) to the heading and from the region's bottom padding (12) to the
+/// summary — plus the region's scroll extent. The scroll padding is
+/// fixed chrome the brief keeps, so centring equalizes the margins
+/// inside it, exactly where the mockup's `justify-content: center`
+/// distributes the free space (inside the padding box).
+({double top, double bottom, double maxScrollExtent}) _resultContentMargins(
+  WidgetTester tester,
+  Finder heading,
+) {
+  final region = tester.getRect(_resultScrollable);
+  final summaryBottom = tester
+      .getRect(find.byKey(const ValueKey('flare-summary')))
+      .bottom;
+  return (
+    top: tester.getRect(heading).top - region.top - 8,
+    bottom: region.bottom - summaryBottom - 12,
+    maxScrollExtent: tester
+        .state<ScrollableState>(_resultScrollable)
+        .position
+        .maxScrollExtent,
+  );
+}
 
 Future<void> _pumpFlare(
   WidgetTester tester, {
@@ -3725,6 +3764,157 @@ void main() {
     }
   });
 
+  testWidgets('the ten-pack result content is centred in the scroll '
+      'region at 390x844 when it fits — one and three recruits', (
+    tester,
+  ) async {
+    // The mockup centres the fitting result content (.mid's
+    // justify-content:center; the compact size keeps flex-start). The
+    // scroll padding (8 top / 12 bottom) is fixed chrome the brief
+    // keeps, so the centring equalizes the margins inside the padded
+    // content box — CSS distributes the free space inside the padding
+    // box the same way. Top-aligned, the whole slack sits below the
+    // summary; that top-aligned layout is the RED this test was
+    // written against.
+    Future<void> expectCentred(FlareBatch batch, String label) async {
+      await _pumpFlare(
+        tester,
+        scrip: 2105,
+        result: batch,
+        viewport: _productViewport,
+        realShell: true,
+      );
+      final margins = _resultContentMargins(
+        tester,
+        find.text(_en.flareFiredCount(batch.draws.length)),
+      );
+      expect(
+        margins.top,
+        closeTo(margins.bottom, 0.5),
+        reason:
+            '$label: the fitting content is centred — equal margins '
+            "inside the region's padded content box (top ${margins.top}, "
+            'bottom ${margins.bottom})',
+      );
+      expect(
+        margins.maxScrollExtent,
+        lessThan(0.5),
+        reason: '$label: the content fits — centring must not scroll',
+      );
+    }
+
+    await expectCentred(_oneRecruitBatch(), 'one recruit');
+    await expectCentred(_threeRecruitBatch(), 'three recruits');
+  });
+
+  testWidgets('the ten-pack result still starts at the top and scrolls '
+      'at 320x568', (tester) async {
+    // Compact keeps the mockup's flex-start: content taller than the
+    // viewport has no free space to distribute, so it paints from the
+    // top padding and the second row still scrolls, as today.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _tenDrawBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+    );
+    final margins = _resultContentMargins(
+      tester,
+      find.text(_en.flareFiredCount(10)),
+    );
+    expect(
+      margins.top,
+      closeTo(0, 0.5),
+      reason: "the content starts at the region's top padding",
+    );
+    expect(
+      margins.maxScrollExtent,
+      greaterThan(0),
+      reason: 'the second row still needs the short scroll',
+    );
+  });
+
+  testWidgets('the single result: centred at 390x844, unchanged where it '
+      'fills its height at 320x568', (tester) async {
+    // The brief's premise — the single fills its height — holds where
+    // the art settles between its 200px floor and its 440 cap (320x568:
+    // the estimate lands the content on the viewport, so centring has
+    // no free space and nothing moves). At 390x844 the art rides its
+    // 440 cap and 49px of slack remain; the mockup centres that
+    // residual too (justify-content:center over .solo's flex:1
+    // max-height), so the rule applies here as well.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: FlareBatch([_newDraw(Character.sayo)]),
+      viewport: _productViewport,
+      realShell: true,
+    );
+    var margins = _resultContentMargins(
+      tester,
+      find.text(_en.flareFiredCount(1)),
+    );
+    expect(
+      margins.top,
+      closeTo(margins.bottom, 0.5),
+      reason:
+          'at 390x844 the single content is centred like the ten-pack '
+          '(top ${margins.top}, bottom ${margins.bottom}) — the mockup '
+          'centres the residual under the capped 440px art',
+    );
+    final hero390 = tester.getRect(
+      find.byKey(const ValueKey('flare-hero-sayo')),
+    );
+    expect(hero390.height, closeTo(440, 0.5), reason: 'the 440px cap');
+
+    // Where the premise holds — the art between floor and cap — the
+    // content fills the region and centring changes nothing.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: FlareBatch([_newDraw(Character.sayo)]),
+      viewport: const Size(320, 568),
+      realShell: true,
+    );
+    margins = _resultContentMargins(tester, find.text(_en.flareFiredCount(1)));
+    // The content still fills the region: only the estimate's few-px
+    // residual remains as slack, so centring moves nothing material —
+    // the art keeps its height between the floor and the width cap and
+    // the result stays scroll-free, exactly as before the wrapper. The
+    // residual itself is centred like any fitting content's slack.
+    expect(
+      margins.top + margins.bottom,
+      lessThan(5),
+      reason:
+          'the content still fills the region — the wrapper adds '
+          'no slack for the single result',
+    );
+    expect(
+      margins.top,
+      closeTo(margins.bottom, 0.5),
+      reason: 'the residual is centred like any fitting content',
+    );
+    expect(
+      margins.maxScrollExtent,
+      lessThan(0.5),
+      reason: 'the single result stays scroll-free at 320x568',
+    );
+    final hero320 = tester.getRect(
+      find.byKey(const ValueKey('flare-hero-sayo')),
+    );
+    expect(
+      hero320.height,
+      greaterThan(200),
+      reason: 'the art stays clear of the 200px floor',
+    );
+    expect(
+      hero320.height,
+      lessThan((320 - 28) * 3 / 2),
+      reason: 'the art stays below the 438px width cap',
+    );
+  });
+
   testWidgets('the ten-pack first tile row and its outcomes are visible '
       'at 320x568 in the shell; only the second row needs a scroll', (
     tester,
@@ -4196,10 +4386,15 @@ void main() {
       final hero = tester.getRect(
         find.byKey(const ValueKey('flare-hero-haruto')),
       );
+      final heading = tester.getRect(find.text(_en.flareFiredCount(1)));
       // The painted content without the art (heading, gaps, summary,
       // scroll pads), and the painted actions block (buttons + their
-      // fixed padding) below the region.
-      final contentNoArt = strip.bottom - region.top + 12 - hero.height;
+      // fixed padding) below the region. Centring offsets the content's
+      // painted position inside the region, so measure the content's
+      // own extent — heading top to summary bottom, plus both scroll
+      // pads (8 + 12) — instead of a region-relative position; the
+      // extent is the same quantity the top-aligned layout measured.
+      final contentNoArt = strip.bottom - heading.top + 20 - hero.height;
       final actionsBlock =
           tester.getRect(find.byType(FlareView)).bottom - region.bottom;
       return (contentNoArt, actionsBlock);
