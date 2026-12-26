@@ -1303,15 +1303,16 @@ class FlareViewState extends State<FlareView> {
         const gap = 10.0;
         const maxCardWidth = 150.0;
         // R5: reflow the row when the one-row width would break a
-        // caption word: the loop picks the greatest equal-column
-        // layout whose card width is at least the measured minimum
-        // and at most the 150 px cap; Wrap then lays out as many of
-        // those cards per run as the row holds (past the whole-word
-        // boundary a 362px row still holds two capped 150px cards).
-        // The cap outranks whole words: past the largest scale whose
-        // measured minimum still fits 150, the caption wraps
-        // mid-word inside the capped card and grows it below the
-        // art — never cut.
+        // caption word: the loop picks the greatest column count
+        // whose equal-share card width is at least the measured
+        // minimum and at most the 150 px cap; Wrap then lays out as
+        // many of those cards per run as the row holds (past the
+        // whole-word boundary a 362px row still holds two capped
+        // 150px cards). If no count satisfies the measured minimum
+        // the loop falls back to one column — cards as wide as the
+        // row allows, capped at 150 — and the caption then wraps
+        // inside the capped card: words may break only in that
+        // fallback, and the card grows below the art, never cut.
         final minCardWidth = _heroMinCardWidth(uiTheme, shown, ambient);
         final rowWidth = constraints.maxWidth;
         var columns = shown.length;
