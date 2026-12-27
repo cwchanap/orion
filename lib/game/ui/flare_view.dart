@@ -1307,17 +1307,21 @@ class FlareViewState extends State<FlareView> {
   /// The offsets in [start]..[end) where the engine's line breaker
   /// breaks [text] here, measured the way the engine breaks a line:
   /// "\u200B" + [text] (the marker is a UAX-14 line-break opportunity
-  /// of its own) laid out at a width that fits exactly the probe's
-  /// prefix up to a candidate plus half the next glyph ends its first
-  /// line at candidate + 1 iff the engine breaks there; when it does
-  /// not, the first line stops at an earlier opportunity (at worst the
-  /// marker), short of the candidate. Only CJK runs are probed — for
-  /// their glyph boundaries every candidate here is a genuine
-  /// opportunity (kinsoku punctuation aside; no shipped caption
-  /// carries it), so each reported offset is a probed first-line end.
-  /// The engine's emergency fill can land on a non-opportunity and
-  /// mimic a break (observed on Latin words), which is why runs the
-  /// break iterator calls words stand whole unless they are CJK.
+  /// of its own) laid out once at infinite width — each prefix's
+  /// width reads off that layout as the caret x at offset 1 + k, and
+  /// a probe of the same marked text at a width fitting exactly that
+  /// prefix plus half the next glyph ends its first line at k + 1 iff
+  /// the engine breaks there; when it does not, the first line stops
+  /// at an earlier opportunity (at worst the marker), short of the
+  /// candidate. Only CJK runs are probed — for their glyph boundaries
+  /// every candidate here is a genuine opportunity (kinsoku
+  /// punctuation aside; no shipped caption carries it), so each
+  /// reported offset is a probed first-line end. The engine's
+  /// emergency fill can land on a non-opportunity and mimic a break
+  /// (observed on Latin words), which is why runs the break iterator
+  /// calls words stand whole unless they are CJK. Display text is
+  /// never sliced: prefix widths come from caret positions in the one
+  /// full layout, never from substring painters.
   /// Exposed only through [debugCaptionRunBoundaries].
   List<int> _probedLineBreaks(
     String text,
@@ -1327,28 +1331,22 @@ class FlareViewState extends State<FlareView> {
     DefaultTextStyle ambient,
     TextScaler textScaler,
   ) {
-    final full = _captionPainter(text, style, ambient, textScaler)..layout();
+    final marked = _captionPainter('\u200B$text', style, ambient, textScaler)
+      ..layout();
     double caretX(int offset) =>
-        full.getOffsetForCaret(TextPosition(offset: offset), Rect.zero).dx;
+        marked.getOffsetForCaret(TextPosition(offset: offset), Rect.zero).dx;
     final probe = _captionPainter('\u200B$text', style, ambient, textScaler);
     final breaks = <int>[];
     try {
       for (var k = start + 1; k < end; k += 1) {
-        final prefix = _captionPainter(
-          '\u200B${text.substring(0, k)}',
-          style,
-          ambient,
-          textScaler,
-        )..layout();
-        final fitsUpTo = prefix.width + (caretX(k + 1) - caretX(k)) / 2;
-        prefix.dispose();
+        final fitsUpTo = caretX(1 + k) + (caretX(k + 2) - caretX(k + 1)) / 2;
         probe.layout(maxWidth: fitsUpTo);
         if (probe.getLineBoundary(const TextPosition(offset: 0)).end == 1 + k) {
           breaks.add(k);
         }
       }
     } finally {
-      full.dispose();
+      marked.dispose();
       probe.dispose();
     }
     return breaks;
