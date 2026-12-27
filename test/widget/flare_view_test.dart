@@ -117,6 +117,7 @@ const _rarenessOrder = [
 enum _CardEdge { left, right, top }
 
 AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+AppLocalizations get _ja => lookupAppLocalizations(const Locale('ja'));
 
 /// The fan height in the 1200px-tall, width-tight saving state of the
 /// wrapping-saving test, per locale: the estimate counts the fired pack's
@@ -611,12 +612,11 @@ DefaultTextStyle _ambientUnderMaterial(WidgetTester tester) {
   );
 }
 
-/// The widest run of [text] the text engine itself cannot break, at
-/// [style] — the same measurement the row performs: the engine's
-/// locale-aware break iterator draws the runs (words in English,
-/// between glyphs in Japanese and Chinese) and the painter's boxes
-/// measure each run at full width, where every run lays out whole.
-double _widestEngineRun(
+/// The widest word of [text] the break iterator draws at [style],
+/// measured the way a single line measures (painter width, before the
+/// row's ceil + 1 guard): the engine draws the words, the painter
+/// measures the widest one alone.
+double _widestWordWidth(
   String text,
   TextStyle style,
   DefaultTextStyle ambient,
@@ -632,12 +632,16 @@ double _widestEngineRun(
   for (var offset = 0; offset <= text.length; offset += 1) {
     final range = painter.getWordBoundary(TextPosition(offset: offset));
     if (range.start == range.end || !measured.add(range.start)) continue;
-    for (final box in painter.getBoxesForSelection(
-      TextSelection(baseOffset: range.start, extentOffset: range.end),
-      boxWidthStyle: ui.BoxWidthStyle.max,
-    )) {
-      widest = math.max(widest, box.right - box.left);
-    }
+    final word = TextPainter(
+      text: TextSpan(
+        text: text.substring(range.start, range.end),
+        style: ambient.style.merge(style),
+      ),
+      textDirection: ui.TextDirection.ltr,
+      textScaler: textScaler,
+    )..layout();
+    widest = math.max(widest, word.width);
+    word.dispose();
   }
   painter.dispose();
   return widest;
@@ -3277,6 +3281,117 @@ void main() {
     _expectCaptionsInsideCards(tester, 'Japanese recruits at 2x, 320');
   });
 
+  testWidgets('Japanese Elena keeps three columns at the scale where her '
+      'whole name misses the one-row share — the name wraps between '
+      'glyphs, nothing cut', (tester) async {
+    await tester.runAsync(loadCjkMetricsFont);
+    // エレナ is one katakana word to the engine's break iterator, but its
+    // line breaker still wraps it between glyphs. Derive, from live
+    // measurements only, the scale where the whole name plus the caption
+    // padding misses the one-row share while one glyph still fits it:
+    // there the row must keep its three columns and the name wraps
+    // inside the card. Measuring the katakana name as one unbreakable
+    // word reflows the row instead — the regression this test pins.
+    const members = ['elena', 'kaito', 'tetsuo'];
+    Rect heroRect(String member) =>
+        tester.getRect(find.byKey(ValueKey('flare-hero-$member')));
+    RenderParagraph elenaParagraph() =>
+        find
+                .descendant(
+                  of: find.byWidgetPredicate(
+                    (widget) =>
+                        widget.key?.toString().contains('flare-hero-') ?? false,
+                  ),
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is RichText &&
+                        widget.text.toPlainText() ==
+                            _ja.characterElenaShortName,
+                  ),
+                )
+                .evaluate()
+                .single
+                .renderObject!
+            as RenderParagraph;
+    Future<void> pumpJa(double scale) => _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: FlareBatch([
+        _newDraw(Character.elena),
+        _duplicateDraw(Character.haruto),
+        _newDraw(Character.kaito),
+        _duplicateDraw(Character.mio),
+        _newDraw(Character.tetsuo),
+        _duplicateDraw(Character.mio),
+        _duplicateDraw(Character.haruto),
+        _duplicateDraw(Character.mio),
+        _duplicateDraw(Character.haruto),
+        _duplicateDraw(Character.mio),
+      ]),
+      viewport: const Size(320, 568),
+      realShell: true,
+      locale: const Locale('ja'),
+      theme: _cjkTheme(),
+      textScaler: TextScaler.linear(scale),
+    );
+
+    // One row's share at 320 in the real shell: the painted card width
+    // at default text, where three uncapped columns split the row. The
+    // whole (unwrapped) name width is affine in the scale — glyph
+    // advances scale, letterSpacing does not.
+    await pumpJa(1);
+    final share = heroRect('elena').width;
+    final heightOneLine = elenaParagraph().size.height;
+    final whole1 = elenaParagraph().getMaxIntrinsicWidth(0);
+    await pumpJa(2);
+    final whole2 = elenaParagraph().getMaxIntrinsicWidth(0);
+    final slope = whole2 - whole1;
+    expect(slope, greaterThan(0), reason: 'the name grows with the scale');
+    final sMiss =
+        1 +
+        (share - FlareViewState.debugCaptionHorizontalPad - whole1) / slope +
+        0.05;
+    expect(
+      sMiss,
+      greaterThan(1.0),
+      reason: 'the default scale must not reflow the row in Japanese',
+    );
+
+    await pumpJa(sMiss);
+    final heroes = [for (final member in members) heroRect(member)];
+    for (final rect in heroes) {
+      expect(
+        rect.top,
+        closeTo(heroes.first.top, 0.5),
+        reason:
+            'all three recruits share one row at ${sMiss.toStringAsFixed(2)}x '
+            'in Japanese — エレナ is measured per glyph, never as one word',
+      );
+      expect(
+        rect.width,
+        lessThanOrEqualTo(150.5),
+        reason: 'a recruit card stays inside the 150 px cap',
+      );
+    }
+    for (var i = 1; i < heroes.length; i += 1) {
+      expect(
+        heroes[i].left,
+        greaterThan(heroes[i - 1].left + 0.5),
+        reason:
+            'three distinct columns at ${sMiss.toStringAsFixed(2)}x in Japanese',
+      );
+    }
+    // The name itself wrapped: its painted caption stacks more lines
+    // than the single line it paints at 1x.
+    expect(
+      elenaParagraph().size.height,
+      greaterThan(heightOneLine * 1.5),
+      reason: 'エレナ wraps between glyphs inside the card',
+    );
+    expectNoCutParagraphs(tester, 'Japanese Elena at the derived scale');
+    _expectCaptionsInsideCards(tester, 'Japanese Elena at the derived scale');
+  });
+
   testWidgets('Traditional Chinese keeps its three columns at the scale '
       'where the whole caption used to miss its one-row share', (tester) async {
     await tester.runAsync(loadCjkMetricsFont);
@@ -3344,13 +3459,90 @@ void main() {
     _expectCaptionsInsideCards(tester, 'Chinese recruits at the derived scale');
   });
 
-  testWidgets("the English minimum is the outcome's widest engine run plus "
-      'the caption padding', (tester) async {
+  testWidgets('the caption oracle breaks where the engine breaks — CJK '
+      'between glyphs, Latin words whole', (tester) async {
+    // Soundness evidence for the measured minimum's runs: every
+    // boundary the oracle reports was verified by a marker layout
+    // ("\u200B" + text at a width fitting exactly up to the candidate)
+    // whose first line ended at candidate + 1 — the engine's own
+    // first-line ends. Katakana and kanji break between glyphs; the
+    // break iterator's Latin words never split inside.
+    await _pumpFlare(
+      tester,
+      scrip: 2105,
+      result: _threeRecruitBatch(),
+      viewport: const Size(320, 568),
+      realShell: true,
+    );
+    final state = tester.state<FlareViewState>(find.byType(FlareView));
+    final ambient = _ambientUnderMaterial(tester);
+    // The painted caption styles — the hero name's readout and the
+    // outcome's micro label — read off the hero cards.
+    TextStyle? nameStyle;
+    TextStyle? outcomeStyle;
+    for (final element
+        in find
+            .descendant(
+              of: find.byWidgetPredicate(
+                (widget) =>
+                    widget.key?.toString().contains('flare-hero-') ?? false,
+              ),
+              matching: find.byType(RichText),
+            )
+            .evaluate()) {
+      final rich = element.widget as RichText;
+      final style = (rich.text as TextSpan).style;
+      if (rich.text.toPlainText() == _en.flareNewRecruit) {
+        outcomeStyle = style;
+      } else {
+        nameStyle ??= style;
+      }
+    }
+    expect(outcomeStyle, isNotNull, reason: 'the painted outcome style');
+    expect(nameStyle, isNotNull, reason: 'the painted name style');
+    List<int> boundaries(String text, TextStyle style) =>
+        state.debugCaptionRunBoundaries(
+          text,
+          style,
+          ambient,
+          textScaler: TextScaler.noScaling,
+        );
+    // Katakana and kanji: every glyph boundary is a line break.
+    expect(boundaries(_ja.characterElenaShortName, nameStyle!), [
+      0,
+      1,
+      2,
+      3,
+    ], reason: 'エレナ wraps between glyphs');
+    expect(boundaries('新規加入', outcomeStyle!), [
+      0,
+      1,
+      2,
+      3,
+      4,
+    ], reason: 'the kanji outcome wraps between glyphs');
+    // Latin: no boundary inside a word — the outcome's own word
+    // `RECRUIT` stands whole, and the only break sits between the
+    // words.
+    expect(boundaries('RECRUIT', outcomeStyle), [0, 7]);
+    expect(boundaries(_en.flareNewRecruit, outcomeStyle), [
+      0,
+      3,
+      4,
+      11,
+    ], reason: 'only the space breaks; both words stand whole');
+  });
+
+  testWidgets("the English minimum is the outcome's widest word, rounded "
+      'the way a single line measures, plus the caption padding', (
+    tester,
+  ) async {
     final minCardWidthAt = await _pumpHeroRowMeasure(tester);
     final min1x = minCardWidthAt(TextScaler.noScaling);
     // The relation, not a pixel pin: let the engine draw the outcome's
-    // runs and measure `RECRUIT` — the widest one — exactly the way the
-    // row measures its runs.
+    // words and measure `RECRUIT` — the widest one — the way a single
+    // line measures, then expect the ceil + 1 guard the row adds on
+    // top (the guard the pre-wave measurement carried).
     TextStyle? outcomeStyle;
     for (final element
         in find
@@ -3369,7 +3561,7 @@ void main() {
       }
     }
     expect(outcomeStyle, isNotNull, reason: 'the painted outcome style');
-    final widestRun = _widestEngineRun(
+    final widestWord = _widestWordWidth(
       _en.flareNewRecruit,
       outcomeStyle!,
       _ambientUnderMaterial(tester),
@@ -3377,10 +3569,16 @@ void main() {
     );
     expect(
       min1x,
-      closeTo(widestRun + FlareViewState.debugCaptionHorizontalPad, 0.01),
+      closeTo(
+        widestWord.ceilToDouble() +
+            1 +
+            FlareViewState.debugCaptionHorizontalPad,
+        0.01,
+      ),
       reason:
-          "the English minimum is RECRUIT's own width ($widestRun) plus the "
-          'caption padding — the engine keeps it whole, as before',
+          "the English minimum is RECRUIT's own width ($widestWord) rounded "
+          'ceil + 1 (the old single-line guard) plus the caption padding — '
+          'exactly the pre-wave measurement',
     );
   });
 
