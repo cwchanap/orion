@@ -1077,6 +1077,35 @@ void main() {
     }
   });
 
+  testWidgets('the fan portraits stay painted while a new screen height '
+      're-decodes them', (tester) async {
+    final images = find.descendant(of: _fan, matching: find.byType(Image));
+    final painted = find.descendant(of: _fan, matching: find.byType(RawImage));
+    List<ImageProvider> providers() => [
+      for (final image in tester.widgetList<Image>(images)) image.image,
+    ];
+    void expectPainted(String at) {
+      expect(painted, findsNWidgets(3), reason: at);
+      for (final raw in tester.widgetList<RawImage>(painted)) {
+        expect(raw.image, isNotNull, reason: at);
+      }
+    }
+
+    await _pumpFlare(tester, shellViewportHeight: 705);
+    expect(await _awaitImageFrames(tester, images), 3);
+    await tester.pump();
+    expectPainted('before the resize');
+    final before = providers();
+
+    // The shell's feedback line takes a row: same screen, shorter view.
+    await _pumpFlare(tester, shellViewportHeight: 675);
+    final after = providers();
+    for (var i = 0; i < 3; i += 1) {
+      expect(after[i], isNot(before[i]), reason: 'the resize re-decodes');
+    }
+    expectPainted('right after the resize');
+  });
+
   testWidgets('the odds panel is a plain bordered panel with plain '
       'rank-coloured letters above the rates', (tester) async {
     await _pumpFlare(tester, scrip: 1240, onFire: (_) => true);

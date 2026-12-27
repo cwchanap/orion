@@ -640,12 +640,16 @@ class OrionAtlasSprite extends StatelessWidget {
         child: ExcludeSemantics(
           child: Image.asset(
             'assets/images/${art.fileName}',
+            // Gapless holds the old frame over a re-decode at a new cacheWidth;
+            // the key drops it when the art itself changes.
+            key: ValueKey(art.fileName),
             width: size?.width,
             height: size?.height,
             fit: fit,
             alignment: alignment,
             filterQuality: art.filterQuality,
             cacheWidth: width,
+            gaplessPlayback: true,
             errorBuilder: (context, error, stackTrace) =>
                 Icon(art.fallbackIcon, size: size?.shortestSide),
           ),
