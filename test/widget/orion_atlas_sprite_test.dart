@@ -333,6 +333,34 @@ void main() {
     expect(image.alignment, Alignment.center);
   });
 
+  testWidgets('cacheWidth branch never shows the previous art after a swap', (
+    tester,
+  ) async {
+    Future<void> pumpFace(Character character) => tester.pumpWidget(
+      MaterialApp(
+        home: OrionAtlasSprite(
+          art: OrionArt.characterFace(character),
+          cacheWidth: 160,
+        ),
+      ),
+    );
+    ui.Image? painted() => tester.widget<RawImage>(find.byType(RawImage)).image;
+
+    await pumpFace(Character.haruto);
+    final image = find.byType(Image);
+    await tester.runAsync(
+      () => precacheImage(
+        tester.widget<Image>(image).image,
+        tester.element(image),
+      ),
+    );
+    await tester.pump();
+    expect(painted(), isNotNull);
+
+    await pumpFace(Character.mio);
+    expect(painted(), isNull, reason: "Haruto's face under Mio's name");
+  });
+
   test('non-default fit or alignment requires a positive cacheWidth', () {
     final art = OrionArt.characterFace(Character.haruto);
     expect(
