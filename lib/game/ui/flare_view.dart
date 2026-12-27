@@ -1176,51 +1176,197 @@ class FlareViewState extends State<FlareView> {
         );
   }
 
-  /// The widest run of [text] the text engine itself cannot break at
-  /// [style] — the width a caption needs for [text] even when it
-  /// wraps. The engine's locale-aware break iterator draws the runs
-  /// (words in English, between glyphs in Japanese and Chinese — a
-  /// spaceless caption is never one run) and the same painter measures
-  /// each run's box at full width, where every run lays out whole.
-  /// Display text is never split on spaces to find them.
+  /// The caption's measuring painter — the same merged style,
+  /// direction, text scale, height behavior and locale the painted
+  /// caption lays out with. The locale is the one [RichText] falls
+  /// back to from its own context; it selects CJK glyph variants and
+  /// font fallbacks, so the measurement reads the glyphs the caption
+  /// actually paints.
+  TextPainter _captionPainter(
+    String text,
+    TextStyle style,
+    DefaultTextStyle ambient,
+    TextScaler textScaler,
+  ) {
+    return TextPainter(
+      text: TextSpan(text: text, style: ambient.style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+      textHeightBehavior: ambient.textHeightBehavior,
+      locale: Localizations.maybeLocaleOf(context),
+    );
+  }
+
+  /// The widest run of [text] the text engine's line breaker cannot
+  /// break at [style] — the width a caption needs for [text] even when
+  /// it wraps. The engine decides the breaks (see [_captionRuns]); the
+  /// same painter measures each run's box at full width, where every
+  /// run lays out whole. Display text is never split on spaces to find
+  /// the runs.
   double _widestUnbreakableRunWidth(
     String text,
     TextStyle style,
     DefaultTextStyle ambient, {
     TextScaler? textScaler,
   }) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: ambient.style.merge(style)),
-      textDirection: Directionality.of(context),
-      textScaler: textScaler ?? MediaQuery.textScalerOf(context),
-      textHeightBehavior: ambient.textHeightBehavior,
-    )..layout();
-    final measured = <int>{};
+    if (text.isEmpty) return 0;
+    final scaler = textScaler ?? MediaQuery.textScalerOf(context);
+    final painter = _captionPainter(text, style, ambient, scaler);
     var widest = 0.0;
+    try {
+      painter.layout();
+      for (final (start, end) in _captionRuns(
+        text,
+        painter,
+        style,
+        ambient,
+        scaler,
+      )) {
+        widest = math.max(widest, _runBoxWidth(painter, start, end));
+      }
+    } finally {
+      painter.dispose();
+    }
+    return widest;
+  }
+
+  /// The widest box of the run [start]..[end) inside [painter]'s laid
+  /// out text, measured at full width where every run lays out whole.
+  double _runBoxWidth(TextPainter painter, int start, int end) {
+    var widest = 0.0;
+    for (final box in painter.getBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: end),
+      boxWidthStyle: BoxWidthStyle.max,
+    )) {
+      widest = math.max(widest, box.right - box.left);
+    }
+    return widest;
+  }
+
+  /// The code-unit runs [text]'s caption measurement breaks into —
+  /// the engine break iterator's word runs (words in English), with
+  /// runs of the CJK characters that line-break between glyphs
+  /// subdivided at the engine's real line-break opportunities
+  /// (normally one glyph — see [_probedLineBreaks]), so a spaceless
+  /// Japanese or Chinese caption is never one unbreakable run.
+  /// Contiguous, ordered, covering [text]. [painter] must have laid
+  /// [text] out at infinite width; the rest of the arguments rebuild
+  /// the probe painters the subdivision probes with.
+  List<(int, int)> _captionRuns(
+    String text,
+    TextPainter painter,
+    TextStyle style,
+    DefaultTextStyle ambient,
+    TextScaler textScaler,
+  ) {
+    final runs = <(int, int)>[];
+    var start = 0;
+    final seen = <int>{};
     for (var offset = 0; offset <= text.length; offset += 1) {
       final range = painter.getWordBoundary(TextPosition(offset: offset));
-      if (range.start == range.end || !measured.add(range.start)) continue;
-      for (final box in painter.getBoxesForSelection(
-        TextSelection(baseOffset: range.start, extentOffset: range.end),
-        boxWidthStyle: BoxWidthStyle.max,
-      )) {
-        widest = math.max(widest, box.right - box.left);
+      if (range.start == range.end || !seen.add(range.start)) continue;
+      if (_isGlyphBreakableRun(text, range.start, range.end)) {
+        for (final k in _probedLineBreaks(
+          text,
+          range.start,
+          range.end,
+          style,
+          ambient,
+          textScaler,
+        )) {
+          runs.add((start, k));
+          start = k;
+        }
+      }
+      runs.add((start, range.end));
+      start = range.end;
+    }
+    return runs;
+  }
+
+  /// Whether the run's characters include the CJK ones the line
+  /// breaker may split between glyphs — kana, ideographs, Hangul and
+  /// their punctuation and fullwidth forms, the spaceless text the
+  /// shipped captions draw (astral-plane ideographs aside).
+  // shortcut: kinsoku punctuation and astral ideographs are neither
+  // probed nor tested — no shipped caption has either; revisit when
+  // one does.
+  bool _isGlyphBreakableRun(String text, int start, int end) {
+    for (var i = start; i < end; i += 1) {
+      final unit = text.codeUnitAt(i);
+      if ((unit >= 0x2E80 && unit <= 0x9FFF) ||
+          (unit >= 0xAC00 && unit <= 0xD7FF) ||
+          (unit >= 0xF900 && unit <= 0xFAFF) ||
+          (unit >= 0xFF00 && unit <= 0xFFEF)) {
+        return true;
       }
     }
-    painter.dispose();
-    return widest;
+    return false;
+  }
+
+  /// The offsets in [start]..[end) where the engine's line breaker
+  /// breaks [text] here, measured the way the engine breaks a line:
+  /// "\u200B" + [text] (the marker is a UAX-14 line-break opportunity
+  /// of its own) laid out at a width that fits exactly the probe's
+  /// prefix up to a candidate plus half the next glyph ends its first
+  /// line at candidate + 1 iff the engine breaks there; when it does
+  /// not, the first line stops at an earlier opportunity (at worst the
+  /// marker), short of the candidate. Only CJK runs are probed — for
+  /// their glyph boundaries every candidate here is a genuine
+  /// opportunity (kinsoku punctuation aside; no shipped caption
+  /// carries it), so each reported offset is a probed first-line end.
+  /// The engine's emergency fill can land on a non-opportunity and
+  /// mimic a break (observed on Latin words), which is why runs the
+  /// break iterator calls words stand whole unless they are CJK.
+  /// Exposed only through [debugCaptionRunBoundaries].
+  List<int> _probedLineBreaks(
+    String text,
+    int start,
+    int end,
+    TextStyle style,
+    DefaultTextStyle ambient,
+    TextScaler textScaler,
+  ) {
+    final full = _captionPainter(text, style, ambient, textScaler)..layout();
+    double caretX(int offset) =>
+        full.getOffsetForCaret(TextPosition(offset: offset), Rect.zero).dx;
+    final probe = _captionPainter('\u200B$text', style, ambient, textScaler);
+    final breaks = <int>[];
+    try {
+      for (var k = start + 1; k < end; k += 1) {
+        final prefix = _captionPainter(
+          '\u200B${text.substring(0, k)}',
+          style,
+          ambient,
+          textScaler,
+        )..layout();
+        final fitsUpTo = prefix.width + (caretX(k + 1) - caretX(k)) / 2;
+        prefix.dispose();
+        probe.layout(maxWidth: fitsUpTo);
+        if (probe.getLineBoundary(const TextPosition(offset: 0)).end == 1 + k) {
+          breaks.add(k);
+        }
+      }
+    } finally {
+      full.dispose();
+      probe.dispose();
+    }
+    return breaks;
   }
 
   /// R5: the narrowest recruit-card width that keeps every caption run
   /// the text engine cannot break whole — the shown recruits' widest
   /// name run at the hero cards' 14px readout, or the outcome's widest
-  /// run (`RECRUIT`) at its 10px micro label, plus the caption's
-  /// horizontal padding. Measured at the live text scale, so it
-  /// replaces the old scaled constant. Japanese and Chinese captions
-  /// carry no spaces, and their engine-measured runs are per-glyph —
-  /// the row no longer reflows merely because a spaceless caption is
-  /// wider than its share; the caption then wraps between glyphs
-  /// inside the card, as CJK text normally does.
+  /// run (`RECRUIT`) at its 10px micro label, rounded the way
+  /// [_textWidth] rounds a single line (ceil + the one-pixel guard, so
+  /// the estimate never lands under the real layout), plus the
+  /// caption's horizontal padding. Measured at the live text scale, so
+  /// it replaces the old scaled constant. Japanese and Chinese
+  /// captions carry no spaces, and their engine-measured runs are
+  /// line-break runs — per glyph — so the row no longer reflows merely
+  /// because a spaceless caption is wider than its share; the caption
+  /// then wraps between glyphs inside the card, as CJK text normally
+  /// does.
   double _heroMinCardWidth(
     OrionUiTheme uiTheme,
     List<FlareDraw> recruits,
@@ -1251,7 +1397,7 @@ class FlareViewState extends State<FlareView> {
         textScaler: textScaler,
       ),
     );
-    return widest + _PortraitCard.captionPad.horizontal;
+    return widest.ceilToDouble() + 1 + _PortraitCard.captionPad.horizontal;
   }
 
   /// The recruit caption's horizontal padding — exposed so tests
@@ -1260,6 +1406,42 @@ class FlareViewState extends State<FlareView> {
   @visibleForTesting
   static double get debugCaptionHorizontalPad =>
       _PortraitCard.captionPad.horizontal;
+
+  /// The run boundaries the caption measurement splits [text] into at
+  /// [style] — the engine's line-break decisions (the break iterator's
+  /// word runs in English; probed first-line ends, normally per glyph,
+  /// inside CJK runs — see [_probedLineBreaks]) the hero row's minimum
+  /// is built from. Start and end of [text] are always included.
+  /// Exposed so tests assert the decisions on real caption strings.
+  @visibleForTesting
+  List<int> debugCaptionRunBoundaries(
+    String text,
+    TextStyle style,
+    DefaultTextStyle ambient, {
+    TextScaler? textScaler,
+  }) {
+    if (text.isEmpty) return const [0];
+    final scaler = textScaler ?? MediaQuery.textScalerOf(context);
+    final painter = _captionPainter(text, style, ambient, scaler);
+    final boundaries = {0, text.length};
+    try {
+      painter.layout();
+      for (final (start, end) in _captionRuns(
+        text,
+        painter,
+        style,
+        ambient,
+        scaler,
+      )) {
+        boundaries
+          ..add(start)
+          ..add(end);
+      }
+    } finally {
+      painter.dispose();
+    }
+    return boundaries.toList()..sort();
+  }
 
   /// The hero row's measured minimum card width for [recruits] at
   /// [textScaler] — the exact measurement [_buildHeroRow] reflows on,
