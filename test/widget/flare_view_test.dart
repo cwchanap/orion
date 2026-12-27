@@ -11,6 +11,7 @@ import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/flare_rules.dart';
 import 'package:orion/game/ui/character_detail_parts.dart';
+import 'package:orion/game/ui/flare_caption_measurement.dart';
 import 'package:orion/game/ui/flare_view.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
@@ -125,9 +126,9 @@ AppLocalizations get _ja => lookupAppLocalizations(const Locale('ja'));
 /// other pack's price line at its own icon-narrowed width (the tapped
 /// pack alone shows SAVING…), so both feed the reserved height.
 final _fanWithWrappedSaving = <Locale, double>{
-  Locale('en'): 399.0,
-  Locale('ja'): 278.0,
-  Locale('zh'): 349.0,
+  Locale('en'): 407.0,
+  Locale('ja'): 286.0,
+  Locale('zh'): 357.0,
 };
 
 /// The view's own rate format, applied to the shared table so the test
@@ -598,18 +599,22 @@ double _deriveWholeWordBoundaryScale(
   return sFit;
 }
 
+/// The context under FlareView's Material, where the settled ambient text
+/// style is the one the result content paints with.
+BuildContext _materialContext(WidgetTester tester) {
+  return tester.element(
+    find.descendant(
+      of: find.byType(FlareView),
+      matching: find.byType(SafeArea),
+    ),
+  );
+}
+
 /// The settled style the hero row paints with: the state's own context
 /// sits above the Material and would under-measure (see
 /// [FlareView.build]).
 DefaultTextStyle _ambientUnderMaterial(WidgetTester tester) {
-  return DefaultTextStyle.of(
-    tester.element(
-      find.descendant(
-        of: find.byType(FlareView),
-        matching: find.byType(SafeArea),
-      ),
-    ),
-  );
+  return DefaultTextStyle.of(_materialContext(tester));
 }
 
 /// The widest word of [text] the break iterator draws at [style],
@@ -694,13 +699,15 @@ Future<double Function(TextScaler scaler)> _pumpHeroRowMeasure(
     locale: locale,
     theme: theme,
   );
-  return (TextScaler scaler) => tester
-      .state<FlareViewState>(find.byType(FlareView))
-      .debugHeroMinCardWidth(
-        recruits,
-        ambient: _ambientUnderMaterial(tester),
-        textScaler: scaler,
-      );
+  final materialContext = _materialContext(tester);
+  return (TextScaler scaler) => measureFlareHeroMinCardWidth(
+    measurement: FlareCaptionMeasurement.of(materialContext),
+    l10n: lookupAppLocalizations(locale ?? const Locale('en')),
+    uiTheme: OrionUiTheme.of(materialContext),
+    recruits: recruits,
+    ambient: _ambientUnderMaterial(tester),
+    textScaler: scaler,
+  );
 }
 
 /// Pumps the three-recruit ten-pack in the real 320x568 shell once at
@@ -1794,11 +1801,10 @@ void main() {
       viewport: const Size(320, 568),
       shellViewportHeight: 429,
     );
-    // Reconciled with the spec, which derives "about 235" (§5): every
-    // stated section size holds — the compact refund line paints one line
-    // at 10px beside its Scrip icon, the compact packs paint exactly 65,
-    // the guarantee row 16 — but the real shell leaves less than the
-    // derivation assumed for the odds panel, so the fan lands at 210.
+    // Reconciled with the spec: every stated section size holds — the
+    // compact refund line paints one line at 10px beside its Scrip icon,
+    // the compact packs paint exactly 65, the guarantee row 16 — and the
+    // real shell budget lands the fan at 210.
     // Pinned beside the >=180 and no-scroll assertions above so a
     // measurement that over- or under-counts a line moves the fan and is
     // caught here.
@@ -3170,7 +3176,7 @@ void main() {
       'minimum at 1x', (tester) async {
     // The boundary viewports and expected widths derive from the row's
     // measured 1x minimum (read the way the derived-boundary test does,
-    // via debugHeroMinCardWidth), so a font-metrics change moves them
+    // via measureFlareHeroMinCardWidth), so a font-metrics change moves them
     // with it instead of failing pins. Three recruits share one row at
     // (row − 2·gap) / 3 per card — row = viewport − the results scroll
     // padding (14 + 14), the row's gap 10, the card formula capped at
@@ -3377,7 +3383,7 @@ void main() {
     expect(slope, greaterThan(0), reason: 'the name grows with the scale');
     final sMiss =
         1 +
-        (share - FlareViewState.debugCaptionHorizontalPad - whole1) / slope +
+        (share - flarePortraitCaptionPad.horizontal - whole1) / slope +
         0.05;
     expect(
       sMiss,
@@ -3444,7 +3450,7 @@ void main() {
     expect(
       glyphBox.right - glyphBox.left,
       lessThanOrEqualTo(
-        heroRect('elena').width - FlareViewState.debugCaptionHorizontalPad,
+        heroRect('elena').width - flarePortraitCaptionPad.horizontal,
       ),
       reason:
           'one glyph still fits the card\'s caption content width at '
@@ -3490,7 +3496,7 @@ void main() {
     expect(slope, greaterThan(0), reason: 'the caption grows with the scale');
     final sReflow =
         1 +
-        (share - FlareViewState.debugCaptionHorizontalPad - whole1) / slope +
+        (share - flarePortraitCaptionPad.horizontal - whole1) / slope +
         0.05;
     expect(
       sReflow,
@@ -3541,7 +3547,7 @@ void main() {
       viewport: const Size(320, 568),
       realShell: true,
     );
-    final state = tester.state<FlareViewState>(find.byType(FlareView));
+    final measurement = FlareCaptionMeasurement.of(_materialContext(tester));
     final ambient = _ambientUnderMaterial(tester);
     // The painted caption styles — the hero name's readout and the
     // outcome's micro label — read off the hero cards.
@@ -3568,7 +3574,7 @@ void main() {
     expect(outcomeStyle, isNotNull, reason: 'the painted outcome style');
     expect(nameStyle, isNotNull, reason: 'the painted name style');
     List<int> boundaries(String text, TextStyle style) =>
-        state.debugCaptionRunBoundaries(
+        measurement.captionRunBoundaries(
           text,
           style,
           ambient,
@@ -3637,9 +3643,7 @@ void main() {
     expect(
       min1x,
       closeTo(
-        widestWord.ceilToDouble() +
-            1 +
-            FlareViewState.debugCaptionHorizontalPad,
+        widestWord.ceilToDouble() + 1 + flarePortraitCaptionPad.horizontal,
         0.01,
       ),
       reason:
@@ -3672,18 +3676,18 @@ void main() {
           textScaler: TextScaler.linear(scale),
         );
         final whole = _widestHeroCaptionWhole(tester);
-        final min = tester
-            .state<FlareViewState>(find.byType(FlareView))
-            .debugHeroMinCardWidth(
-              recruits,
-              ambient: _ambientUnderMaterial(tester),
-              textScaler: TextScaler.linear(scale),
-            );
+        final materialContext = _materialContext(tester);
+        final min = measureFlareHeroMinCardWidth(
+          measurement: FlareCaptionMeasurement.of(materialContext),
+          l10n: lookupAppLocalizations(locale),
+          uiTheme: OrionUiTheme.of(materialContext),
+          recruits: recruits,
+          ambient: _ambientUnderMaterial(tester),
+          textScaler: TextScaler.linear(scale),
+        );
         expect(
           min,
-          lessThanOrEqualTo(
-            whole / 2 + FlareViewState.debugCaptionHorizontalPad,
-          ),
+          lessThanOrEqualTo(whole / 2 + flarePortraitCaptionPad.horizontal),
           reason:
               '${locale.languageCode} at ${scale}x: the measured minimum '
               '$min must not treat the whole caption ($whole px) as one '
@@ -4914,80 +4918,62 @@ void main() {
     );
   });
 
-  testWidgets('the grown caption reserves what it paints; the forced '
-      'bound falls back conservatively', (tester) async {
-    // B1: at default text the caption rides the art and reserves nothing
-    // (covered by the shell test). When the wrapped caption misses the
-    // overlay budget — 3x text here — the card grows below the art and
-    // the estimate must reserve at least what the card finally paints.
-    const viewport = Size(320, 568);
-    Future<double> pumpedReservation(double scale) async {
-      await _pumpFlare(
-        tester,
-        scrip: 10,
-        result: FlareBatch([_duplicateDraw(Character.haruto)]),
-        viewport: viewport,
-        textScaler: TextScaler.linear(scale),
+  test(
+    'the caption reservation loop settles and falls back conservatively',
+    () {
+      var settledMeasures = 0;
+      final settled = settleFlareCaptionReservation(
+        initial: 10,
+        measureAtReservation: (reservation) {
+          settledMeasures += 1;
+          return reservation == 10 ? 20 : 15;
+        },
+        measureAtNarrowest: () => 99,
+        roundBound: 4,
       );
-      final heroKey = find.byKey(const ValueKey('flare-hero-haruto'));
-      final art = tester.getRect(
-        find
-            .descendant(of: heroKey, matching: find.byType(OrionAtlasSprite))
-            .first,
-      );
-      final name = tester
-          .renderObject<RenderParagraph>(
-            find.descendant(
-              of: heroKey,
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is RichText && widget.text.toPlainText() == 'Haruto',
-              ),
-            ),
-          )
-          .size
-          .height;
-      final outcome = tester
-          .renderObject<RenderParagraph>(
-            find.descendant(
-              of: heroKey,
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is RichText &&
-                    widget.text.toPlainText() ==
-                        _en.flareDrawRefund(grouped(10)),
-              ),
-            ),
-          )
-          .size
-          .height;
-      // _PortraitCard's shared caption furniture: the gap between the
-      // lines and the caption's vertical padding.
-      const captionGap = 2.0;
-      const captionPadVertical = 14.0;
-      final painted = name + captionGap + outcome + captionPadVertical;
-      expect(
-        tester.getRect(heroKey).bottom,
-        greaterThan(art.bottom),
-        reason:
-            'at ${scale}x the caption misses the overlay budget and '
-            'grows below the art',
-      );
-      return tester
-              .state<FlareViewState>(find.byType(FlareView))
-              .lastCaptionReservation -
-          painted;
-    }
+      expect(settled, 20);
+      expect(settledMeasures, 2);
 
-    expect(await pumpedReservation(3), greaterThanOrEqualTo(-1));
+      var fallbackMeasures = 0;
+      final fallback = settleFlareCaptionReservation(
+        initial: 10,
+        measureAtReservation: (reservation) {
+          fallbackMeasures += 1;
+          return reservation + 1;
+        },
+        measureAtNarrowest: () => 123,
+        roundBound: 2,
+      );
+      expect(fallback, 123);
+      expect(fallbackMeasures, 2);
+    },
+  );
+
+  testWidgets('the grown caption stays whole inside its card at large text', (
+    tester,
+  ) async {
+    // B1: at 3x the wrapped caption misses the overlay budget, so the card
+    // grows below the art. The paint itself is the invariant: the caption
+    // stays whole and inside the grown card.
+    await _pumpFlare(
+      tester,
+      scrip: 10,
+      result: FlareBatch([_duplicateDraw(Character.haruto)]),
+      viewport: const Size(320, 568),
+      textScaler: const TextScaler.linear(3),
+    );
+    final heroKey = find.byKey(const ValueKey('flare-hero-haruto'));
+    final art = tester.getRect(
+      find
+          .descendant(of: heroKey, matching: find.byType(OrionAtlasSprite))
+          .first,
+    );
+    expect(
+      tester.getRect(heroKey).bottom,
+      greaterThan(art.bottom),
+      reason: 'at 3x the caption misses the overlay budget and grows below',
+    );
     _expectCaptionsInsideCards(tester, 'the grown caption at 3x');
-
-    // The estimate's bound, forced to zero, takes the conservative
-    // fallback: the reservation only grows, so the layout stays covered.
-    FlareView.captionEstimateBound = 0;
-    addTearDown(() => FlareView.captionEstimateBound = 16);
-    expect(await pumpedReservation(3), greaterThanOrEqualTo(-1));
-    _expectCaptionsInsideCards(tester, 'the forced-bound fallback at 3x');
   });
 
   testWidgets('the measured action block keeps the lone portrait '
@@ -5123,14 +5109,6 @@ void main() {
       tester.state<ScrollableState>(_resultScrollable).position.maxScrollExtent,
       lessThan(0.5),
       reason: 'the grown caption is fully reserved — no scroll',
-    );
-    final paintedCaption = hero.height - art.height;
-    expect(
-      tester
-          .state<FlareViewState>(find.byType(FlareView))
-          .lastCaptionReservation,
-      greaterThanOrEqualTo(paintedCaption - 1),
-      reason: 'the estimate reserves at least the painted caption',
     );
     _expectCaptionsInsideCards(tester, 'the grown caption off the floor');
   });

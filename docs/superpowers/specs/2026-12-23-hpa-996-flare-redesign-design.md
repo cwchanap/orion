@@ -56,7 +56,7 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in C
    - The side padding is 8 instead of the button's usual 12. In the game's own font, `NEEDS 1,000 SCRIP` is then 120 px wide in the 125 px that a 320 px screen leaves.
    - The reason may wrap inside the button. It never decides whether the packs stack, so crossing 1,000 Scrip cannot move the layout.
 
-The screen is one scroll region. At default text size it fits both viewports without scrolling: the shell leaves 705 px at 844 and 429 px at 568, and the supplementary mockup reproduces those heights. The tightest case, an unaffordable Fire 10 with the guarantee still showing, leaves the fan 234 px at 320 × 568 in all three languages. Larger text or a shell message scrolls instead of overflowing.
+The screen is one scroll region. At default text size it fits both viewports without scrolling: the shell leaves 705 px at 844 and 429 px at 568, and the supplementary mockup reproduces those heights. The tightest case, an unaffordable Fire 10 with the guarantee still showing, leaves the fan 210 px at 320 × 568 in all three languages. Larger text or a shell message scrolls instead of overflowing.
 
 **Results.** The actions stay fixed. The heading moves into the scroll region above the portraits, so large text cannot squeeze them out. It wraps instead of ending in an ellipsis as it does today. At default text it sits where the mockup shows it.
 
@@ -98,4 +98,4 @@ The screen is one scroll region. At default text size it fits both viewports wit
 - **Results stay full screen.** The prototype uses a small dialog that closes to the same page. The game's result screen also holds the recruit cards, the balance and To Roster, and the page uses it to block a second purchase. The ticket asks to retain that information.
 - **The reason moves into the disabled button,** as in Camp. The price stays readable because the reason contains it.
 - **Banner copy goes.** The tracker asks for less text, and the mockup has none.
-- **The fan is shorter than the mockup on compact screens** (about 235 against 278 px), because the real shell bars are taller and the refund line needs a row.
+- **The fan is shorter than the mockup on compact screens** (about 210 against 278 px), because the real shell bars are taller and the refund line needs a row.

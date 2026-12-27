@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show BoxWidthStyle;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +8,7 @@ import '../models/game_models.dart';
 import '../rules/flare_rules.dart';
 import '../util/format.dart';
 import 'character_detail_parts.dart';
+import 'flare_caption_measurement.dart';
 import 'orion_atlas_sprite.dart';
 import 'orion_primary_button.dart';
 import 'orion_scroll_view.dart';
@@ -31,13 +31,6 @@ import 'orion_ui_theme.dart';
 /// with its NEW/duplicate outcome and refund, the aggregate trade-in and
 /// the resulting balance.
 class FlareView extends StatefulWidget {
-  /// The caption-estimate loop's round bound. Production never writes
-  /// this; a test forces it down (to 0, 1 or 2) to reach the
-  /// bound-exhausted fallback deterministically instead of constructing
-  /// a layout that would exhaust 16 rounds.
-  @visibleForTesting
-  static int captionEstimateBound = 16;
-
   const FlareView({
     super.key,
     required this.scrip,
@@ -83,21 +76,10 @@ class FlareView extends StatefulWidget {
   final VoidCallback? onOpenRoster;
 
   @override
-  State<FlareView> createState() => FlareViewState();
+  State<FlareView> createState() => _FlareViewState();
 }
 
-/// The [FlareView]'s state. Public so a test can read the single-portrait
-/// estimate's own caption reservation off it.
-class FlareViewState extends State<FlareView> {
-  /// The caption reservation the single portrait's estimate last settled
-  /// on — written during the result build; production never reads it.
-  double _lastCaptionReservation = 0;
-
-  /// The reservation behind the painted single portrait — the estimate's
-  /// own value, against which a test asserts the painted caption.
-  @visibleForTesting
-  double get lastCaptionReservation => _lastCaptionReservation;
-
+class _FlareViewState extends State<FlareView> {
   /// The pack size the player last fired — which button carries the
   /// spinner, the `SAVING…` line and the announcement while the save
   /// drains, and whose tap alone may start it. Cleared when the write
@@ -202,7 +184,7 @@ class FlareViewState extends State<FlareView> {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = MediaQuery.sizeOf(context).height < 740;
+        final compact = isCompactViewport(context);
         // The lower sections take 14px of side padding; the fan is sized
         // on the full viewport width, as the mockups draw it. Measure —
         // and stack — the sections against the row that is actually
@@ -254,37 +236,13 @@ class FlareViewState extends State<FlareView> {
     DefaultTextStyle ambient, {
     double? maxWidth,
   }) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: ambient.style.merge(style)),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      textHeightBehavior: ambient.textHeightBehavior,
-    )..layout(maxWidth: maxWidth ?? double.infinity);
-    // The render paragraph can paint a line a pixel taller than
-    // TextPainter reports (a 10px prose line measures 13.0 and paints
-    // 14.0), so every line carries a one-pixel rounding guard on top of
-    // the ceil — the estimate must never land under the real layout.
-    final height = painter.height.ceilToDouble() + 1;
-    painter.dispose();
-    return height;
+    return FlareCaptionMeasurement.of(
+      context,
+    ).height(text, style, ambient, maxWidth: maxWidth);
   }
 
-  double _textWidth(
-    String text,
-    TextStyle style,
-    DefaultTextStyle ambient, {
-    TextScaler? textScaler,
-  }) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: ambient.style.merge(style)),
-      textDirection: Directionality.of(context),
-      textScaler: textScaler ?? MediaQuery.textScalerOf(context),
-      textHeightBehavior: ambient.textHeightBehavior,
-    )..layout();
-    // The same one-pixel rounding guard as [_textHeight].
-    final width = painter.width.ceilToDouble() + 1;
-    painter.dispose();
-    return width;
+  double _textWidth(String text, TextStyle style, DefaultTextStyle ambient) {
+    return FlareCaptionMeasurement.of(context).width(text, style, ambient);
   }
 
   /// The lower sections' height at the live text scale: the odds panel,
@@ -339,25 +297,27 @@ class FlareViewState extends State<FlareView> {
         10 +
         3;
 
-    final guaranteeHeight = widget.firstTenFlareEligible
-        ? math.max(
-            16.0,
-            _textHeight(
-              context.l10n.flareGuaranteeLine,
-              // The line paints as a white label over the muted style —
-              // measure the same merged style it paints.
-              OrionTypography.prose(
-                context,
-                size: compact ? 12 : 13,
-                color: uiTheme.textMuted,
-              ).copyWith(color: uiTheme.textPrimary),
-              ambient,
-              // The line paints in the row beside the sparkle icon and
-              // its gap — measure it there, or a wrapped line is counted
-              // as one.
-              maxWidth: contentWidth - 16 - _guaranteeIconGap,
-            ),
-          )
+    // The row's leading 8px gap exists only when the row does.
+    final guaranteeSectionHeight = widget.firstTenFlareEligible
+        ? 8 +
+              math.max(
+                16.0,
+                _textHeight(
+                  context.l10n.flareGuaranteeLine,
+                  // The line paints as a white label over the muted style —
+                  // measure the same merged style it paints.
+                  OrionTypography.prose(
+                    context,
+                    size: compact ? 12 : 13,
+                    color: uiTheme.textMuted,
+                  ).copyWith(color: uiTheme.textPrimary),
+                  ambient,
+                  // The line paints in the row beside the sparkle icon and
+                  // its gap — measure it there, or a wrapped line is counted
+                  // as one.
+                  maxWidth: contentWidth - 16 - _guaranteeIconGap,
+                ),
+              )
         : 0.0;
 
     // Side by side each button splits the row; stacked each takes the
@@ -410,7 +370,7 @@ class FlareViewState extends State<FlareView> {
         ? packHeight(1) + _packGap + packHeight(FlareRules.guaranteedPackCount)
         : math.max(packHeight(1), packHeight(FlareRules.guaranteedPackCount));
 
-    return 8 + 12 + oddsHeight + 8 + guaranteeHeight + 8 + packsHeight + 12;
+    return 8 + 12 + oddsHeight + guaranteeSectionHeight + 8 + packsHeight + 12;
   }
 
   /// The refund row's Scrip icon and its gap — the text paints beside
@@ -715,7 +675,7 @@ class FlareViewState extends State<FlareView> {
         final rowWidth = constraints.maxWidth - 28;
         final actionsStacked = _actionsMustStack(fitContext, rowWidth);
         // The mockup's section gap: 14, or 8 on a compact screen.
-        final compact = MediaQuery.sizeOf(context).height < 740;
+        final compact = isCompactViewport(context);
         final sectionGap = compact ? 8.0 : 14.0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -872,12 +832,11 @@ class FlareViewState extends State<FlareView> {
     final overlayArt = artHeightFor(0);
     final overlayCaption = _portraitCaptionHeight(
       uiTheme,
-      batch,
+      draw,
       ambient,
       maxWidth: overlayArt * 2 / 3 - _PortraitCard.captionPad.horizontal,
     );
     if (overlayCaption <= overlayArt * _PortraitCard.captionOverlayBudget) {
-      _lastCaptionReservation = 0;
       return _singlePortraitCard(
         uiTheme,
         draw,
@@ -899,64 +858,37 @@ class FlareViewState extends State<FlareView> {
     // produce, because a wrapped caption is never shorter at a narrower
     // width. There is no measure past the bound or the fallback: both
     // exits already dominate the width the card will paint.
-    var reserved = _portraitCaptionHeight(
-      uiTheme,
-      batch,
-      ambient,
-      maxWidth: rowWidth - _PortraitCard.captionPad.horizontal,
-    );
-    var settled = false;
-    for (var round = 0; round < FlareView.captionEstimateBound; round += 1) {
-      final painted = _portraitCaptionHeight(
-        uiTheme,
-        batch,
-        ambient,
-        maxWidth:
-            artHeightFor(reserved) * 2 / 3 -
-            _PortraitCard.captionPad.horizontal,
-      );
-      if (painted <= reserved) {
-        settled = true;
-        break;
-      }
-      reserved = painted;
-    }
     // The narrowest width the card can ever paint: the art height is
     // min(clamp(…, 200, 440), rowWidth·3/2), so the smallest art height
     // is min(200, rowWidth·3/2) — the cap cuts under the floor exactly
     // when the row is narrower than the floor's two-thirds.
     final paintFloor = math.min(_portraitMinHeight, rowWidth * 3 / 2);
-    if (!settled) {
-      // The bound ran out with the reservation still growing: the last
-      // iterate was measured above the width that is about to paint. A
-      // wrapped caption is never shorter at a narrower width, so reserve
-      // the caption at [paintFloor]'s two-thirds minus the caption's
-      // side padding — the narrowest width the card can ever paint — and
-      // take the height left under it, exactly as the loop would have.
-      // Measuring at the 200px floor alone would miss the row-width cap:
-      // when the row is narrower than 133⅓ the cap pins the art below
-      // the floor and the card paints narrower still. The 1px floor
-      // keeps the measure meaningful on a degenerate row.
-      reserved = _portraitCaptionHeight(
+    final reserved = settleFlareCaptionReservation(
+      initial: _portraitCaptionHeight(
         uiTheme,
-        batch,
+        draw,
+        ambient,
+        maxWidth: rowWidth - _PortraitCard.captionPad.horizontal,
+      ),
+      measureAtReservation: (reservation) => _portraitCaptionHeight(
+        uiTheme,
+        draw,
+        ambient,
+        maxWidth:
+            artHeightFor(reservation) * 2 / 3 -
+            _PortraitCard.captionPad.horizontal,
+      ),
+      measureAtNarrowest: () => _portraitCaptionHeight(
+        uiTheme,
+        draw,
         ambient,
         maxWidth: math.max(
           paintFloor * 2 / 3 - _PortraitCard.captionPad.horizontal,
           1,
         ),
-      );
-    }
+      ),
+    );
     final height = artHeightFor(reserved);
-    // No re-measure beyond this point: both exits above reserve at
-    // least what any width the card can paint wraps — the settled round
-    // adopted a measure taken at its width or narrower, and the
-    // fallback is measured at the narrowest width the card can ever
-    // paint ([height] ≥ [paintFloor], so the painted width is never
-    // narrower and a wrapped caption is never taller there). A caption
-    // height is monotone in its measure width, so a re-measure here
-    // could only ever return what is already reserved.
-    _lastCaptionReservation = reserved;
     return _singlePortraitCard(uiTheme, draw, height, captionBelow: true);
   }
 
@@ -1144,23 +1076,18 @@ class FlareViewState extends State<FlareView> {
   /// its micro label, plus the caption's own furniture.
   double _portraitCaptionHeight(
     OrionUiTheme uiTheme,
-    FlareBatch batch,
+    FlareDraw draw,
     DefaultTextStyle ambient, {
     required double maxWidth,
     double nameSize = 16,
-    String? outcomeText,
-    Character? character,
   }) {
-    final draw = batch.draws.single;
-    final outcome =
-        outcomeText ??
-        (draw.isNew
-            ? context.l10n.flareNewRecruit
-            : context.l10n.flareDrawRefund(grouped(draw.scripRefund)));
+    final outcome = draw.isNew
+        ? context.l10n.flareNewRecruit
+        : context.l10n.flareDrawRefund(grouped(draw.scripRefund));
     return _PortraitCard.captionPad.vertical +
         _PortraitCard.captionGap +
         _textHeight(
-          (character ?? draw.character).displayName(context.l10n),
+          draw.character.displayName(context.l10n),
           OrionTypography.readout(size: nameSize, color: uiTheme.textPrimary),
           ambient,
           maxWidth: maxWidth,
@@ -1174,292 +1101,6 @@ class FlareViewState extends State<FlareView> {
           ambient,
           maxWidth: maxWidth,
         );
-  }
-
-  /// The caption's measuring painter — the same merged style,
-  /// direction, text scale, height behavior and locale the painted
-  /// caption lays out with. The locale is the one [RichText] falls
-  /// back to from its own context; it selects CJK glyph variants and
-  /// font fallbacks, so the measurement reads the glyphs the caption
-  /// actually paints.
-  TextPainter _captionPainter(
-    String text,
-    TextStyle style,
-    DefaultTextStyle ambient,
-    TextScaler textScaler,
-  ) {
-    return TextPainter(
-      text: TextSpan(text: text, style: ambient.style.merge(style)),
-      textDirection: Directionality.of(context),
-      textScaler: textScaler,
-      textHeightBehavior: ambient.textHeightBehavior,
-      locale: Localizations.maybeLocaleOf(context),
-    );
-  }
-
-  /// The widest run of [text] the text engine's line breaker cannot
-  /// break at [style] — the width a caption needs for [text] even when
-  /// it wraps. The engine decides the breaks (see [_captionRuns]); the
-  /// same painter measures each run's box at full width, where every
-  /// run lays out whole. Display text is never split on spaces to find
-  /// the runs.
-  double _widestUnbreakableRunWidth(
-    String text,
-    TextStyle style,
-    DefaultTextStyle ambient, {
-    TextScaler? textScaler,
-  }) {
-    if (text.isEmpty) return 0;
-    final scaler = textScaler ?? MediaQuery.textScalerOf(context);
-    final painter = _captionPainter(text, style, ambient, scaler);
-    var widest = 0.0;
-    try {
-      painter.layout();
-      for (final (start, end) in _captionRuns(
-        text,
-        painter,
-        style,
-        ambient,
-        scaler,
-      )) {
-        widest = math.max(widest, _runBoxWidth(painter, start, end));
-      }
-    } finally {
-      painter.dispose();
-    }
-    return widest;
-  }
-
-  /// The widest box of the run [start]..[end) inside [painter]'s laid
-  /// out text, measured at full width where every run lays out whole.
-  double _runBoxWidth(TextPainter painter, int start, int end) {
-    var widest = 0.0;
-    for (final box in painter.getBoxesForSelection(
-      TextSelection(baseOffset: start, extentOffset: end),
-      boxWidthStyle: BoxWidthStyle.max,
-    )) {
-      widest = math.max(widest, box.right - box.left);
-    }
-    return widest;
-  }
-
-  /// The code-unit runs [text]'s caption measurement breaks into —
-  /// the engine break iterator's word runs (words in English), with
-  /// runs of the CJK characters that line-break between glyphs
-  /// subdivided at the engine's real line-break opportunities
-  /// (normally one glyph — see [_probedLineBreaks]), so a spaceless
-  /// Japanese or Chinese caption is never one unbreakable run.
-  /// Contiguous, ordered, covering [text]. [painter] must have laid
-  /// [text] out at infinite width; the rest of the arguments rebuild
-  /// the probe painters the subdivision probes with.
-  List<(int, int)> _captionRuns(
-    String text,
-    TextPainter painter,
-    TextStyle style,
-    DefaultTextStyle ambient,
-    TextScaler textScaler,
-  ) {
-    final runs = <(int, int)>[];
-    var start = 0;
-    final seen = <int>{};
-    for (var offset = 0; offset <= text.length; offset += 1) {
-      final range = painter.getWordBoundary(TextPosition(offset: offset));
-      if (range.start == range.end || !seen.add(range.start)) continue;
-      if (_isGlyphBreakableRun(text, range.start, range.end)) {
-        for (final k in _probedLineBreaks(
-          text,
-          range.start,
-          range.end,
-          style,
-          ambient,
-          textScaler,
-        )) {
-          runs.add((start, k));
-          start = k;
-        }
-      }
-      runs.add((start, range.end));
-      start = range.end;
-    }
-    return runs;
-  }
-
-  /// Whether the run's characters include the CJK ones the line
-  /// breaker may split between glyphs — kana, ideographs, Hangul and
-  /// their punctuation and fullwidth forms, the spaceless text the
-  /// shipped captions draw (astral-plane ideographs aside).
-  // shortcut: kinsoku punctuation and astral ideographs are neither
-  // probed nor tested — no shipped caption has either; revisit when
-  // one does.
-  bool _isGlyphBreakableRun(String text, int start, int end) {
-    for (var i = start; i < end; i += 1) {
-      final unit = text.codeUnitAt(i);
-      if ((unit >= 0x2E80 && unit <= 0x9FFF) ||
-          (unit >= 0xAC00 && unit <= 0xD7FF) ||
-          (unit >= 0xF900 && unit <= 0xFAFF) ||
-          (unit >= 0xFF00 && unit <= 0xFFEF)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /// The offsets in [start]..[end) where the engine's line breaker
-  /// breaks [text] here, measured the way the engine breaks a line:
-  /// "\u200B" + [text] (the marker is a UAX-14 line-break opportunity
-  /// of its own) laid out once at infinite width — each prefix's
-  /// width reads off that layout as the caret x at offset 1 + k, and
-  /// a probe of the same marked text at a width fitting exactly that
-  /// prefix plus half the next glyph ends its first line at k + 1 iff
-  /// the engine breaks there; when it does not, the first line stops
-  /// at an earlier opportunity (at worst the marker), short of the
-  /// candidate. Only CJK runs are probed — for their glyph boundaries
-  /// every candidate here is a genuine opportunity (kinsoku
-  /// punctuation aside; no shipped caption carries it), so each
-  /// reported offset is a probed first-line end. The engine's
-  /// emergency fill can land on a non-opportunity and mimic a break
-  /// (observed on Latin words), which is why runs the break iterator
-  /// calls words stand whole unless they are CJK. Display text is
-  /// never sliced: prefix widths come from caret positions in the one
-  /// full layout, never from substring painters.
-  /// Exposed only through [debugCaptionRunBoundaries].
-  List<int> _probedLineBreaks(
-    String text,
-    int start,
-    int end,
-    TextStyle style,
-    DefaultTextStyle ambient,
-    TextScaler textScaler,
-  ) {
-    final marked = _captionPainter('\u200B$text', style, ambient, textScaler)
-      ..layout();
-    double caretX(int offset) =>
-        marked.getOffsetForCaret(TextPosition(offset: offset), Rect.zero).dx;
-    final probe = _captionPainter('\u200B$text', style, ambient, textScaler);
-    final breaks = <int>[];
-    try {
-      for (var k = start + 1; k < end; k += 1) {
-        final fitsUpTo = caretX(1 + k) + (caretX(k + 2) - caretX(k + 1)) / 2;
-        probe.layout(maxWidth: fitsUpTo);
-        if (probe.getLineBoundary(const TextPosition(offset: 0)).end == 1 + k) {
-          breaks.add(k);
-        }
-      }
-    } finally {
-      marked.dispose();
-      probe.dispose();
-    }
-    return breaks;
-  }
-
-  /// R5: the narrowest recruit-card width that keeps every caption run
-  /// the text engine cannot break whole — the shown recruits' widest
-  /// name run at the hero cards' 14px readout, or the outcome's widest
-  /// run (`RECRUIT`) at its 10px micro label, rounded the way
-  /// [_textWidth] rounds a single line (ceil + the one-pixel guard, so
-  /// the estimate never lands under the real layout), plus the
-  /// caption's horizontal padding. Measured at the live text scale, so
-  /// it replaces the old scaled constant. Japanese and Chinese
-  /// captions carry no spaces, and their engine-measured runs are
-  /// line-break runs — per glyph — so the row no longer reflows merely
-  /// because a spaceless caption is wider than its share; the caption
-  /// then wraps between glyphs inside the card, as CJK text normally
-  /// does.
-  double _heroMinCardWidth(
-    OrionUiTheme uiTheme,
-    List<FlareDraw> recruits,
-    DefaultTextStyle ambient, {
-    TextScaler? textScaler,
-  }) {
-    var widest = 0.0;
-    for (final draw in recruits) {
-      widest = math.max(
-        widest,
-        _widestUnbreakableRunWidth(
-          draw.character.displayName(context.l10n),
-          OrionTypography.readout(size: 14, color: uiTheme.textPrimary),
-          ambient,
-          textScaler: textScaler,
-        ),
-      );
-    }
-    widest = math.max(
-      widest,
-      _widestUnbreakableRunWidth(
-        context.l10n.flareNewRecruit,
-        OrionTypography.microLabel(
-          size: 10,
-          color: uiTheme.naniteGreen,
-        ).copyWith(letterSpacing: 1.1),
-        ambient,
-        textScaler: textScaler,
-      ),
-    );
-    return widest.ceilToDouble() + 1 + _PortraitCard.captionPad.horizontal;
-  }
-
-  /// The recruit caption's horizontal padding — exposed so tests
-  /// derive the measured minimum's relation (widest engine run plus
-  /// this) without pinning the padding.
-  @visibleForTesting
-  static double get debugCaptionHorizontalPad =>
-      _PortraitCard.captionPad.horizontal;
-
-  /// The run boundaries the caption measurement splits [text] into at
-  /// [style] — the engine's line-break decisions (the break iterator's
-  /// word runs in English; probed first-line ends, normally per glyph,
-  /// inside CJK runs — see [_probedLineBreaks]) the hero row's minimum
-  /// is built from. Start and end of [text] are always included.
-  /// Exposed so tests assert the decisions on real caption strings.
-  @visibleForTesting
-  List<int> debugCaptionRunBoundaries(
-    String text,
-    TextStyle style,
-    DefaultTextStyle ambient, {
-    TextScaler? textScaler,
-  }) {
-    if (text.isEmpty) return const [0];
-    final scaler = textScaler ?? MediaQuery.textScalerOf(context);
-    final painter = _captionPainter(text, style, ambient, scaler);
-    final boundaries = {0, text.length};
-    try {
-      painter.layout();
-      for (final (start, end) in _captionRuns(
-        text,
-        painter,
-        style,
-        ambient,
-        scaler,
-      )) {
-        boundaries
-          ..add(start)
-          ..add(end);
-      }
-    } finally {
-      painter.dispose();
-    }
-    return boundaries.toList()..sort();
-  }
-
-  /// The hero row's measured minimum card width for [recruits] at
-  /// [textScaler] — the exact measurement [_buildHeroRow] reflows on,
-  /// exposed so tests derive the 150 px whole-word boundary from the
-  /// measurement instead of pinned constants. [ambient] must be the
-  /// settled style the row paints with (read it from under the
-  /// Material; this state's own context would under-measure, see
-  /// [build]).
-  @visibleForTesting
-  double debugHeroMinCardWidth(
-    List<FlareDraw> recruits, {
-    required DefaultTextStyle ambient,
-    TextScaler? textScaler,
-  }) {
-    return _heroMinCardWidth(
-      OrionUiTheme.of(context),
-      recruits.take(3).toList(),
-      ambient,
-      textScaler: textScaler,
-    );
   }
 
   /// The trade-in details' height (dog tags line + refund total) at the
@@ -1510,6 +1151,16 @@ class FlareViewState extends State<FlareView> {
     required DefaultTextStyle ambient,
   }) {
     final shown = recruits.take(3).toList();
+    // The measured minimum depends on the captions and text environment,
+    // not on the row's constraints. Run its glyph probes once per build
+    // instead of inside every LayoutBuilder pass.
+    final minCardWidth = measureFlareHeroMinCardWidth(
+      measurement: FlareCaptionMeasurement.of(context),
+      l10n: context.l10n,
+      uiTheme: uiTheme,
+      recruits: shown,
+      ambient: ambient,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         // The spec caps the card at 150 px in logical pixels — wider
@@ -1529,7 +1180,6 @@ class FlareViewState extends State<FlareView> {
         // as the row allows, capped at 150 — and the caption then
         // wraps inside the capped card: runs may break only in that
         // fallback, and the card grows below the art, never cut.
-        final minCardWidth = _heroMinCardWidth(uiTheme, shown, ambient);
         final rowWidth = constraints.maxWidth;
         var columns = shown.length;
         while (columns > 1 &&
@@ -1565,12 +1215,10 @@ class FlareViewState extends State<FlareView> {
                 captionBelow:
                     _portraitCaptionHeight(
                       uiTheme,
-                      FlareBatch([draw]),
+                      draw,
                       ambient,
                       maxWidth: cardWidth - _PortraitCard.captionPad.horizontal,
                       nameSize: 14,
-                      outcomeText: context.l10n.flareNewRecruit,
-                      character: draw.character,
                     ) >
                     (cardWidth / 0.7) * _PortraitCard.captionOverlayBudget,
                 nameSize: 14,
@@ -2112,7 +1760,7 @@ class _PortraitCard extends StatelessWidget {
   /// The caption's furniture below the art — its padding and the gap
   /// between the name and the outcome — shared with the callers'
   /// caption measure, which reserves exactly what paints.
-  static const captionPad = EdgeInsets.fromLTRB(6, 6, 6, 8);
+  static const captionPad = flarePortraitCaptionPad;
   static const captionGap = 2.0;
 
   /// The share of the art box the overlay caption may cover before the
@@ -2154,82 +1802,91 @@ class _PortraitCard extends StatelessWidget {
       right: chipCorner == _ChipCorner.topRight ? 4 : null,
       child: CharacterRankChip(rank: character.rank, size: 22),
     );
-    if (!nameWraps) {
-      // The fan's overlay: the name scales to fit over the art.
-      final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
+
+    Widget cardSemantics(Widget child) {
       return Semantics(
         label: semanticsLabel,
-        child: ExcludeSemantics(
-          child: SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: uiTheme.hullBlack,
-                shape: bevel,
-              ),
-              child: ClipPath(
-                clipper: clipper,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    art,
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 44.0 * textScale,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                uiTheme.voidBlack.withValues(alpha: 0),
-                                uiTheme.voidBlack.withValues(alpha: .9),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    chip,
-                    Positioned(
-                      left: nameInsets.left,
-                      right: nameInsets.right,
-                      bottom: 6,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          character.displayName(context.l10n),
-                          maxLines: 1,
-                          textAlign: TextAlign.center,
-                          style: OrionTypography.readout(
-                            size: 16,
-                            color: uiTheme.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // The rank edge paints last, over the art: a border on
-                    // the background box sits behind the full-size clipped
-                    // sprite and never shows over opaque portraits. This is
-                    // CharacterFaceTile's foreground-edge pattern.
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(shape: bevel),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+        child: ExcludeSemantics(child: child),
+      );
+    }
+
+    Widget clipped(Widget child) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(color: uiTheme.hullBlack, shape: bevel),
+        child: ClipPath(clipper: clipper, child: child),
+      );
+    }
+
+    Widget fixedCard(List<Widget> children) {
+      return cardSemantics(
+        SizedBox(
+          width: slotWidth,
+          height: slotHeight,
+          child: clipped(Stack(fit: StackFit.expand, children: children)),
+        ),
+      );
+    }
+
+    Widget captionScrim(double height) {
+      return Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: height,
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  uiTheme.voidBlack.withValues(alpha: 0),
+                  uiTheme.voidBlack.withValues(alpha: .9),
+                ],
               ),
             ),
           ),
         ),
       );
+    }
+
+    // The rank edge paints last, over the art: a border on the background
+    // box sits behind the full-size clipped sprite and never shows over
+    // opaque portraits. This is CharacterFaceTile's foreground-edge pattern.
+    Widget foregroundEdge() {
+      return Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(decoration: ShapeDecoration(shape: bevel)),
+        ),
+      );
+    }
+
+    if (!nameWraps) {
+      // The fan's overlay: the name scales to fit over the art.
+      final textScale = MediaQuery.textScalerOf(context).scale(11) / 11;
+      return fixedCard([
+        art,
+        captionScrim(44.0 * textScale),
+        chip,
+        Positioned(
+          left: nameInsets.left,
+          right: nameInsets.right,
+          bottom: 6,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              character.displayName(context.l10n),
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: OrionTypography.readout(
+                size: 16,
+                color: uiTheme.textPrimary,
+              ),
+            ),
+          ),
+        ),
+        foregroundEdge(),
+      ]);
     }
     // The result cards' caption: at default text it rides the art's
     // bottom inside the slot box over a scrim — the mockup's overlay —
@@ -2268,100 +1925,41 @@ class _PortraitCard extends StatelessWidget {
       ],
     );
     if (!captionBelow) {
-      return Semantics(
-        label: semanticsLabel,
-        child: ExcludeSemantics(
-          child: SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: uiTheme.hullBlack,
-                shape: bevel,
-              ),
-              child: ClipPath(
-                clipper: clipper,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    art,
-                    // The scrim behind the caption — the budget-sized
-                    // region the caption was measured to stay inside.
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: slotHeight * captionOverlayBudget,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                uiTheme.voidBlack.withValues(alpha: 0),
-                                uiTheme.voidBlack.withValues(alpha: .9),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    chip,
-                    Positioned(
-                      left: captionPad.left,
-                      right: captionPad.right,
-                      bottom: overlayBottomPad,
-                      child: IgnorePointer(child: caption),
-                    ),
-                    // The rank edge paints last, over the art: a border on
-                    // the background box sits behind the full-size clipped
-                    // sprite and never shows over opaque portraits. This is
-                    // CharacterFaceTile's foreground-edge pattern.
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(shape: bevel),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      return fixedCard([
+        art,
+        // The scrim behind the caption — the budget-sized region the
+        // caption was measured to stay inside.
+        captionScrim(slotHeight * captionOverlayBudget),
+        chip,
+        Positioned(
+          left: captionPad.left,
+          right: captionPad.right,
+          bottom: overlayBottomPad,
+          child: IgnorePointer(child: caption),
         ),
-      );
+        foregroundEdge(),
+      ]);
     }
     // The grown card: the caption paints below the art and the card
-    // grows with it.
-    return Semantics(
-      label: semanticsLabel,
-      child: ExcludeSemantics(
-        child: SizedBox(
-          width: slotWidth,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: ShapeDecoration(shape: bevel),
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: uiTheme.hullBlack,
-                shape: bevel,
-              ),
-              child: ClipPath(
-                clipper: clipper,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: slotHeight,
-                      child: Stack(fit: StackFit.expand, children: [art, chip]),
-                    ),
-                    Padding(padding: captionPad, child: caption),
-                  ],
+    // grows with it. The foreground decoration wraps art and caption
+    // alike instead of stopping at the art's box.
+    return cardSemantics(
+      SizedBox(
+        width: slotWidth,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(shape: bevel),
+          child: clipped(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: slotHeight,
+                  child: Stack(fit: StackFit.expand, children: [art, chip]),
                 ),
-              ),
+                Padding(padding: captionPad, child: caption),
+              ],
             ),
           ),
         ),
