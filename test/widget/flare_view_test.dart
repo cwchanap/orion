@@ -3341,7 +3341,6 @@ void main() {
     // advances scale, letterSpacing does not.
     await pumpJa(1);
     final share = heroRect('elena').width;
-    final heightOneLine = elenaParagraph().size.height;
     final whole1 = elenaParagraph().getMaxIntrinsicWidth(0);
     await pumpJa(2);
     final whole2 = elenaParagraph().getMaxIntrinsicWidth(0);
@@ -3381,12 +3380,46 @@ void main() {
             'three distinct columns at ${sMiss.toStringAsFixed(2)}x in Japanese',
       );
     }
-    // The name itself wrapped: its painted caption stacks more lines
-    // than the single line it paints at 1x.
+    // The name itself wrapped — counted from the paint, not from the
+    // paragraph's height: height alone grows with the text scale, so a
+    // forced single line at this scale would clear any 1x-height
+    // comparison. Every glyph cluster's selection boxes must span at
+    // least two distinct line tops. And wrapping is the only option:
+    // one glyph's advance still fits the card's caption content width,
+    // so the name wraps because the whole name misses the share, never
+    // because a glyph is cut. A one-line name here is exactly the
+    // regression this test pins — the measurement treating エレナ as one
+    // unbreakable word.
+    final paragraph = elenaParagraph();
+    final lineTops = <double>{};
+    for (var i = 0; i < _ja.characterElenaShortName.length; i += 1) {
+      for (final box in paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: i, extentOffset: i + 1),
+      )) {
+        lineTops.add(box.top);
+      }
+    }
     expect(
-      elenaParagraph().size.height,
-      greaterThan(heightOneLine * 1.5),
-      reason: 'エレナ wraps between glyphs inside the card',
+      lineTops.length,
+      greaterThanOrEqualTo(2),
+      reason:
+          'エレナ paints at least two distinct lines inside its card at '
+          '${sMiss.toStringAsFixed(2)}x in Japanese — the name wrapped '
+          'between glyphs, never as one unbreakable word',
+    );
+    final glyphBox = paragraph
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 1),
+        )
+        .single;
+    expect(
+      glyphBox.right - glyphBox.left,
+      lessThanOrEqualTo(
+        heroRect('elena').width - FlareViewState.debugCaptionHorizontalPad,
+      ),
+      reason:
+          'one glyph still fits the card\'s caption content width at '
+          '${sMiss.toStringAsFixed(2)}x in Japanese — the wrap cannot cut a glyph',
     );
     expectNoCutParagraphs(tester, 'Japanese Elena at the derived scale');
     _expectCaptionsInsideCards(tester, 'Japanese Elena at the derived scale');
@@ -3466,7 +3499,12 @@ void main() {
     // ("\u200B" + text at a width fitting exactly up to the candidate)
     // whose first line ended at candidate + 1 — the engine's own
     // first-line ends. Katakana and kanji break between glyphs; the
-    // break iterator's Latin words never split inside.
+    // break iterator's Latin words never split inside. These examples
+    // run under the default English-locale tree (no `locale:` passed —
+    // the per-glyph breaks are the engine's line-break decisions for
+    // the strings, not a Japanese UI locale), and in `NEW RECRUIT`
+    // offset 3 is the space run's start — the boundary after `NEW` —
+    // while 4 is the opportunity after the space.
     await _pumpFlare(
       tester,
       scrip: 2105,
