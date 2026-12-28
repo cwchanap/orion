@@ -117,6 +117,7 @@ class BoardEndpointComponent extends PositionComponent
 
   @override
   void renderLaneMarks(Canvas canvas) {
+    if (endpoint.footShadow.isEmpty) return;
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(cellSize * 0.06, 0),

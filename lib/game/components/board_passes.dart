@@ -48,18 +48,23 @@ void renderBattle(
   final drawn = components.whereType<BoardDrawing>().toList();
   final enemies = components.whereType<EnemyComponent>().toList();
 
-  void onGround(double height, Component component, void Function() draw) {
+  /// Lays everything [draw] paints flat on the ground at [height].
+  void onGround(double height, void Function() draw) {
     final ground = projection.groundTransform(height);
     canvas
       ..save()
       ..translate(0, ground.offsetY)
       ..scale(1, ground.scaleY);
-    if (component is PositionComponent) {
-      canvas.translate(
-        component.topLeftPosition.x,
-        component.topLeftPosition.y,
-      );
-    }
+    draw();
+    canvas.restore();
+  }
+
+  void inPlace(Component component, void Function() draw) {
+    if (component is! PositionComponent) return draw();
+    final corner = component.topLeftPosition;
+    canvas
+      ..save()
+      ..translate(corner.x, corner.y);
     draw();
     canvas.restore();
   }
@@ -77,23 +82,23 @@ void renderBattle(
     canvas.restore();
   }
 
-  for (final board in components.whereType<BoardComponent>()) {
-    onGround(
-      0,
-      board,
-      () => board.renderTerrain(canvas, westEdge: westEdge - board.position.x),
-    );
-  }
-  for (final component in drawn) {
-    onGround(0, component, () => component.renderLaneMarks(canvas));
-  }
-  for (final component in drawn) {
-    onGround(
-      projection.snowHeight,
-      component,
-      () => component.renderSnowMarks(canvas),
-    );
-  }
+  onGround(0, () {
+    for (final board in components.whereType<BoardComponent>()) {
+      inPlace(
+        board,
+        () =>
+            board.renderTerrain(canvas, westEdge: westEdge - board.position.x),
+      );
+    }
+    for (final component in drawn) {
+      inPlace(component, () => component.renderLaneMarks(canvas));
+    }
+  });
+  onGround(projection.snowHeight, () {
+    for (final component in drawn) {
+      inPlace(component, () => component.renderSnowMarks(canvas));
+    }
+  });
 
   // List.sort is not stable, so equal depths keep their child order.
   final standing = components.whereType<StandingArt>().indexed.toList()

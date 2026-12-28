@@ -31,10 +31,11 @@ void main() {
     // game draws at 1x as it does in the app and is enlarged afterwards.
     final board = PictureRecorder();
     game.renderTree(Canvas(board));
+    final frame = board.endRecording();
     final recorder = PictureRecorder();
     Canvas(recorder)
       ..scale(pixelRatio)
-      ..drawPicture(board.endRecording());
+      ..drawPicture(frame);
     final picture = recorder.endRecording();
     final image = await picture.toImage(
       (screen.width * pixelRatio).round(),
@@ -43,6 +44,7 @@ void main() {
     final png = await image.toByteData(format: ImageByteFormat.png);
     image.dispose();
     picture.dispose();
+    frame.dispose();
     Directory(dir).createSync(recursive: true);
     File('$dir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   }
@@ -96,7 +98,9 @@ void main() {
       game.update(1 / 30);
       game.processLifecycleEvents();
       // Effects only age once they have been drawn.
-      game.renderTree(Canvas(PictureRecorder()));
+      final frame = PictureRecorder();
+      game.renderTree(Canvas(frame));
+      frame.endRecording().dispose();
     }
   }
 

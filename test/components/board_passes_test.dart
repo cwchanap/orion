@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/board_endpoint_component.dart';
 import 'package:orion/game/components/board_passes.dart';
 import 'package:orion/game/components/enemy_component.dart';
+import 'package:orion/game/components/gravity_field_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/board_projection.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
@@ -155,6 +156,24 @@ void main() {
           .distance,
       lessThan(1e-4),
     );
+  });
+
+  test('a gravity field lies on the lane, under the banks', () {
+    final field = GravityFieldComponent(
+      ownerTowerId: 1,
+      stats: GameBalance.towerStats(TowerType.gravityWell, level: 1),
+      center: Vector2(50, 90),
+      enemiesProvider: () => const [],
+    );
+    int calls(void Function(Canvas canvas) draw) {
+      final canvas = TestRecordingCanvas();
+      draw(canvas);
+      return canvas.invocations.length;
+    }
+
+    expect(calls(field.renderLaneMarks), 1);
+    expect(calls(field.renderSnowMarks), 0);
+    expect(calls((canvas) => field.renderAir(canvas, tiltedBoard)), 0);
   });
 
   test('standing art keeps its size, with its feet on its ground', () {
