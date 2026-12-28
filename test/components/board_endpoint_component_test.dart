@@ -140,6 +140,17 @@ void main() {
       expect(make(BoardEndpoint.hearth).depth, 200 + _cell / 2);
     });
 
+    test('only the Hearth casts a foot shadow', () {
+      int marks(BoardEndpoint endpoint) {
+        final canvas = TestRecordingCanvas();
+        make(endpoint).renderLaneMarks(canvas);
+        return canvas.invocations.length;
+      }
+
+      expect(marks(BoardEndpoint.gate), 0);
+      expect(marks(BoardEndpoint.hearth), 1);
+    });
+
     test('without a sheet each end is drawn as a circle on its feet', () async {
       for (final endpoint in BoardEndpoint.values) {
         final image = await _rasterize(120, 120, (canvas) {

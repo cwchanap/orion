@@ -423,12 +423,15 @@ class CombatFeedbackComponent extends Component with BoardDrawing {
       final beyond =
           projection.project(end.toOffset()) -
           projection.project(_beamTarget.toOffset());
-      _strokePaint.color = _color.withValues(alpha: alpha);
-      canvas.drawLine(
-        weapon,
-        target + aim * (beyond.distance / aim.distance),
-        _strokePaint,
-      );
+      // A target drawn right on the weapon leaves no line to aim along.
+      if (aim.distance > 0) {
+        _strokePaint.color = _color.withValues(alpha: alpha);
+        canvas.drawLine(
+          weapon,
+          target + aim * (beyond.distance / aim.distance),
+          _strokePaint,
+        );
+      }
     }
     _renderAccents(canvas, _drawnHits(projection), alpha);
   }

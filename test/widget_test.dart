@@ -64,7 +64,6 @@ import 'support/orion_finders.dart';
 import 'support/command_deck_fixtures.dart';
 import 'support/reactor_rim_visual_capture.dart';
 import 'support/real_fonts.dart';
-import 'support/enemy_bodies.dart';
 import 'support/enemy_sprite_files.dart';
 
 /// Common page shell for widget tests. Defaults to a no-op feedback service
@@ -11076,7 +11075,7 @@ void main() {
       final overlayLayout = EnemyOverlayLayout.compute(
         overlayState,
         boss.radius,
-        bodyTop: squareBody(boss.radius).top,
+        bodyTop: boss.bodyBox.top,
       );
       expect(
         overlayLayout.slowedRingRadius,
@@ -11252,7 +11251,7 @@ void main() {
           radius: radius,
           towerVarietySheet: boss.towerVarietySheet,
           name: name,
-          body: squareBody(radius),
+          body: boss.bodyBox,
         );
         final picture = recorder.endRecording();
         final image = await picture.toImage(rasterSize, rasterSize);
@@ -11684,6 +11683,7 @@ void main() {
           bossName: name ?? boss.bossName,
           bossNameLocale: boss.bossNameLocale,
           radius: boss.radius,
+          cellSize: boss.cellSize,
         );
         if (health != null) logic.health = health;
         if (shield != null) logic.shield = shield;
@@ -11748,7 +11748,7 @@ void main() {
         final layout = EnemyOverlayLayout.compute(
           boss.overlayState,
           boss.radius,
-          bodyTop: squareBody(boss.radius).top,
+          bodyTop: boss.bodyBox.top,
         );
         final labelPainter = TextPainter(
           text: TextSpan(
@@ -11961,7 +11961,7 @@ void main() {
           final twinLayout = EnemyOverlayLayout.compute(
             entry.value.overlayState,
             entry.value.radius,
-            bodyTop: squareBody(entry.value.radius).top,
+            bodyTop: entry.value.bodyBox.top,
           );
           expect(
             (

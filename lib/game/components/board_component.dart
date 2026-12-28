@@ -63,6 +63,11 @@ class BoardComponent extends PositionComponent with BoardDrawing {
       }(),
   };
 
+  // The banks never change either: one gradient serves a whole row, and each
+  // cell keeps its icicles as an x and a length.
+  final Map<int, Gradient> _bankGradients = {};
+  final Map<GridPosition, List<(double x, double length)>> _icicles = {};
+
   bool _isLane(GridPosition cell) =>
       _lane.contains(cell) ||
       (cell.row == pathCells.first.row && cell.column < pathCells.first.column);
@@ -245,7 +250,7 @@ class BoardComponent extends PositionComponent with BoardDrawing {
   void _renderBank(Canvas canvas, GridPosition cell) {
     final lane = cellRect(cell);
     final top = lane.top - bankRise;
-    _bankPaint.shader = Gradient.linear(
+    _bankPaint.shader = _bankGradients[cell.row] ??= Gradient.linear(
       Offset(0, top),
       Offset(0, lane.top),
       const [Color(0xFF8499BE), Color(0xFF526CA2)],
@@ -255,15 +260,22 @@ class BoardComponent extends PositionComponent with BoardDrawing {
       _bankPaint,
     );
     _iciclePaint.strokeWidth = cellSize * 0.033;
-    final random = math.Random(cell.column * 31 + cell.row);
-    const icicles = 5;
-    for (var i = 0; i < icicles; i++) {
-      final x =
-          lane.left +
-          cellSize * (i + 0.2 + 0.6 * random.nextDouble()) / icicles;
-      final length = bankRise * (0.35 + 0.5 * random.nextDouble());
+    for (final (x, length) in _icicles[cell] ??= _placeIcicles(cell)) {
       canvas.drawLine(Offset(x, top), Offset(x, top + length), _iciclePaint);
     }
+  }
+
+  List<(double x, double length)> _placeIcicles(GridPosition cell) {
+    final random = math.Random(cell.column * 31 + cell.row);
+    const count = 5;
+    return [
+      for (var i = 0; i < count; i++)
+        (
+          cellSize *
+              (cell.column + (i + 0.2 + 0.6 * random.nextDouble()) / count),
+          bankRise * (0.35 + 0.5 * random.nextDouble()),
+        ),
+    ];
   }
 
   /// The bright rim of the snow around a lane cell.

@@ -481,6 +481,31 @@ void main() {
         expect(beamEnd.dx, greaterThan(60));
       });
 
+      test('pierce draws no beam at a target drawn right on the weapon', () {
+        final target = drawnAt(30, 0, lift: 12);
+        final shooter = tiltedBoard.project(
+          Offset.zero,
+          height: tiltedBoard.snowHeight,
+        );
+        final feedback = CombatFeedbackComponent.pierce(
+          origin: Vector2.zero(),
+          weaponOffset: target - shooter,
+          beamTarget: Vector2(30, 0),
+          beamTargetLift: 12,
+          positions: [Vector2(30, 0), Vector2(60, 0)],
+          color: const Color(0xFFE8F1FF),
+        );
+        final canvas = TestRecordingCanvas();
+
+        renderCue(feedback, canvas);
+
+        Iterable<Symbol> calls(Symbol name) => canvas.invocations
+            .map((call) => call.invocation.memberName)
+            .where((member) => member == name);
+        expect(calls(#drawLine), isEmpty);
+        expect(calls(#drawCircle), hasLength(2));
+      });
+
       test(
         'pierce draws only accents when the beam target sits on the origin',
         () {
