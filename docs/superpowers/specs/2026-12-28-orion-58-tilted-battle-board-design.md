@@ -61,14 +61,14 @@ The game draws in three passes. Each component keeps its flat position and draws
 | --- | --- | --- |
 | 1. Ground | The three layers below | Squashed with the ground, so circles become ovals |
 | 2. Upright | Members, enemies, gate and Hearth, back to front by board row position | Normal proportions |
-| 3. Overlay | Faint enemy copies, then shots and hit effects, then health bars, badges and boss names | Normal proportions |
+| 3. Overlay | Faint enemy copies, then shots and hit effects (the Hearth-hit ring too, or the Hearth would hide it), then health bars, badges and boss names | Normal proportions |
 
 The ground has two heights, so pass 1 draws three layers in this order:
 
 | Layer | Contents |
 | --- | --- |
 | 1a. Terrain | The lane, then its banks |
-| 1b. Marks at lane height | Danger and selection on route cells, gravity fields, splash and Hearth-hit effects, slow and corrosion rings, foot shadows of enemies, gate and Hearth |
+| 1b. Marks at lane height | Danger and selection on route cells, gravity fields, splash effects, slow and corrosion rings, foot shadows of enemies and the Hearth |
 | 1c. Marks at snow height | Cell outlines, placement and selection on buildable cells, range rings, rank rings, level-up ring, members' foot shadows |
 
 - The banks come before the lane marks. Splashes, gravity fields and a slowed boss's ring are wider than the lane, so a bank drawn after them would cut a strip out of each one.
@@ -144,8 +144,9 @@ Measured in the running game, in build and in a wave:
 | Module | Change |
 | --- | --- |
 | `rules/board_projection.dart` | New. Owns the angle, heights, bounds and tap-to-cell rule. |
-| `orion_defense_game.dart` | Three drawing passes; taps and anchors go through the projection. |
-| `models/game_models.dart` | Size and head line for each enemy type, one shared set for bosses. The stats-to-type lookup becomes public. |
+| `components/board_passes.dart` | New. The three passes in one function, and the small interface each component draws through. |
+| `orion_defense_game.dart` | Hands its components to the passes; taps and anchors go through the projection. |
+| `models/game_models.dart` | Size and head line for each enemy type, one shared set for bosses. One new lookup gives the type an enemy is drawn as. |
 | `assets/game_enemy_sprites.dart` | New. Only loads the nine sprites. `pubspec.yaml` lists the folder. |
 | `components/board_component.dart` | Draws the terrain and the board's own lane and snow marks. The gate and Hearth move out. |
 | `components/board_endpoint_component.dart` | New. Draws the gate or the Hearth. |
