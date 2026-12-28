@@ -92,7 +92,7 @@ This extends what `renderTree` already does today for member rows. Component pri
 
 - A shot is drawn on a straight line from the weapon, on the snow, to the target's mid-body, by how much of the flight is done. Progress is the distance flown as a share of the distance flown plus the distance left to the target, so it follows a moving target. This replaces the 0.12-second glide, which would leave a kink now that the two ends are at different heights.
 - A shot hits as soon as it is within the target's radius, or within one step of it, and is then removed. Its last drawn position is therefore short of the body, and in a slow frame it may not be drawn near the target at all. So every successful hit leaves a brief impact flash at the target's mid-body, saved at the moment of the hit. It is one new silent kind of the existing combat feedback, which is always drawn at least once. If the target is already gone, there is no flash. When a shot hits does not change.
-- Chain lightning, beams and kill effects are drawn at mid-body height. Beams start at the weapon; a piercing beam runs to its target and then along the firing line, through everyone else it hits.
+- Chain lightning, beams and kill effects are drawn at mid-body height. Beams start at the weapon; a piercing beam runs to its nearest hit and then along the firing line, through everyone else it hits.
 - Drones cruise at one fixed height and keep the short glide from the weapon. When a drone deals damage, the same impact flash appears at the mid-body of the enemy it damaged, which may not be the one it was launched at.
 
 ### Sizes

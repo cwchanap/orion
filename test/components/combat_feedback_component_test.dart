@@ -486,39 +486,59 @@ void main() {
         expect(beam.last.dx, greaterThan(60));
       });
 
-      test('pierce beam passes through every enemy up a vertical lane', () {
-        // Elena at (3, 5) on a 390-wide phone fires straight up the lane,
-        // with her muzzle well to the side of it.
-        const cell = 48.0;
-        final board = BoardProjection(
-          cellSize: cell,
-          origin: Offset.zero,
-          pathCells: const [],
-        );
-        final muzzle = attackWeaponAnchor(
-          character: Character.elena,
-          facing: AttackFacing.left,
-          drawSize: cell * 1.18,
-        );
-        final shooter = Vector2(3.5 * cell, 5.5 * cell);
-        final first = Vector2(3.5 * cell, 4.5 * cell);
-        final second = first - Vector2(0, 35);
-        const lift = 12.0;
-        final canvas = TestRecordingCanvas();
+      group('pierce beam passes through every enemy it hits', () {
+        // Elena on Ember Road, with her muzzle well off the firing line.
+        for (final (name, cell, at, primary, others) in [
+          (
+            'up a lane',
+            48.0,
+            (3, 5),
+            const Offset(0, -48),
+            [const Offset(0, -83)],
+          ),
+          (
+            'along a row, nearer than the primary',
+            45.0,
+            (7, 6),
+            const Offset(-150, 0),
+            [const Offset(-45, 0)],
+          ),
+        ]) {
+          test(name, () {
+            final board = BoardProjection(
+              cellSize: cell,
+              origin: Offset.zero,
+              pathCells: const [],
+            );
+            final muzzle = attackWeaponAnchor(
+              character: Character.elena,
+              facing: AttackFacing.left,
+              drawSize: cell * 1.18,
+            );
+            final shooter = Vector2((at.$1 + 0.5) * cell, (at.$2 + 0.5) * cell);
+            final hits = [
+              for (final hit in [...others, primary])
+                shooter + Vector2(hit.dx, hit.dy),
+            ];
+            const lift = 12.0;
+            final canvas = TestRecordingCanvas();
 
-        CombatFeedbackComponent.pierce(
-          origin: shooter,
-          weaponOffset: Offset(muzzle.dx, muzzle.dy),
-          beamTarget: first,
-          beamTargetLift: lift,
-          positions: [first, second],
-          color: const Color(0xFFE8F1FF),
-        ).renderAir(canvas, board);
+            CombatFeedbackComponent.pierce(
+              origin: shooter,
+              weaponOffset: Offset(muzzle.dx, muzzle.dy),
+              beamTarget: hits.last,
+              beamTargetLift: lift,
+              positions: hits,
+              color: const Color(0xFFE8F1FF),
+            ).renderAir(canvas, board);
 
-        final beam = beamOf(canvas);
-        for (final enemy in [first, second]) {
-          final body = board.project(enemy.toOffset()) - const Offset(0, lift);
-          expect(missBy(beam, body), lessThan(0.5), reason: '$enemy');
+            final beam = beamOf(canvas);
+            for (final enemy in hits) {
+              final body =
+                  board.project(enemy.toOffset()) - const Offset(0, lift);
+              expect(missBy(beam, body), lessThan(0.5), reason: '$enemy');
+            }
+          });
         }
       });
 
