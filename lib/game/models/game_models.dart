@@ -229,7 +229,8 @@ class EnemyBody {
   final double headLine;
   final double feetLine;
 
-  /// Width of the body, as a share of the art's width.
+  /// Width of the body, as a share of the art's width. One roomy value for
+  /// all enemies, whose art spans 0.33 to 0.65, keeps thin ones easy to tap.
   final double widthShare;
 }
 
@@ -246,7 +247,8 @@ enum EnemyArchetype {
 
   const EnemyArchetype(this.body);
 
-  /// Matches the type's sprite; `enemy_art_contract_test.dart` checks it.
+  /// Where the type's sprite has its head and feet;
+  /// `enemy_art_contract_test.dart` checks both lines.
   final EnemyBody body;
 }
 

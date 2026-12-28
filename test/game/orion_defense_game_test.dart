@@ -5097,7 +5097,6 @@ void main() {
         final board = boardOf(game);
         _tapCell(game, const GridPosition(2, 0));
         expect(board.selectedCell, const GridPosition(2, 0));
-        expect(board.showsSelectionHighlight, isTrue);
 
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
         game.updateTowerPlacementPreview(
@@ -5107,7 +5106,6 @@ void main() {
         expect(board.previewActive, isTrue);
         expect(board.previewCandidate, const GridPosition(2, 0));
         expect(board.previewAllowed, isTrue);
-        expect(board.showsSelectionHighlight, isFalse);
 
         // Denied candidate state is what drives the board's non-color-only
         // ✗ glyph paint over the blocked fill (column 0, row 1 is a path
@@ -5121,7 +5119,6 @@ void main() {
 
         game.cancelTowerPlacementPreview();
         expect(board.previewActive, isFalse);
-        expect(board.showsSelectionHighlight, isTrue);
       });
 
       test(

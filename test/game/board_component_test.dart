@@ -471,43 +471,57 @@ void main() {
   });
 
   group('BoardComponent placement grid', () {
-    void renderTo(BoardComponent board) {
-      final recorder = PictureRecorder();
-      board.render(Canvas(recorder));
-      recorder.endRecording();
+    const gridLine = Color(0x617BE495);
+    const markLine = Color(0xFF7BE495);
+
+    BoardComponent board() =>
+        BoardComponent(
+            cellSize: 32,
+            pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
+          )
+          ..previewBuildableCells = {
+            const GridPosition(3, 3),
+            const GridPosition(4, 4),
+          };
+
+    /// The cells [board] paints a rectangle of [color] on.
+    Set<GridPosition> cellsPainted(BoardComponent board, Color color) {
+      final canvas = _RectCanvas();
+      board.render(canvas);
+      return {
+        for (final (rect, painted) in canvas.rects)
+          if (painted.toARGB32() == color.toARGB32())
+            GridPosition(rect.center.dx ~/ 32, rect.center.dy ~/ 32),
+      };
     }
 
-    BoardComponent board() => BoardComponent(
-      cellSize: 32,
-      pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
-    );
-
-    test('is hidden at rest and shown while a placement is armed', () {
-      // The artboard draws cell lines only while armed; at rest the board is
-      // its own art.
-      expect(board().showsPlacementGrid, isFalse);
-
-      final armed = board()
-        ..previewActive = true
-        ..previewCandidate = const GridPosition(4, 4);
-
-      expect(armed.showsPlacementGrid, isTrue);
-      expect(() => renderTo(armed), returnsNormally);
-    });
-
-    test('is naniteGreen at the artboard alpha, not grey chrome', () {
+    test('marks the open cells only while a placement is armed', () {
+      expect(cellsPainted(board(), gridLine), isEmpty);
       expect(
-        board().gridPaint.color.toARGB32(),
-        const Color(0x617BE495).toARGB32(),
+        cellsPainted(
+          board()..selectedCell = const GridPosition(2, 2),
+          gridLine,
+        ),
+        isEmpty,
       );
+      expect(cellsPainted(board()..previewActive = true, gridLine), {
+        const GridPosition(3, 3),
+        const GridPosition(4, 4),
+      });
     });
 
-    test('a selected cell alone does not arm the grid', () {
-      // Selecting a cell shows its highlight; only a placement shows the grid.
+    test('the previewed cell replaces the selected one', () {
       final selected = board()..selectedCell = const GridPosition(2, 2);
+      expect(cellsPainted(selected, markLine), {const GridPosition(2, 2)});
 
-      expect(selected.showsSelectionHighlight, isTrue);
-      expect(selected.showsPlacementGrid, isFalse);
+      selected
+        ..previewActive = true
+        ..previewAllowed = true
+        ..previewCandidate = const GridPosition(4, 4);
+      expect(cellsPainted(selected, markLine), {const GridPosition(4, 4)});
+
+      selected.previewCandidate = null;
+      expect(cellsPainted(selected, markLine), isEmpty);
     });
   });
 
@@ -628,4 +642,15 @@ class _CountingPathTiles implements GamePathTiles {
     requested.add(tile);
     return delegate.sprite(tile);
   }
+}
+
+/// Records the rectangles that are painted and their colours.
+class _RectCanvas implements Canvas {
+  final rects = <(Rect, Color)>[];
+
+  @override
+  void drawRect(Rect rect, Paint paint) => rects.add((rect, paint.color));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

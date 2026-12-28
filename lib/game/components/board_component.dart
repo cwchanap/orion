@@ -78,14 +78,6 @@ class BoardComponent extends PositionComponent with BoardDrawing {
   bool previewAllowed = false;
   double previewRange = 0;
 
-  /// Whether the normal selected-cell highlight may paint. Preview rendering
-  /// replaces it while a placement preview is active — never both.
-  bool get showsSelectionHighlight => selectedCell != null && !previewActive;
-
-  /// Whether the cell grid paints. At rest the board is its own art, as in
-  /// the artboard; the grid appears only to answer a placement in progress.
-  bool get showsPlacementGrid => previewActive;
-
   /// The snow cells' outlines, so the open ground still reads as a grid.
   final Paint _cellOutlinePaint = Paint()
     ..color = const Color(0x21E1EEFF)
@@ -337,7 +329,7 @@ class BoardComponent extends PositionComponent with BoardDrawing {
   }
 
   /// The one highlighted cell: the candidate while a placement is previewed,
-  /// otherwise the selection.
+  /// otherwise the selection. Never both.
   GridPosition? get _markedCell =>
       previewActive ? previewCandidate : selectedCell;
 
@@ -404,10 +396,6 @@ class BoardComponent extends PositionComponent with BoardDrawing {
   /// The range ring's stroke paint as the last render configured it.
   @visibleForTesting
   Paint get rangeRingPaint => _rangeRingPaint;
-
-  /// The placement grid's stroke paint.
-  @visibleForTesting
-  Paint get gridPaint => _gridPaint;
 
   /// Non-color-only denied affordance: a small ✗ glyph over the blocked
   /// candidate fill, mirroring the mock's crosshair, so denial does not rely
