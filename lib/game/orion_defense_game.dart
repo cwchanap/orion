@@ -1490,14 +1490,12 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       // unchanged.
       if (!_camera.isFitted &&
           viewport != null &&
-          !spriteIntersectsViewport(
+          !bodyIntersectsViewport(
             viewport: viewport,
-            // EnemyComponent is center-anchored: its position is the
-            // sprite center in board coordinates.
-            screenCenter:
+            screenAnchor:
                 enemy.position.toOffset() * _boardScale + _boardTranslation,
             scale: _boardScale,
-            radius: enemy.radius,
+            body: enemy.bodyBox,
           )) {
         continue;
       }

@@ -3,34 +3,42 @@ import 'dart:ui';
 
 import 'enemy_overlay_state.dart';
 
-/// Whether the enemy sprite, mapped to screen space, intersects the board
-/// [viewport] on either axis. The sprite half-extent follows the shared
-/// overlay convention (`radius * EnemyOverlayLayout.spriteExtentFactor`,
-/// in board units, scaled to screen).
-bool spriteIntersectsViewport({
+/// Whether any of an enemy's drawn [body] shows inside the board [viewport].
+/// The body is relative to the enemy's position, in board units;
+/// [screenAnchor] is that position on screen.
+bool bodyIntersectsViewport({
   required Rect viewport,
-  required Offset screenCenter,
+  required Offset screenAnchor,
   required double scale,
-  required double radius,
-}) {
-  final halfExtent = scale * radius * EnemyOverlayLayout.spriteExtentFactor;
-  return Rect.fromCenter(
-    center: screenCenter,
-    width: halfExtent * 2,
-    height: halfExtent * 2,
-  ).overlaps(viewport);
-}
+  required Rect body,
+}) => bodyOnScreen(
+  body: body,
+  screenAnchor: screenAnchor,
+  scale: scale,
+).overlaps(viewport);
+
+Rect bodyOnScreen({
+  required Rect body,
+  required Offset screenAnchor,
+  required double scale,
+}) => Rect.fromLTRB(
+  body.left * scale,
+  body.top * scale,
+  body.right * scale,
+  body.bottom * scale,
+).shift(screenAnchor);
 
 /// Pure viewport placement for a boss overlay's name plate and combat stack.
 ///
-/// All coordinates are in the component's local board units except the two
-/// viewport bounds and [translationY], which are screen-space GameWidget
+/// All coordinates are in the component's local board units except the
+/// viewport and [translation], which are screen-space GameWidget
 /// coordinates. [scale] is the uniform board-to-screen scale.
 class EnemyOverlayLabelPlacement {
   const EnemyOverlayLabelPlacement({
     required this.clearance,
     required this.labelTop,
     required this.stackShift,
+    required this.sideShift,
   });
 
   /// Gap between the label and the overlay stack, in board units.
@@ -42,14 +50,20 @@ class EnemyOverlayLabelPlacement {
   /// Vertical correction shared by the label plate and combat stack.
   final double stackShift;
 
+  /// Sideways correction shared by the label plate and combat stack: a boss's
+  /// body may run off the side of the board area, its readouts may not.
+  final double sideShift;
+
+  /// The enemy's position is at local ([radius], [radius]); [body] is
+  /// relative to it.
   static EnemyOverlayLabelPlacement compute({
     required double radius,
+    required Rect body,
     required EnemyOverlayLayout layout,
-    required double labelHeight,
+    required Size labelSize,
     required double scale,
-    required double translationY,
-    double? minTopScreenY,
-    double? maxBottomScreenY,
+    required Offset translation,
+    Rect? viewport,
   }) {
     assert(scale > 0, 'board scale must be positive');
 
@@ -58,10 +72,10 @@ class EnemyOverlayLabelPlacement {
     // scales down: a fixed 2-unit gap let the inflated plate overlap the
     // badge row (and its 1-unit stroke) at compact scales.
     final clearance = 2 / scale + 1;
-    final labelTop = radius + layout.originY - labelHeight - clearance;
-    final labelScreenTop = scale * labelTop + translationY;
+    final labelTop = radius + layout.originY - labelSize.height - clearance;
+    final labelScreenTop = scale * labelTop + translation.dy;
     final stackBottomScreen =
-        scale * (radius + layout.originY + layout.height) + translationY;
+        scale * (radius + layout.originY + layout.height) + translation.dy;
 
     // Bounds form a shift interval in board units: the inflated plate top
     // must not cross the floor, and the combat stack bottom must not cross
@@ -70,16 +84,9 @@ class EnemyOverlayLabelPlacement {
     // stack, keep the combat stack inside and let the plate cross the floor
     // (the documented physical limit); the bottom bound applies even when
     // there is no top-floor deficit, so it can be negative (upward).
-    var lowerShift = double.negativeInfinity;
-    final floor = minTopScreenY;
-    if (floor != null) {
-      lowerShift = (floor - (labelScreenTop - 2)) / scale;
-    }
-    var upperShift = double.infinity;
-    final ceiling = maxBottomScreenY;
-    if (ceiling != null) {
-      upperShift = (ceiling - stackBottomScreen) / scale;
-    }
+    final bounds = viewport ?? Rect.largest;
+    final lowerShift = (bounds.top - (labelScreenTop - 2)) / scale;
+    final upperShift = (bounds.bottom - stackBottomScreen) / scale;
 
     double closestShift(double lower, double upper) {
       return 0.0.clamp(lower, upper).toDouble();
@@ -93,12 +100,8 @@ class EnemyOverlayLabelPlacement {
     final plateTopLocal = labelTop - 2 / scale;
     final stackBottomLocal = radius + layout.originY + layout.height;
     final spriteGap = 1 / scale;
-    final spriteTopLocal =
-        radius - radius * EnemyOverlayLayout.spriteExtentFactor;
-    final spriteBottomLocal =
-        radius + radius * EnemyOverlayLayout.spriteExtentFactor;
-    final aboveMaxShift = spriteTopLocal - spriteGap - stackBottomLocal;
-    final belowMinShift = spriteBottomLocal + spriteGap - plateTopLocal;
+    final aboveMaxShift = radius + body.top - spriteGap - stackBottomLocal;
+    final belowMinShift = radius + body.bottom + spriteGap - plateTopLocal;
     double? spriteClearShift;
     final aboveUpper = math.min(upperShift, aboveMaxShift);
     if (lowerShift <= aboveUpper) {
@@ -120,10 +123,21 @@ class EnemyOverlayLabelPlacement {
       _ => upperShift,
     };
 
+    final halfWidth = math.max(
+      scale * labelSize.width / 2 + 2,
+      scale * layout.width / 2,
+    );
+    final centerScreen = scale * radius + translation.dx;
+    final fromLeft = (bounds.left - (centerScreen - halfWidth)) / scale;
+    final fromRight = (bounds.right - (centerScreen + halfWidth)) / scale;
+
     return EnemyOverlayLabelPlacement(
       clearance: clearance,
       labelTop: labelTop,
       stackShift: stackShift,
+      sideShift: fromLeft <= fromRight
+          ? closestShift(fromLeft, fromRight)
+          : (fromLeft + fromRight) / 2,
     );
   }
 }
