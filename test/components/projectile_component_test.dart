@@ -9,6 +9,8 @@ import 'package:orion/game/components/projectile_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
 
+import '../support/tilted_board.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -105,8 +107,8 @@ void main() {
         expect(target.health, closeTo(80, 0.001));
         expect(near.health, closeTo(80, 0.001));
         expect(far.health, 100);
-        expect(feedbacks, hasLength(1));
-        final cue = feedbacks.single;
+        expect(feedbacks, hasLength(2));
+        final cue = feedbacks.first;
         expect(cue.kind, CombatFeedbackKind.splash);
         expect(cue.origin, Vector2(100, 100));
         expect(cue.radius, 40);
@@ -129,7 +131,7 @@ void main() {
 
       projectile.update(2);
 
-      expect(feedbacks.single.positions, [Vector2(100, 100)]);
+      expect(feedbacks.first.positions, [Vector2(100, 100)]);
       expect(far.health, 100);
     });
 
@@ -157,7 +159,7 @@ void main() {
       expect(target.health, closeTo(60, 0.001));
       expect(second.health, closeTo(80, 0.001));
       expect(third.health, closeTo(90, 0.001));
-      final cue = feedbacks.single;
+      final cue = feedbacks.first;
       expect(cue.kind, CombatFeedbackKind.chain);
       expect(cue.origin, Vector2(100, 100));
       expect(cue.radius, 0);
@@ -165,6 +167,9 @@ void main() {
         Vector2(100, 100),
         Vector2(130, 100),
         Vector2(160, 100),
+      ]);
+      expect(cue.lifts, [
+        for (final enemy in [target, second, third]) enemy.midBodyLift,
       ]);
     });
 
@@ -193,7 +198,7 @@ void main() {
         expect(target.health, closeTo(70, 0.001));
         expect(beyond.health, closeTo(70, 0.001));
         expect(offRay.health, 100);
-        final cue = feedbacks.single;
+        final cue = feedbacks.first;
         expect(cue.kind, CombatFeedbackKind.pierce);
         expect(cue.origin, Vector2(0, 100));
         expect(cue.beamTarget, Vector2(100, 100));
@@ -201,7 +206,7 @@ void main() {
       },
     );
 
-    test('no feedback is emitted for plain single-target hits', () {
+    test('a plain single-target hit only flashes on the body', () {
       final target = makeEnemy(id: 1, position: const Offset(100, 100));
       final feedbacks = <CombatFeedbackComponent>[];
       final projectile = ProjectileComponent(
@@ -215,7 +220,11 @@ void main() {
       projectile.update(2);
 
       expect(target.health, closeTo(90, 0.001));
-      expect(feedbacks, isEmpty);
+      final flash = feedbacks.single;
+      expect(flash.kind, CombatFeedbackKind.impact);
+      expect(flash.origin, Vector2(100, 100));
+      expect(flash.lift, target.midBodyLift);
+      expect(flash.color, projectile.paint.color);
     });
 
     test('cluster bursts survive kills shrinking the live enemy set', () {
@@ -258,153 +267,144 @@ void main() {
     });
   });
 
-  group('launch render offset (HPA-1172 task 4)', () {
-    List<Symbol> drawnCalls(TestRecordingCanvas canvas) =>
-        canvas.invocations.map((call) => call.invocation.memberName).toList();
+  group('drawn flight (ORION-58)', () {
+    const weapon = Offset(12, -24);
 
-    void expectOffsetTranslate(
-      TestRecordingCanvas canvas,
-      Vector2 offset,
-      double k,
-    ) {
-      final translate = canvas.invocations
-          .where((call) => call.invocation.memberName == #translate)
-          .single
-          .invocation
-          .positionalArguments;
-      expect(translate[0], closeTo(offset.x * k, 1e-9));
-      expect(translate[1], closeTo(offset.y * k, 1e-9));
-    }
-
-    Future<ui.Image> testImage(int width, int height) async {
-      final recorder = ui.PictureRecorder();
-      ui.Canvas(recorder).drawRect(
-        ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-        ui.Paint(),
-      );
-      final picture = recorder.endRecording();
-      final image = await picture.toImage(width, height);
-      picture.dispose();
-      return image;
-    }
-
-    test('at elapsed 0 the fallback circle draws from the initial offset '
-        '(weapon side right)', () {
-      final target = makeEnemy(id: 1, position: const Offset(100, 100));
-      final projectile = ProjectileComponent(
-        stats: makeStats(type: TowerType.laser),
-        target: target,
-        startPosition: Vector2(0, 100),
-        enemiesProvider: () => [target],
-        initialRenderOffset: Vector2(12, -24),
-        renderOffsetSeconds: 0.12,
-      );
-
-      final canvas = TestRecordingCanvas();
-      projectile.render(canvas);
-
-      expect(drawnCalls(canvas), [#save, #translate, #drawCircle, #restore]);
-      expectOffsetTranslate(canvas, Vector2(12, -24), 1);
-    });
-
-    test('at elapsed 0 the fallback circle draws from the initial offset '
-        '(weapon side left)', () {
-      final target = makeEnemy(id: 1, position: const Offset(100, 100));
-      final projectile = ProjectileComponent(
-        stats: makeStats(type: TowerType.laser),
-        target: target,
-        startPosition: Vector2(0, 100),
-        enemiesProvider: () => [target],
-        initialRenderOffset: Vector2(-12, -24),
-        renderOffsetSeconds: 0.12,
-      );
-
-      final canvas = TestRecordingCanvas();
-      projectile.render(canvas);
-
-      expect(drawnCalls(canvas), [#save, #translate, #drawCircle, #restore]);
-      expectOffsetTranslate(canvas, Vector2(-12, -24), 1);
-    });
-
-    test(
-      'at elapsed 0 the sprite path draws from the initial offset too',
-      () async {
-        final image = await testImage(64, 48);
-        addTearDown(image.dispose);
-        final sheet = GameSpriteSheet.fromImage(image);
-        // Both weapon sides: a direction-specific rendering regression on
-        // the sprite path must fail.
-        for (final offset in [Vector2(14, -28), Vector2(-14, -28)]) {
-          final target = makeEnemy(id: 1, position: const Offset(100, 100));
-          final projectile = ProjectileComponent(
-            stats: makeStats(type: TowerType.rocket),
-            target: target,
-            startPosition: Vector2(0, 100),
-            enemiesProvider: () => [target],
-            spriteSheet: sheet,
-            initialRenderOffset: offset.clone(),
-            renderOffsetSeconds: 0.12,
-          );
-
-          final canvas = TestRecordingCanvas();
-          projectile.render(canvas);
-
-          expect(drawnCalls(canvas), [
-            #save,
-            #translate,
-            #drawImageRect,
-            #restore,
-          ], reason: 'offset $offset');
-          expectOffsetTranslate(canvas, offset, 1);
-        }
-      },
+    ProjectileComponent makeShot(
+      EnemyComponent target, {
+      TowerType type = TowerType.laser,
+      Offset weaponOffset = weapon,
+      GameSpriteSheet? spriteSheet,
+      List<CombatFeedbackComponent>? feedbacks,
+    }) => ProjectileComponent(
+      stats: makeStats(type: type, damage: 10),
+      target: target,
+      startPosition: Vector2(0, 100),
+      enemiesProvider: () => [target],
+      spriteSheet: spriteSheet,
+      onCombatFeedback: feedbacks?.add,
+      weaponOffset: weaponOffset,
     );
 
-    test('the offset decays linearly and is exactly zero at and after T', () {
-      final target = makeEnemy(id: 1, position: const Offset(1000, 100));
-      final offset = Vector2(12, -24);
-      final projectile = ProjectileComponent(
-        stats: makeStats(),
-        target: target,
-        startPosition: Vector2(0, 100),
-        enemiesProvider: () => [target],
-        initialRenderOffset: offset.clone(),
-        renderOffsetSeconds: 0.12,
-      );
+    Offset weaponPoint(Offset offset) =>
+        tiltedBoard.project(
+          const Offset(0, 100),
+          height: tiltedBoard.snowHeight,
+        ) +
+        offset;
 
-      final canvas = TestRecordingCanvas();
-      projectile.update(0.06); // half the budget, far from any hit
-      projectile.render(canvas);
-      expectOffsetTranslate(canvas, offset, 0.5);
+    void expectAt(Offset actual, Offset expected) {
+      expect(actual.dx, closeTo(expected.dx, 1e-6));
+      expect(actual.dy, closeTo(expected.dy, 1e-6));
+    }
 
-      final spent = TestRecordingCanvas();
-      projectile.update(0.06); // elapsed == T
-      projectile.render(spent);
-      expect(drawnCalls(spent), [#drawCircle]); // exactly as today
-
-      final later = TestRecordingCanvas();
-      projectile.update(0.5); // well past T
-      projectile.render(later);
-      expect(drawnCalls(later), [#drawCircle]);
+    test('starts at the weapon, on either side', () {
+      final target = makeEnemy(id: 1, position: const Offset(100, 100));
+      for (final offset in const [weapon, Offset(-12, -24)]) {
+        final shot = makeShot(target, weaponOffset: offset);
+        expectAt(shot.drawnPosition(tiltedBoard), weaponPoint(offset));
+      }
     });
 
-    test('a nonpositive renderOffsetSeconds draws exactly as today', () {
-      final target = makeEnemy(id: 1, position: const Offset(100, 100));
-      for (final t in [0.0, -0.01]) {
-        final projectile = ProjectileComponent(
-          stats: makeStats(),
-          target: target,
-          startPosition: Vector2(0, 100),
-          enemiesProvider: () => [target],
-          initialRenderOffset: Vector2(12, -24),
-          renderOffsetSeconds: t,
-        );
+    test('flies straight at the middle of the body', () {
+      final target = makeEnemy(id: 1, position: const Offset(400, 100));
+      final shot = makeShot(target);
+      final body = drawnAt(400, 100, lift: target.midBodyLift);
 
-        final canvas = TestRecordingCanvas();
-        projectile.render(canvas);
+      shot.update(1); // 100 of 400 units
+      expectAt(
+        shot.drawnPosition(tiltedBoard),
+        Offset.lerp(weaponPoint(weapon), body, 0.25)!,
+      );
+      shot.update(2); // 300 of 400
+      expectAt(
+        shot.drawnPosition(tiltedBoard),
+        Offset.lerp(weaponPoint(weapon), body, 0.75)!,
+      );
+    });
 
-        expect(drawnCalls(canvas), [#drawCircle], reason: 'T = $t');
+    test('keeps closing in on a target that walks away', () {
+      final target = makeEnemy(id: 1, position: const Offset(300, 100));
+      final shot = makeShot(target);
+      var left = double.infinity;
+      for (var step = 0; step < 20; step += 1) {
+        shot.update(0.1);
+        target.position.x += 5;
+        final body = drawnAt(target.position.x, 100, lift: target.midBodyLift);
+        final distance = (shot.drawnPosition(tiltedBoard) - body).distance;
+        expect(distance, lessThan(left));
+        left = distance;
       }
+      // 200 of the 400 units to its last position are flown.
+      expect(left, closeTo(200, 10));
+    });
+
+    test('the drawn shot is centred there, as a circle or a sprite', () async {
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(
+        recorder,
+      ).drawRect(const ui.Rect.fromLTWH(0, 0, 64, 48), ui.Paint());
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(64, 48);
+      picture.dispose();
+      addTearDown(image.dispose);
+
+      for (final sheet in [null, GameSpriteSheet.fromImage(image)]) {
+        final target = makeEnemy(id: 1, position: const Offset(100, 100));
+        final shot = makeShot(
+          target,
+          type: TowerType.rocket,
+          spriteSheet: sheet,
+        );
+        final canvas = TestRecordingCanvas();
+        shot.renderAir(canvas, tiltedBoard);
+
+        expect(canvas.invocations.map((c) => c.invocation.memberName), [
+          #save,
+          #translate,
+          if (sheet == null) #drawCircle else #drawImageRect,
+          #restore,
+        ]);
+        final moved = canvas.invocations
+            .elementAt(1)
+            .invocation
+            .positionalArguments;
+        expectAt(
+          Offset(moved[0] as double, moved[1] as double) +
+              Offset(shot.radius, shot.radius),
+          weaponPoint(weapon),
+        );
+      }
+    });
+
+    for (final (name, step) in [('normal steps', 0.05), ('one step', 5.0)]) {
+      test('a hit flashes on the moving body in $name', () {
+        final target = makeEnemy(id: 1, position: const Offset(100, 100));
+        final feedbacks = <CombatFeedbackComponent>[];
+        final shot = makeShot(target, feedbacks: feedbacks);
+        final host = Component()..add(shot);
+        for (var i = 0; i < 200 && shot.parent != null; i += 1) {
+          target.position.x += 0.5;
+          final healthBefore = target.health;
+          shot.update(step);
+          // The flash comes on the very tick of the damage.
+          expect(feedbacks.isNotEmpty, target.health < healthBefore);
+        }
+        expect(host.children, isEmpty);
+        expect(feedbacks.single.origin, target.position);
+        expect(feedbacks.single.lift, target.midBodyLift);
+      });
+    }
+
+    test('there is no flash when the target is already gone', () {
+      final target = makeEnemy(id: 1, position: const Offset(100, 100));
+      final feedbacks = <CombatFeedbackComponent>[];
+      final shot = makeShot(target, feedbacks: feedbacks);
+      target.applyDamage(1000);
+
+      shot.update(5);
+
+      expect(feedbacks, isEmpty);
     });
 
     test('an offset projectile is physically identical to a plain one', () {
@@ -414,7 +414,7 @@ void main() {
         ProjectileComponent,
         List<CombatFeedbackComponent>,
       )
-      build({Vector2? initialRenderOffset, double renderOffsetSeconds = 0}) {
+      build({Offset weaponOffset = Offset.zero}) {
         final target = makeEnemy(id: 1, position: const Offset(100, 100));
         final near = makeEnemy(id: 2, position: const Offset(120, 100));
         final feedbacks = <CombatFeedbackComponent>[];
@@ -424,8 +424,7 @@ void main() {
           startPosition: Vector2(0, 100),
           enemiesProvider: () => [target, near],
           onCombatFeedback: feedbacks.add,
-          initialRenderOffset: initialRenderOffset,
-          renderOffsetSeconds: renderOffsetSeconds,
+          weaponOffset: weaponOffset,
         );
         // Link to a bare host so the hit branch's removeFromParent()
         // actually detaches: a parentless component cannot show removal.
@@ -436,8 +435,7 @@ void main() {
 
       final (plainTarget, plainNear, plain, plainFeedbacks) = build();
       final (offsetTarget, offsetNear, offsetted, offsetFeedbacks) = build(
-        initialRenderOffset: Vector2(14, -28),
-        renderOffsetSeconds: 0.12,
+        weaponOffset: const Offset(14, -28),
       );
       final plainPositions = <Vector2>[];
       final offsetPositions = <Vector2>[];
@@ -485,8 +483,8 @@ void main() {
       expect(offsetHitTick, plainHitTick);
       expect(offsetTarget.health, plainTarget.health);
       expect(offsetNear.health, plainNear.health);
-      expect(offsetFeedbacks.single.origin, plainFeedbacks.single.origin);
-      expect(offsetFeedbacks.single.positions, plainFeedbacks.single.positions);
+      expect(offsetFeedbacks.first.origin, plainFeedbacks.first.origin);
+      expect(offsetFeedbacks.first.positions, plainFeedbacks.first.positions);
 
       // Sanity: the pair really flew and struck at the same tick.
       expect(plainPositions, hasLength(greaterThan(10)));

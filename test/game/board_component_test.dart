@@ -1,13 +1,11 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
-import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_path_tiles.dart';
-import 'package:orion/game/assets/game_sprite_sheet.dart';
+import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/board_layout.dart';
@@ -32,14 +30,6 @@ Future<Image> _rasterize(
   return image;
 }
 
-Future<Image> _asymmetricMarkerSheet() => _rasterize(400, 300, (canvas) {
-  final paint = Paint()..color = const Color(0xffffffff);
-  // The markers occupy atlas cells 8 and 9. Their unequal padding makes the
-  // direction of each shadow measurable without relying on shipped artwork.
-  canvas.drawRect(const Rect.fromLTRB(15, 201, 85, 270), paint);
-  canvas.drawRect(const Rect.fromLTRB(115, 215, 198, 270), paint);
-});
-
 Future<List<int>> _rgbaAt(Image image, int x, int y) async {
   final data = await image.toByteData(format: ImageByteFormat.rawRgba);
   final index = (y * image.width + x) * 4;
@@ -51,311 +41,8 @@ Future<List<int>> _rgbaAt(Image image, int x, int y) async {
   ];
 }
 
-class _MarkerSheetProbe implements GameSpriteSheet {
-  _MarkerSheetProbe(
-    this.delegate, {
-    this.failOnce = false,
-    this.alwaysFail = false,
-    this.failSprite = GameSprite.spawnGate,
-    this.failLookup = 1,
-  });
-
-  final GameSpriteSheet delegate;
-  bool failOnce;
-  final bool alwaysFail;
-  final GameSprite failSprite;
-  final int failLookup;
-  int matchingLookups = 0;
-  final List<GameSprite> calls = [];
-
-  @override
-  Sprite sprite(GameSprite sprite) {
-    calls.add(sprite);
-    if (sprite == failSprite) matchingLookups++;
-    if (sprite == failSprite &&
-        (alwaysFail || (failOnce && matchingLookups == failLookup))) {
-      failOnce = false;
-      throw StateError('transient marker lookup failure');
-    }
-    return delegate.sprite(sprite);
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  test(
-    'a failed spawn shadow does not prevent a successful core shadow',
-    () async {
-      final source = await Flame.images.load(GameSpriteSheet.fileName);
-      final sheet = _MarkerSheetProbe(
-        GameSpriteSheet.fromImage(source),
-        alwaysFail: true,
-        failSprite: GameSprite.spawnGate,
-      );
-      final created = <Image>[];
-      final previousOnCreate = Image.onCreate;
-      Image.onCreate = (image) {
-        previousOnCreate?.call(image);
-        created.add(image);
-      };
-      final board = BoardComponent(
-        cellSize: 20,
-        pathCells: BoardLayout.pathCells,
-        spriteSheet: sheet,
-      );
-      addTearDown(() {
-        Image.onCreate = previousOnCreate;
-        board.onRemove();
-        for (final image in created) {
-          if (!image.debugDisposed) image.dispose();
-        }
-      });
-      await board.ensureMarkerShadows();
-      expect(sheet.calls, [
-        GameSprite.spawnGate,
-        GameSprite.spawnGate,
-        GameSprite.baseReactor,
-      ]);
-      final liveImages = created
-          .where((image) => !image.debugDisposed)
-          .toList();
-      expect(liveImages, hasLength(1));
-      board.onRemove();
-      expect(created.every((image) => image.debugDisposed), isTrue);
-    },
-  );
-
-  testWidgets('remounting a removed board rebuilds marker shadows', (
-    tester,
-  ) async {
-    final image = await tester.runAsync(
-      () => Flame.images.load(GameSpriteSheet.fileName),
-    );
-    final sheet = _MarkerSheetProbe(GameSpriteSheet.fromImage(image!));
-    final game = FlameGame();
-    await tester.pumpWidget(GameWidget(game: game));
-    await tester.pump();
-
-    final created = <Image>[];
-    final previousOnCreate = Image.onCreate;
-    Image.onCreate = (img) {
-      previousOnCreate?.call(img);
-      created.add(img);
-    };
-    addTearDown(() {
-      Image.onCreate = previousOnCreate;
-      for (final img in created) {
-        if (!img.debugDisposed) img.dispose();
-      }
-    });
-
-    await tester.runAsync(() async {
-      final board = BoardComponent(
-        cellSize: 20,
-        pathCells: BoardLayout.pathCells,
-        spriteSheet: sheet,
-      );
-      game.add(board);
-      game.processLifecycleEvents();
-      await board.ensureMarkerShadows();
-      final firstRender = PictureRecorder();
-      board.render(Canvas(firstRender));
-      firstRender.endRecording().dispose();
-
-      final firstBatch = created.where((img) => !img.debugDisposed).toList();
-      expect(firstBatch, hasLength(2));
-
-      board.removeFromParent();
-      game.processLifecycleEvents();
-      expect(firstBatch.every((img) => img.debugDisposed), isTrue);
-
-      created.clear();
-      game.add(board);
-      game.processLifecycleEvents();
-      expect(board.isMounted, isTrue);
-      await board.ensureMarkerShadows();
-      final secondRender = PictureRecorder();
-      board.render(Canvas(secondRender));
-      secondRender.endRecording().dispose();
-
-      final secondBatch = created.where((img) => !img.debugDisposed).toList();
-      expect(secondBatch, hasLength(2));
-      board.removeFromParent();
-      game.processLifecycleEvents();
-      expect(created.every((img) => img.debugDisposed), isTrue);
-    });
-  });
-
-  for (final checkDisposal in [false, true]) {
-    testWidgets(
-      checkDisposal
-          ? 'removing a board during a marker bake disposes every produced image'
-          : 'removing a board during a marker bake stops later markers',
-      (tester) async {
-        final image = await tester.runAsync(
-          () => Flame.images.load(GameSpriteSheet.fileName),
-        );
-        final sheet = _MarkerSheetProbe(GameSpriteSheet.fromImage(image!));
-        final game = FlameGame();
-        await tester.pumpWidget(GameWidget(game: game));
-        await tester.pump();
-        expect(game.isMounted, isTrue);
-
-        final created = <Image>[];
-        final previousOnCreate = Image.onCreate;
-        Image.onCreate = (image) {
-          previousOnCreate?.call(image);
-          created.add(image);
-        };
-        addTearDown(() {
-          Image.onCreate = previousOnCreate;
-          for (final image in created) {
-            if (!image.debugDisposed) image.dispose();
-          }
-        });
-
-        await tester.runAsync(() async {
-          final board = BoardComponent(
-            cellSize: 20,
-            pathCells: BoardLayout.pathCells,
-            spriteSheet: sheet,
-          );
-          game.add(board);
-          game.processLifecycleEvents();
-          expect(board.isMounted, isTrue);
-          final bake = board.ensureMarkerShadows();
-          expect(sheet.calls, [GameSprite.spawnGate]);
-          expect(created, isNotEmpty);
-          board.removeFromParent();
-          game.processLifecycleEvents();
-          expect(board.isRemoved, isTrue);
-          await bake;
-          if (checkDisposal) {
-            expect(
-              created.every((image) => image.debugDisposed),
-              isTrue,
-              reason: 'no image produced by a removed board may remain owned',
-            );
-          } else {
-            expect(
-              sheet.calls,
-              [GameSprite.spawnGate],
-              reason: 'removal must prevent the core marker bake from starting',
-            );
-          }
-        });
-      },
-    );
-  }
-
-  for (final failedSprite in [GameSprite.spawnGate, GameSprite.baseReactor]) {
-    test(
-      'a transient $failedSprite bake error does not poison subsequent attempts',
-      () async {
-        final sheet = _MarkerSheetProbe(
-          GameSpriteSheet.fromImage(
-            await Flame.images.load(GameSpriteSheet.fileName),
-          ),
-          failOnce: true,
-          failSprite: failedSprite,
-        );
-        final board = BoardComponent(
-          cellSize: 20,
-          pathCells: BoardLayout.pathCells,
-          spriteSheet: sheet,
-        );
-        addTearDown(board.onRemove);
-        final errors = <Object>[];
-        final completed = <bool>[];
-        for (var attempt = 0; attempt < 2; attempt++) {
-          try {
-            await board.ensureMarkerShadows();
-            completed.add(true);
-          } catch (error) {
-            errors.add(error);
-            completed.add(false);
-          }
-        }
-        expect(
-          sheet.calls.where((sprite) => sprite == failedSprite).length,
-          2,
-          reason: 'a transient failure must leave a way to retry the marker',
-        );
-        expect(sheet.calls, contains(GameSprite.baseReactor));
-        expect(errors.length, lessThanOrEqualTo(1));
-        expect(completed.last, isTrue);
-      },
-    );
-  }
-
-  for (final startFromRender in [false, true]) {
-    test('fire-and-forget marker bake errors stay inside the board from '
-        '${startFromRender ? 'render' : 'onMount'}', () async {
-      final sheet = _MarkerSheetProbe(
-        GameSpriteSheet.fromImage(
-          await Flame.images.load(GameSpriteSheet.fileName),
-        ),
-        failOnce: true,
-        failLookup: startFromRender ? 2 : 1,
-      );
-      final board = BoardComponent(
-        cellSize: 20,
-        pathCells: BoardLayout.pathCells,
-        spriteSheet: sheet,
-      );
-      addTearDown(board.onRemove);
-      final uncaught = <Object>[];
-      await runZonedGuarded(() async {
-        if (startFromRender) {
-          final recorder = PictureRecorder();
-          board.render(Canvas(recorder));
-          recorder.endRecording().dispose();
-        } else {
-          board.onMount();
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-      }, (error, stack) => uncaught.add(error));
-      expect(sheet.failOnce, isFalse, reason: 'the injected error was reached');
-      expect(uncaught, isEmpty);
-    });
-  }
-
-  test(
-    'persistent render sprite lookup failure falls back without retrying every frame',
-    () async {
-      final sheet = _MarkerSheetProbe(
-        GameSpriteSheet.fromImage(
-          await Flame.images.load(GameSpriteSheet.fileName),
-        ),
-        alwaysFail: true,
-      );
-      final board = BoardComponent(
-        cellSize: 20,
-        pathCells: BoardLayout.pathCells,
-        spriteSheet: sheet,
-      );
-      addTearDown(board.onRemove);
-      final uncaught = <Object>[];
-      await runZonedGuarded(() async {
-        for (var frame = 0; frame < 10; frame++) {
-          final recorder = PictureRecorder();
-          try {
-            board.render(Canvas(recorder));
-          } catch (error) {
-            uncaught.add(error);
-          }
-          recorder.endRecording().dispose();
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      }, (error, stack) => uncaught.add(error));
-      expect(uncaught, isEmpty);
-      expect(
-        sheet.calls.where((sprite) => sprite == GameSprite.spawnGate).length,
-        lessThanOrEqualTo(4),
-      );
-    },
-  );
 
   group('BoardComponent.dashed', () {
     test('cuts a line into dash/gap segments', () {
@@ -436,7 +123,8 @@ void main() {
       recorder.endRecording().dispose();
     }
 
-    expect(tiles.spriteCalls, BoardLayout.pathCells.length);
+    // One more than the route: the stretch that comes in from the west.
+    expect(tiles.requested, hasLength(BoardLayout.pathCells.length + 1));
   });
 
   group('BoardComponent path tile render fixtures', () {
@@ -447,17 +135,19 @@ void main() {
     // over the road all break the equality.
     const cell = 444.0;
 
+    late Image tileSheet;
+    setUpAll(() async {
+      tileSheet = await Flame.images.load(GamePathTiles.fileName);
+    });
+
     Future<Image> renderBoardRegion(
       List<GridPosition> pathCells,
-      Rect region, {
-      bool showsEndpointMarkers = true,
-    }) async {
-      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
+      Rect region,
+    ) async {
       final board = BoardComponent(
         cellSize: cell,
         pathCells: pathCells,
         pathTiles: GamePathTiles.fromImage(tileSheet),
-        showsEndpointMarkers: showsEndpointMarkers,
       );
       return _rasterize(region.width.round(), region.height.round(), (canvas) {
         canvas.translate(-region.left, -region.top);
@@ -465,9 +155,19 @@ void main() {
       });
     }
 
-    /// The sheet pixel the rendered board pixel at [boardPoint] must equal:
-    /// the tile drawn for [pathCell], sampled at the same cell-local spot.
-    Future<List<int>> expectedTilePixel(
+    /// A sheet pixel under the lane's cool tint.
+    Matcher tinted(List<int> sheetPixel) => pairwiseCompare<int, int>(
+      [
+        for (final (channel, tint) in const [0xE6, 0xED, 0xFF, 0xFF].indexed)
+          (sheetPixel[channel] * tint / 255).round(),
+      ],
+      (expected, actual) => (expected - actual).abs() <= 1,
+      'within one step of',
+    );
+
+    /// What the rendered board pixel at [boardPoint] must equal: the tile
+    /// drawn for [pathCell], sampled at the same cell-local spot.
+    Future<Matcher> expectedTilePixel(
       Image tileSheet,
       GridPosition pathCell,
       Offset boardPoint,
@@ -480,16 +180,17 @@ void main() {
       );
       final local =
           boardPoint - Offset(pathCell.column * cell, pathCell.row * cell);
-      return _rgbaAt(
-        tileSheet,
-        (src.left + local.dx).round(),
-        (src.top + local.dy).round(),
+      return tinted(
+        await _rgbaAt(
+          tileSheet,
+          (src.left + local.dx).round(),
+          (src.top + local.dy).round(),
+        ),
       );
     }
 
     test('adjacent straight cells join seamlessly and the road keeps its '
         'own color, not lane paint', () async {
-      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
       const pathCells = [
         GridPosition(0, 1),
         GridPosition(1, 1),
@@ -502,7 +203,7 @@ void main() {
       );
       Future<List<int>> renderedAt(Offset boardPoint) =>
           _rgbaAt(row, boardPoint.dx.round(), (boardPoint.dy - cell).round());
-      Future<List<int>> expectedAt(GridPosition pathCell, Offset boardPoint) =>
+      Future<Matcher> expectedAt(GridPosition pathCell, Offset boardPoint) =>
           expectedTilePixel(tileSheet, pathCell, boardPoint, pathCells);
 
       // (a) The seam between the two straight cells: both edge pixels carry
@@ -541,102 +242,56 @@ void main() {
         reason: 'a cyan-only lane color (r=0x46) must not cover the road',
       );
 
-      // (c) The cap keeps snow on its non-connecting edge. Sampled at the
-      // closed edge's far corners — the only cap pixels the spawn marker
-      // (radius 0.675·cell) leaves uncovered. (The end cap's cell is fully
-      // covered by its base marker, radius 0.725·cell, so it has no
-      // sampleable closed-edge pixel in a bare board.)
-      for (final point in [
-        const Offset(2, cell + 2),
-        const Offset(2, 2 * cell - 3),
-      ]) {
-        expect(
-          await renderedAt(point),
-          await expectedAt(pathCells.first, point),
-          reason: 'the start cap must keep the tile art on its closed edge',
-        );
-        expect(
-          (await renderedAt(point))[0],
-          greaterThan(200),
-          reason:
-              'the start cap closed edge must stay snow, not road or '
-              'lane paint',
-        );
-      }
+      // (c) The route comes in from the west, so its first cell carries the
+      // road to its west edge instead of closing it with a cap.
+      const westEdge = Offset(2, 1.5 * cell);
+      expect(
+        (await renderedAt(westEdge))[0],
+        lessThan(180),
+        reason: 'the first cell must keep road, not snow, on its west edge',
+      );
     });
 
-    test('a vertical start cap turns its road into the route join', () async {
-      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
-      const pathCells = [
-        GridPosition(3, 1),
-        GridPosition(3, 2),
-        GridPosition(3, 3),
-      ];
-      // Markers cover the join, so this fixture renders the bare board.
-      final crop = await renderBoardRegion(
-        pathCells,
-        const Rect.fromLTWH(3 * cell, cell, cell, cell),
-        showsEndpointMarkers: false,
-      );
-      addTearDown(crop.dispose);
-      final start = pathCells.first;
-      final (tile, quarterTurns) = GamePathTiles.placementForCell(
-        start,
-        pathCells,
-      );
-      expect((tile, quarterTurns), (GamePathTile.startCap, 1));
-      final src = GamePathTiles.sourceRectFor(
-        tile,
-        imageWidth: tileSheet.width.toDouble(),
-        imageHeight: tileSheet.height.toDouble(),
-      );
-      // A +90° draw maps source (x, y) to board (cell - y, x), so the join
-      // at the south edge samples the cap's authored east edge.
-      for (final local in [
-        const Offset(cell / 2, cell - 3), // south join: road
-        const Offset(3, cell / 2), // west edge: snow
-      ]) {
-        final rendered = await _rgbaAt(
-          crop,
-          local.dx.round(),
-          local.dy.round(),
+    test('every campaign route starts with a straight tile or a corner', () {
+      for (final stage in OrionCampaign.stages) {
+        final tiles = _CountingPathTiles(GamePathTiles.fromImage(tileSheet));
+        final board = BoardComponent(
+          cellSize: 20,
+          pathCells: stage.pathCells,
+          pathTiles: tiles,
         );
-        final expected = await _rgbaAt(
-          tileSheet,
-          (src.left + local.dy).round(),
-          (src.top + cell - 1 - local.dx).round(),
+        final recorder = PictureRecorder();
+        board.render(Canvas(recorder));
+        recorder.endRecording().dispose();
+
+        expect(
+          tiles.requested,
+          isNot(contains(GamePathTile.startCap)),
+          reason: stage.id,
         );
         expect(
-          rendered,
-          expected,
-          reason: 'the start cap must be drawn turned into the route',
+          tiles.requested.where((tile) => tile == GamePathTile.endCap),
+          hasLength(1),
+          reason: stage.id,
         );
       }
-      expect(
-        (await _rgbaAt(crop, (cell / 2).round(), cell.round() - 3))[0],
-        lessThan(180),
-        reason: 'the turned cap must keep road, not snow, on the join',
-      );
     });
 
     test('a corner tile paints both joining edges and keeps its outer '
         'corner snow', () async {
-      final tileSheet = await Flame.images.load(GamePathTiles.fileName);
       const pathCells = [
-        GridPosition(3, 2),
-        GridPosition(2, 2),
-        GridPosition(2, 1),
-        GridPosition(1, 1),
-        GridPosition(1, 0),
         GridPosition(0, 0),
+        GridPosition(1, 0),
+        GridPosition(1, 1),
+        GridPosition(2, 1),
+        GridPosition(2, 2),
+        GridPosition(3, 2),
       ];
       const cornerCell = GridPosition(1, 1);
       expect(
         GamePathTiles.tileForCell(cornerCell, pathCells),
         GamePathTile.cornerNorthEast,
       );
-      // The corner sits two cells from either cap, so the endpoint markers
-      // cannot cover any probed pixel of its cell.
       final crop = await renderBoardRegion(
         pathCells,
         Rect.fromLTWH(cell, cell, 2 * cell, 2 * cell),
@@ -646,7 +301,7 @@ void main() {
         (boardPoint.dx - cell).round(),
         (boardPoint.dy - cell).round(),
       );
-      Future<List<int>> expectedAt(Offset boardPoint) =>
+      Future<Matcher> expectedAt(Offset boardPoint) =>
           expectedTilePixel(tileSheet, cornerCell, boardPoint, pathCells);
 
       // (b) Both joining edges carry the connector color out to the cell
@@ -664,7 +319,7 @@ void main() {
         );
         expect(
           pixel[0],
-          lessThan(200),
+          lessThan(180),
           reason: 'the corner joining edge must read as road, not snow',
         );
       }
@@ -680,7 +335,7 @@ void main() {
       );
       expect(
         outer[0],
-        greaterThan(200),
+        greaterThan(180),
         reason:
             'the corner outer corner must stay snow, not road or lane '
             'paint',
@@ -711,9 +366,7 @@ void main() {
           GridPosition(2, 1),
           GridPosition(3, 1),
         ];
-        // A straight cell between the caps; the endpoint markers overlap
-        // only its outer edges (~100px of the right edge at this cell
-        // size), so the scan still samples mostly marker-free road.
+        // A straight cell inside the route.
         final cellImage = await renderBoardRegion(
           pathCells,
           Rect.fromLTWH(2 * cell, cell, cell, cell),
@@ -845,7 +498,7 @@ void main() {
     test('is naniteGreen at the artboard alpha, not grey chrome', () {
       expect(
         board().gridPaint.color.toARGB32(),
-        const Color(0x2E7BE495).toARGB32(),
+        const Color(0x617BE495).toARGB32(),
       );
     });
 
@@ -864,37 +517,29 @@ void main() {
     BoardComponent board() =>
         BoardComponent(cellSize: cell, pathCells: BoardLayout.pathCells);
 
-    Future<Image> renderBoard() => _rasterize(
-      (BoardLayout.columns * cell).ceil(),
-      (BoardLayout.rows * cell).ceil(),
-      board().render,
-    );
-
-    test('a faint always-on grid borders every cell', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(image, cell.round(), (8.5 * cell).round());
-      expect(pixel[3], greaterThan(0));
-      expect(pixel[2], greaterThanOrEqualTo(pixel[0]));
-    });
-
-    test('the spawn marker reads larger than its cell', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(
-        image,
-        (0.5 * cell).round(),
-        (1.0 * cell).round(),
-      );
-      expect(pixel[3], greaterThan(0));
-    });
-
-    test('the core marker reads larger than its cell', () async {
-      final image = await renderBoard();
-      final pixel = await _rgbaAt(
-        image,
-        (6.95 * cell).round(),
-        (10.5 * cell).round(),
-      );
-      expect(pixel[3], greaterThan(0));
+    test('open ground carries a faint light outline, and lane cells none', () {
+      return Future.wait([
+        for (final (cellAt, matcher) in [
+          (const GridPosition(1, 8), allOf(greaterThan(4), lessThan(64))),
+          (const GridPosition(2, 8), equals(0)),
+        ])
+          () async {
+            final image = await _rasterize(
+              (BoardLayout.columns * cell).ceil(),
+              (BoardLayout.rows * cell).ceil(),
+              board().renderSnowMarks,
+            );
+            // Just inside the cell's west edge, halfway down.
+            final pixel = await _rgbaAt(
+              image,
+              (cellAt.column * cell + 1).round(),
+              ((cellAt.row + 0.5) * cell).round(),
+            );
+            expect(pixel[3], matcher, reason: '$cellAt');
+            expect(pixel[2], greaterThanOrEqualTo(pixel[1]));
+            expect(pixel[1], greaterThanOrEqualTo(pixel[0]));
+          }(),
+      ]);
     });
 
     test('cell geometry stays aligned with BoardLayout after the repaint', () {
@@ -914,290 +559,60 @@ void main() {
         );
       }
     });
-
-    test(
-      'the field grid is the kit cyan at seven percent, not opaque',
-      () async {
-        final image = await renderBoard();
-        final pixel = await _rgbaAt(image, cell.round(), (8.5 * cell).round());
-        expect(
-          pixel[3],
-          allOf(greaterThan(4), lessThan(64)),
-          reason:
-              'rgba(70,230,255,.07) composites to a faint line; an opaque '
-              'grid tile is off-kit',
-        );
-        expect(pixel[2], greaterThanOrEqualTo(pixel[0]));
-        expect(pixel[1], greaterThan(pixel[0]));
-      },
-    );
-
-    test('the spawn marker fills the kit 1.35C disc and no more', () async {
-      final image = await renderBoard();
-      final covered = await _rgbaAt(
-        image,
-        (0.5 * cell).round(),
-        (0.84 * cell).round(),
-      );
-      expect(
-        covered[3],
-        greaterThan(0),
-        reason:
-            'the kit spawn rift spans C*1.35; 0.66C from centre must still '
-            'be inside the disc',
-      );
-      final outside = await _rgbaAt(
-        image,
-        (0.5 * cell).round(),
-        (0.78 * cell).round(),
-      );
-      expect(
-        outside[3],
-        lessThan(20),
-        reason:
-            '0.72C from centre is outside a 1.35C marker: only the kit '
-            'halo\'s faint Gaussian tail may reach it now — an opaque disc '
-            'covering the probe still means the spawn inherited the '
-            'core\'s larger size',
-      );
-    });
-
-    test('the core marker fills the kit 1.45C disc and no more', () async {
-      final image = await renderBoard();
-      final covered = await _rgbaAt(
-        image,
-        (6.80 * cell).round(),
-        (10.5 * cell).round(),
-      );
-      expect(
-        covered[3],
-        greaterThan(0),
-        reason:
-            'the kit core spans C*1.45; 0.70C from centre must still be '
-            'inside the disc',
-      );
-      final outside = await _rgbaAt(
-        image,
-        (6.69 * cell).round(),
-        (10.5 * cell).round(),
-      );
-      expect(
-        outside[3],
-        lessThan(20),
-        reason:
-            '0.81C from centre is outside a 1.45C marker: only the kit '
-            'halo\'s faint Gaussian tail may reach it now — an opaque disc '
-            'covering the probe still means the core grew past its kit '
-            'size',
-      );
-    });
   });
 
-  group('BoardComponent board.js acceptance — sprite marker drop-shadows '
-      '(fix round 2)', () {
-    const cell = 46.75;
+  group('BoardComponent sunken lane (ORION-58)', () {
+    const cell = 40.0;
+    const rise = 12.0;
+    const route = [GridPosition(0, 1), GridPosition(1, 1), GridPosition(1, 2)];
 
-    Future<Image> renderKitBoard({
-      GameSpriteSheet? spriteSheet,
-      double pad = 0,
-    }) async {
-      final board = BoardComponent(
-        cellSize: cell,
-        pathCells: BoardLayout.pathCells,
-        spriteSheet: spriteSheet,
-      );
-      await board.ensureMarkerShadows();
-      return _rasterize(
-        (BoardLayout.columns * cell + pad * 2).ceil(),
-        (BoardLayout.rows * cell + pad * 2).ceil(),
-        (canvas) {
-          canvas.translate(pad, pad);
-          board.render(canvas);
-        },
-      );
-    }
+    BoardComponent board() =>
+        BoardComponent(cellSize: cell, pathCells: route, bankRise: rise);
 
-    test('the spawn sprite casts the kit cyan drop-shadow beyond its art '
-        'rect', () async {
-      final sheet = GameSpriteSheet.fromImage(
-        await Flame.images.load(GameSpriteSheet.fileName),
-      );
-      final image = await renderKitBoard(spriteSheet: sheet);
-      final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-      int alphaAt(int x, int y) =>
-          data!.getUint8((y * image.width + x) * 4 + 3);
-      int redAt(int x, int y) => data!.getUint8((y * image.width + x) * 4);
-      int blueAt(int x, int y) => data!.getUint8((y * image.width + x) * 4 + 2);
+    /// The terrain, with one cell of room to the west.
+    Future<Image> renderTerrain({double westEdge = 0}) => _rasterize(
+      (4 * cell).round(),
+      (4 * cell).round(),
+      (canvas) =>
+          board().renderTerrain(canvas..translate(cell, 0), westEdge: westEdge),
+    );
+    Future<int> alphaAt(Image image, double x, double y) async =>
+        (await _rgbaAt(image, (x + cell).round(), y.round()))[3];
 
-      final x = (0.5 * cell).round();
-      var strongCyan = 0;
-      for (var y = (0.62 * cell).ceil(); y <= (0.81 * cell).floor(); y++) {
-        if (alphaAt(x, y) >= 8 && blueAt(x, y) > redAt(x, y)) {
-          strongCyan += 1;
-        }
-      }
+    test('the snow to the south hides part of a lane cell', () {
       expect(
-        strongCyan,
-        greaterThan(0),
-        reason:
-            'drop-shadow(0 0 12px rgba(70,230,255,.9)) must bloom the '
-            'spawn sprite cyan past its rect; the sprite is painted '
-            'bare today — no shadow rows found',
+        board().laneRect(const GridPosition(0, 1)),
+        const Rect.fromLTRB(0, cell, cell, 2 * cell - rise),
+      );
+      // The route turns down here, so nothing stands in front of it.
+      expect(
+        board().laneRect(const GridPosition(1, 1)),
+        const Rect.fromLTWH(cell, cell, cell, cell),
       );
     });
 
-    test('the core sprite casts the kit amber drop-shadow beyond its art '
-        'rect', () async {
-      final sheet = GameSpriteSheet.fromImage(
-        await Flame.images.load(GameSpriteSheet.fileName),
+    test('a bank stands north of the lane, and only there', () async {
+      final image = await renderTerrain();
+      expect(await alphaAt(image, 0.5 * cell, cell - rise / 2), 255);
+      expect(await alphaAt(image, 0.5 * cell, cell - rise - 4), 0);
+      // Below the lane the snow is the backdrop's.
+      expect(await alphaAt(image, 0.5 * cell, 2 * cell - rise / 2), 0);
+      // Between two lane cells the lane simply runs on.
+      final joint = await _rgbaAt(
+        image,
+        (2.5 * cell).round(),
+        (2 * cell - 4).round(),
       );
-      final image = await renderKitBoard(spriteSheet: sheet);
-
-      const centre = Offset(7.5 * cell, 10.5 * cell);
-      const dirs = [Offset(-1, 0), Offset(-0.707, 0.707), Offset(0, 1)];
-      var amberGlow = 0;
-      for (final dir in dirs) {
-        for (var r = 0.74; r <= 0.90; r += 0.04) {
-          final x = (centre.dx + dir.dx * r * cell).round();
-          final y = (centre.dy + dir.dy * r * cell).round();
-          if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
-            continue;
-          }
-          final pixel = await _rgbaAt(image, x, y);
-          if (pixel[3] >= 4 && pixel[0] > pixel[2]) {
-            amberGlow += 1;
-          }
-        }
-      }
-      expect(
-        amberGlow,
-        greaterThan(0),
-        reason:
-            'drop-shadow(0 0 16px rgba(255,200,87,.95)) must bloom '
-            'the core sprite amber past its rect; nothing renders '
-            'outside the sprite clip today',
-      );
+      expect(joint[0], greaterThan(0x90), reason: 'lane, not bank: $joint');
     });
 
-    test('the spawn shadow is the sprite alpha silhouette, not its padded '
-        'cell disc', () async {
-      final source = await _asymmetricMarkerSheet();
-      addTearDown(source.dispose);
-      final sheet = GameSpriteSheet.fromImage(source);
-      final image = await renderKitBoard(spriteSheet: sheet);
-      final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-      int alphaAt(int x, int y) =>
-          data!.getUint8((y * image.width + x) * 4 + 3);
-      int redAt(int x, int y) => data!.getUint8((y * image.width + x) * 4);
-      int blueAt(int x, int y) => data!.getUint8((y * image.width + x) * 4 + 2);
-      int cyanAt(int x, int y) =>
-          alphaAt(x, y) >= 4 && blueAt(x, y) > redAt(x, y) ? alphaAt(x, y) : 0;
+    test('the lane runs west from the gate as far as it is asked to', () async {
+      final closed = await renderTerrain();
+      expect(await alphaAt(closed, -0.5 * cell, 1.4 * cell), 0);
 
-      int bestCyanAt(double y) {
-        var best = 0;
-        for (var dx = -10; dx <= 10; dx += 2) {
-          final v = cyanAt((0.5 * cell).round() + dx, y.round());
-          if (v > best) best = v;
-        }
-        return best;
-      }
-
-      final rectTop = 1.5 * cell - 0.675 * cell;
-      final rectBottom = 1.5 * cell + 0.675 * cell;
-      final topCyan = bestCyanAt(rectTop - 10);
-      final bottomCyan = bestCyanAt(rectBottom + 10);
-      expect(
-        topCyan,
-        greaterThanOrEqualTo(20),
-        reason:
-            'the spawn alpha nearly reaches the cell top, so its '
-            'drop-shadow(0 0 12px rgba(70,230,255,.9)) must bloom '
-            'cyan visibly just above the marker rect',
-      );
-      expect(
-        bottomCyan,
-        lessThanOrEqualTo(25),
-        reason:
-            'the synthetic spawn alpha ends above the cell bottom edge — '
-            'almost no cyan may reach the symmetric bottom probe; '
-            'a blurred disc lights it as strongly as the top probe',
-      );
-      expect(
-        topCyan,
-        greaterThanOrEqualTo(bottomCyan * 2),
-        reason:
-            'the sprite silhouette is vertically asymmetric inside its '
-            'padded cell; only a disc makes the shadow symmetric',
-      );
-    });
-
-    test('the core shadow is the sprite alpha silhouette, not its padded '
-        'cell disc', () async {
-      final source = await _asymmetricMarkerSheet();
-      addTearDown(source.dispose);
-      final sheet = GameSpriteSheet.fromImage(source);
-      const pad = 44.0;
-      final image = await renderKitBoard(spriteSheet: sheet, pad: pad);
-      final data = await image.toByteData(format: ImageByteFormat.rawRgba);
-      int alphaAt(int x, int y) =>
-          data!.getUint8((y * image.width + x) * 4 + 3);
-      int redAt(int x, int y) => data!.getUint8((y * image.width + x) * 4);
-      int blueAt(int x, int y) => data!.getUint8((y * image.width + x) * 4 + 2);
-      int amberAt(int x, int y) =>
-          alphaAt(x, y) >= 4 && redAt(x, y) > blueAt(x, y) ? alphaAt(x, y) : 0;
-
-      int bestAmberRight(int dx) {
-        var best = 0;
-        for (
-          var y = (10.15 * cell + pad).round();
-          y <= (10.9 * cell + pad).round();
-          y += 2
-        ) {
-          final v = amberAt((8.225 * cell + pad).round() + dx, y);
-          if (v > best) best = v;
-        }
-        return best;
-      }
-
-      int bestAmberBelow(int dy) {
-        var best = 0;
-        for (
-          var x = (6.9 * cell + pad).round();
-          x <= (8.1 * cell + pad).round();
-          x += 2
-        ) {
-          final v = amberAt(x, (10.5 * cell + 0.725 * cell + pad).round() + dy);
-          if (v > best) best = v;
-        }
-        return best;
-      }
-
-      final rightAmber = bestAmberRight(4);
-      final bottomAmber = bestAmberBelow(10);
-      expect(
-        rightAmber,
-        greaterThanOrEqualTo(20),
-        reason:
-            'the synthetic core alpha reaches near the rect right edge, so its '
-            'drop-shadow(0 0 16px rgba(255,200,87,.95)) must bloom amber '
-            'visibly just off that edge — nothing outside the sprite '
-            'clip at all means the shadow is not the sprite silhouette',
-      );
-      expect(
-        bottomAmber,
-        lessThanOrEqualTo(15),
-        reason:
-            'the synthetic core alpha ends inside the rect bottom, so '
-            'the tail must already be faint here; a blurred rect-edge '
-            'shape lights it as strongly as the right probe',
-      );
-      expect(
-        rightAmber,
-        greaterThanOrEqualTo(bottomAmber * 2),
-        reason:
-            'the sprite silhouette is asymmetric inside its padded cell; '
-            'only a rect-fitting shape makes the shadow symmetric',
-      );
+      final open = await renderTerrain(westEdge: -cell);
+      expect(await alphaAt(open, -0.5 * cell, 1.4 * cell), 255);
+      expect(await alphaAt(open, -0.5 * cell, cell - rise / 2), 255);
     });
   });
 }
@@ -1206,11 +621,11 @@ class _CountingPathTiles implements GamePathTiles {
   _CountingPathTiles(this.delegate);
 
   final GamePathTiles delegate;
-  var spriteCalls = 0;
+  final List<GamePathTile> requested = [];
 
   @override
   Sprite sprite(GamePathTile tile) {
-    spriteCalls++;
+    requested.add(tile);
     return delegate.sprite(tile);
   }
 }

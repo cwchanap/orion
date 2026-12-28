@@ -22,6 +22,9 @@ class BoardBackdropComponent extends PositionComponent {
   /// Null until the skin decodes; the fallback fill covers that frame.
   final Image? image;
 
+  /// Dusk over the daylight snow of the skin.
+  static const Color _dusk = Color(0xFF8299CC);
+
   final Paint _fallbackPaint = Paint()..color = const Color(0xFF05080D);
 
   @override
@@ -79,29 +82,7 @@ class BoardBackdropComponent extends PositionComponent {
       image,
       _coverSource(image),
       destination,
-      Paint()
-        ..colorFilter = const ColorFilter.matrix([
-          0.668794,
-          -0.044341,
-          -0.004453,
-          0,
-          0,
-          -0.013206,
-          0.637659,
-          -0.004453,
-          0,
-          0,
-          -0.013206,
-          -0.044341,
-          0.677547,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-        ]),
+      Paint()..colorFilter = const ColorFilter.mode(_dusk, BlendMode.modulate),
     );
   }
 

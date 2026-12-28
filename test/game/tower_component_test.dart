@@ -104,12 +104,12 @@ TowerComponent _deployedChibi(
   );
 }
 
-/// The first fully opaque pixel in the vertical band under the socket —
+/// The first fully opaque pixel in the vertical band under the feet —
 /// where the rank-colored deployment ring's bottom edge is stroked. The
-/// translucent platform glow (alpha < 1) and the transparent corners of
-/// the chibi are skipped by the alpha check.
+/// translucent foot shadow and platform glow (alpha < 1) are skipped by the
+/// alpha check.
 ({int r, int g, int b, int a}) _ringEdgePixel(ByteData data, double radius) {
-  for (var y = (radius * 1.2).round(); y < (radius * 1.9).round(); y++) {
+  for (var y = (radius * 1.2).round(); y < (radius * 2.6).round(); y++) {
     final pixel = _pixelAt(data, radius.round(), y);
     if (pixel.a > 220) {
       return pixel;

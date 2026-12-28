@@ -66,6 +66,7 @@ import 'support/command_deck_fixtures.dart';
 import 'support/reactor_rim_visual_capture.dart';
 import 'support/real_fonts.dart';
 import 'support/enemy_bodies.dart';
+import 'support/enemy_sprite_files.dart';
 
 /// Common page shell for widget tests. Defaults to a no-op feedback service
 /// so ordinary tests never touch the native audio/haptics layer, and to an
@@ -389,6 +390,7 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
+          ...enemySpriteFiles,
           // onLoad also preloads the active squad's chibis and attack
           // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
@@ -450,6 +452,7 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
+          ...enemySpriteFiles,
           // onLoad also preloads the active squad's chibis and attack
           // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
@@ -561,6 +564,7 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
+          ...enemySpriteFiles,
           // onLoad also preloads the active squad's chibis and attack
           // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
@@ -11509,44 +11513,18 @@ void main() {
         reason: 'the live boss carries the real collapsed-chip viewport',
       );
 
-      // TRUE board transform (round-5): the old fixture derived translate +
-      // scale from the viewport alone, assuming a zero board origin — which
-      // silently mismatches the game's real layout (_layoutBoard offsets the
-      // board origin and reserves dock height) and was never verified in Y
-      // (the old parity check divided X deltas only, which cannot see a
-      // wrong translation on either axis). The transform is now taken from
-      // the game's OWN public mapping and verified at an independent far
-      // probe on BOTH axes before any raster uses it.
+      // The transform the boss's upright art is drawn with, taken from the
+      // game's own mapping: `translation + position * scale` is where the
+      // boss's feet land. The live-render probe below checks it against what
+      // the game itself draws, on both axes.
       (double, Offset, double) boardTransform(Rect viewport) {
-        final gameSize = game.size;
-        final cellSize = (gameSize.x / BoardLayout.columns)
-            .clamp(0, gameSize.y / BoardLayout.rows)
-            .toDouble();
-        final scale = math.min(
-          1.0,
-          math.min(
-            viewport.width / (BoardLayout.columns * cellSize),
-            viewport.height / (BoardLayout.rows * cellSize),
-          ),
+        final feet = game.boardPointOnCanvas(boss.position.toOffset());
+        final aside = game.boardPointOnCanvas(
+          boss.position.toOffset() + const Offset(100, 0),
         );
-        final translation =
-            game.boardCellCenter(const GridPosition(0, 0)) -
-            Offset(cellSize / 2, cellSize / 2) * scale;
-        // BOTH-AXES verification (X and Y) at the far Hearth-cell probe.
-        final far = game.boardCellCenter(const GridPosition(7, 10));
-        final predicted = Offset(
-          7.5 * cellSize * scale + translation.dx,
-          10.5 * cellSize * scale + translation.dy,
-        );
-        expect(
-          (far - predicted).distance,
-          lessThan(0.01),
-          reason:
-              'the raster transform must reproduce the game\'s own mapping '
-              'on both axes — X and Y (the old check verified scale through '
-              'X deltas only)',
-        );
-        return (scale, translation, cellSize);
+        final scale = (aside.dx - feet.dx) / 100;
+        expect(viewport.contains(feet), isTrue);
+        return (scale, feet - boss.position.toOffset() * scale, boss.cellSize);
       }
 
       Future<ByteData> renderFrame() async {
@@ -12162,18 +12140,11 @@ void main() {
               translation.dy + (boss.position.y - boss.radius) * scale,
             )
             ..scale(scale);
-          // The body beneath the translucent badge paints — the exact
-          // EnemyComponent.render body call.
-          boss.bossSheet!
-              .sprite(gb.sprite)
-              .render(
-                canvas,
-                position: Vector2(boss.radius, boss.radius),
-                size: Vector2.all(
-                  boss.radius * EnemyComponent.spriteExtentFactor * 2,
-                ),
-                anchor: Anchor.center,
-              );
+          // What lies beneath the translucent badge, by the component's own
+          // calls.
+          boss
+            ..renderLaneMarks(canvas)
+            ..renderUpright(canvas);
           canvas.drawRRect(
             RRect.fromRectAndRadius(
               rectBoard,
@@ -14080,6 +14051,7 @@ const _gameImageNames = [
   'orion_sprite_sheet.png',
   'orion_tower_variety_sheet.png',
   'orion_boss_sheet.png',
+  ...enemySpriteFiles,
 ];
 
 /// Names this helper has already decoded. The warm cache deliberately

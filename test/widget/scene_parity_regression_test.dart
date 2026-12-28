@@ -27,6 +27,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_inspector.dart';
 import 'package:orion/game/ui/world_map_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/enemy_sprite_files.dart';
 
 Future<OrionDefenseGame> _startRadialMission(
   WidgetTester tester,
@@ -46,6 +47,7 @@ Future<OrionDefenseGame> _startRadialMission(
       'orion_sprite_sheet.png',
       'orion_tower_variety_sheet.png',
       'orion_boss_sheet.png',
+      ...enemySpriteFiles,
       // onLoad also preloads the active squad's chibis and attack grids —
       // the default page mounts the starter squad.
       'characters/haruto/chibi.png',
@@ -158,6 +160,7 @@ void main() {
         'orion_sprite_sheet.png',
         'orion_tower_variety_sheet.png',
         'orion_boss_sheet.png',
+        ...enemySpriteFiles,
         // onLoad also preloads the active squad's chibis and attack grids —
         // the default page mounts the starter squad.
         'characters/haruto/chibi.png',
@@ -228,6 +231,7 @@ void main() {
             'orion_sprite_sheet.png',
             'orion_tower_variety_sheet.png',
             'orion_boss_sheet.png',
+            ...enemySpriteFiles,
           ]) {
             await Flame.images.load(path);
           }

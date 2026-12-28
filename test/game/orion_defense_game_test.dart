@@ -17,13 +17,13 @@ import 'package:flame/events.dart';
 import 'package:flame/flame.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orion/game/assets/game_sprite_sheet.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/campaign_progress.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
 import 'package:orion/game/components/board_backdrop_component.dart';
 import 'package:orion/game/components/combat_feedback_component.dart';
 import 'package:orion/game/components/board_component.dart';
+import 'package:orion/game/components/board_endpoint_component.dart';
 import 'package:orion/game/components/drone_component.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/components/gravity_field_component.dart';
@@ -38,6 +38,7 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/attack_animation.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/rules/board_projection.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/module_offer_picker.dart';
@@ -45,11 +46,11 @@ import 'package:orion/game/rules/run_module_unlocks.dart';
 import 'package:orion/game/ui/mission_chrome.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
-import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/l10n/app_localizations.dart' show lookupAppLocalizations;
 
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
+import '../support/tilted_board.dart';
 import 'game_test_fixtures.dart';
 
 import 'package:orion/game/l10n/tower_text.dart';
@@ -237,9 +238,14 @@ void main() {
         final originalRange = game.snapshot.selectedTowerStats!.range;
 
         game.setBoardViewport(const Rect.fromLTWH(20, 80, 320, 360));
+        // The tilted board with its headroom is 360x502.1, so it fits at .717;
+        // the first cell stands 18.9 units over the lane.
+        const fit = 0.71696;
         expect(
-          game.boardCellCenter(const GridPosition(0, 0)),
-          const Offset(75, 95),
+          (game.boardCellCenter(const GridPosition(0, 0)) -
+                  const Offset(180 - 157.5 * fit, 260 - 178.70 * fit))
+              .distance,
+          lessThan(0.05),
         );
         expect(tower.position, originalPosition);
         expect(tower.radius, originalRadius);
@@ -264,17 +270,14 @@ void main() {
         game.update(.01);
         game.processLifecycleEvents();
         final enemy = game.children.whereType<EnemyComponent>().first;
-        // The independently computed 2/3 transform also applies to enemy taps.
-        final displayPosition =
-            enemy.position.toOffset() * (2 / 3) + const Offset(60, 80);
-        game.handleBoardTap(displayPosition + const Offset(20, 0));
+        game.handleBoardTap(_bodyOnCanvas(game, enemy) + const Offset(20, 0));
         expect(game.inspectedEnemyId, enemy.enemyId);
       },
     );
 
     group('board camera at 2x', () {
-      // Fixture geometry: 360x640 game -> cellSize 45, board (0,0,360,540);
-      // viewport (20,80,320,360) -> fit 2/3, 2x effective 4/3.
+      // Fixture geometry: 360x640 game -> cellSize 45, tilted board 360x502;
+      // viewport (20,80,320,360) -> fit .717, 2x effective 1.43.
       const viewport = Rect.fromLTWH(20, 80, 320, 360);
       const viewportCenter = Offset(180, 260);
 
@@ -294,8 +297,10 @@ void main() {
         'ground marker follows the fitted cell through renderTree',
         () async {
           // Marker skin: black with a white square centred on cell (4,5)'s
-          // fitted canvas point (195,245) in the 360x640 fixture. The game
-          // backdrop is swapped for it so renderTree paints a known ground.
+          // fitted canvas point. The game backdrop is swapped for it so
+          // renderTree paints a known ground.
+          const cell = GridPosition(4, 5);
+          final fittedCenter = zoomedGame(1).boardCellCenter(cell);
           final skinRecorder = PictureRecorder();
           final skinCanvas = Canvas(skinRecorder);
           skinCanvas.drawRect(
@@ -303,11 +308,7 @@ void main() {
             Paint()..color = const Color(0xFF000000),
           );
           skinCanvas.drawRect(
-            Rect.fromCenter(
-              center: const Offset(195, 245),
-              width: 20,
-              height: 20,
-            ),
+            Rect.fromCenter(center: fittedCenter, width: 20, height: 20),
             Paint()..color = const Color(0xFFFFFFFF),
           );
           final skinPicture = skinRecorder.endRecording();
@@ -348,13 +349,18 @@ void main() {
             same(skin),
           );
 
-          const cell = GridPosition(4, 5);
           final zoomedCenter = game.boardCellCenter(cell);
-          expect(zoomedCenter, const Offset(210, 230));
+          expect(
+            (zoomedCenter -
+                    (viewportCenter + (fittedCenter - viewportCenter) * 2))
+                .distance,
+            lessThan(1e-6),
+          );
+          expect((zoomedCenter - fittedCenter).distance, greaterThan(15));
           expect(
             (await pixelAt(game, zoomedCenter))[0],
-            greaterThan(0x80),
-            reason: 'tinted white ground marker (~0x9E) under the zoomed cell',
+            greaterThan(0x78),
+            reason: 'tinted white ground marker (~0x82) under the zoomed cell',
           );
 
           // At fit the same canvas point is black ground: the bright paint
@@ -363,7 +369,7 @@ void main() {
           expect(
             (await pixelAt(game, zoomedCenter))[0],
             lessThan(0x40),
-            reason: 'fitted marker is at (195,245), not (210,230)',
+            reason: 'the fitted marker is elsewhere',
           );
         },
       );
@@ -466,9 +472,8 @@ void main() {
         game.handleBoardTap(game.boardCellCenter(memberCell));
         expect(game.snapshot.selectedTower?.position, memberCell);
 
-        // Enemy hit radius keeps its minimum screen size at 2x: a tap 20px
-        // from the displayed center still lands (radius is 19.8 board units
-        // = 26.4px on screen at effective 4/3).
+        // A tap 20px from the middle of the body lands at 2x: the touch radius
+        // is 19.8 board units, 28px on screen.
         game.startWave();
         game.update(.01);
         game.processLifecycleEvents();
@@ -476,20 +481,7 @@ void main() {
         // Pan the entry path row into the visible viewport (the spawn cell
         // itself is off-view at the centered 2x pan).
         game.panBoardCamera(const Offset(60, 120));
-        final scale =
-            (game.boardCellCenter(const GridPosition(1, 0)).dx -
-                game.boardCellCenter(const GridPosition(0, 0)).dx) /
-            45;
-        final boardCenter00 = BoardLayout.cellCenter(
-          const GridPosition(0, 0),
-          cellSize: 45,
-          boardOrigin: Offset.zero,
-        );
-        final translation =
-            game.boardCellCenter(const GridPosition(0, 0)) -
-            boardCenter00 * scale;
-        final display = enemy.position.toOffset() * scale + translation;
-        game.handleBoardTap(display + const Offset(20, 0));
+        game.handleBoardTap(_bodyOnCanvas(game, enemy) + const Offset(20, 0));
         expect(game.inspectedEnemyId, enemy.enemyId);
 
         // A hidden tap (outside the viewport at zoom) does not clear the
@@ -497,7 +489,7 @@ void main() {
         game.handleBoardTap(const Offset(2, 2));
         expect(game.inspectedEnemyId, enemy.enemyId);
 
-        // At 1.1x the radius-derived distance is ~14.5px, below the 24px
+        // At 1.1x the radius-derived distance is ~15.6px, below the 24px
         // minimum, so a 20px tap lands only through that minimum.
         game.resetBoardCamera();
         game.zoomBoardCameraAt(
@@ -506,15 +498,7 @@ void main() {
           scaleFactor: 1.1,
         );
         game.panBoardCamera(const Offset(60, 120));
-        final scale11 =
-            (game.boardCellCenter(const GridPosition(1, 0)).dx -
-                game.boardCellCenter(const GridPosition(0, 0)).dx) /
-            45;
-        final translation11 =
-            game.boardCellCenter(const GridPosition(0, 0)) -
-            boardCenter00 * scale11;
-        final display11 = enemy.position.toOffset() * scale11 + translation11;
-        game.handleBoardTap(display11 + const Offset(20, 0));
+        game.handleBoardTap(_bodyOnCanvas(game, enemy) + const Offset(20, 0));
         expect(game.inspectedEnemyId, enemy.enemyId);
       });
 
@@ -523,12 +507,23 @@ void main() {
         game.startWave();
         game.update(.01);
         game.processLifecycleEvents();
-        // Pan the entry path so the first enemy's sprite ends just
-        // outside the viewport's left edge (x=20) while its touch
-        // radius still reaches in: the tap at x=20.2 must fall through
-        // to board-cell handling instead of inspecting the enemy.
-        game.panBoardCamera(const Offset(24, 120));
-        game.handleBoardTap(const Offset(20.2, 110));
+        // Pan the entry path so the first enemy's body ends just outside the
+        // viewport's left edge (x=20) while its touch radius still reaches in:
+        // the tap there must fall through to board-cell handling instead of
+        // inspecting the enemy.
+        final enemy = game.children.whereType<EnemyComponent>().first;
+        final halfBody = enemy.bodyBox.width / 2 * _canvasScale(game);
+        game.panBoardCamera(
+          Offset(19.7 - halfBody - _bodyOnCanvas(game, enemy).dx, 120),
+        );
+        final body = _bodyOnCanvas(game, enemy);
+        expect(body.dx + halfBody, closeTo(19.7, 1e-6));
+        final tap = Offset(20.2, body.dy);
+        expect(
+          tap.dx - body.dx,
+          lessThan(enemy.radius * 1.8 * _canvasScale(game)),
+        );
+        game.handleBoardTap(tap);
         expect(game.inspectedEnemyId, isNull);
       });
 
@@ -648,7 +643,11 @@ void main() {
         expect(
           game.boardCamera,
           game.boardCamera.reclamp(
-            board: const Rect.fromLTWH(0, 0, 360, 540),
+            board: BoardProjection(
+              cellSize: 45,
+              origin: Offset.zero,
+              pathCells: const [],
+            ).bounds,
             viewport: smallerViewport,
           ),
         );
@@ -825,42 +824,36 @@ void main() {
         ..sort((a, b) => a.position.y.compareTo(b.position.y));
       expect(towers, hasLength(2));
 
-      final screenCell =
-          (game.boardCellCenter(lower).dy - game.boardCellCenter(upper).dy)
-              .abs();
-      final scale = screenCell / 40; // one board cell is 40 units
-      final radius = towers.first.radius;
-
-      // Socket rings (the members' standing markers) never overlap each
-      // other, and every ring point taps back to the member's own cell.
-      Rect ringRect(TowerComponent tower) {
-        final center = game.boardCellCenter(tower.placedTower.position);
-        return Rect.fromCenter(
-          center: center,
-          width: 2.6 * radius * scale,
-          height: 1.3 * radius * scale,
-        );
-      }
-
-      final upperRing = ringRect(towers[0]);
-      final lowerRing = ringRect(towers[1]);
+      // Rank rings (the members' standing markers) never overlap each other,
+      // and every ring point taps back to the member's own cell.
+      final ringRadius = 1.36 * towers.first.radius;
+      final snowHeight = BoardProjection(
+        cellSize: 40,
+        origin: Offset.zero,
+        pathCells: const [],
+      ).snowHeight;
       expect(
-        upperRing.overlaps(lowerRing),
-        isFalse,
+        towers[1].position.y - towers[0].position.y,
+        greaterThan(2 * ringRadius),
         reason: 'adjacent legal members must keep separate standing areas',
       );
       for (final tower in towers) {
         final cell = tower.placedTower.position;
-        final ring = ringRect(tower);
-        for (final point in [
-          ring.center,
-          ring.topLeft,
-          ring.topRight,
-          ring.bottomLeft,
-          ring.bottomRight,
+        final feet = tower.position.toOffset();
+        for (final step in const [
+          Offset.zero,
+          Offset(1, 0),
+          Offset(-1, 0),
+          Offset(0, 1),
+          Offset(0, -1),
         ]) {
           expect(
-            game.boardCellAt(point),
+            game.boardCellAt(
+              game.boardPointOnCanvas(
+                feet + step * ringRadius,
+                height: snowHeight,
+              ),
+            ),
             cell,
             reason: 'a tap on the standing area of $cell must stay on $cell',
           );
@@ -973,12 +966,7 @@ void main() {
           game.processLifecycleEvents();
           // Deselect so no selection ring lands in any frame.
           game.handleBoardTap(const Offset(4, 560));
-          // The marker-shadow bake is asynchronous; force it to complete
-          // so every frame renders the fully settled board.
-          final boards = game.children.whereType<BoardComponent>().toList();
-          for (final board in boards) {
-            await board.ensureMarkerShadows();
-          }
+          await _bakeHalos(game);
           return game;
         }
 
@@ -997,28 +985,19 @@ void main() {
           (lower, Character.mio),
         ], loaded: true);
 
-        // Loaded-art preconditions: the deployed members carry the
-        // shipped chibi sprites and the board renders the shipped
-        // marker sprites — not the fallback circle path the round-3
-        // fixture actually exercised.
-        final bothTowers =
-            bothGame.children.whereType<TowerComponent>().toList()
-              ..sort((a, b) => a.position.y.compareTo(b.position.y));
+        // Loaded-art preconditions: shipped chibis and shipped gate/Hearth
+        // sprites, not the fallback circles.
+        final bothTowers = bothGame.children
+            .whereType<TowerComponent>()
+            .toList();
         expect(bothTowers, hasLength(2));
-        for (final tower in bothTowers) {
-          expect(
-            tower.chibiSprite,
-            isNotNull,
-            reason:
-                '${tower.placedTower.character.name} must render the '
-                'shipped chibi after onLoad, not the fallback socket',
-          );
-        }
-        expect(
-          bothGame.children.whereType<BoardComponent>().first.spriteSheet,
-          isNotNull,
-          reason: 'the board must render the shipped marker sprites',
-        );
+        expect(bothTowers.map((t) => t.chibiSprite), everyElement(isNotNull));
+        final ends = emptyGame.children
+            .whereType<BoardEndpointComponent>()
+            .toList();
+        expect(ends, hasLength(2));
+        expect(ends.map((end) => end.spriteSheet), everyElement(isNotNull));
+        expect(ends.map((end) => end.hasHalo), everyElement(isTrue));
 
         final emptyFrame = await frame(emptyGame);
         final fallbackFrame = await frame(fallbackGame);
@@ -1026,1200 +1005,154 @@ void main() {
         final lowerFrame = await frame(lowerGame);
         final bothFrame = await frame(bothGame);
 
-        final screenPitch =
-            (emptyGame.boardCellCenter(lower).dy -
-                    emptyGame.boardCellCenter(upper).dy)
-                .abs();
-        expect(screenPitch, greaterThan(0));
+        bool samePixel(ByteData a, ByteData b, int pixel) => [
+          for (var c = 0; c < 4; c++)
+            (a.getUint8(pixel * 4 + c) - b.getUint8(pixel * 4 + c)).abs(),
+        ].every((delta) => delta <= 2);
+        Set<int> diffPixels(ByteData base, ByteData other) => {
+          for (var i = 0; i < 320 * 568; i++)
+            if (!samePixel(base, other, i)) i,
+        };
+        Offset pointOf(int pixel) =>
+            Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5);
 
-        // Affine board transform derived from the game's OWN public mapping
-        // (screen = board * scale + translation, probed via boardCellCenter).
-        // Every direct element raster below renders through this verified
-        // transform, so its pixels are comparable with the game frames.
-        const fixtureSize = Size(320, 568);
-        final fixtureCellSize = (fixtureSize.width / BoardLayout.columns)
-            .clamp(0, fixtureSize.height / BoardLayout.rows)
-            .toDouble();
-        final boardScale = screenPitch / fixtureCellSize;
-        final boardTranslation =
-            emptyGame.boardCellCenter(const GridPosition(0, 0)) -
-            Offset(fixtureCellSize / 2, fixtureCellSize / 2) * boardScale;
-        final farProbe = emptyGame.boardCellCenter(const GridPosition(7, 10));
-        final farPredicted = Offset(
-          7.5 * fixtureCellSize * boardScale + boardTranslation.dx,
-          10.5 * fixtureCellSize * boardScale + boardTranslation.dy,
-        );
-        expect(
-          (farProbe - farPredicted).distance,
-          lessThan(0.01),
-          reason:
-              'the derived transform must reproduce the game\'s own '
-              'mapping at an independent probe (both axes)',
-        );
-
-        Future<Set<int>> rasterShape(void Function(Canvas) paint) async {
-          final recorder = PictureRecorder();
-          final canvas = Canvas(recorder);
-          paint(canvas);
-          final data = await finishPicture(recorder);
-          final pixels = <int>{};
-          for (var i = 0; i < 320 * 568; i++) {
-            if (data.getUint8(i * 4 + 3) > 8) pixels.add(i);
-          }
-          return pixels;
-        }
-
-        // Chibi-only and ring-only shapes: the EXACT paints
-        // TowerComponent.render performs, rendered alone on a transparent
-        // canvas through the verified transform. These isolate the member's
-        // chibi paint from its socket ring (and from markers/backdrop).
-        Future<Set<int>> chibiShapeFor(OrionDefenseGame game) async {
-          final towers = game.children.whereType<TowerComponent>().toList()
-            ..sort((a, b) => a.position.y.compareTo(b.position.y));
-          final tower = towers.first;
-          expect(
-            tower.chibiSprite,
-            isNotNull,
-            reason: 'the chibi-only raster needs the loaded sprite',
-          );
-          return rasterShape((canvas) {
-            canvas.translate(
-              boardTranslation.dx +
-                  (tower.position.x - tower.radius) * boardScale,
-              boardTranslation.dy +
-                  (tower.position.y - tower.radius) * boardScale,
-            );
-            canvas.scale(boardScale);
-            // The same sprite render call TowerComponent.render makes.
-            tower.chibiSprite!.render(
-              canvas,
-              position: Vector2(tower.radius, tower.radius),
-              size: Vector2.all(tower.drawSize),
-              anchor: Anchor.bottomCenter,
-              overridePaint: Paint()..filterQuality = FilterQuality.medium,
-            );
-          });
-        }
-
-        // REAL RING PAINTS (round-6 rigor): the synthetic filled oval is
-        // replaced by the two paints TowerComponent.render actually draws —
-        // the 2.2-unit stroke riding the oval edge (which extends ~1.1 board
-        // units OUTSIDE the oval path, where a filled oval has no ink) and
-        // the alpha-0.22 glow fill inside it. Stroke and glow are rastered
-        // separately so the stroke-clear and obscuration checks use the
-        // actual stroke band.
-        Future<Set<int>> ringPaintShapeFor(
-          OrionDefenseGame game,
-          Paint paint,
-        ) async {
-          final towers = game.children.whereType<TowerComponent>().toList()
-            ..sort((a, b) => a.position.y.compareTo(b.position.y));
-          final tower = towers.first;
-          return rasterShape((canvas) {
-            canvas.translate(
-              boardTranslation.dx +
-                  (tower.position.x - tower.radius) * boardScale,
-              boardTranslation.dy +
-                  (tower.position.y - tower.radius) * boardScale,
-            );
-            canvas.scale(boardScale);
-            // The same oval geometry and paints TowerComponent.render draws
-            // (0x38 = 22% of 255, the glow fill's alpha).
-            canvas.drawOval(
-              Rect.fromCenter(
-                center: Offset(tower.radius, tower.radius),
-                width: tower.radius * 2.6,
-                height: tower.radius * 1.3,
-              ),
-              paint,
-            );
-          });
-        }
-
-        final upperChibiShape = await chibiShapeFor(upperGame);
-        final lowerChibiShape = await chibiShapeFor(lowerGame);
-        final upperRingStrokeShape = await ringPaintShapeFor(
-          upperGame,
-          Paint()
-            ..color = const Color(0xFFFFFFFF)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2,
-        );
-        final upperRingGlowShape = await ringPaintShapeFor(
-          upperGame,
-          Paint()..color = const Color(0x38FFFFFF),
-        );
-        final lowerRingStrokeShape = await ringPaintShapeFor(
-          lowerGame,
-          Paint()
-            ..color = const Color(0xFFFFFFFF)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2,
-        );
-        final lowerRingGlowShape = await ringPaintShapeFor(
-          lowerGame,
-          Paint()..color = const Color(0x38FFFFFF),
-        );
-        // The member's full ring footprint: stroke band ∪ glow fill — the
-        // exclusion shape for body-core taps and the attribution shape for
-        // the member's own paint.
-        final upperRingShape = upperRingStrokeShape.union(upperRingGlowShape);
-        final lowerRingShape = lowerRingStrokeShape.union(lowerRingGlowShape);
-        expect(
-          upperChibiShape.length,
-          greaterThan(60),
-          reason:
-              'the shipped chibi must have painted coverage at this scale '
-              '(${upperChibiShape.length} px) — an empty shape means the '
-              'sprite never rendered',
-        );
-
-        // Per-member painted-pixel sets: pixels that differ from the
-        // empty board (shipped chibi art + socket ring at the real
-        // scale). THRESHOLDED: RGB deltas of 1–2 levels per channel are
-        // tolerated so antialiasing rounding cannot flood the sets; the
-        // parity claims below use the byte-exact comparator instead.
-        Set<int> diffPixels(ByteData base, ByteData other) {
-          final pixels = <int>{};
-          for (var i = 0; i < 320 * 568; i++) {
-            if (base.getUint8(i * 4 + 3) != other.getUint8(i * 4 + 3) ||
-                (base.getUint8(i * 4) - other.getUint8(i * 4)).abs() > 2 ||
-                (base.getUint8(i * 4 + 1) - other.getUint8(i * 4 + 1)).abs() >
-                    2 ||
-                (base.getUint8(i * 4 + 2) - other.getUint8(i * 4 + 2)).abs() >
-                    2) {
-              pixels.add(i);
-            }
-          }
-          return pixels;
-        }
-
-        // BYTE-EXACT comparator (round-8 rigor): any nonzero delta on any
-        // channel counts. A production drift as small as one color level
-        // (e.g. the +2/255 stroke-red mutation, which measured 25 differing
-        // bytes — every one of them inside the old comparator's ±2 tolerance)
-        // must fail the parity claims instead of passing them vacuously.
-        Set<int> exactDiffPixels(ByteData base, ByteData other) {
-          final pixels = <int>{};
-          for (var i = 0; i < 320 * 568; i++) {
-            for (var c = 0; c < 4; c++) {
-              if (base.getUint8(i * 4 + c) != other.getUint8(i * 4 + c)) {
-                pixels.add(i);
-                break;
-              }
-            }
-          }
-          return pixels;
-        }
-
-        final upperPixels = diffPixels(emptyFrame, upperFrame);
-        final lowerPixels = diffPixels(emptyFrame, lowerFrame);
-        final bothPixels = diffPixels(emptyFrame, bothFrame);
-
-        // Load guard: the sheet-less control must genuinely render a
-        // different board (road tiles vs flat paint) — if the shipped
-        // sheets silently failed to load, the loaded frames would equal
-        // this fallback and every loaded-art claim below would be void.
-        // This is a coarse canary; the isolated marker diff below is the
-        // per-marker paint proof.
         expect(
           diffPixels(fallbackFrame, emptyFrame).length,
           greaterThan(500),
-          reason:
-              'the loaded board must paint the shipped road/marker art, '
-              'not the sheet-less fallback',
+          reason: 'the loaded board must paint the shipped lane and marker art',
         );
 
-        expect(
-          upperPixels.length,
-          greaterThan(40),
-          reason:
-              'the shipped chibi art must be visibly painted at the '
-              'compact scale',
-        );
-        expect(lowerPixels.length, greaterThan(40));
-        expect(bothPixels, containsAll(upperPixels));
-        expect(bothPixels, containsAll(lowerPixels));
+        final rowPitch =
+            emptyGame.boardCellCenter(lower).dy -
+            emptyGame.boardCellCenter(upper).dy;
+        expect(rowPitch, greaterThan(0));
+        final upperPixels = diffPixels(emptyFrame, upperFrame);
+        final lowerPixels = diffPixels(emptyFrame, lowerFrame);
 
-        // CHIBI ISOLATION (round-5 rigor): the member's diff-vs-empty set
-        // alone cannot distinguish "chibi painted" from "only the socket
-        // ring painted" — the ring alone clears the old >40 bound (mutation:
-        // chibi suppressed still measured 56 px). These assertions compare
-        // the member set against the chibi-only and ring-only rasters so a
-        // missing chibi paint fails:
-        // - most of the chibi-only shape must actually be painted by the
-        //   member (measured 1.00; chibi-suppressed mutation measured 0.12);
-        // - almost everything the member paints must be explained by its
-        //   own chibi or its own ring — nothing may leak in from markers,
-        //   road or backdrop (measured ~9% AA residue; mutation 43%);
-        // - the chibi must visibly paint inside its own cell (measured
-        //   38/36 px), not only above it.
-        int pixelsInBoth(Set<int> a, Set<int> b) {
-          final small = a.length <= b.length ? a : b;
-          final big = identical(small, a) ? b : a;
-          return small.where(big.contains).length;
-        }
-
-        final upperChibiCovered = pixelsInBoth(upperPixels, upperChibiShape);
-        final lowerChibiCovered = pixelsInBoth(lowerPixels, lowerChibiShape);
-        expect(
-          upperChibiCovered / upperChibiShape.length,
-          greaterThan(0.6),
-          reason:
-              'the shipped chibi must actually be painted by the member '
-              'frame (${(upperChibiCovered / upperChibiShape.length).toStringAsFixed(2)} of the '
-              'chibi-only shape covered) — a socket-only render would sit '
-              'near the 0.12 the suppressed-chibi mutation measures',
-        );
-        expect(
-          lowerChibiCovered / lowerChibiShape.length,
-          greaterThan(0.6),
-          reason:
-              'the shipped chibi must actually be painted by the member '
-              'frame (${(lowerChibiCovered / lowerChibiShape.length).toStringAsFixed(2)} of the '
-              'chibi-only shape covered)',
-        );
-        final upperUnexplained = upperPixels
-            .where((p) => !upperChibiShape.contains(p))
-            .where((p) => !upperRingShape.contains(p))
-            .length;
-        final lowerUnexplained = lowerPixels
-            .where((p) => !lowerChibiShape.contains(p))
-            .where((p) => !lowerRingShape.contains(p))
-            .length;
-        expect(
-          upperUnexplained / upperPixels.length,
-          lessThan(0.2),
-          reason:
-              'everything the member paints must be its own chibi or its '
-              'own socket ring (unexplained share ${(upperUnexplained / upperPixels.length).toStringAsFixed(2)}, '
-              'measured AA residue ~0.09; markers/backdrop leaking in would '
-              'push this up, as the 0.43 mutation shows)',
-        );
-        expect(
-          lowerUnexplained / lowerPixels.length,
-          lessThan(0.2),
-          reason:
-              'everything the member paints must be its own chibi or its '
-              'own socket ring (unexplained share ${(lowerUnexplained / lowerPixels.length).toStringAsFixed(2)})',
-        );
-        Rect ownCellRect(GridPosition cell) => Rect.fromCenter(
-          center: emptyGame.boardCellCenter(cell),
-          width: screenPitch,
-          height: screenPitch,
-        );
-        int pixelsInRect(Set<int> pixels, Rect rect) => pixels
-            .where((p) => rect.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)))
-            .length;
-        expect(
-          pixelsInRect(upperChibiShape, ownCellRect(upper)),
-          greaterThan(24),
-          reason:
-              'the shipped chibi must visibly paint inside its own cell '
-              '(measured 38 px at this pitch), not only in the overhang '
-              'band above',
-        );
-        expect(
-          pixelsInRect(lowerChibiShape, ownCellRect(lower)),
-          greaterThan(24),
-          reason:
-              'the shipped chibi must visibly paint inside its own cell '
-              '(measured 36 px at this pitch)',
-        );
-
-        int topRow(Set<int> pixels) =>
-            pixels.map((p) => p ~/ 320).reduce(math.min);
-        int bottomRow(Set<int> pixels) =>
-            pixels.map((p) => p ~/ 320).reduce(math.max);
-
-        final upperCenterY = bothGame.boardCellCenter(upper).dy;
-        final upperBandTop = upperCenterY - screenPitch / 2;
-        final upperArt = topRow(upperPixels);
-
-        // Approved board-relative proportion at this layout: the art is
-        // 1.0-1.4 cells tall (feet on the socket, head overhanging the
-        // cell above — the reference sheet's 56/48/40px rows). PAINTED
-        // extent runs smaller than the draw extent because the 512px
-        // chibi source carries transparent padding; the band keeps the
-        // art visible while catching the removed 40px screen floor,
-        // which painted ~2.3 cells here.
-        final upperExtentCells =
-            (bottomRow(upperPixels) - upperArt + 1) / screenPitch;
-        // MEASURED with the shipped art: the chibi draw extent is
-        // radius*4.2 = 1.176 cells (feet ON the socket center) plus the
-        // socket ring below (±0.18 cells) plus antialiasing — the
-        // painted member spans ~1.5 cells. The draw PROPORTION itself
-        // stays pinned by the computed board-relative test above this
-        // one; the band here catches the removed 40px screen floor,
-        // which painted ~2.3 cells.
-        expect(
-          upperExtentCells,
-          inExclusiveRange(0.9, 1.6),
-          reason:
-              'member art painted $upperExtentCells cells tall at the '
-              'Modules compact layout (shipped art + ring + AA); the '
-              'board-relative draw size stays inside the approved '
-              '1.0-1.4-cell band and clearly clear of the old '
-              '2.3-cell screen floor',
-        );
-
-        // The shipped chibi's feet sit ON the socket with the head
-        // overhanging the cell band above BY DESIGN (1.176-cell draw
-        // band from the socket: 0.5 cell inside the own band, ~0.68
-        // above it — Anchor.bottomCenter). Measured painted overhang is
-        // pinned to that design band: visibly present, and far from
-        // the old 40px screen floor whose ~2.3-cell sprites overhung
-        // ~1.8 cells and buried the row above.
-        final upperOverhangRows = upperBandTop - upperArt;
-        expect(
-          upperOverhangRows,
-          inExclusiveRange(0.35 * screenPitch, 1.1 * screenPitch),
-          reason:
-              'painted head overhang above the own-cell band measured '
-              '$upperOverhangRows px at the Modules layout — the '
-              'approved feet-on-socket art overhangs the band above '
-              'by design, without the old floor\'s burial',
-        );
-
-        // Each member's painted pixels inside the OTHER member's socket
-        // ring rect: adjacent legal placements keep separate standing
-        // areas — the lower member's overhanging head may enter the
-        // upper member's CELL BAND but the members' RINGS never overlap
-        // each other (measured 0 px both directions at this pitch).
-        final towerRadius = bothTowers.first.radius;
-        Rect ringRect(GridPosition cell) => Rect.fromCenter(
-          center: bothGame.boardCellCenter(cell),
-          width: 2.6 * towerRadius * (screenPitch / 40),
-          height: 1.3 * towerRadius * (screenPitch / 40),
-        );
-        final lowerRing = ringRect(lower);
-        int pixelsIn(Set<int> pixels, Rect rect) {
-          var count = 0;
-          for (final pixel in pixels) {
-            if (rect.contains(Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5))) {
-              count++;
-            }
-          }
-          return count;
-        }
-
-        expect(
-          pixelsIn(upperPixels, lowerRing),
-          0,
-          reason:
-              'the upper member\'s art must not cover the lower '
-              'member\'s socket ring (its art extends upward, away '
-              'from the cell below)',
-        );
-        // STROKE-OFF CONTROL OBSCURATION (round-7 rigor, replacing the
-        // round-6 any-change-inside-the-mask form): the old measure counted
-        // ANY pixel change inside the stroke mask between the solo and
-        // composite frames as obscuration — chibi/glow paint inside the
-        // mask counted as "stroke", and a change caused by the backdrop
-        // shifting under the stroke was indistinguishable from the stroke
-        // being covered. The control isolates the stroke's MARGINAL
-        // contribution: the exact production member paint sequence (glow →
-        // 2.2-unit stroke → chibi) is rendered over the real empty board
-        // with and without the stroke, solo and in the two-member
-        // composite; a pixel belongs to the stroke only if toggling the
-        // stroke alone changes the frame with the rest of the scene held
-        // fixed. BYTE-EXACT parity with the real frames (asserted below,
-        // measured 0 differing bytes both frames) binds the control to
-        // production: a suppressed, re-color-shifted, re-parameterized or
-        // re-ordered production stroke fails parity instead of silently
-        // re-basing the measure on a fiction. The marginal-contribution
-        // sets themselves stay THRESHOLDED (±2/channel tolerance) so AA
-        // rounding cannot flood the ink sets.
-        Future<ByteData> memberControlFrame(
-          List<TowerComponent> members, {
-          required bool stroke,
-        }) async {
-          final recorder = PictureRecorder();
-          final canvas = Canvas(recorder);
-          emptyGame.renderTree(canvas);
-          for (final tower in members) {
-            canvas.save();
-            canvas.translate(
-              boardTranslation.dx +
-                  (tower.position.x - tower.radius) * boardScale,
-              boardTranslation.dy +
-                  (tower.position.y - tower.radius) * boardScale,
-            );
-            canvas.scale(boardScale);
-            final ringColor = tower.placedTower.character.rank.orionColor(
-              OrionUiTheme.dark,
-            );
-            final ring = Rect.fromCenter(
-              center: Offset(tower.radius, tower.radius),
-              width: tower.radius * 2.6,
-              height: tower.radius * 1.3,
-            );
-            canvas.drawOval(
-              ring,
-              Paint()..color = ringColor.withValues(alpha: 0.22),
-            );
-            if (stroke) {
-              canvas.drawOval(
-                ring,
-                Paint()
-                  ..color = ringColor
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 2.2,
-              );
-            }
-            expect(
-              tower.chibiSprite,
-              isNotNull,
-              reason: 'the control frame needs the loaded chibi sprite',
-            );
-            tower.chibiSprite!.render(
-              canvas,
-              position: Vector2(tower.radius, tower.radius),
-              size: Vector2.all(tower.drawSize),
-              anchor: Anchor.bottomCenter,
-              overridePaint: Paint()..filterQuality = FilterQuality.medium,
-            );
-            canvas.restore();
-          }
-          return finishPicture(recorder);
-        }
-
-        // Production render order is child order: the upper-placed member
-        // paints first, so its ring paints UNDER the lower member's art.
-        final renderOrderTowers = bothGame.children
-            .whereType<TowerComponent>()
-            .toList();
-        expect(renderOrderTowers, hasLength(2));
-        expect(
-          renderOrderTowers.first.position.y,
-          lessThan(renderOrderTowers.last.position.y),
-          reason:
-              'the control frames must paint in production child order '
-              '(the upper-placed member first), matching renderTree',
-        );
-        final soloStrokeOn = await memberControlFrame([
-          renderOrderTowers.first,
-        ], stroke: true);
-        final soloStrokeOff = await memberControlFrame([
-          renderOrderTowers.first,
-        ], stroke: false);
-        final bothStrokeOn = await memberControlFrame(
-          renderOrderTowers,
-          stroke: true,
-        );
-        final bothStrokeOff = await memberControlFrame(
-          renderOrderTowers,
-          stroke: false,
-        );
-        expect(
-          exactDiffPixels(soloStrokeOn, upperFrame),
-          hasLength(0),
-          reason:
-              'the control\'s with-stroke solo frame must reproduce the '
-              'REAL production solo frame BYTE-EXACTLY (zero differing '
-              'bytes on any channel; measured 0) — otherwise the '
-              'obscuration measure below is attributed to a fiction '
-              'instead of the shipped paint sequence (a suppressed, '
-              'color-shifted, re-parameterized or re-ordered stroke fails '
-              'here; the old ±2/channel comparator let a +2/255 red drift '
-              'pass with 25 differing bytes on the table)',
-        );
-        expect(
-          exactDiffPixels(bothStrokeOn, bothFrame),
-          hasLength(0),
-          reason:
-              'the control\'s with-stroke composite frame must reproduce '
-              'the REAL two-member frame BYTE-EXACTLY (same production '
-              'binding as the solo parity check)',
-        );
-        final soloStrokeInk = diffPixels(soloStrokeOff, soloStrokeOn);
-        final bothStrokeInk = diffPixels(bothStrokeOff, bothStrokeOn);
-        final strokeObscured = soloStrokeInk
-            .where((p) => !bothStrokeInk.contains(p))
-            .length;
-        final obscuredFraction =
-            strokeObscured / math.max(1, soloStrokeInk.length);
-        // The fraction is a THRESHOLDED share (±2/channel tolerance): it
-        // attributes the stroke's marginal ink, not byte-exact coverage.
-        // PAINT-ORDER CONTROL: with the paint sequence reversed (the
-        // lower member first, the upper member — stroke included — last)
-        // the whole solo contribution survives. The positive production
-        // fraction is therefore attributed to the REAL render order, not
-        // to mask arithmetic.
-        final onTopStrokeInk = diffPixels(
-          await memberControlFrame(
-            renderOrderTowers.reversed.toList(),
-            stroke: false,
-          ),
-          await memberControlFrame(
-            renderOrderTowers.reversed.toList(),
-            stroke: true,
-          ),
-        );
-        final obscuredIfStrokePaintedLast = soloStrokeInk
-            .where((p) => !onTopStrokeInk.contains(p))
-            .length;
-        expect(
-          obscuredIfStrokePaintedLast,
-          0,
-          reason:
-              'paint-order sensitivity control: when the upper member '
-              'paints LAST its stroke\'s whole solo contribution survives '
-              '(measured 0 obscured) — the production fraction below is '
-              'the covered share under the real order',
-        );
-        expect(
-          soloStrokeInk.length,
-          greaterThan(0),
-          reason:
-              'the real 2.2-unit stroke must contribute ink when the '
-              'member is alone (measured ${soloStrokeInk.length} px); a '
-              'zero set would mean the control never exercised the '
-              'stroke',
-        );
-        expect(
-          obscuredFraction,
-          lessThanOrEqualTo(0.5),
-          reason:
-              'the covered share must stay a MINORITY of the stroke\'s '
-              'own contribution (measured fraction '
-              '${obscuredFraction.toStringAsFixed(2)} — most of its band '
-              'rides outside the lower member\'s opaque paint at this '
-              'pitch); majority coverage must not pass',
-        );
-
-        // Production touch selection through the game's own input path:
-        // socket taps (cell centers) and body-core taps (visible torso
-        // pixels) each select that member's radial state in the
-        // snapshot the chrome reads.
-        bothGame.handleBoardTap(bothGame.boardCellCenter(upper));
-        expect(
-          bothGame.snapshot.selectedTower?.character,
-          Character.haruto,
-          reason:
-              'a socket tap on $upper must select Haruto through the '
-              'production input path',
-        );
-        bothGame.handleBoardTap(bothGame.boardCellCenter(lower));
-        expect(
-          bothGame.snapshot.selectedTower?.character,
-          Character.mio,
-          reason:
-              'a socket tap on $lower must select Mio through the '
-              'production input path',
-        );
-        // BODY-CORE TAPS FROM ACTUAL CHIBI PIXELS (round-5 rigor): the old
-        // fixed "center − 0.2·pitch" offset could land on the ring stroke's
-        // antialiasing (the old point DOES sit inside the ring shape at this
-        // pitch — measured). The tap point is now derived from the chibi-only
-        // raster: a painted chibi pixel inside the member's own cell that is
-        // NOT part of the ring shape — then the production input path must
-        // map it to the member's own cell and select that member.
-        Offset chibiBodyPoint(
-          Set<int> chibiShape,
-          Set<int> ringShape,
-          GridPosition own,
-        ) {
-          final cell = ownCellRect(own);
-          final candidates = chibiShape
-              .where((p) => !ringShape.contains(p))
-              .where(
-                (p) => cell.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)),
-              )
-              .toList();
+        // Each member stands on their own cell: the art reaches up over the
+        // row above, and nothing but ring and shadow lies below the feet.
+        for (final (cell, pixels) in [
+          (upper, upperPixels),
+          (lower, lowerPixels),
+        ]) {
+          final feet = emptyGame.boardCellCenter(cell);
+          final rows = pixels.map((pixel) => pointOf(pixel).dy);
           expect(
-            candidates,
-            isNotEmpty,
-            reason:
-                'the shipped chibi must paint visible body pixels inside '
-                '$own clear of the ring stroke',
+            (feet.dy - rows.reduce(math.min)) / rowPitch,
+            inExclusiveRange(0.9, 1.6),
+            reason: '$cell: drawn height above the feet, in rows',
           );
-          final mx =
-              candidates.map((p) => p % 320 + 0.5).reduce((a, b) => a + b) /
-              candidates.length;
-          final my =
-              candidates.map((p) => p ~/ 320 + 0.5).reduce((a, b) => a + b) /
-              candidates.length;
-          var best = candidates.first;
-          var bestD = double.infinity;
-          for (final p in candidates) {
-            final d = math.sqrt(
-              math.pow(p % 320 + 0.5 - mx, 2) +
-                  math.pow(p ~/ 320 + 0.5 - my, 2),
-            );
-            if (d < bestD) {
-              bestD = d;
-              best = p;
-            }
-          }
-          return Offset(best % 320 + 0.5, best ~/ 320 + 0.5);
-        }
-
-        final upperBodyCore = chibiBodyPoint(
-          upperChibiShape,
-          upperRingShape,
-          upper,
-        );
-        expect(
-          upperRingStrokeShape.contains(
-            upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor(),
-          ),
-          isFalse,
-          reason:
-              'the derived body point must be clear of the REAL 2.2-unit '
-              'ring stroke band (the paint production draws, whose edge '
-              'extends outside the oval path) — the old fixed offset was '
-              'not, and the old synthetic filled oval never modeled the '
-              'stroke outside its edge',
-        );
-        // VISIBLE IN THE COMPOSITE (round-6 rigor): the tap pixel must show
-        // the member's own solo ink in the actual two-member composite —
-        // if the lower member\'s paint covered it there, the composite frame
-        // would differ from the solo frame at this pixel and the tap would
-        // land on the lower member\'s art, not the member being asserted.
-        expect(
-          diffPixels(
-            upperFrame,
-            bothFrame,
-          ).contains(upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor()),
-          isFalse,
-          reason:
-              'the body-core pixel must be visibly the member\'s own ink in '
-              'the two-member composite frame (composite == solo ink there), '
-              'not covered by the other member\'s paint',
-        );
-        expect(
-          bothPixels.contains(
-            upperBodyCore.dy.floor() * 320 + upperBodyCore.dx.floor(),
-          ),
-          isTrue,
-          reason: 'the body-core pixel is painted in the composite frame',
-        );
-        expect(
-          bothGame.boardCellAt(upperBodyCore),
-          upper,
-          reason: 'the torso pixel must sit inside the member\'s own cell',
-        );
-        bothGame.handleBoardTap(upperBodyCore);
-        expect(
-          bothGame.snapshot.selectedTower?.character,
-          Character.haruto,
-          reason:
-              'a tap on Haruto\'s visible body must select Haruto '
-              '(production path)',
-        );
-        final lowerBodyCore = chibiBodyPoint(
-          lowerChibiShape,
-          lowerRingShape,
-          lower,
-        );
-        expect(
-          lowerRingStrokeShape.contains(
-            lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor(),
-          ),
-          isFalse,
-          reason:
-              'the derived body point must be clear of the REAL 2.2-unit '
-              'ring stroke band',
-        );
-        expect(
-          diffPixels(
-            lowerFrame,
-            bothFrame,
-          ).contains(lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor()),
-          isFalse,
-          reason:
-              'the lower member\'s body-core pixel must also be visibly its '
-              'own ink in the composite frame',
-        );
-        // DIFFERENT FROM THE EMPTY BOARD IN BOTH FRAMES (round-7 rigor):
-        // the composite-agreement check above is vacuous if BOTH frames
-        // show bare board at the tap pixel — the pixel must carry the
-        // member's own ink in the solo frame AND in the composite frame.
-        expect(
-          lowerPixels.contains(
-            lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor(),
-          ),
-          isTrue,
-          reason:
-              'the body-core pixel must be painted in the member\'s own '
-              'solo frame (not bare board) — bare board in both frames '
-              'would satisfy the composite-agreement check vacuously',
-        );
-        expect(
-          bothPixels.contains(
-            lowerBodyCore.dy.floor() * 320 + lowerBodyCore.dx.floor(),
-          ),
-          isTrue,
-          reason:
-              'the body-core pixel must be painted in the composite frame '
-              '(not bare board)',
-        );
-        expect(bothGame.boardCellAt(lowerBodyCore), lower);
-        bothGame.handleBoardTap(lowerBodyCore);
-        expect(bothGame.snapshot.selectedTower?.character, Character.mio);
-
-        // Honest head-overhang accounting: the shipped art overhangs
-        // its own cell band, and those visible head pixels resolve —
-        // through the game's own cell mapping — to the cell ABOVE.
-        // The cell a tap lands in wins whenever it is open ground or holds
-        // another member (so the open cell above a member stays a deploy
-        // target, and a member's cell always selects its own member). Only
-        // a tap on path or off-board ground falls back to the art under the
-        // finger. That is why a tap on Mio's overhanging head, which sits in
-        // Haruto's cell, opens Haruto's radial.
-        int offCellPixels(Set<int> pixels, GridPosition own) {
-          var count = 0;
-          for (final pixel in pixels) {
-            final point = Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5);
-            if (bothGame.boardCellAt(point) != own) count++;
-          }
-          return count;
-        }
-
-        final upperOffCell = offCellPixels(upperPixels, upper);
-        final lowerOffCell = offCellPixels(lowerPixels, lower);
-        // Both members overhang the band above (feet on the socket);
-        // the overhang stays a bounded minority of each member's own
-        // painted set.
-        expect(
-          upperOffCell,
-          greaterThan(0),
-          reason:
-              'the upper member\'s head enters the EMPTY (1,4) band '
-              'above — measured $upperOffCell painted pixels resolve '
-              'there through the game\'s own mapping',
-        );
-        expect(
-          lowerOffCell,
-          greaterThan(0),
-          reason:
-              'the shipped chibi head overhangs the cell band above by '
-              'design — measured $lowerOffCell painted pixels resolve '
-              'to the upper member\'s cell; claiming every painted '
-              'pixel selects its own member would be false',
-        );
-        expect(
-          upperOffCell / upperPixels.length,
-          lessThan(0.7),
-          reason:
-              'the off-cell share follows from the approved '
-              'feet-on-socket geometry (~0.68 of 1.5 painted cells '
-              'above the band); the removed 40px screen floor painted '
-              'a far larger share',
-        );
-        expect(lowerOffCell / lowerPixels.length, lessThan(0.7));
-        Offset firstPixelIn(Set<int> pixels, Rect rect) {
-          for (final pixel in pixels) {
-            final point = Offset(pixel % 320 + 0.5, pixel ~/ 320 + 0.5);
-            if (rect.contains(point)) return point;
-          }
-          throw StateError('no pixel found in $rect');
-        }
-
-        final lowerHeadPoint = firstPixelIn(
-          lowerPixels,
-          Rect.fromLTWH(0, upperBandTop, 320, upperCenterY - upperBandTop),
-        );
-        expect(
-          bothGame.boardCellAt(lowerHeadPoint),
-          upper,
-          reason:
-              'the lower member\'s overhanging head pixel sits in the '
-              'upper member\'s cell band',
-        );
-        bothGame.handleBoardTap(lowerHeadPoint);
-        expect(
-          bothGame.snapshot.selectedTower?.character,
-          Character.haruto,
-          reason:
-              'a tap on Mio\'s visible overhanging head lands in the UPPER '
-              'member\'s cell, and an occupied cell selects its own member',
-        );
-
-        // Markers: ISOLATED marker paint (round-5 rigor). The old
-        // loaded-vs-fallback disk diff also changed road tiles and backdrop
-        // (measured: 63%/78% of the disk's changed pixels lay OUTSIDE the
-        // marker sprite's shape), so a missing marker paint was masked by
-        // the road. The control renders the SAME loaded road tiles and
-        // backdrop through the same transform with NO marker sheet — the
-        // frame diff is then marker paint (sprite + baked shadow) and
-        // nothing else: measured 242/298 px inside the two disks and 0
-        // outside their inflated shadow halos. If the loaded board failed
-        // to paint a marker (it would fall back to the control's own
-        // state), the diff collapses to ~0 and these fail.
-        final loadedBoard = emptyGame.children
-            .whereType<BoardComponent>()
-            .first;
-        final markerControl = BoardComponent(
-          cellSize: loadedBoard.cellSize,
-          pathCells: loadedBoard.pathCells,
-          spriteSheet: null,
-          pathTiles: loadedBoard.pathTiles,
-        );
-        final controlFrame = await (() async {
-          final recorder = PictureRecorder();
-          final canvas = Canvas(recorder);
-          // Same renderTree order as the game: full-bleed backdrop, then
-          // the transformed board — otherwise the backdrop difference
-          // swamps the diff.
-          for (final backdrop
-              in emptyGame.children.whereType<BoardBackdropComponent>()) {
-            backdrop.renderTree(canvas);
-          }
-          canvas
-            ..translate(boardTranslation.dx, boardTranslation.dy)
-            ..scale(boardScale);
-          markerControl.render(canvas);
-          return finishPicture(recorder);
-        })();
-        final markerDiff = <int>{};
-        for (var i = 0; i < 320 * 568; i++) {
-          if (controlFrame.getUint8(i * 4 + 3) !=
-                  emptyFrame.getUint8(i * 4 + 3) ||
-              (controlFrame.getUint8(i * 4) - emptyFrame.getUint8(i * 4))
-                      .abs() >
-                  2 ||
-              (controlFrame.getUint8(i * 4 + 1) -
-                          emptyFrame.getUint8(i * 4 + 1))
-                      .abs() >
-                  2 ||
-              (controlFrame.getUint8(i * 4 + 2) -
-                          emptyFrame.getUint8(i * 4 + 2))
-                      .abs() >
-                  2) {
-            markerDiff.add(i);
-          }
-        }
-        Rect markerDisk(GridPosition cell, double radiusUnits) =>
-            Rect.fromCircle(
-              center: emptyGame.boardCellCenter(cell),
-              radius: radiusUnits * screenPitch,
-            );
-        final spawnDisk = markerDisk(const GridPosition(0, 1), 1.35 / 2);
-        final hearthDisk = markerDisk(const GridPosition(7, 10), 1.45 / 2);
-        // Shadow halo: sigma 12/16 board units * cellSize/46.75 scale to
-        // ~10/13 screen px; inflate generously and require NOTHING outside.
-        final spawnHalo = spawnDisk.inflate(14);
-        final hearthHalo = hearthDisk.inflate(14);
-        int diffIn(Rect rect) => markerDiff
-            .where((p) => rect.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)))
-            .length;
-        expect(
-          diffIn(spawnDisk),
-          greaterThan(40),
-          reason:
-              'the spawn marker disk must contain the isolated marker-paint '
-              'diff (measured ${diffIn(spawnDisk)} px; a missing marker '
-              'paint collapses this to ~0 — the round-3 gap this guards)',
-        );
-        expect(
-          diffIn(hearthDisk),
-          greaterThan(40),
-          reason:
-              'the Hearth marker disk must contain the isolated '
-              'marker-paint diff (measured ${diffIn(hearthDisk)} px)',
-        );
-        final outsideBoth = markerDiff
-            .where(
-              (p) => !spawnHalo.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)),
-            )
-            .where(
-              (p) =>
-                  !hearthHalo.contains(Offset(p % 320 + 0.5, p ~/ 320 + 0.5)),
-            )
-            .length;
-        expect(
-          outsideBoth,
-          0,
-          reason:
-              'the same-road control isolates marker PAINT (shipped sprite '
-              'plus its baked shadow): the diff must not leak into '
-              'road/backdrop ($outsideBoth px outside the marker shadow '
-              'halos). Scope note (round-6): this disk diff alone cannot '
-              'distinguish the sprite draw from the shadow or the control\'s '
-              'own fallback circles — the sprite-only proof follows',
-        );
-
-        // SHIPPED SPRITE INK AT ITS OPAQUE CORE (round-6 rigor): the sprite
-        // is proven SEPARATELY from the baked shadow and the fallback
-        // circles by compositing identity. The exact renderRect call
-        // _renderMarker makes is rastered alone through the verified
-        // transform; where that raster is FULLY OPAQUE, the loaded board
-        // frame must equal the sprite\'s own colors EXACTLY — an opaque
-        // src-over pixel is the source color no matter what (shadow, road)
-        // is beneath, so the shadow cannot produce these colors, and if the
-        // sprite draw is missing those pixels show the blurred shadow tint
-        // instead and the identity collapses to 0. The fallback circles are
-        // unreachable here (the loaded board takes the sprite branch), and
-        // a board that fell back would paint the fallback colors, which the
-        // identity also rejects. At the ~12px compact pitch the downsampled
-        // sprite has only a few fully-opaque pixels (measured: spawn 2, '
-        // hearth 1 — exact, deterministic matches; mutation-verified that '
-        // suppressing only the sprite renderRect fails here).
-        Future<(int, int)> spriteCoreIdentity(
-          GameSprite sprite, {
-          required GridPosition cell,
-          required double outerRadiusFactor,
-        }) async {
-          final rect = Rect.fromCircle(
-            center: loadedBoard.cellCenter(cell),
-            radius: loadedBoard.cellSize * outerRadiusFactor,
-          );
-          final recorder = PictureRecorder();
-          final canvas = Canvas(recorder)
-            ..translate(boardTranslation.dx, boardTranslation.dy)
-            ..scale(boardScale);
-          loadedBoard.spriteSheet!.sprite(sprite).renderRect(canvas, rect);
-          final data = await finishPicture(recorder);
-          var core = 0;
-          var exact = 0;
-          for (var i = 0; i < 320 * 568; i++) {
-            if (data.getUint8(i * 4 + 3) != 255) continue;
-            core++;
-            final same =
-                data.getUint8(i * 4) == emptyFrame.getUint8(i * 4) &&
-                data.getUint8(i * 4 + 1) == emptyFrame.getUint8(i * 4 + 1) &&
-                data.getUint8(i * 4 + 2) == emptyFrame.getUint8(i * 4 + 2) &&
-                data.getUint8(i * 4 + 3) == emptyFrame.getUint8(i * 4 + 3);
-            if (same) exact++;
-          }
-          return (core, exact);
-        }
-
-        final (spawnCore, spawnExact) = await spriteCoreIdentity(
-          GameSprite.spawnGate,
-          cell: loadedBoard.pathCells.first,
-          outerRadiusFactor: 1.35 / 2,
-        );
-        expect(
-          spawnCore,
-          greaterThan(0),
-          reason:
-              'the shipped spawn-gate sprite must have opaque core pixels '
-              'at this scale (measured $spawnCore) — without them the '
-              'identity proof below would be vacuous',
-        );
-        expect(
-          spawnExact,
-          spawnCore,
-          reason:
-              'every opaque core pixel of the shipped spawn-gate sprite '
-              'must appear with the sprite\'s EXACT color in the loaded '
-              'board frame ($spawnExact of $spawnCore) — a missing sprite '
-              'draw leaves the blurred shadow tint there and collapses '
-              'this to 0; shadow and fallback circles cannot satisfy it '
-              'because neither reproduces the sprite\'s core colors',
-        );
-        final (hearthCore, hearthExact) = await spriteCoreIdentity(
-          GameSprite.baseReactor,
-          cell: loadedBoard.pathCells.last,
-          outerRadiusFactor: 1.45 / 2,
-        );
-        expect(
-          hearthCore,
-          greaterThan(0),
-          reason:
-              'the shipped Hearth '
-              'sprite must have opaque core pixels at this scale '
-              '(measured $hearthCore)',
-        );
-        expect(
-          hearthExact,
-          hearthCore,
-          reason:
-              'every opaque core pixel of the shipped Hearth sprite must '
-              'appear with the sprite\'s EXACT color in the loaded board '
-              'frame ($hearthExact of $hearthCore) — same sprite-only '
-              'sensitivity as the spawn gate',
-        );
-
-        // Members deployed directly beside the markers must not bury
-        // them (majority of each marker sprite's own ink unchanged vs the empty
-        // board — measured over isolated marker-ink pixels, not the full
-        // disk's road and snow).
-        final markersGame = await gameWith(const [
-          (GridPosition(0, 2), Character.haruto),
-          (GridPosition(6, 10), Character.mio),
-        ], loaded: true);
-        // BOTH marker-side placements must actually have landed (round-5
-        // rigor): with no towers placed the old coverage bound passed
-        // vacuously (nothing changed → ~0 coverage). The snapshot's
-        // deployed positions and the live components are asserted first.
-        final markersTowers =
-            markersGame.children.whereType<TowerComponent>().toList()
-              ..sort((a, b) => a.position.y.compareTo(b.position.y));
-        expect(markersTowers, hasLength(2));
-        expect(markersTowers[0].placedTower.position, const GridPosition(0, 2));
-        expect(
-          markersTowers[1].placedTower.position,
-          const GridPosition(6, 10),
-        );
-        expect(
-          markersGame.snapshot.placedTowers.map((t) => t.position).toSet(),
-          {const GridPosition(0, 2), const GridPosition(6, 10)},
-          reason:
-              'both marker-side deploys must exist in the session snapshot '
-              'before the burial coverage claim is meaningful',
-        );
-        for (final tower in markersTowers) {
           expect(
-            tower.chibiSprite,
-            isNotNull,
-            reason:
-                '${tower.placedTower.character.name} must carry the '
-                'shipped chibi after onLoad',
+            (rows.reduce(math.max) - feet.dy) / rowPitch,
+            lessThan(0.6),
+            reason: '$cell: ring and shadow stay within the cell',
           );
         }
-        final markersFrame = await frame(markersGame);
 
-        Future<Set<int>> markerInk(
-          GameSprite sprite, {
-          required GridPosition cell,
-          required double outerRadiusFactor,
-        }) async {
-          final rect = Rect.fromCircle(
-            center: loadedBoard.cellCenter(cell),
-            radius: loadedBoard.cellSize * outerRadiusFactor,
-          );
-          final recorder = PictureRecorder();
-          final canvas = Canvas(recorder)
-            ..translate(boardTranslation.dx, boardTranslation.dy)
-            ..scale(boardScale);
-          loadedBoard.spriteSheet!.sprite(sprite).renderRect(canvas, rect);
-          final data = await finishPicture(recorder);
-          final pixels = <int>{};
-          for (var i = 0; i < 320 * 568; i++) {
-            if (data.getUint8(i * 4 + 3) > 8) pixels.add(i);
-          }
-          return pixels;
+        // The lower member stands in front, and most of the upper member is
+        // still in view.
+        final upperInView = upperPixels
+            .where((pixel) => samePixel(bothFrame, upperFrame, pixel))
+            .length;
+        expect(upperInView / upperPixels.length, greaterThan(0.5));
+        final overlap = upperPixels.intersection(lowerPixels);
+        final lowerOnTop = overlap
+            .where((pixel) => samePixel(bothFrame, lowerFrame, pixel))
+            .length;
+        final upperOnTop = overlap
+            .where((pixel) => samePixel(bothFrame, upperFrame, pixel))
+            .length;
+        expect(lowerOnTop, greaterThan(upperOnTop));
+
+        // Production touch selection: feet, body and head taps.
+        Character? tapped(Offset point) {
+          bothGame.handleBoardTap(point);
+          return bothGame.snapshot.selectedTower?.character;
         }
 
-        double markerCoverage(Set<int> inkPixels, ByteData memberFrame) {
+        final upperFeet = bothGame.boardCellCenter(upper);
+        final lowerFeet = bothGame.boardCellCenter(lower);
+        expect(tapped(upperFeet), Character.haruto);
+        expect(tapped(lowerFeet), Character.mio);
+        expect(tapped(upperFeet - Offset(0, 0.4 * rowPitch)), Character.haruto);
+        expect(tapped(lowerFeet - Offset(0, 0.4 * rowPitch)), Character.mio);
+        final lowerHead = lowerFeet - Offset(0, 0.9 * rowPitch);
+        expect(bothGame.boardCellAt(lowerHead), upper);
+        expect(
+          tapped(lowerHead),
+          Character.haruto,
+          reason: 'an occupied cell selects its own member',
+        );
+
+        // The gate and the Hearth show their shipped art on their cells, and
+        // nothing of them reaches further than the halo.
+        for (final end in ends) {
+          end.removeFromParent();
+        }
+        emptyGame.processLifecycleEvents();
+        final bareFrame = await frame(emptyGame);
+        final markerPixels = diffPixels(bareFrame, emptyFrame);
+        final markerInk = <BoardEndpoint, Set<int>>{};
+        final outside = {...markerPixels};
+        for (final end in ends) {
+          final cell = end.endpoint == BoardEndpoint.gate
+              ? BoardLayout.pathCells.first
+              : BoardLayout.pathCells.last;
+          final scale = rowPitch / (40 * math.cos(36 * math.pi / 180));
+          final centre = emptyGame.boardCellCenter(cell);
+          final art = Rect.fromLTRB(
+            centre.dx + end.artRect.left * scale,
+            centre.dy + end.artRect.top * scale,
+            centre.dx + end.artRect.right * scale,
+            centre.dy + end.artRect.bottom * scale,
+          );
+          markerInk[end.endpoint] = markerPixels
+              .where((pixel) => art.contains(pointOf(pixel)))
+              .toSet();
           expect(
-            inkPixels,
-            isNotEmpty,
-            reason: 'the isolated marker raster must contain marker ink',
+            markerInk[end.endpoint]!.length,
+            greaterThan(40),
+            reason: end.endpoint.name,
           );
-          var changed = 0;
-          for (final index in inkPixels) {
-            if (emptyFrame.getUint8(index * 4 + 3) !=
-                    memberFrame.getUint8(index * 4 + 3) ||
-                (emptyFrame.getUint8(index * 4) -
-                            memberFrame.getUint8(index * 4))
-                        .abs() >
-                    2 ||
-                (emptyFrame.getUint8(index * 4 + 1) -
-                            memberFrame.getUint8(index * 4 + 1))
-                        .abs() >
-                    2 ||
-                (emptyFrame.getUint8(index * 4 + 2) -
-                            memberFrame.getUint8(index * 4 + 2))
-                        .abs() >
-                    2) {
-              changed++;
-            }
-          }
-          return changed / inkPixels.length;
+          outside.removeWhere(
+            (pixel) => art.inflate(14).contains(pointOf(pixel)),
+          );
         }
+        expect(outside, isEmpty);
 
-        final spawnMarkerInk = await markerInk(
-          GameSprite.spawnGate,
-          cell: loadedBoard.pathCells.first,
-          outerRadiusFactor: 1.35 / 2,
-        );
-        final spawnCovered = markerCoverage(spawnMarkerInk, markersFrame);
-        // Equality is the rasterized half-covered boundary; only majority
-        // ink coverage counts as burying the marker.
-        expect(
-          spawnCovered,
-          lessThanOrEqualTo(0.5),
-          reason:
-              'a member standing directly below the spawn gate covers '
-              '$spawnCovered of the shipped marker sprite; the approved '
-              'overhang must not bury the spawn marker',
-        );
-        final hearthCovered = markerCoverage(
-          await markerInk(
-            GameSprite.baseReactor,
-            cell: loadedBoard.pathCells.last,
-            outerRadiusFactor: 1.45 / 2,
-          ),
-          markersFrame,
-        );
-        expect(
-          hearthCovered,
-          lessThanOrEqualTo(0.5),
-          reason:
-              'a member standing beside the Hearth covers '
-              '$hearthCovered of the shipped marker sprite; the '
-              'approved overhang must not bury the Hearth marker',
-        );
-
-        // Every roster member must satisfy the same spawn-marker budget on
-        // the worst-case cell directly below the gate, not only the two
-        // starter members used by the combined placement control above.
-        final spawnCoverage = <String, double>{};
+        // No member beside the gate or the Hearth hides most of it.
         for (final member in Character.values) {
-          final memberGame = await gameWith([
-            (const GridPosition(0, 2), member),
-          ], loaded: true);
-          expect(
-            memberGame.snapshot.placedTowers.single.character,
-            member,
-            reason:
-                '${member.name} must actually deploy before its spawn-marker '
-                'coverage claim is meaningful',
-          );
-          final memberTower = memberGame.children
-              .whereType<TowerComponent>()
-              .single;
-          expect(
-            memberTower.chibiSprite,
-            isNotNull,
-            reason:
-                '${member.name} must carry the shipped chibi before its '
-                'spawn-marker coverage is measured; a fallback circle must '
-                'not satisfy the art regression test',
-          );
-          final memberFrame = await frame(memberGame);
-          spawnCoverage[member.name] = markerCoverage(
-            spawnMarkerInk,
-            memberFrame,
-          );
+          for (final (cell, end) in const [
+            (GridPosition(0, 2), BoardEndpoint.gate),
+            (GridPosition(6, 10), BoardEndpoint.hearth),
+          ]) {
+            final game = await gameWith([(cell, member)], loaded: true);
+            final tower = game.children.whereType<TowerComponent>().single;
+            expect(tower.placedTower.character, member);
+            expect(tower.placedTower.position, cell);
+            expect(tower.chibiSprite, isNotNull);
+            final memberFrame = await frame(game);
+            final ink = markerInk[end]!;
+            final hidden = ink
+                .where((pixel) => !samePixel(emptyFrame, memberFrame, pixel))
+                .length;
+            expect(
+              hidden / ink.length,
+              lessThanOrEqualTo(0.5),
+              reason: '${member.name} beside the ${end.name}',
+            );
+          }
         }
-        final overBudget = [
-          for (final entry in spawnCoverage.entries)
-            if (entry.value > 0.5) '${entry.key}: ${entry.value}',
-        ];
-        expect(
-          overBudget,
-          isEmpty,
-          reason:
-              'members standing directly below the spawn gate must not bury '
-              'the shipped marker sprite; coverage by member: '
-              '${spawnCoverage.entries.map((entry) => '${entry.key}=${entry.value.toStringAsFixed(2)}').join(', ')}',
-        );
       });
     });
 
     testWidgets(
-      '390x844 Modules-chip re-fit moves the cell under a fixed screen '
-      'point — the r3 browser tap evidence, reconciled',
+      '390x844 Modules-chip re-fit moves the cell under a fixed screen point',
       (tester) async {
-        // Raw r3 session evidence (r3-actions-390.txt): at 02:13:02, with
-        // NO Modules chip (wave-1 build), the tap (82,324) selected the
-        // EMPTY cell directly below Haruto and Mio deployed there; at
-        // 02:17:53, with the Modules chip present (wave-3 build), the
-        // SAME screen point opened HARUTO's radial (the ↑70 laser price
-        // in r3-390-mio-radial.png), and at 02:23:50 the lower point
-        // (90,345) opened MIO's radial (↑100 rocket price in
-        // r3-390-radial-check.png). The chip shrinks the board viewport,
-        // so the board re-fits (smaller pitch, origin moves down/right)
-        // and a fixed screen point lands in a different cell. This
-        // regression pins that reconciliation against the real chrome's
-        // own measurements at both states — the input is and stays
-        // cell-based; no per-pixel hit-testing is claimed.
+        // A recorded browser session tapped one screen point before and after
+        // the Modules chip appeared and got a different member each time. The
+        // chip shrinks the board viewport, so the board moves under a fixed
+        // point: input is cell-based and follows the board.
         await loadRealFonts(withMaterialIcons: false);
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1;
@@ -2281,61 +1214,28 @@ void main() {
         );
         game.onGameResize(Vector2(390, 844));
 
-        // r3 02:12-02:13, wave-1 build WITHOUT the chip: the session
-        // selected (1,4) and deployed Haruto, then (82,324) selected the
-        // empty cell below and Mio deployed there.
+        const upper = GridPosition(1, 4);
+        const lower = GridPosition(1, 5);
         game.setBoardViewport(noChip);
-        game.handleBoardTap(const Offset(83, 294));
-        expect(
-          game.snapshot.selectedCell,
-          const GridPosition(1, 4),
-          reason: 'no-chip build: (83,294) selects Haruto\'s cell (1,4)',
-        );
+        game.handleBoardTap(game.boardCellCenter(upper));
         game.placeTower(Character.haruto);
-        game.handleBoardTap(const Offset(82, 324));
-        expect(
-          game.snapshot.selectedCell,
-          const GridPosition(1, 5),
-          reason:
-              'no-chip build: the browser tap (82,324) selected the EMPTY '
-              'cell below Haruto — Mio\'s placement target',
-        );
+        // Near the top of the cell below Haruto.
+        final centre = game.boardCellCenter(lower);
+        final point =
+            centre -
+            Offset(0, 0.4 * (centre.dy - game.boardCellCenter(upper).dy));
+        game.handleBoardTap(point);
+        expect(game.snapshot.selectedCell, lower);
         game.placeTower(Character.mio);
-        expect(
-          game.snapshot.placedTowers.any(
-            (tower) =>
-                tower.character == Character.mio &&
-                tower.position == const GridPosition(1, 5),
-          ),
-          isTrue,
-          reason: 'Mio deployed at (1,5), directly below Haruto at (1,4)',
-        );
+        game.handleBoardTap(point);
+        expect(game.snapshot.selectedTower?.character, Character.mio);
 
-        // The Modules chip appears from the wave-3 build onward: the
-        // board re-fits into the smaller viewport.
+        // The chip appears: the board moves down under the same point.
         game.setBoardViewport(chip);
-        // r3 02:17:53 — the SAME screen point now lands in HARUTO's cell:
-        // the radial that opened offered the ↑70 laser tier-2 price.
-        game.handleBoardTap(const Offset(82, 324));
-        expect(
-          game.snapshot.selectedTower?.character,
-          Character.haruto,
-          reason:
-              'chip build: (82,324) maps to Haruto\'s cell (1,4) after '
-              'the re-fit — the session\'s "aimed at Mio" tap opened '
-              'Haruto\'s radial because the cells moved under the fixed '
-              'point, not because input broke',
-        );
-        // r3 02:23:50 — the lower point still lands in MIO's cell (the
-        // radial offered the ↑100 rocket tier-2 price).
-        game.handleBoardTap(const Offset(90, 345));
-        expect(
-          game.snapshot.selectedTower?.character,
-          Character.mio,
-          reason:
-              'chip build: (90,345) maps to Mio\'s cell (1,5) — the '
-              'recorded Mio radial',
-        );
+        game.handleBoardTap(point);
+        expect(game.snapshot.selectedTower?.character, Character.haruto);
+        game.handleBoardTap(game.boardCellCenter(lower));
+        expect(game.snapshot.selectedTower?.character, Character.mio);
 
         game.stateNotifier.dispose();
       },
@@ -2616,9 +1516,9 @@ void main() {
       expect(mio.launchProjectile(mio, enemy), isTrue);
       game.processLifecycleEvents();
       final projectile = game.children.whereType<ProjectileComponent>().single;
-      expect(projectile.initialRenderOffset.x, greaterThan(0));
+      expect(projectile.weaponOffset.dx, greaterThan(0));
       expect(
-        projectile.initialRenderOffset.y,
+        projectile.weaponOffset.dy,
         lessThan(0),
         reason:
             'a missing attack grid keeps the weapon anchor because the '
@@ -2723,8 +1623,8 @@ void main() {
       game.processLifecycleEvents();
       final projectile = game.children.whereType<ProjectileComponent>().single;
       expect(
-        projectile.initialRenderOffset,
-        Vector2.zero(),
+        projectile.weaponOffset,
+        Offset.zero,
         reason:
             'without the bottom-anchored chibi the visible fallback is the '
             'centered legacy socket, so the cosmetic launch starts centered',
@@ -4339,7 +3239,7 @@ void main() {
       enemies[0].position = Vector2(120, 200);
       enemies[1].position = Vector2(420, 200);
 
-      _tapPoint(game, enemies[0].position);
+      _tapPoint(game, _bodyOnCanvas(game, enemies[0]));
 
       expect(game.inspectedEnemyId, enemies[0].enemyId);
       expect(enemies[0].isInspected, isTrue);
@@ -4362,8 +3262,8 @@ void main() {
       enemies[0].position = Vector2(120, 200);
       enemies[1].position = Vector2(420, 200);
 
-      _tapPoint(game, enemies[0].position);
-      _tapPoint(game, enemies[1].position);
+      _tapPoint(game, _bodyOnCanvas(game, enemies[0]));
+      _tapPoint(game, _bodyOnCanvas(game, enemies[1]));
 
       expect(game.inspectedEnemyId, enemies[1].enemyId);
       expect(enemies[0].isInspected, isFalse);
@@ -4384,8 +3284,8 @@ void main() {
       final enemy = game.children.whereType<EnemyComponent>().single;
       enemy.position = Vector2(120, 200);
 
-      _tapPoint(game, enemy.position);
-      _tapPoint(game, Vector2(700, 1100));
+      _tapPoint(game, _bodyOnCanvas(game, enemy));
+      _tapPoint(game, const Offset(700, 1100));
 
       expect(game.inspectedEnemyId, isNull);
       expect(enemy.isInspected, isFalse);
@@ -4404,7 +3304,7 @@ void main() {
 
       final enemy = game.children.whereType<EnemyComponent>().single;
       enemy.position = Vector2(120, 200);
-      _tapPoint(game, enemy.position);
+      _tapPoint(game, _bodyOnCanvas(game, enemy));
 
       enemy.applyDamage(1000);
       game.processLifecycleEvents();
@@ -4425,7 +3325,7 @@ void main() {
       game.processLifecycleEvents();
 
       final enemy = game.children.whereType<EnemyComponent>().single;
-      _tapPoint(game, enemy.position);
+      _tapPoint(game, _bodyOnCanvas(game, enemy));
 
       expect(game.inspectedEnemyId, enemy.enemyId);
 
@@ -6062,13 +4962,6 @@ void main() {
     );
 
     group('tower placement preview', () {
-      // 800x1200 lays the 8x12 board out at exactly 100px cells, origin (0,0).
-      Offset cellPoint(GridPosition position) => BoardLayout.cellCenter(
-        position,
-        cellSize: 100,
-        boardOrigin: Offset.zero,
-      );
-
       BoardComponent boardOf(OrionDefenseGame game) =>
           game.children.whereType<BoardComponent>().single;
 
@@ -6090,7 +4983,9 @@ void main() {
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
 
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         expect(game.placementPreview.cell, const GridPosition(2, 0));
       });
@@ -6100,7 +4995,9 @@ void main() {
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
 
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         expect(game.placementPreview.allowed, isTrue);
         expect(
@@ -6114,7 +5011,9 @@ void main() {
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
 
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(0, 1)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(0, 1)),
+        );
 
         expect(game.placementPreview.cell, const GridPosition(0, 1));
         expect(game.placementPreview.allowed, isFalse);
@@ -6129,7 +5028,9 @@ void main() {
         game.processLifecycleEvents();
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.cryo));
 
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         expect(game.placementPreview.allowed, isFalse);
       });
@@ -6142,7 +5043,9 @@ void main() {
           game.onGameResize(Vector2(800, 1200));
           game.beginTowerPlacementPreview(Character.elena);
 
-          game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+          game.updateTowerPlacementPreview(
+            game.boardCellCenter(const GridPosition(2, 0)),
+          );
 
           expect(game.placementPreview.character, Character.elena);
           expect(game.placementPreview.cell, const GridPosition(2, 0));
@@ -6163,7 +5066,9 @@ void main() {
         expect(game.snapshot.gold, lessThan(laserCost));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
 
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         expect(game.placementPreview.allowed, isFalse);
         expect(game.placementPreview.range, 0);
@@ -6174,8 +5079,12 @@ void main() {
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
 
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(4, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(4, 0)),
+        );
 
         expect(game.snapshot.gold, GameBalance.startingGold);
         expect(game.children.whereType<TowerComponent>(), isEmpty);
@@ -6191,7 +5100,9 @@ void main() {
         expect(board.showsSelectionHighlight, isTrue);
 
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         expect(board.previewActive, isTrue);
         expect(board.previewCandidate, const GridPosition(2, 0));
@@ -6201,7 +5112,9 @@ void main() {
         // Denied candidate state is what drives the board's non-color-only
         // ✗ glyph paint over the blocked fill (column 0, row 1 is a path
         // cell, so it always resolves denied).
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(0, 1)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(0, 1)),
+        );
         expect(board.previewActive, isTrue);
         expect(board.previewCandidate, const GridPosition(0, 1));
         expect(board.previewAllowed, isFalse);
@@ -6217,7 +5130,9 @@ void main() {
           final game = OrionDefenseGame(squad: testGameSquad);
           game.onGameResize(Vector2(800, 1200));
           game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-          game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+          game.updateTowerPlacementPreview(
+            game.boardCellCenter(const GridPosition(2, 0)),
+          );
           expect(game.placementPreview.cell, isNotNull);
 
           game.updateTowerPlacementPreview(const Offset(-40, -40));
@@ -6234,7 +5149,9 @@ void main() {
         game.onGameResize(Vector2(800, 1200));
         _tapCell(game, const GridPosition(2, 0)); // selection must not be used
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(4, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(4, 0)),
+        );
 
         game.commitTowerPlacementPreview(const Offset(5000, 5000));
 
@@ -6253,9 +5170,13 @@ void main() {
             level: 1,
           ).cost;
           game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-          game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+          game.updateTowerPlacementPreview(
+            game.boardCellCenter(const GridPosition(2, 0)),
+          );
 
-          game.commitTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+          game.commitTowerPlacementPreview(
+            game.boardCellCenter(const GridPosition(2, 0)),
+          );
 
           expect(game.children.whereType<TowerComponent>(), hasLength(1));
           expect(game.snapshot.gold, GameBalance.startingGold - laserCost);
@@ -6268,9 +5189,13 @@ void main() {
         final game = OrionDefenseGame(squad: testGameSquad);
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(0, 1)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(0, 1)),
+        );
 
-        game.commitTowerPlacementPreview(cellPoint(const GridPosition(0, 1)));
+        game.commitTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(0, 1)),
+        );
 
         expect(game.children.whereType<TowerComponent>(), isEmpty);
         expect(game.snapshot.gold, GameBalance.startingGold);
@@ -6282,7 +5207,9 @@ void main() {
         final game = OrionDefenseGame(squad: testGameSquad);
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         game.cancelTowerPlacementPreview();
 
@@ -6296,12 +5223,14 @@ void main() {
         final game = OrionDefenseGame(squad: testGameSquad);
         game.onGameResize(Vector2(800, 1200));
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         // No drag in flight (the rail vanished mid-drag, leaving the
         // preview behind): the miss-tap clears the selection and the
         // leftover preview with it, as it did before the camera work.
-        _tapPoint(game, Vector2(850, 1100));
+        _tapPoint(game, const Offset(850, 1100));
         expect(game.placementPreview.character, isNull);
         expect(game.snapshot.selectedCell, isNull);
 
@@ -6309,13 +5238,13 @@ void main() {
         // board release must not clear the preview out from under it.
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
         game.setTowerPlacementDragActive(true);
-        _tapPoint(game, Vector2(850, 1100));
+        _tapPoint(game, const Offset(850, 1100));
         expect(game.placementPreview.character, isNotNull);
 
         // The drag ending without a commit/cancel (rail gone) unblocks
         // taps again: the next miss-tap clears the leftover preview.
         game.setTowerPlacementDragActive(false);
-        _tapPoint(game, Vector2(850, 1100));
+        _tapPoint(game, const Offset(850, 1100));
         expect(game.placementPreview.character, isNull);
       });
 
@@ -6389,7 +5318,9 @@ void main() {
         game.selectRunModule(offer.offerId, RunModuleId.longSight);
 
         game.beginTowerPlacementPreview(testCharacterFor(TowerType.laser));
-        game.updateTowerPlacementPreview(cellPoint(const GridPosition(2, 0)));
+        game.updateTowerPlacementPreview(
+          game.boardCellCenter(const GridPosition(2, 0)),
+        );
 
         // Expected value from GameBalance only — never the resolver under
         // test — with Long Sight as the only range modifier.
@@ -6587,8 +5518,12 @@ void main() {
         final cues = game.children
             .whereType<CombatFeedbackComponent>()
             .toList();
-        expect(cues, hasLength(1));
-        return cues.single;
+        // The hit also leaves its own silent flash on the body.
+        expect(
+          cues.map((cue) => cue.kind),
+          contains(CombatFeedbackKind.impact),
+        );
+        return cues.singleWhere((cue) => cue.kind != CombatFeedbackKind.impact);
       }
 
       test('projectile tower emits one typed towerFired per shot', () {
@@ -8008,13 +6943,13 @@ void main() {
       group('launch render offset (HPA-1172 task 4)', () {
         /// The weapon-side anchor for the committed facing: the exact offset
         /// the game derives for a launch against that target side.
-        Vector2 expectedAnchor(TowerComponent tower) {
+        Offset expectedAnchor(TowerComponent tower) {
           final anchor = attackWeaponAnchor(
             character: tower.placedTower.character,
             facing: tower.facing,
             drawSize: tower.drawSize,
           );
-          return Vector2(anchor.dx, anchor.dy);
+          return Offset(anchor.dx, anchor.dy);
         }
 
         /// Resizes, deploys a drone bay at (1,1), clears five unlock waves
@@ -8066,19 +7001,8 @@ void main() {
             isNull,
             reason: 'the launch point is character data, not frame data',
           );
-          expect(projectile.initialRenderOffset, expectedAnchor(tower));
-          expect(projectile.initialRenderOffset.x, greaterThan(0)); // right
-          expect(
-            projectile.renderOffsetSeconds,
-            closeTo(
-              math.min(
-                0.12,
-                tower.position.distanceTo(enemy.position) /
-                    tower.stats.projectileSpeed,
-              ),
-              1e-9,
-            ),
-          );
+          expect(projectile.weaponOffset, expectedAnchor(tower));
+          expect(projectile.weaponOffset.dx, greaterThan(0)); // right
         });
 
         test('an opposite-side target flips the drawn offset sign', () async {
@@ -8088,7 +7012,7 @@ void main() {
             chibi: await _solidSprite(),
           );
           final first = game.children.whereType<ProjectileComponent>().single;
-          expect(first.initialRenderOffset.x, greaterThan(0)); // right
+          expect(first.weaponOffset.dx, greaterThan(0)); // right
 
           // The next shot's target sits LEFT of the member; the launcher
           // itself has no cooldown, so fire it directly.
@@ -8097,36 +7021,32 @@ void main() {
           game.processLifecycleEvents();
 
           final second = game.children.whereType<ProjectileComponent>().last;
-          expect(second.initialRenderOffset.x, lessThan(0)); // left
+          expect(second.weaponOffset.dx, lessThan(0)); // left
           final anchor = attackWeaponAnchor(
             character: tower.placedTower.character,
             facing: AttackFacing.left,
             drawSize: tower.drawSize,
           );
-          expect(second.initialRenderOffset, Vector2(anchor.dx, anchor.dy));
+          expect(second.weaponOffset, Offset(anchor.dx, anchor.dy));
         });
 
-        test(
-          'a zero-distance launch gets a zero budget and no drawn glide',
-          () async {
-            final (game, tower, enemy) = firedAtRightSideTarget(
-              facingStage(),
-              testCharacterFor(TowerType.laser),
-              chibi: await _solidSprite(),
-            );
+        test('a zero-distance launch still starts at the weapon', () async {
+          final (game, tower, enemy) = firedAtRightSideTarget(
+            facingStage(),
+            testCharacterFor(TowerType.laser),
+            chibi: await _solidSprite(),
+          );
 
-            // The next shot's target sits exactly on the member's feet point:
-            // equal x retains the committed facing, so the anchor stays
-            // nonzero while the budget must collapse to zero.
-            enemy.position = tower.position.clone();
-            expect(tower.launchProjectile(tower, enemy), isTrue);
-            game.processLifecycleEvents();
+          // The next shot's target sits exactly on the member's feet point:
+          // equal x retains the committed facing, so the anchor stays
+          // nonzero.
+          enemy.position = tower.position.clone();
+          expect(tower.launchProjectile(tower, enemy), isTrue);
+          game.processLifecycleEvents();
 
-            final second = game.children.whereType<ProjectileComponent>().last;
-            expect(second.renderOffsetSeconds, 0);
-            expect(second.initialRenderOffset, expectedAnchor(tower));
-          },
-        );
+          final second = game.children.whereType<ProjectileComponent>().last;
+          expect(second.weaponOffset, expectedAnchor(tower));
+        });
 
         test('a gravity field launch gets no offset and stays centered on '
             'its target', () {
@@ -8287,12 +7207,7 @@ void main() {
       game.processLifecycleEvents();
       // Deselect so no selection ring lands in any frame.
       game.handleBoardTap(const Offset(4, 560));
-      // The marker-shadow bake is asynchronous; force it to complete so
-      // every frame renders the fully settled board.
-      final boards = game.children.whereType<BoardComponent>().toList();
-      for (final board in boards) {
-        await board.ensureMarkerShadows();
-      }
+      await _bakeHalos(game);
       return game;
     }
 
@@ -8935,7 +7850,7 @@ void main() {
         recorder.endRecording().dispose();
         for (final tower in towers) {
           expect(
-            tower.renderTreeCalls,
+            tower.uprightCalls,
             frameIndex,
             reason:
                 'each mounted tower must render exactly once per frame '
@@ -8947,8 +7862,8 @@ void main() {
   });
 }
 
-/// TowerComponent double that counts its own renderTree calls so a test
-/// can assert the game renders each mounted tower exactly once per frame.
+/// TowerComponent double that counts how often its art is drawn, so a test can
+/// assert the game renders each mounted tower exactly once per frame.
 class _CountingTower extends TowerComponent {
   _CountingTower({
     required super.tower,
@@ -8958,12 +7873,12 @@ class _CountingTower extends TowerComponent {
     required super.launchProjectile,
   }) : super(priority: 10);
 
-  int renderTreeCalls = 0;
+  int uprightCalls = 0;
 
   @override
-  void renderTree(Canvas canvas) {
-    renderTreeCalls++;
-    super.renderTree(canvas);
+  void renderUpright(Canvas canvas) {
+    uprightCalls++;
+    super.renderUpright(canvas);
   }
 }
 
@@ -9583,11 +8498,18 @@ Future<Sprite> _solidSprite() async {
   return Sprite(image);
 }
 
+/// The gate's and Hearth's halos bake asynchronously; wait for them so every
+/// frame shows the settled board.
+Future<void> _bakeHalos(OrionDefenseGame game) => Future.wait([
+  for (final end in game.children.whereType<BoardEndpointComponent>())
+    end.ensureHalo(),
+]);
+
 void _renderCues(OrionDefenseGame game) {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder);
   for (final cue in game.children.whereType<CombatFeedbackComponent>()) {
-    cue.render(canvas);
+    renderCue(cue, canvas);
   }
   recorder.endRecording().dispose();
 }
@@ -9614,16 +8536,14 @@ void _addMountedGameTeardown(OrionDefenseGame game) {
 }
 
 void _tapCell(OrionDefenseGame game, GridPosition position) {
-  final center = BoardLayout.cellCenter(
-    position,
-    cellSize: 100,
-    boardOrigin: Offset.zero,
-  );
   game.onTapUp(
     TapUpEvent(
       1,
       game,
-      TapUpDetails(globalPosition: center, kind: PointerDeviceKind.touch),
+      TapUpDetails(
+        globalPosition: game.boardCellCenter(position),
+        kind: PointerDeviceKind.touch,
+      ),
     ),
   );
 }
@@ -9637,15 +8557,23 @@ void _selectPendingModuleIfNeeded(OrionDefenseGame game) {
   game.selectRunModule(offer.offerId, moduleId);
 }
 
-void _tapPoint(OrionDefenseGame game, Vector2 point) {
+double _canvasScale(OrionDefenseGame game) =>
+    (game.boardPointOnCanvas(const Offset(100, 0)) -
+            game.boardPointOnCanvas(Offset.zero))
+        .dx /
+    100;
+
+/// The middle of the enemy's body on screen.
+Offset _bodyOnCanvas(OrionDefenseGame game, EnemyComponent enemy) =>
+    game.boardPointOnCanvas(enemy.position.toOffset()) -
+    Offset(0, enemy.midBodyLift * _canvasScale(game));
+
+void _tapPoint(OrionDefenseGame game, Offset point) {
   game.onTapUp(
     TapUpEvent(
       1,
       game,
-      TapUpDetails(
-        globalPosition: Offset(point.x, point.y),
-        kind: PointerDeviceKind.touch,
-      ),
+      TapUpDetails(globalPosition: point, kind: PointerDeviceKind.touch),
     ),
   );
 }

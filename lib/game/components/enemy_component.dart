@@ -3,25 +3,32 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../assets/game_boss_sheet.dart';
+import '../assets/game_enemy_sprites.dart';
 import '../assets/game_sprite_sheet.dart';
 import '../assets/game_tower_variety_sheet.dart';
 import '../models/game_models.dart';
 import '../rules/enemy_logic.dart';
 import '../rules/enemy_overlay_state.dart';
 import '../rules/tower_targeting.dart';
+import 'board_passes.dart';
 import 'combat_colors.dart';
 import 'enemy_overlay.dart';
 
 typedef EnemyKilledCallback = void Function(EnemyComponent enemy);
 typedef EnemyReachedBaseCallback = void Function(EnemyComponent enemy);
 
-class EnemyComponent extends CircleComponent {
+/// An enemy standing on the lane with its feet on [position].
+///
+/// [radius] is its simulated size: when a shot hits, and how big its bars and
+/// rings are. The drawn size is [bodyBox], in cells.
+class EnemyComponent extends CircleComponent with BoardDrawing, StandingArt {
   EnemyComponent({
     required this.enemyId,
     required this.stats,
     required this.logic,
     required this.onKilled,
     required this.onReachedBase,
+    this.enemySprites,
     this.spriteSheet,
     this.towerVarietySheet,
     this.bossSheet,
@@ -29,6 +36,7 @@ class EnemyComponent extends CircleComponent {
     this.bossNameLocale,
     this.minionOf,
     double radius = 11,
+    this.cellSize = 45,
     super.priority,
   }) : super(
          radius: radius,
@@ -42,6 +50,9 @@ class EnemyComponent extends CircleComponent {
   final EnemyLogic logic;
   final EnemyKilledCallback onKilled;
   final EnemyReachedBaseCallback onReachedBase;
+  final GameEnemySprites? enemySprites;
+
+  /// The old sheet, used only when an enemy's own sprite failed to load.
   final GameSpriteSheet? spriteSheet;
   final GameTowerVarietySheet? towerVarietySheet;
   final GameBossSheet? bossSheet;
@@ -53,6 +64,9 @@ class EnemyComponent extends CircleComponent {
   /// shapes. Fixed with the name when the boss spawns.
   final Locale? bossNameLocale;
   final int? minionOf;
+
+  /// Side of a board cell, which the drawn size is measured in.
+  final double cellSize;
 
   bool _isInspected = false;
   bool _resolutionDispatched = false;
@@ -68,12 +82,25 @@ class EnemyComponent extends CircleComponent {
 
   static final EnemyOverlayRenderer _overlayRenderer = EnemyOverlayRenderer();
 
-  static const double spriteExtentFactor = 1.75;
+  static const double _fallbackSpriteFactor = 3.5;
 
-  /// The body as it is drawn, relative to [position]. Bars, boss names, the
+  late final EnemyBody _body = GameBalance.enemyBodyFor(stats);
+  late final double _artSize = _body.size * cellSize;
+
+  /// The body as it is drawn, relative to the feet. Bars, boss names, the
   /// off-screen check and taps all use this one box.
-  Rect get bodyBox =>
-      Rect.fromCircle(center: Offset.zero, radius: radius * spriteExtentFactor);
+  late final Rect bodyBox = Rect.fromLTRB(
+    -_artSize * _body.widthShare / 2,
+    -_artSize * (_body.feetLine - _body.headLine),
+    _artSize * _body.widthShare / 2,
+    0,
+  );
+
+  /// How far above the feet a shot lands.
+  double get midBodyLift => bodyBox.height / 2;
+
+  final Paint _spritePaint = Paint()..filterQuality = FilterQuality.medium;
+  final Paint _footShadowPaint = Paint()..color = footShadowColor;
 
   // read-through getters to logic
   double get health => logic.health;
@@ -182,34 +209,65 @@ class EnemyComponent extends CircleComponent {
 
   @override
   void render(Canvas canvas) {
-    final bossDef = stats is BossDefinition ? stats as BossDefinition : null;
-    if (bossDef != null && bossSheet != null) {
-      bossSheet!
-          .sprite(bossDef.sprite)
-          .render(
-            canvas,
-            position: Vector2(radius, radius),
-            size: Vector2.all(radius * spriteExtentFactor * 2),
-            anchor: Anchor.center,
-          );
-    } else if (spriteSheet != null) {
-      spriteSheet!
-          .sprite(GameSpriteSheet.spriteForEnemy(stats))
-          .render(
-            canvas,
-            position: Vector2(radius, radius),
-            size: Vector2.all(radius * spriteExtentFactor * 2),
-            anchor: Anchor.center,
-          );
-    } else {
-      super.render(canvas);
-    }
+    renderLaneMarks(canvas);
+    renderUpright(canvas);
+    renderReadouts(canvas);
+  }
 
+  @override
+  void renderLaneMarks(Canvas canvas) {
+    canvas.drawCircle(
+      Offset(radius + cellSize * 0.06, radius),
+      bodyBox.width * 0.3,
+      _footShadowPaint,
+    );
     _overlayRenderer.renderStatusRings(
       canvas,
       state: overlayState,
       radius: radius,
     );
+  }
+
+  @override
+  void renderUpright(Canvas canvas, {double opacity = 1}) {
+    _spritePaint.color = Color.fromRGBO(255, 255, 255, opacity);
+    final stats = this.stats;
+    final sprite = stats is BossDefinition
+        ? bossSheet?.sprite(stats.sprite)
+        : enemySprites?.sprite(GameBalance.drawnArchetypeFor(stats));
+    if (sprite != null) {
+      sprite.renderRect(
+        canvas,
+        Rect.fromLTWH(
+          radius - _artSize / 2,
+          radius - _artSize * _body.feetLine,
+          _artSize,
+          _artSize,
+        ),
+        overridePaint: _spritePaint,
+      );
+      return;
+    }
+    final fallback = spriteSheet?.sprite(GameSpriteSheet.spriteForEnemy(stats));
+    if (fallback != null) {
+      fallback.render(
+        canvas,
+        position: Vector2(radius, radius),
+        size: Vector2.all(radius * _fallbackSpriteFactor),
+        anchor: Anchor.bottomCenter,
+        overridePaint: _spritePaint,
+      );
+      return;
+    }
+    canvas.drawCircle(
+      Offset(radius, 0),
+      radius,
+      Paint()..color = paint.color.withValues(alpha: opacity),
+    );
+  }
+
+  /// Bars, badges and a boss's name, above everything on the board.
+  void renderReadouts(Canvas canvas) {
     _overlayRenderer.render(
       canvas,
       state: overlayState,

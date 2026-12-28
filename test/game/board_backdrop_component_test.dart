@@ -96,7 +96,7 @@ Future<Image> _renderBackdrop(Image skin, int width, int height) async {
 
 void main() {
   group('BoardBackdropComponent board.js field treatment (HPA-699)', () {
-    test('dims the skin to the kit brightness, not a lift', () async {
+    test('dims the skin to a dusk blue, not a lift', () async {
       final skin = await _solidImage(64, 64, const Color(0xFF808080));
       final image = await _renderBackdrop(skin, 128, 128);
 
@@ -106,10 +106,12 @@ void main() {
         center[0],
         lessThan(0x60),
         reason:
-            'brightness(.62) puts a 0x80 source near 0x4F; a lift to '
+            'the dusk tint puts a 0x80 source near 0x41; a lift to '
             '~0xA0 leaves the board fighting the chrome for contrast',
       );
       expect(center[0], greaterThan(0x20));
+      expect(center[2], greaterThan(center[1]));
+      expect(center[1], greaterThan(center[0]));
     });
 
     test('vignettes the field edges darker than the middle', () async {
@@ -132,7 +134,7 @@ void main() {
       final center = await _rgbaAt(image, 187, 333);
       expect(
         center[0],
-        closeTo(0x4F, 6),
+        closeTo(0x41, 6),
         reason:
             'radial-gradient(75% 60% at 50% 50%, transparent 40%) leaves '
             'the middle untouched by the vignette',
@@ -141,11 +143,11 @@ void main() {
       final midEdge = await _rgbaAt(image, 373, 333);
       expect(
         midEdge[0],
-        inInclusiveRange(0x2E, 0x42),
+        inInclusiveRange(0x24, 0x38),
         reason:
             'at the horizontal edge the kit ellipse is mid-ramp '
-            '(~u 0.66 -> ~0x36); a circular fade barely darkens there '
-            '(~0x4E)',
+            '(~u 0.66 -> ~0x2D); a circular fade barely darkens there '
+            '(~0x40)',
       );
 
       final corner = await _rgbaAt(image, 3, 3);
@@ -221,7 +223,7 @@ void main() {
           fittedCanvas.dx.round(),
           fittedCanvas.dy.round(),
         ))[0],
-        greaterThan(0x90),
+        greaterThan(0x78),
         reason: 'at fit the tinted white marker stays at the fitted point',
       );
 
@@ -243,8 +245,8 @@ void main() {
           expected.dx.round(),
           expected.dy.round(),
         ))[0],
-        greaterThan(0x90),
-        reason: 'tinted white marker (~0x9E) follows the cell under D',
+        greaterThan(0x78),
+        reason: 'tinted white marker (~0x82) follows the cell under D',
       );
       // 60px above the marker on canvas is black ground under the inverse
       // delta, so the bright paint moved with the cell instead of staying.

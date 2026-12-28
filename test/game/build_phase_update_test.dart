@@ -14,6 +14,7 @@ import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
 import 'game_test_fixtures.dart';
+import '../support/enemy_sprite_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -74,6 +75,7 @@ void main() {
         GameSpriteSheet.fileName,
         GameTowerVarietySheet.fileName,
         GameBossSheet.fileName,
+        ...enemySpriteFiles,
         for (final member in [Character.haruto, Character.mio]) ...[
           OrionArt.characterChibi(member).fileName,
           OrionArt.characterAttack(member).fileName,

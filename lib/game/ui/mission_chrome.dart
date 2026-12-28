@@ -197,9 +197,9 @@ class _MissionChromeState extends State<MissionChrome> {
         8;
     if (bottom > _bottomReserve) _bottomReserve = bottom;
     final viewport = Rect.fromLTRB(
-      8,
+      3,
       topEdge,
-      box.size.width - 8,
+      box.size.width - 3,
       (box.size.height - _bottomReserve).clamp(topEdge + 1, double.infinity),
     );
     if (viewport == _lastViewport) return;
