@@ -49,7 +49,9 @@ A new pure module, `rules/board_projection.dart`, is the only code that knows th
 | --- | --- | --- |
 | Lean | 36° | A row is 0.81 of a cell high on screen |
 | Snow height above the lane | 0.42 cell | Banks are 0.25 of a cell high on screen |
-| Headroom above the top row | 1 cell | The tallest boss body fits in Dead Foundry's top row |
+| Headroom above the top row | 1.45 cells | The tallest boss reaches 1.18 cells above the top row in Dead Foundry, so its body is never cut off |
+
+1.45 cells is the most headroom that still gives 48 × 39 cells at 390 × 844. The boss's name and bars need about one more cell than that, so on Dead Foundry's first two cells they move below the body, which is what the placement rule already does when there is no room above.
 
 ## 3. Drawing
 
@@ -57,24 +59,40 @@ The game draws in three passes. Each component keeps its flat position and draws
 
 | Pass | Contents | Shape |
 | --- | --- | --- |
-| 1. Ground | Lane and banks, placement cells, selection, range rings, gravity and splash areas, level-up ring, slow and corrosion rings, rank rings, foot shadows | Squashed with the ground, so circles become ovals |
+| 1. Ground | The three layers below | Squashed with the ground, so circles become ovals |
 | 2. Upright | Members, enemies, gate and Hearth, back to front by board row position | Normal proportions |
 | 3. Overlay | Faint enemy copies, then shots and hit effects, then health bars, badges and boss names | Normal proportions |
+
+The ground has two heights, so pass 1 draws three layers in this order:
+
+| Layer | Contents |
+| --- | --- |
+| 1a. Terrain | The lane, then its banks |
+| 1b. Marks at lane height | Danger and selection on route cells, gravity fields, splash and Hearth-hit effects, slow and corrosion rings, foot shadows of enemies, gate and Hearth |
+| 1c. Marks at snow height | Cell outlines, placement and selection on buildable cells, range rings, rank rings, level-up ring, members' foot shadows |
+
+- The banks come before the lane marks. Splashes, gravity fields and a slowed boss's ring are wider than the lane, so a bank drawn after them would cut a strip out of each one.
+- Full-width grid lines would float over the sunken lane. Both of today's grids become outlines on the buildable cells only, as in the mockup.
+- Enemy status rings are drawn with the health bars today. They move to the ground, and the bars stay in the overlay.
 
 This extends what `renderTree` already does today for member rows. Component priorities and update order stay as they are.
 
 **Lane and banks.** The backdrop is already a full-screen snow image, so it serves as the raised ground. Only the lane is drawn on top of it, as a cut into the snow.
 
 - A bank shows wherever the cell to the north is not lane. This also gives the right result where two stretches touch in Aurora Gate and The Cold Heart.
-- The lane runs from the gate to the left edge of the screen at any width. On a 320 pt screen the board is only about 153 pt wide, so this is more than four cells. The first tile therefore joins to the west, and the old start cap is no longer used.
+- The lane runs from the gate to the left edge of the screen at any width. On a 320 pt screen the board is only about 153 pt wide, so this is more than four cells. The lane renderer therefore adds cells to the west of the route before it picks tiles. The tile rules stay as they are and give a straight tile on six stages and a corner on The Cold Heart, whose route starts by going south.
 - While zoomed, the drawing area keeps its top and bottom limits but spans the full screen width. Otherwise the lane would stop just short of the edge.
-- The lane and banks do not change during a battle, so they are recorded once per layout.
+- `BoardComponent` draws the lane and banks directly each frame, as it does with the path tiles today. There is no cached picture and no separate lane component.
 
-**Depth.** On the same cell, the gate sorts behind anyone standing there and the Hearth sorts in front. Both move out of `BoardComponent` into their own component, because they now sort with the characters.
+**Depth.** On the same cell, the gate sorts behind anyone standing there and the Hearth sorts in front. Both move out of `BoardComponent` into one small component, used once for each, because they now sort with the characters.
 
 **Enemies behind members.** After the upright pass, every enemy is drawn once more at about 26% opacity. No overlap test is needed: a visible enemy looks the same, and a hidden one shows through.
 
-**Heights.** An enemy's position is now its feet, on the lane's centre line. Shots keep their existing short glide from the weapon, but it now ends at the target's mid-body instead of its feet. Chain lightning, beams and kill effects also use mid-body height. Drones hover at one fixed height.
+**Heights.** An enemy's position is now its feet, on the lane's centre line. Mid-body is halfway between its feet and head lines.
+
+- A shot is drawn on a straight line from the weapon, on the snow, to the target's mid-body, by how much of the flight is done. This replaces the 0.12-second glide, which would leave a kink now that the two ends are at different heights. When the shot hits does not change.
+- Chain lightning, beams and kill effects are drawn at mid-body height. Beams start at the weapon.
+- Drones hover at one fixed height and keep the short glide from the weapon.
 
 ### Sizes
 
@@ -89,20 +107,20 @@ Sizes are in cells, for the square image. The feet line is a share of the image 
 | Gate | 1.75 wide (visible art) | bottom of the visible art |
 | Hearth | 1.12 wide (visible art) | bottom of the visible art |
 
-- One feet line is enough for the seven bosses. Measured on the sheet, they range from 0.918 to 0.938, which is under 1 pt on screen.
-- Enemy heads do differ, from 0.11 (elite) to 0.58 (crawler). Each enemy type therefore stores its own head line, and the bars, tap area and mid-body point all come from it.
+- One feet line and one head line (0.05) are enough for the seven bosses. Measured on the sheet, their feet range from 0.918 to 0.938 and their heads from 0.051 to 0.078, which is about 2 pt on screen at most.
+- Enemy heads do differ, from 0.11 (elite) to 0.58 (crawler). Each enemy type therefore stores its own size and head line in the model layer, next to the type, as `Character` does with its weapon anchor. The pure rules can then use them without importing Flame. A contract test checks them against the nine images.
 - Drawn size is separate from the enemy's `radius`. The radius decides when a shot hits, so it must not change. The bars, badges and status rings keep their current size, which also comes from the radius.
-- Each catalog enemy type maps to its own sprite. Enemy stats that match no catalog type fall back to the walker or the brute by health, as today.
+- Each catalog enemy type maps to its own sprite, through the stats-to-type lookup that `GameBalance` already has. Endless Watch keeps the catalog stats and scales health separately, so it gets the same sprites. Stats that match no catalog type fall back to the walker or the brute by health, as today.
 
 ## 4. Taps and anchors
 
 **Which cell.** Read the point at snow height first. If that cell is not lane, it is the answer. If it is lane, read the point again at lane height. A tap on a bank then lands on the raised cell above it, as the ticket asks, with no special case. This was checked against the drawn picture on all 7 stages at 576,800 points with no mismatch.
 
-**Order.** As today: during a wave an enemy comes first, then the cell, and an open buildable cell wins over a member's art that overlaps it. Bodies are now tested where they are drawn. If two overlap, the one in front wins. Enemies keep today's minimum touch size.
+**Order.** As today: during a wave an enemy comes first, then the cell, and an open buildable cell wins over a member's art that overlaps it. Bodies are now tested where they are drawn, front to back, so the one in front wins. This matters for members too: a member's art is about 1.5 rows tall on screen, so two members in neighbouring rows can both cover the same lane cell. Enemies keep today's minimum touch size.
 
 **Anchors.** The member menu, guide callouts and tips already ask the game for a cell's screen position, so they follow the tilt without changes.
 
-**Boss names.** The placement code derives the sprite's box from the radius today. It will take the real drawn box instead, so names and bars clear the taller art. The rule that keeps them inside the board area stays.
+**One body box per enemy.** Four places work out an enemy's box from its radius today: bar height, boss name placement, the check that hides a boss's readouts when it is off screen, and the tap check while zoomed. All four will take the one box the enemy is drawn in, on screen. The bars then clear a tall elite and sit close to a crawler. The rule that keeps boss names inside the board area stays.
 
 ## 5. Screen fit
 
@@ -112,7 +130,7 @@ Measured in the running game, in build and in a wave:
 | --- | --- | --- | --- |
 | 390 × 844 | 374 × 536 | 45 × 45 | 48 × 39 |
 | 430 × 932 | 414 × 624 | 52 × 52 | 53 × 43 |
-| 320 × 568 | 304 × 204 | 17 × 17 | 19 × 15 |
+| 320 × 568 | 304 × 204 | 17 × 17 | 18 × 15 |
 
 - The 48 × 39 in the ticket needs the board's side margin to shrink from 8 to 3 pt, which is what the mockup uses. With 8 it would be 47 × 38. The member menu and the Fit button also move 5 pt closer to the edge.
 - At 320 × 568 the HUD and dock leave little room, so cells are small, as they are today. Zoom covers precise taps. Changing the HUD is not part of this ticket.
@@ -123,11 +141,12 @@ Measured in the running game, in build and in a wave:
 | --- | --- |
 | `rules/board_projection.dart` | New. Owns the angle, heights, bounds and tap-to-cell rule. |
 | `orion_defense_game.dart` | Three drawing passes; taps and anchors go through the projection. |
-| `components/board_component.dart` | Keeps placement, selection and range drawing. The lane and the markers move out. |
-| Lane drawing, gate and Hearth | New small files under `components/`. |
-| `assets/` enemy art loader | New. Nine sprites with their size and head line; `pubspec.yaml` lists the folder. |
+| `models/game_models.dart` | Size and head line for each enemy type, one shared set for bosses. The stats-to-type lookup becomes public. |
+| `assets/game_enemy_sprites.dart` | New. Only loads the nine sprites. `pubspec.yaml` lists the folder. |
+| `components/board_component.dart` | Draws the terrain and the board's own lane and snow marks. The gate and Hearth move out. |
+| `components/board_endpoint_component.dart` | New. Draws the gate or the Hearth. |
 | Enemy, member, shot, drone, field and effect components | Split their drawing by pass. Behavior stays the same. |
-| Boss name placement | Takes the drawn box instead of a radius. |
+| `rules/enemy_overlay_state.dart`, `rules/enemy_overlay_placement.dart` | Take the drawn body box instead of a radius. |
 | `components/board_backdrop_component.dart` | New dusk-blue tint. |
 | `ui/mission_chrome.dart` | Side margin 8 → 3. |
 
@@ -135,6 +154,6 @@ There is no new package, setting, string or art.
 
 ## 7. Risks
 
-- **Tests are the largest part of the work.** `test/widget_test.dart`, `orion_defense_game_test.dart` and `enemy_component_test.dart` work out flat screen positions by hand. They must move to the shared conversion, without weakening what they check. The smoke test in `integration_test/` already asks the game for positions, so it should pass unchanged, which differs from the ticket's note.
+- **Tests are the largest part of the work.** `widget_test`, `orion_defense_game_test`, `enemy_component_test` and `member_tap_selection_test` rely on flat screen positions. `board_component_test`, `board_backdrop_component_test`, `enemy_overlay_test`, `enemy_overlay_placement_test`, `tower_component_test` and `projectile_component_test` check drawing that changes here. They must move to the new geometry without weakening what they check. The smoke test in `integration_test/` already asks the game for positions, so it should pass unchanged, which differs from the ticket's note.
 - **Range rings near banks.** A member's ring is drawn at snow height, so where it crosses the lane it sits up to a quarter of a cell high. The mockup does the same. It is accepted.
 - **Missing enemy art.** If a sprite fails to load, the battle continues with the old sheet's sprite, like the member art fallback.

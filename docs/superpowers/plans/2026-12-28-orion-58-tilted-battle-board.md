@@ -8,23 +8,17 @@ Restore the DVC assets before running tests or builds. Do not commit any image. 
 
 ## Steps
 
-Each step ends with a green test run for the files it touches.
+Each step ends with a green test run for the files it touches. Steps 2 to 4 leave the board flat. Step 5 is the switch, and it moves the affected tests in the same step.
 
 1. **Baseline.** Capture today's board at 390 × 844 and 320 × 568, in build, placing a member and in a wave. Fetch the two target mockups from the ticket.
-2. **Projection module.** Add the pure conversion, the tilted bounds and the tap-to-cell rule, tests first:
-   - points convert to the screen and back;
-   - every cell on all 7 stages resolves to itself from its own anchor;
-   - a tap on a bank resolves to the raised cell above it;
-   - points off the board resolve to nothing, including the lane outside the gate.
-3. **Game wiring.** Send fit, zoom, pan, taps, drags and cell anchors through the projection. Change the side margin to 3. Move the tests that compute flat screen positions to the shared conversion.
-4. **Ground pass.** Add the lane cut, banks, lane extension to the screen edge and the dusk-blue tint. Move placement, selection, range, field, splash and status rings onto the ground.
-5. **Upright pass.** Move the gate and Hearth into their own component. Sort them with members and enemies. Add foot shadows and the faint enemy copies.
-6. **Enemy sprites.** Load the nine sprites and map each catalog type to its own. Anchor all enemies and bosses at the feet.
-7. **Overlay pass.** Aim shots, chains, beams, drones and effects at mid-body. Place bars, badges and boss names from the drawn body. Pick enemies and members by their drawn bodies.
-8. **Stage captures.** Extend the existing `ORION_CAPTURE_DIR` helper with a battle capture for all 7 stages at both sizes, with enemies on the route. Include a crawler directly behind a member, and a boss in Dead Foundry's top row.
-9. **Docs.** Update the architecture notes in `CLAUDE.md`, and the README line that says the enemy sprites are not wired.
-
-Steps 2 and 3 come first because every later step draws or taps through them.
+2. **Pure modules and enemy art.** Nothing uses these yet.
+   - Add the projection, tests first: points convert and convert back; every cell on all 7 stages resolves to itself from its own anchor; a tap on a bank resolves to the raised cell above it; points off the board resolve to nothing, including the lane outside the gate.
+   - Add the size and head line of each enemy type, the sprite loader, and a contract test that checks the nine images: present, bundled, 512 × 512 with transparency, and matching the stored feet and head lines.
+3. **Body box.** Make the bars, boss names, off-screen check and zoomed enemy taps take a body box. Pass today's box for now, so nothing moves. Separate the status rings from the bars.
+4. **Board split.** Separate the board's drawing into terrain, lane marks and snow marks. Restrict the grids to buildable cells. Move the gate and Hearth into their own component. Extend the lane to the west. Apply the dusk-blue tint and the 3 pt side margin.
+5. **The switch.** Send fit, zoom, pan, taps, drags and cell anchors through the projection. Draw in the three passes, with banks, foot shadows and faint enemy copies. Stand enemies on their feet with the new sprites. Pick enemies and members front to back. Aim shots, beams and effects at mid-body. Then capture Ember Road and Dead Foundry at both sizes, and fix what looks wrong before going on.
+6. **Stage captures.** Extend the existing `ORION_CAPTURE_DIR` helper with a battle capture for all 7 stages at both sizes, with enemies on the route. Include a crawler directly behind a member, a boss in Dead Foundry's top row at fit and zoomed in, and the corner where the lane enters The Cold Heart. Adjust against the mockups.
+7. **Full check and docs.** Run the full test suite and the browser check. Update the architecture notes in `CLAUDE.md`, and the README line that says the enemy sprites are not wired.
 
 ## Acceptance criteria
 
@@ -34,7 +28,7 @@ An agent runs all of these. The web build on one platform is enough, because not
 
 - [ ] `flutter analyze` reports nothing new, and the full `flutter test` run passes.
 - [ ] The rule and balance tests pass with no changed expected numbers: `game_balance_test`, `game_session_test`, `enemy_logic_test`, `combat_effects_test`, `tower_targeting_test` and `stage_one_starters_win_test`.
-- [ ] New tests cover the projection (step 2), depth order including the gate and Hearth, the sprite for each enemy type, shots ending at mid-body, and picking the front enemy when two overlap.
+- [ ] New tests cover the projection and the enemy art contract (step 2), depth order including the gate and Hearth, the sprite for each enemy type including in Endless Watch, shots starting at the weapon and ending at mid-body, the lane's first tile on all 7 stages, and picking the front one when two enemies or two members overlap.
 - [ ] Tapping and dropping onto a buildable cell picks that cell at fit, zoomed in and panned.
 - [ ] The end-to-end smoke test in `integration_test/` passes in CI.
 
@@ -51,5 +45,7 @@ An agent runs all of these. The web build on one platform is enough, because not
 - [ ] The other six stages match `tilted-all-stages` for route, banks, gate and Hearth. Aurora Gate and The Cold Heart have no bank between touching stretches.
 - [ ] All 7 stages at 390 × 844 and 320 × 568 show the whole route, gate and Hearth, with nothing behind the HUD or the dock.
 - [ ] A crawler directly behind a member can still be seen.
-- [ ] Shots land on bodies. Bars, badges and boss names sit above the right enemy, and a boss in Dead Foundry's top row stays clear of the HUD.
+- [ ] Shots land on bodies. Bars and badges sit just above the right enemy, for a crawler as well as an elite.
+- [ ] A boss in Dead Foundry's top row shows its whole body at both sizes, at fit and zoomed in to the top edge. Its name and bars are readable and clear of the HUD and its body.
+- [ ] Status rings lie at the enemies' feet, rank rings lie at the members' feet, and splashes and gravity fields have no strip missing at a bank.
 - [ ] The final screenshots are on the PR and the Plane ticket.
