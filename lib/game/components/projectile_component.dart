@@ -2,19 +2,22 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../assets/game_sprite_sheet.dart';
 import '../assets/game_tower_variety_sheet.dart';
 import '../models/game_models.dart';
+import '../rules/board_projection.dart';
 import '../rules/combat_effects.dart';
 import '../rules/tower_targeting.dart';
+import 'board_passes.dart';
 import 'combat_colors.dart';
 import 'combat_feedback_component.dart';
 import 'enemy_component.dart';
 
 typedef EnemiesProvider = Iterable<EnemyComponent> Function();
 
-class ProjectileComponent extends CircleComponent {
+class ProjectileComponent extends CircleComponent with BoardDrawing {
   ProjectileComponent({
     required this.stats,
     required this.target,
@@ -25,10 +28,8 @@ class ProjectileComponent extends CircleComponent {
     this.onCombatFeedback,
     double radius = 5,
     super.priority,
-    Vector2? initialRenderOffset,
-    this._renderOffsetSeconds = 0,
+    this.weaponOffset = Offset.zero,
   }) : _origin = startPosition.clone(),
-       _initialRenderOffset = initialRenderOffset?.clone() ?? Vector2.zero(),
        super(
          radius: radius,
          anchor: Anchor.center,
@@ -44,30 +45,32 @@ class ProjectileComponent extends CircleComponent {
   final CombatFeedbackCallback? onCombatFeedback;
   final Vector2 _origin;
 
-  /// Render-only weapon-side offset drawn at launch, gliding linearly back
-  /// onto the simulation position over [renderOffsetSeconds] (HPA-1172
-  /// task 4). Never touches position, _origin or any combat behavior.
-  final Vector2 _initialRenderOffset;
-  final double _renderOffsetSeconds;
-  double _renderElapsed = 0;
+  /// Where the weapon sits from the shooter's feet, as drawn. Drawing only:
+  /// the shot flies and hits by [position].
+  final Offset weaponOffset;
+  double _flown = 0;
 
-  /// The weapon-side offset this projectile was launched with (cloned).
-  Vector2 get initialRenderOffset => _initialRenderOffset.clone();
-
-  /// The decay budget T the game computed at launch (0 = no offset).
-  double get renderOffsetSeconds => _renderOffsetSeconds;
+  /// Where the shot is drawn, in tilted board coordinates: on the line from
+  /// the weapon to the target's mid-body, by the share of the flight done.
+  @visibleForTesting
+  Offset drawnPosition(BoardProjection projection) {
+    final left = position.distanceTo(target.position);
+    final flight = _flown + left;
+    return Offset.lerp(
+      projection.project(_origin.toOffset(), height: projection.snowHeight) +
+          weaponOffset,
+      projection.project(target.position.toOffset()) -
+          Offset(0, target.midBodyLift),
+      flight > 0 ? _flown / flight : 0,
+    )!;
+  }
 
   @override
-  void render(Canvas canvas) {
-    final k = _renderOffsetSeconds > 0
-        ? math.max(0.0, 1 - _renderElapsed / _renderOffsetSeconds)
-        : 0.0;
-    if (k <= 0) {
-      _renderProjectile(canvas);
-      return;
-    }
-    canvas.save();
-    canvas.translate(_initialRenderOffset.x * k, _initialRenderOffset.y * k);
+  void renderAir(Canvas canvas, BoardProjection projection) {
+    final drawn = drawnPosition(projection);
+    canvas
+      ..save()
+      ..translate(drawn.dx - radius, drawn.dy - radius);
     _renderProjectile(canvas);
     canvas.restore();
   }
@@ -108,7 +111,6 @@ class ProjectileComponent extends CircleComponent {
   @override
   void update(double dt) {
     super.update(dt);
-    _renderElapsed += dt; // cosmetic decay runs even on non-moving ticks
     if (!target.isAlive || !target.isMounted) {
       removeFromParent();
       return;
@@ -125,13 +127,21 @@ class ProjectileComponent extends CircleComponent {
     }
 
     position.add(toTarget.normalized()..scale(travelDistance));
+    _flown += travelDistance;
   }
 
+  /// Damages, then flashes where the body was at the moment of the hit.
   void _resolveHit() {
-    if (!target.isAlive) {
-      return;
-    }
+    final impact = CombatFeedbackComponent.impact(
+      origin: target.position,
+      lift: target.midBodyLift,
+      color: paint.color,
+    );
+    _resolveDamage();
+    onCombatFeedback?.call(impact);
+  }
 
+  void _resolveDamage() {
     if (stats.chainCount > 0) {
       _resolveChainHit();
       return;
@@ -215,6 +225,7 @@ class ProjectileComponent extends CircleComponent {
     final enemyById = {for (final enemy in enemies) enemy.enemyId: enemy};
 
     final resolvedPositions = <Vector2>[];
+    final lifts = <double>[];
     for (final (index, candidate) in chain.indexed) {
       final enemy = enemyById[candidate.id];
       if (enemy == null || !enemy.isAlive) {
@@ -222,6 +233,7 @@ class ProjectileComponent extends CircleComponent {
       }
 
       resolvedPositions.add(enemy.position.clone());
+      lifts.add(enemy.midBodyLift);
       enemy.applyDamage(
         CombatEffects.damageForChainJump(
           baseDamage: stats.damage,
@@ -236,6 +248,7 @@ class ProjectileComponent extends CircleComponent {
       onCombatFeedback?.call(
         CombatFeedbackComponent.chain(
           positions: resolvedPositions,
+          lifts: lifts,
           color: paint.color,
         ),
       );
@@ -258,6 +271,7 @@ class ProjectileComponent extends CircleComponent {
     final enemyById = {for (final enemy in enemies) enemy.enemyId: enemy};
 
     final resolvedPositions = <Vector2>[];
+    final lifts = <double>[];
     for (final candidate in pierced) {
       final enemy = enemyById[candidate.id];
       if (enemy == null || !enemy.isAlive) {
@@ -265,6 +279,7 @@ class ProjectileComponent extends CircleComponent {
       }
 
       resolvedPositions.add(enemy.position.clone());
+      lifts.add(enemy.midBodyLift);
       enemy.applyDamage(
         stats.damage,
         armorDamageMultiplier: stats.armorDamageMultiplier,
@@ -275,8 +290,11 @@ class ProjectileComponent extends CircleComponent {
       onCombatFeedback?.call(
         CombatFeedbackComponent.pierce(
           origin: _origin,
+          weaponOffset: weaponOffset,
           beamTarget: target.position,
+          beamTargetLift: target.midBodyLift,
           positions: resolvedPositions,
+          lifts: lifts,
           color: paint.color,
         ),
       );

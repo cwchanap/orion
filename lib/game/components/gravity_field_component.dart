@@ -3,11 +3,12 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../models/game_models.dart';
+import 'board_passes.dart';
 import 'enemy_component.dart';
 
 typedef GravityEnemiesProvider = Iterable<EnemyComponent> Function();
 
-class GravityFieldComponent extends CircleComponent {
+class GravityFieldComponent extends CircleComponent with BoardDrawing {
   GravityFieldComponent({
     required this.ownerTowerId,
     required this.stats,
@@ -38,6 +39,9 @@ class GravityFieldComponent extends CircleComponent {
     this.stats = stats;
     radius = stats.fieldRadius;
   }
+
+  @override
+  void renderLaneMarks(Canvas canvas) => render(canvas);
 
   @override
   void update(double dt) {

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,9 @@ import 'package:orion/game/assets/game_tower_variety_sheet.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/components/enemy_overlay.dart';
 import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/rules/board_camera.dart';
+import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/rules/board_projection.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
 import 'package:orion/game/rules/enemy_overlay_state.dart';
 import 'package:orion/game/rules/stage_modifier_rules.dart';
@@ -1122,7 +1124,9 @@ void main() {
           );
 
           final x = (radius + radius * 1.5).round();
-          final index = (radius.round() * image.width + x) * 4;
+          // The art stands on the enemy's lane point, so sample half a radius
+          // above it.
+          final index = ((radius * 0.5).round() * image.width + x) * 4;
           expect(
             data!.getUint8(index + 3),
             greaterThan(0),
@@ -1235,14 +1239,14 @@ void main() {
             radius: 20,
           )..screenViewport = viewport;
 
-          // Enemy center at screen (60, 60), board scale 1: without the
-          // floor the label paints with its top ~4px above this canvas —
-          // under the 30 mark a real compact viewport reserves for the HUD
-          // band, exactly like a top-row boss under the mission chrome.
+          // Enemy feet at screen (60, 110), board scale 1: without the floor
+          // the label paints above the 30 mark a real compact viewport
+          // reserves for the HUD band, exactly like a top-row boss under the
+          // mission chrome.
           Future<ui.Image> renderBoss(EnemyComponent enemy) async {
             final recorder = ui.PictureRecorder();
             final canvas = ui.Canvas(recorder)
-              ..translate(60 - 20, 60 - 20)
+              ..translate(60 - 20, 110 - 20)
               ..scale(1);
             enemy.render(canvas);
             final picture = recorder.endRecording();
@@ -1256,9 +1260,8 @@ void main() {
           bool isLabelPixel(int a, int r, int g, int b) =>
               a > 200 && r > 245 && g > 245 && b > 245;
 
-          // Viewport top 30 is the binding edge; the sprite (center
-          // (60,60), half-extent 35) still intersects it, and the far
-          // bottom edge is nonbinding.
+          // Viewport top 30 is the binding edge: the 70 unit body starts at
+          // 40, so nothing fits above it. The far bottom edge is nonbinding.
           final clamped = await renderBoss(
             bossAt(const Rect.fromLTWH(0, 30, 220, 10000)),
           );
@@ -1348,11 +1351,9 @@ void main() {
           // the expanded-panel floor — the actual viewport change the boss
           // must survive mid-wave (the panel re-measures the board viewport
           // on expansion). Wave-8 bosses spawn on the first path cell,
-          // 60 board px below the board's top edge. The transform below is
-          // production's translate + uniform scale (OrionDefenseGame
-          // .renderTree), derived from the measured viewport exactly like
-          // _layoutBoard/_updateBoardTransform derive it (cellSize 40 on a
-          // 320x568 game size; the (568-480-176) origin term clamps to 0).
+          // here in the second row. The transform below is production's:
+          // the tilted board (cellSize 40 on a 320x568 game size) fitted into
+          // the measured viewport.
           tester.view.physicalSize = const Size(320, 568);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
@@ -1447,20 +1448,29 @@ void main() {
             return boss..screenViewport = viewport;
           }
 
+          final board = BoardProjection(
+            cellSize: 40,
+            origin: Offset.zero,
+            pathCells: BoardLayout.pathCells,
+          );
+          ({Offset feet, double scale}) placement(Rect viewport) {
+            final camera = BoardCamera().resolve(
+              board: board.bounds,
+              viewport: viewport,
+            );
+            return (
+              feet: camera.boardToCanvas(board.project(const Offset(20, 60))),
+              scale: camera.scale,
+            );
+          }
+
           Future<ui.Image> renderBoss(
             EnemyComponent enemy,
             Rect viewport,
           ) async {
-            final scale = math.min(
-              1.0,
-              math.min(viewport.width / 320, viewport.height / 480),
-            );
-            final translation =
-                viewport.center - const Offset(160, 240) * scale;
-            // Spawn cell (0,1) center = board (20, 60); the component's
-            // local center (radius, radius) sits on the board position, so
-            // the canvas maps local (0,0) to board (0, 40) on screen.
-            final topLeft = translation + const Offset(0, 40) * scale;
+            final (:feet, :scale) = placement(viewport);
+            // The component's local center (radius, radius) is its feet.
+            final topLeft = feet - const Offset(20, 20) * scale;
             final recorder = ui.PictureRecorder();
             final canvas = ui.Canvas(recorder)
               ..translate(topLeft.dx, topLeft.dy)
@@ -1500,14 +1510,9 @@ void main() {
             int blue(int index) => bytes.getUint8(index + 2);
             final floor = viewport.top;
             final ceiling = viewport.bottom;
-            final scale = math.min(
-              1.0,
-              math.min(viewport.width / 320, viewport.height / 480),
-            );
-            final translation =
-                viewport.center - const Offset(160, 240) * scale;
-            final bossCenter = translation + const Offset(20, 60) * scale;
+            final (:feet, :scale) = placement(viewport);
             final spriteSide = 40 * 1.75 * scale;
+            final bossCenter = feet - Offset(0, spriteSide / 2);
             // Inset the solid-sprite core so antialiased edges cannot false-
             // positive as coverage. Inside the core the fixture sprite is a
             // uniform opaque 0x33 gray; any other pixel there is overlay ink

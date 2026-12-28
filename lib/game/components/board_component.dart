@@ -1,26 +1,26 @@
-import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flutter/foundation.dart'
-    show compute, debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../assets/game_path_tiles.dart';
-import '../assets/game_sprite_sheet.dart';
 import '../models/game_models.dart';
 import '../rules/board_layout.dart';
+import 'board_passes.dart';
 
-class BoardComponent extends PositionComponent {
+/// The board's ground: the lane cut into the snow, its banks, and the board's
+/// own marks on both.
+///
+/// The backdrop is the raised snow, so only the lane is painted here. All of
+/// it is flat drawing; see [BoardDrawing].
+class BoardComponent extends PositionComponent with BoardDrawing {
   BoardComponent({
     required this.cellSize,
     required this.pathCells,
+    this.bankRise = 0,
     this.selectedCell,
-    this.spriteSheet,
     this.pathTiles,
-    this.showsEndpointMarkers = true,
     super.position,
     super.priority,
   }) : assert(pathCells.isNotEmpty, 'BoardComponent requires path cells.'),
@@ -33,27 +33,40 @@ class BoardComponent extends PositionComponent {
 
   final double cellSize;
   final List<GridPosition> pathCells;
-  final GameSpriteSheet? spriteSheet;
+
+  /// How high the snow stands over the lane, in this flat frame: a bank
+  /// covers this much of the cell north of the lane, and the snow to the
+  /// south hides as much of the lane.
+  final double bankRise;
   final GamePathTiles? pathTiles;
 
-  // Ordered path geometry is immutable for a board instance, so resolving
-  // each atlas sprite and cap rotation once avoids copying/indexing the
-  // whole route on every frame.
+  late final Set<GridPosition> _lane = pathCells.toSet();
+
+  /// The route with the stretch that comes in from the west, so the first
+  /// tile joins it instead of starting with a cap.
+  late final List<GridPosition> _route = [
+    for (final step in const [2, 1])
+      GridPosition(pathCells.first.column - step, pathCells.first.row),
+    ...pathCells,
+  ];
+
+  // The route is immutable for a board instance, so each tile is resolved
+  // once instead of on every frame.
   late final Map<GridPosition, (Sprite, int)> _pathSpritePlacements = {
-    for (final pathCell in pathCells)
-      pathCell: () {
+    for (final cell in _route.skip(1))
+      cell: () {
         final (tile, quarterTurns) = GamePathTiles.placementForCell(
-          pathCell,
-          pathCells,
+          cell,
+          _route,
         );
         return (pathTiles!.sprite(tile), quarterTurns);
       }(),
   };
 
-  /// Endpoint markers cover most of their cells, so render probes at the
-  /// road join are only possible with them off.
-  @visibleForTesting
-  final bool showsEndpointMarkers;
+  bool _isLane(GridPosition cell) =>
+      _lane.contains(cell) ||
+      (cell.row == pathCells.first.row && cell.column < pathCells.first.column);
+
   GridPosition? selectedCell;
   double selectedRange = 0;
 
@@ -73,31 +86,38 @@ class BoardComponent extends PositionComponent {
   /// the artboard; the grid appears only to answer a placement in progress.
   bool get showsPlacementGrid => previewActive;
 
-  /// Only the marker fallback's inner cut-out; the board's ground belongs
-  /// to BoardBackdropComponent.
-  final Paint _backgroundPaint = Paint()..color = const Color(0xFF17202A);
-  // The armed-placement grid. The artboard shows cell lines only while a
-  // placement is armed -- `s.armed ? ... : {display:'none'}` -- and draws
-  // them in naniteGreen, so the grid reads as "here is where this can go"
-  // rather than as permanent chrome over the board art.
+  /// The snow cells' outlines, so the open ground still reads as a grid.
+  final Paint _cellOutlinePaint = Paint()
+    ..color = const Color(0x21E1EEFF)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1;
+  // The armed-placement cells, in naniteGreen: "here is where this can go".
   final Paint _gridPaint = Paint()
     ..color =
-        const Color(0x2E7BE495) // naniteGreen @ 18%
+        const Color(0x617BE495) // naniteGreen @ 38%
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1;
-  final Paint _fieldGridPaint = Paint()
-    ..color = const Color(0x1246E6FF)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1;
-  final Paint _pathPaint = Paint()..color = const Color(0xFF56616B);
-  // The 1e artboard's placement palette, in tokens: naniteGreen for an
-  // allowed cell, dangerRed for a blocked one, each a light wash under a
-  // full-strength stroke. The previous fills were #3DDC84 and #E35D6A --
-  // a near-green and a near-red belonging to no token.
+  final Paint _openCellPaint = Paint()
+    ..color = const Color(0x217BE495); // naniteGreen @ 13%
+  final Paint _lanePaint = Paint()..color = const Color(0xFFB4C1E4);
+  final Paint _tilePaint = Paint()
+    ..colorFilter = const ColorFilter.mode(
+      Color(0xFFE6EDFF),
+      BlendMode.modulate,
+    );
+  final Paint _bankPaint = Paint();
+  final Paint _iciclePaint = Paint()
+    ..color = const Color(0x80DEEBFF)
+    ..strokeCap = StrokeCap.round;
+  final Paint _northShadePaint = Paint()..color = const Color(0x6B26366E);
+  final Paint _westShadePaint = Paint()..color = const Color(0x4226366E);
+  final Paint _snowEdgePaint = Paint()
+    ..color = const Color(0xFFE0EBFF)
+    ..strokeCap = StrokeCap.round;
+  // naniteGreen for an allowed cell, dangerRed for a blocked one, each a
+  // wash under a full-strength stroke.
   final Paint _buildableSelectionPaint = Paint()
-    ..color =
-        const Color(0x297BE495) // naniteGreen @ 16%
-    ..style = PaintingStyle.fill;
+    ..color = const Color(0x597BE495); // naniteGreen @ 35%
   final Paint _blockedSelectionPaint = Paint()
     ..color =
         const Color(0x24FF5D6C) // dangerRed @ 14%
@@ -107,12 +127,10 @@ class BoardComponent extends PositionComponent {
         const Color(0xFF7BE495) // naniteGreen
     ..style = PaintingStyle.stroke
     ..strokeWidth = 2;
-  final Paint _spawnPaint = Paint()..color = const Color(0xFF58C4F6);
-  final Paint _basePaint = Paint()..color = const Color(0xFFFFD166);
   final Paint _pathDangerPaint = Paint()
     ..color =
         const Color(0x24FF5D6C) // dangerRed @ 14%
-    ..style = PaintingStyle.fill;
+    ..isAntiAlias = false; // no seams between cells
   // The range ring belongs to the allowed state, not to the tower: the
   // artboard strokes it in the same naniteGreen as the buildable cell it
   // surrounds, and draws no ring at all over a blocked candidate.
@@ -144,186 +162,195 @@ class BoardComponent extends PositionComponent {
     );
   }
 
+  /// The part of a lane cell the snow to its south leaves in view.
+  @visibleForTesting
+  Rect laneRect(GridPosition cell) {
+    final rect = cellRect(cell);
+    final south = GridPosition(cell.column, cell.row + 1);
+    return _isLane(south)
+        ? rect
+        : Rect.fromLTRB(
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom - bankRise,
+          );
+  }
+
   @override
   void render(Canvas canvas) {
-    super.render(canvas);
+    renderTerrain(canvas);
+    renderLaneMarks(canvas);
+    renderSnowMarks(canvas);
+  }
 
-    _renderFieldGrid(canvas);
-
-    final pathTiles = this.pathTiles;
-    for (final pathCell in pathCells) {
-      final rect = cellRect(pathCell);
-      if (pathTiles == null) {
-        canvas.drawRect(rect, _pathPaint);
-      } else {
-        final (sprite, quarterTurns) = _pathSpritePlacements[pathCell]!;
-        if (quarterTurns == 0) {
-          sprite.renderRect(canvas, rect);
-        } else {
-          canvas
-            ..save()
-            ..translate(rect.center.dx, rect.center.dy)
-            ..rotate(quarterTurns * math.pi / 2)
-            ..translate(-rect.center.dx, -rect.center.dy);
-          sprite.renderRect(canvas, rect);
-          canvas.restore();
-        }
+  /// The lane and its banks. The lane also runs west from the gate to
+  /// [westEdge], the screen's left edge in this component's frame.
+  void renderTerrain(Canvas canvas, {double westEdge = 0}) {
+    if (cellSize <= 0) return;
+    final gate = pathCells.first;
+    final cells = [
+      for (
+        var column = (westEdge / cellSize).floor();
+        column < gate.column;
+        column++
+      )
+        GridPosition(column, gate.row),
+      ...pathCells,
+    ];
+    for (final cell in cells) {
+      _renderLaneCell(canvas, cell);
+    }
+    if (bankRise <= 0) return;
+    for (final cell in cells) {
+      if (!_isLane(GridPosition(cell.column, cell.row - 1))) {
+        _renderBank(canvas, cell);
       }
     }
-
-    // While a placement preview is active its rendering replaces the normal
-    // selected-cell paint: danger wash over the path, then the candidate
-    // cell, then the resolved range ring on an allowed candidate.
-    if (previewActive) {
-      for (final pathCell in pathCells) {
-        canvas.drawRect(cellRect(pathCell).deflate(1), _pathDangerPaint);
-      }
-      for (final cell in previewBuildableCells) {
-        canvas.drawRect(cellRect(cell).deflate(1), _buildableSelectionPaint);
-        canvas.drawRect(cellRect(cell).deflate(1), _gridPaint);
-      }
-    }
-
-    final candidate = previewCandidate;
-    if (previewActive && candidate != null) {
-      final paint = previewAllowed
-          ? _buildableSelectionPaint
-          : _blockedSelectionPaint;
-      final rect = cellRect(candidate).deflate(2);
-      canvas.drawRect(rect, paint);
-      canvas.drawRect(rect, _selectionStrokePaint);
-      if (previewAllowed && previewRange > 0) {
-        _renderRangeRing(canvas, cellCenter(candidate), previewRange);
-      }
-      if (!previewAllowed) {
-        _renderDeniedGlyph(canvas, candidate);
-      }
-    } else if (showsSelectionHighlight) {
-      final activeSelection = selectedCell!;
-      if (selectedRange > 0) {
-        _renderRangeRing(canvas, cellCenter(activeSelection), selectedRange);
-      }
-      final paint =
-          BoardLayout.isBuildableCell(activeSelection, pathCells: pathCells)
-          ? _buildableSelectionPaint
-          : _blockedSelectionPaint;
-      final rect = cellRect(activeSelection).deflate(2);
-      canvas.drawRect(rect, paint);
-      canvas.drawRect(rect, _selectionStrokePaint);
-    }
-
-    if (showsEndpointMarkers) {
-      for (final spec in _markerSpecs) {
-        _renderMarker(canvas, spec);
-      }
-    }
-
-    if (showsPlacementGrid) {
-      _renderGrid(canvas);
+    for (final cell in cells) {
+      _renderSnowEdges(canvas, cell);
     }
   }
 
-  static const double _kitCellSize = 46.75;
-  static const double _spawnMarkerFactor = 1.35 / 2;
-  static const double _coreMarkerFactor = 1.45 / 2;
+  void _renderLaneCell(Canvas canvas, GridPosition cell) {
+    final rect = cellRect(cell);
+    final visible = laneRect(cell);
+    canvas.drawRect(visible, _lanePaint);
+    canvas
+      ..save()
+      ..clipRect(visible.inflate(0.5));
+    if (pathTiles != null) {
+      final (sprite, quarterTurns) =
+          _pathSpritePlacements[cell] ?? _pathSpritePlacements[_route[1]]!;
+      canvas
+        ..translate(rect.center.dx, rect.center.dy)
+        ..rotate(quarterTurns * math.pi / 2)
+        ..translate(-rect.center.dx, -rect.center.dy);
+      sprite.renderRect(canvas, rect, overridePaint: _tilePaint);
+    }
+    canvas.restore();
+    if (bankRise <= 0) return;
+    if (!_isLane(GridPosition(cell.column, cell.row - 1))) {
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, rect.top, cellSize, cellSize * 0.3),
+        _northShadePaint,
+      );
+    }
+    if (!_isLane(GridPosition(cell.column - 1, cell.row))) {
+      canvas.drawRect(
+        Rect.fromLTRB(
+          rect.left,
+          rect.top,
+          rect.left + cellSize * 0.24,
+          visible.bottom,
+        ),
+        _westShadePaint,
+      );
+    }
+  }
 
-  final Map<GameSprite, (Image, Offset)> _markerShadowCache = {};
-  final Map<GameSprite, int> _markerRenderFailures = {};
+  /// The snow wall north of a lane cell, with a few icicles.
+  void _renderBank(Canvas canvas, GridPosition cell) {
+    final lane = cellRect(cell);
+    final top = lane.top - bankRise;
+    _bankPaint.shader = Gradient.linear(
+      Offset(0, top),
+      Offset(0, lane.top),
+      const [Color(0xFF5C74A8), Color(0xFF33467A)],
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(lane.left, top, lane.right, lane.top),
+      _bankPaint,
+    );
+    _iciclePaint.strokeWidth = cellSize * 0.033;
+    final random = math.Random(cell.column * 31 + cell.row);
+    const icicles = 5;
+    for (var i = 0; i < icicles; i++) {
+      final x =
+          lane.left +
+          cellSize * (i + 0.2 + 0.6 * random.nextDouble()) / icicles;
+      final length = bankRise * (0.35 + 0.5 * random.nextDouble());
+      canvas.drawLine(Offset(x, top), Offset(x, top + length), _iciclePaint);
+    }
+  }
 
-  Future<void>? _markerShadowBake;
-  bool _markerShadowsRemoved = false;
-  int _markerShadowEpoch = 0;
+  /// The bright rim of the snow around a lane cell.
+  void _renderSnowEdges(Canvas canvas, GridPosition cell) {
+    final snow = cellRect(cell).translate(0, -bankRise);
+    _snowEdgePaint.strokeWidth = cellSize * 0.048;
+    for (final (columnStep, rowStep, from, to) in [
+      (0, -1, snow.topLeft, snow.topRight),
+      (0, 1, snow.bottomLeft, snow.bottomRight),
+      (-1, 0, snow.topLeft, snow.bottomLeft),
+      (1, 0, snow.topRight, snow.bottomRight),
+    ]) {
+      final neighbour = GridPosition(
+        cell.column + columnStep,
+        cell.row + rowStep,
+      );
+      if (!_isLane(neighbour)) canvas.drawLine(from, to, _snowEdgePaint);
+    }
+  }
 
   @override
-  void onMount() {
-    super.onMount();
-    _markerShadowsRemoved = false;
-    // Baking acquires GPU images disposed in onRemove, which Flame only calls
-    // for mounted components; starting the bake here keeps every cached image
-    // paired with a removal callback.
-    unawaited(_bakeMarkerShadows());
-  }
-
-  @visibleForTesting
-  Future<void> ensureMarkerShadows() => _bakeMarkerShadows();
-
-  Future<void> _bakeMarkerShadows() {
-    if (_markerShadowsRemoved) return Future.value();
-    return _markerShadowBake ??= _bakeMarkerShadowsAsync(_markerShadowEpoch);
-  }
-
-  Future<void> _bakeMarkerShadowsAsync(int epoch) async {
-    final sheet = spriteSheet;
-    if (sheet == null) {
-      return;
+  void renderLaneMarks(Canvas canvas) {
+    if (previewActive) {
+      for (final cell in pathCells) {
+        canvas.drawRect(laneRect(cell), _pathDangerPaint);
+      }
     }
-    for (final spec in _markerSpecs) {
-      if (_markerShadowsRemoved || epoch != _markerShadowEpoch) return;
-      if (_markerShadowCache.containsKey(spec.sprite)) {
-        continue;
-      }
-      for (var attempt = 1; attempt <= 2; attempt++) {
-        if (_markerShadowsRemoved || epoch != _markerShadowEpoch) return;
-        try {
-          final shadow = await _rasterizeMarkerShadow(
-            sheet.sprite(spec.sprite),
-            Rect.fromCircle(
-              center: cellCenter(spec.position),
-              radius: cellSize * spec.outerRadiusFactor,
-            ),
-            spec.shadowColor,
-            spec.shadowSigma,
-            epoch,
-          );
-          if (_markerShadowsRemoved || epoch != _markerShadowEpoch) {
-            shadow?.$1.dispose();
-            return;
-          }
-          if (shadow == null) return;
-          _markerShadowCache[spec.sprite] = shadow;
-          break;
-        } catch (error, stack) {
-          _reportMarkerError(
-            'shadow ${spec.sprite} attempt $attempt',
-            error,
-            stack,
-          );
-          if (_markerShadowsRemoved || epoch != _markerShadowEpoch) return;
-        }
-      }
+    final marked = _markedCell;
+    if (marked != null && _lane.contains(marked)) {
+      _renderCellMark(canvas, laneRect(marked), allowed: false);
     }
   }
 
-  void _reportMarkerError(String operation, Object error, StackTrace stack) {
-    debugPrint('Marker $operation failed: $error');
-    developer.log(
-      'Marker $operation failed',
-      name: 'orion.marker_shadow',
-      error: error,
-      stackTrace: stack,
-    );
+  @override
+  void renderSnowMarks(Canvas canvas) {
+    for (var row = 0; row < BoardLayout.rows; row++) {
+      for (var column = 0; column < BoardLayout.columns; column++) {
+        final cell = GridPosition(column, row);
+        if (_lane.contains(cell)) continue;
+        canvas.drawRect(
+          cellRect(cell).deflate(cellSize * 0.03),
+          _cellOutlinePaint,
+        );
+      }
+    }
+    if (previewActive) {
+      for (final cell in previewBuildableCells) {
+        final rect = cellRect(cell).deflate(cellSize * 0.04);
+        canvas
+          ..drawRect(rect, _openCellPaint)
+          ..drawRect(rect, _gridPaint);
+      }
+    }
+
+    final marked = _markedCell;
+    if (marked == null || _lane.contains(marked)) return;
+    final allowed = !previewActive || previewAllowed;
+    final range = previewActive ? previewRange : selectedRange;
+    if (allowed && range > 0) {
+      _renderRangeRing(canvas, cellCenter(marked), range);
+    }
+    _renderCellMark(canvas, cellRect(marked), allowed: allowed);
   }
 
-  List<_MarkerSpec> get _markerSpecs => [
-    _MarkerSpec(
-      position: pathCells.first,
-      fallbackPaint: _spawnPaint,
-      outerRadiusFactor: _spawnMarkerFactor,
-      innerRadiusFactor: 0.30,
-      sprite: GameSprite.spawnGate,
-      shadowColor: const Color(0xE646E6FF),
-      shadowSigma: 12,
-    ),
-    _MarkerSpec(
-      position: pathCells.last,
-      fallbackPaint: _basePaint,
-      outerRadiusFactor: _coreMarkerFactor,
-      innerRadiusFactor: 0.38,
-      sprite: GameSprite.baseReactor,
-      shadowColor: const Color(0xF2FFC857),
-      shadowSigma: 16,
-    ),
-  ];
+  /// The one highlighted cell: the candidate while a placement is previewed,
+  /// otherwise the selection.
+  GridPosition? get _markedCell =>
+      previewActive ? previewCandidate : selectedCell;
+
+  void _renderCellMark(Canvas canvas, Rect cell, {required bool allowed}) {
+    final rect = cell.deflate(cellSize * 0.04);
+    canvas
+      ..drawRect(
+        rect,
+        allowed ? _buildableSelectionPaint : _blockedSelectionPaint,
+      )
+      ..drawRect(rect, _selectionStrokePaint);
+    if (previewActive && !allowed) _renderDeniedGlyph(canvas, cell);
+  }
 
   /// [source] cut into [dash]-long segments separated by [gap].
   ///
@@ -382,256 +409,13 @@ class BoardComponent extends PositionComponent {
   @visibleForTesting
   Paint get gridPaint => _gridPaint;
 
-  void _renderFieldGrid(Canvas canvas) {
-    final boardWidth = BoardLayout.columns * cellSize;
-    final boardHeight = BoardLayout.rows * cellSize;
-
-    for (var column = 1; column < BoardLayout.columns; column += 1) {
-      final x = column * cellSize;
-      canvas.drawLine(Offset(x, 0), Offset(x, boardHeight), _fieldGridPaint);
-    }
-
-    for (var row = 1; row < BoardLayout.rows; row += 1) {
-      final y = row * cellSize;
-      canvas.drawLine(Offset(0, y), Offset(boardWidth, y), _fieldGridPaint);
-    }
-  }
-
-  void _renderGrid(Canvas canvas) {
-    final boardWidth = BoardLayout.columns * cellSize;
-    final boardHeight = BoardLayout.rows * cellSize;
-
-    for (var column = 0; column <= BoardLayout.columns; column += 1) {
-      final x = column * cellSize;
-      canvas.drawLine(Offset(x, 0), Offset(x, boardHeight), _gridPaint);
-    }
-
-    for (var row = 0; row <= BoardLayout.rows; row += 1) {
-      final y = row * cellSize;
-      canvas.drawLine(Offset(0, y), Offset(boardWidth, y), _gridPaint);
-    }
-  }
-
   /// Non-color-only denied affordance: a small ✗ glyph over the blocked
   /// candidate fill, mirroring the mock's crosshair, so denial does not rely
   /// on the red fill alone.
-  void _renderDeniedGlyph(Canvas canvas, GridPosition position) {
-    final rect = cellRect(position).deflate(cellSize * 0.3);
+  void _renderDeniedGlyph(Canvas canvas, Rect cell) {
+    final rect = cell.deflate(cellSize * 0.3);
     canvas
       ..drawLine(rect.topLeft, rect.bottomRight, _deniedGlyphPaint)
       ..drawLine(rect.topRight, rect.bottomLeft, _deniedGlyphPaint);
   }
-
-  void _renderMarker(Canvas canvas, _MarkerSpec spec) {
-    final spriteSheet = this.spriteSheet;
-    if (spriteSheet != null && (_markerRenderFailures[spec.sprite] ?? 0) < 2) {
-      final rect = Rect.fromCircle(
-        center: cellCenter(spec.position),
-        radius: cellSize * spec.outerRadiusFactor,
-      );
-      Sprite? flameSprite;
-      try {
-        flameSprite = spriteSheet.sprite(spec.sprite);
-      } catch (error, stack) {
-        final failures = (_markerRenderFailures[spec.sprite] ?? 0) + 1;
-        _markerRenderFailures[spec.sprite] = failures;
-        _reportMarkerError(
-          'render ${spec.sprite} attempt $failures',
-          error,
-          stack,
-        );
-      }
-      if (flameSprite != null) {
-        final shadow = _markerShadowCache[spec.sprite];
-        if (shadow == null) {
-          unawaited(_bakeMarkerShadows());
-        } else {
-          canvas.drawImage(shadow.$1, shadow.$2, Paint());
-        }
-        flameSprite.renderRect(canvas, rect);
-        return;
-      }
-    }
-
-    final center = cellCenter(spec.position);
-    canvas.drawCircle(
-      center,
-      cellSize * spec.outerRadiusFactor,
-      spec.fallbackPaint,
-    );
-    canvas.drawCircle(
-      center,
-      cellSize * spec.innerRadiusFactor,
-      _backgroundPaint,
-    );
-  }
-
-  Future<(Image, Offset)?> _rasterizeMarkerShadow(
-    Sprite flameSprite,
-    Rect rect,
-    Color shadowColor,
-    double shadowSigma,
-    int epoch,
-  ) async {
-    final sigma = shadowSigma * cellSize / _kitCellSize;
-    final rawBounds = rect.inflate(sigma * 3 + 1);
-    final bounds = Rect.fromLTRB(
-      rawBounds.left.floorToDouble(),
-      rawBounds.top.floorToDouble(),
-      rawBounds.right.ceilToDouble(),
-      rawBounds.bottom.ceilToDouble(),
-    );
-    final width = bounds.width.toInt();
-    final height = bounds.height.toInt();
-    if (width <= 0 || height <= 0 || sigma <= 0) return null;
-
-    final recorder = PictureRecorder();
-    Picture? picture;
-    late Image silhouette;
-    try {
-      final offscreen = Canvas(recorder, Offset.zero & bounds.size)
-        ..translate(-bounds.left, -bounds.top);
-      offscreen.drawImageRect(
-        flameSprite.image,
-        flameSprite.src,
-        rect,
-        Paint()..colorFilter = ColorFilter.mode(shadowColor, BlendMode.srcIn),
-      );
-      picture = recorder.endRecording();
-      silhouette = picture.toImageSync(width, height);
-    } finally {
-      (picture ?? (recorder.isRecording ? recorder.endRecording() : null))
-          ?.dispose();
-    }
-
-    ByteData? pixels;
-    try {
-      pixels = await silhouette.toByteData(format: ImageByteFormat.rawRgba);
-    } finally {
-      silhouette.dispose();
-    }
-    if (_markerShadowsRemoved || epoch != _markerShadowEpoch) return null;
-    if (pixels == null) {
-      throw StateError('Marker shadow readback returned null');
-    }
-
-    final rgba = Uint8List.sublistView(pixels);
-    final red = (shadowColor.r * 255).round();
-    final green = (shadowColor.g * 255).round();
-    final blue = (shadowColor.b * 255).round();
-    final blurred = await compute(_blurAlphaPixels, (
-      rgba,
-      width,
-      height,
-      sigma,
-      red,
-      green,
-      blue,
-    ));
-    if (_markerShadowsRemoved || epoch != _markerShadowEpoch) return null;
-
-    final image = await _decodeRgbaImage(blurred, width, height);
-    if (_markerShadowsRemoved || epoch != _markerShadowEpoch) {
-      image.dispose();
-      return null;
-    }
-    return (image, bounds.topLeft);
-  }
-
-  static Future<Image> _decodeRgbaImage(
-    Uint8List pixels,
-    int width,
-    int height,
-  ) {
-    final completer = Completer<Image>();
-    decodeImageFromPixels(
-      pixels,
-      width,
-      height,
-      PixelFormat.rgba8888,
-      completer.complete,
-    );
-    return completer.future;
-  }
-
-  static Uint8List _blurAlphaPixels(
-    (Uint8List, int, int, double, int, int, int) message,
-  ) {
-    final (pixels, width, height, sigma, red, green, blue) = message;
-    final radius = math.max(1, (sigma * 3).ceil());
-    final kernel = Float64List(radius * 2 + 1);
-    var kernelSum = 0.0;
-    for (var i = -radius; i <= radius; i += 1) {
-      final weight = math.exp(-0.5 * (i / sigma) * (i / sigma));
-      kernel[i + radius] = weight;
-      kernelSum += weight;
-    }
-    for (var i = 0; i < kernel.length; i += 1) {
-      kernel[i] /= kernelSum;
-    }
-
-    final horizontal = Float64List(width * height);
-    for (var y = 0; y < height; y += 1) {
-      for (var x = 0; x < width; x += 1) {
-        var acc = 0.0;
-        for (var k = -radius; k <= radius; k += 1) {
-          final xx = x + k;
-          if (xx < 0 || xx >= width) continue;
-          acc += kernel[k + radius] * pixels[(y * width + xx) * 4 + 3];
-        }
-        horizontal[y * width + x] = acc;
-      }
-    }
-
-    final blurred = Uint8List(width * height * 4);
-    for (var y = 0; y < height; y += 1) {
-      for (var x = 0; x < width; x += 1) {
-        var acc = 0.0;
-        for (var k = -radius; k <= radius; k += 1) {
-          final yy = y + k;
-          if (yy < 0 || yy >= height) continue;
-          acc += kernel[k + radius] * horizontal[yy * width + x];
-        }
-        final alpha = acc.round().clamp(0, 255);
-        final index = (y * width + x) * 4;
-        blurred[index] = red * alpha ~/ 255;
-        blurred[index + 1] = green * alpha ~/ 255;
-        blurred[index + 2] = blue * alpha ~/ 255;
-        blurred[index + 3] = alpha;
-      }
-    }
-    return blurred;
-  }
-
-  @override
-  void onRemove() {
-    _markerShadowsRemoved = true;
-    _markerShadowEpoch += 1;
-    _markerShadowBake = null;
-    for (final (image, _) in _markerShadowCache.values) {
-      image.dispose();
-    }
-    _markerShadowCache.clear();
-    super.onRemove();
-  }
-}
-
-class _MarkerSpec {
-  const _MarkerSpec({
-    required this.position,
-    required this.fallbackPaint,
-    required this.outerRadiusFactor,
-    required this.innerRadiusFactor,
-    required this.sprite,
-    required this.shadowColor,
-    required this.shadowSigma,
-  });
-
-  final GridPosition position;
-  final Paint fallbackPaint;
-  final double outerRadiusFactor;
-  final double innerRadiusFactor;
-  final GameSprite sprite;
-  final Color shadowColor;
-  final double shadowSigma;
 }

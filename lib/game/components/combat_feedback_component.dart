@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../rules/board_projection.dart';
+import 'board_passes.dart';
 import 'combat_colors.dart';
 
 /// Kind of transient combat feedback cue.
@@ -13,6 +15,9 @@ enum CombatFeedbackKind {
   enemyDestroyed,
   coreImpact,
   levelUp,
+
+  /// Where a shot or a drone's hit landed. Silent.
+  impact,
 }
 
 /// Callback contract for handing a resolved feedback cue to its owner.
@@ -29,7 +34,10 @@ typedef CombatFeedbackCallback =
 /// with opacity decay only — no travelling particles or animation state
 /// machine. Paints and static paths are built once and reused across frames;
 /// only the alpha-dependent color is refreshed per render.
-class CombatFeedbackComponent extends Component {
+///
+/// Positions are flat board points. A `lift` is how far above its point a cue
+/// is drawn on screen, such as the middle of a body.
+class CombatFeedbackComponent extends Component with BoardDrawing {
   CombatFeedbackComponent.splash({
     required Vector2 origin,
     required double radius,
@@ -46,27 +54,35 @@ class CombatFeedbackComponent extends Component {
 
   CombatFeedbackComponent.chain({
     required List<Vector2> positions,
+    List<double> lifts = const [],
     required Color color,
   }) : this._(
          kind: CombatFeedbackKind.chain,
          origin: positions.isEmpty ? Vector2.zero() : positions.first,
          radius: 0,
          positions: positions,
+         lifts: lifts,
          color: color,
          lifetime: _chainLifetime,
        );
 
   CombatFeedbackComponent.pierce({
     required Vector2 origin,
+    Offset weaponOffset = Offset.zero,
     required Vector2 beamTarget,
+    double beamTargetLift = 0,
     required List<Vector2> positions,
+    List<double> lifts = const [],
     required Color color,
   }) : this._(
          kind: CombatFeedbackKind.pierce,
          origin: origin,
+         weaponOffset: weaponOffset,
          beamTarget: beamTarget,
+         lift: beamTargetLift,
          radius: 0,
          positions: positions,
+         lifts: lifts,
          color: color,
          lifetime: _pierceLifetime,
        );
@@ -74,9 +90,11 @@ class CombatFeedbackComponent extends Component {
   CombatFeedbackComponent.enemyDestroyed({
     required Vector2 origin,
     required double radius,
+    double lift = 0,
   }) : this._(
          kind: CombatFeedbackKind.enemyDestroyed,
          origin: origin,
+         lift: lift,
          radius: radius,
          positions: const [],
          color: CombatColors.enemyBody,
@@ -86,9 +104,11 @@ class CombatFeedbackComponent extends Component {
   CombatFeedbackComponent.coreImpact({
     required Vector2 origin,
     required double radius,
+    double lift = 0,
   }) : this._(
          kind: CombatFeedbackKind.coreImpact,
          origin: origin,
+         lift: lift,
          radius: radius,
          positions: const [],
          color: CombatColors.shield,
@@ -110,6 +130,21 @@ class CombatFeedbackComponent extends Component {
          lifetime: _splashLifetime,
        );
 
+  /// A brief flash at the mid-body of an enemy that was just hit.
+  CombatFeedbackComponent.impact({
+    required Vector2 origin,
+    required double lift,
+    required Color color,
+  }) : this._(
+         kind: CombatFeedbackKind.impact,
+         origin: origin,
+         lift: lift,
+         radius: _impactRadius,
+         positions: const [],
+         color: color,
+         lifetime: _impactLifetime,
+       );
+
   // Only the private constructor clones its inputs; the public constructors
   // hand vectors straight through so the component always owns its own
   // copies. Splash and chain callers already clone on their side; pierce and
@@ -117,9 +152,12 @@ class CombatFeedbackComponent extends Component {
   CombatFeedbackComponent._({
     required this.kind,
     required Vector2 origin,
+    this.weaponOffset = Offset.zero,
     Vector2? beamTarget,
+    this.lift = 0,
     required double radius,
     required List<Vector2> positions,
+    this.lifts = const [],
     required Color color,
     required double lifetime,
   }) : _origin = origin.clone(),
@@ -138,7 +176,8 @@ class CombatFeedbackComponent extends Component {
              kind == CombatFeedbackKind.splash ||
                  kind == CombatFeedbackKind.chain ||
                  kind == CombatFeedbackKind.pierce ||
-                 kind == CombatFeedbackKind.levelUp
+                 kind == CombatFeedbackKind.levelUp ||
+                 kind == CombatFeedbackKind.impact
              ? _liveCuePriority
              : _resolutionCuePriority,
        ) {
@@ -168,6 +207,10 @@ class CombatFeedbackComponent extends Component {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
           ..strokeJoin = StrokeJoin.round;
+      case CombatFeedbackKind.impact:
+        _strokePaint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5;
     }
   }
 
@@ -178,6 +221,8 @@ class CombatFeedbackComponent extends Component {
   static const double _pierceLifetime = 0.35;
   static const double _destroyedLifetime = 0.5;
   static const double _coreImpactLifetime = 0.6;
+  static const double _impactLifetime = 0.18;
+  static const double _impactRadius = 6;
   static const double _pierceBeamOvershoot = 8;
 
   final CombatFeedbackKind kind;
@@ -206,6 +251,15 @@ class CombatFeedbackComponent extends Component {
   /// Returns a defensive copy.
   Vector2 get beamTarget => _beamTarget.clone();
 
+  /// How far above [origin] (or, for a beam, above [beamTarget]) to draw.
+  final double lift;
+
+  /// The same for each of [positions]; missing entries stay on the ground.
+  final List<double> lifts;
+
+  /// Where a beam leaves the weapon, from the shooter's feet as drawn.
+  final Offset weaponOffset;
+
   /// Splash area or enemy radius; 0 when unused.
   double get radius => _radius;
 
@@ -213,47 +267,11 @@ class CombatFeedbackComponent extends Component {
 
   double get lifetime => _lifetime;
 
-  // --- Static geometry, computed once on first use -------------------------
-
-  late final List<Offset> _accentOffsets = [
-    for (final position in _positions) position.toOffset(),
-  ];
-
-  late final Path _chainPath = _buildChainPath();
-
-  late final Offset? _pierceBeamEnd = _computePierceBeamEnd();
+  // --- Static geometry around the cue's own centre --------------------------
 
   late final Path _burstPath = _buildBurstPath();
 
   late final Path _coreMarkPath = _buildCoreMarkPath();
-
-  Path _buildChainPath() {
-    if (_positions.isEmpty) {
-      return Path();
-    }
-    final path = Path()..moveTo(_positions.first.x, _positions.first.y);
-    for (final position in _positions.skip(1)) {
-      path.lineTo(position.x, position.y);
-    }
-    return path;
-  }
-
-  Offset? _computePierceBeamEnd() {
-    // Pierce selects targets within pierceWidth of the firing line and sorts
-    // them by projection, so the nearest resolved center can sit off-axis.
-    // The beam follows the recorded origin -> primary-target ray; accents
-    // stay at the actual resolved positions.
-    final direction = _beamTarget - _origin;
-    if (direction.length2 == 0) {
-      return null;
-    }
-    direction.normalize();
-    var reach = 0.0;
-    for (final position in _positions) {
-      reach = math.max(reach, direction.dot(position - _origin));
-    }
-    return (_origin + direction * (reach + _pierceBeamOvershoot)).toOffset();
-  }
 
   Path _buildBurstPath() {
     // Stationary geometry: only opacity decays, per the spec.
@@ -263,14 +281,8 @@ class CombatFeedbackComponent extends Component {
     final outer = _radius * 1.15;
     for (var segment = 0; segment < burstSegments; segment++) {
       final angle = segment * (2 * math.pi / burstSegments);
-      path.moveTo(
-        _origin.x + inner * math.cos(angle),
-        _origin.y + inner * math.sin(angle),
-      );
-      path.lineTo(
-        _origin.x + outer * math.cos(angle),
-        _origin.y + outer * math.sin(angle),
-      );
+      path.moveTo(inner * math.cos(angle), inner * math.sin(angle));
+      path.lineTo(outer * math.cos(angle), outer * math.sin(angle));
     }
     return path;
   }
@@ -279,11 +291,28 @@ class CombatFeedbackComponent extends Component {
     // Four-point diamond distinguishing the core impact from enemy death.
     final diamond = _radius * 0.6;
     return Path()
-      ..moveTo(_origin.x, _origin.y - diamond)
-      ..lineTo(_origin.x + diamond, _origin.y)
-      ..lineTo(_origin.x, _origin.y + diamond)
-      ..lineTo(_origin.x - diamond, _origin.y)
+      ..moveTo(0, -diamond)
+      ..lineTo(diamond, 0)
+      ..lineTo(0, diamond)
+      ..lineTo(-diamond, 0)
       ..close();
+  }
+
+  /// Where the beam ends on the lane, or null without a direction.
+  ///
+  /// Pierce selects targets within pierceWidth of the firing line and sorts
+  /// them by projection, so the nearest resolved center can sit off-axis. The
+  /// beam follows the recorded origin -> primary-target ray past the farthest
+  /// hit; accents stay at the actual resolved positions.
+  Vector2? get _pierceEnd {
+    final direction = _beamTarget - _origin;
+    if (direction.length == 0) return null;
+    direction.normalize();
+    var reach = 0.0;
+    for (final position in _positions) {
+      reach = math.max(reach, direction.dot(position - _origin));
+    }
+    return _origin + direction * (reach + _pierceBeamOvershoot);
   }
 
   // --- Lifecycle ------------------------------------------------------------
@@ -304,60 +333,110 @@ class CombatFeedbackComponent extends Component {
     }
   }
 
-  @override
-  void render(Canvas canvas) {
+  double _alpha() {
     _hasRendered = true;
-    final progress = (_elapsed / _lifetime).clamp(0.0, 1.0);
-    final alpha = (1 - progress).clamp(0.0, 1.0);
+    return (1 - _elapsed / _lifetime).clamp(0.0, 1.0);
+  }
+
+  @override
+  void renderLaneMarks(Canvas canvas) {
+    if (kind == CombatFeedbackKind.splash) _renderSplash(canvas, _alpha());
+  }
+
+  @override
+  void renderSnowMarks(Canvas canvas) {
+    if (kind == CombatFeedbackKind.levelUp) _renderSplash(canvas, _alpha());
+  }
+
+  @override
+  void renderAir(Canvas canvas, BoardProjection projection) {
+    void atOrigin(void Function(Canvas canvas, double alpha) draw) {
+      final center = _drawnAt(projection, _origin, lift);
+      canvas
+        ..save()
+        ..translate(center.dx, center.dy);
+      draw(canvas, _alpha());
+      canvas.restore();
+    }
+
     switch (kind) {
       case CombatFeedbackKind.splash:
       case CombatFeedbackKind.levelUp:
-        _renderSplash(canvas, alpha);
+        break;
       case CombatFeedbackKind.chain:
-        _renderChain(canvas, alpha);
+        _renderChain(canvas, projection, _alpha());
       case CombatFeedbackKind.pierce:
-        _renderPierce(canvas, alpha);
+        _renderPierce(canvas, projection, _alpha());
       case CombatFeedbackKind.enemyDestroyed:
-        _renderDestroyed(canvas, alpha);
+        atOrigin(_renderDestroyed);
       case CombatFeedbackKind.coreImpact:
-        _renderCoreImpact(canvas, alpha);
+        atOrigin(_renderCoreImpact);
+      case CombatFeedbackKind.impact:
+        atOrigin(_renderImpact);
     }
   }
+
+  static Offset _drawnAt(BoardProjection projection, Vector2 flat, double up) =>
+      projection.project(flat.toOffset()) - Offset(0, up);
+
+  List<Offset> _drawnHits(BoardProjection projection) => [
+    for (final (index, position) in _positions.indexed)
+      _drawnAt(projection, position, index < lifts.length ? lifts[index] : 0),
+  ];
 
   void _renderSplash(Canvas canvas, double alpha) {
     _strokePaint.color = _color.withValues(alpha: alpha);
     canvas.drawCircle(_origin.toOffset(), _radius, _strokePaint);
     // Restrained resolved-hit accent at each recorded position.
     _accentPaint.color = _color.withValues(alpha: alpha * 0.35);
-    for (final accent in _accentOffsets) {
-      canvas.drawCircle(accent, 3, _accentPaint);
+    for (final position in _positions) {
+      canvas.drawCircle(position.toOffset(), 3, _accentPaint);
     }
   }
 
-  void _renderChain(Canvas canvas, double alpha) {
+  void _renderChain(Canvas canvas, BoardProjection projection, double alpha) {
     if (_positions.isEmpty) {
       return;
     }
+    final hits = _drawnHits(projection);
     _strokePaint.color = _color.withValues(alpha: alpha);
-    canvas.drawPath(_chainPath, _strokePaint);
-    _accentPaint.color = _color.withValues(alpha: alpha * 0.35);
-    for (final accent in _accentOffsets) {
-      canvas.drawCircle(accent, 2.5, _accentPaint);
-    }
+    canvas.drawPath(Path()..addPolygon(hits, false), _strokePaint);
+    _renderAccents(canvas, hits, alpha);
   }
 
-  void _renderPierce(Canvas canvas, double alpha) {
+  void _renderPierce(Canvas canvas, BoardProjection projection, double alpha) {
     if (_positions.isEmpty) {
       return;
     }
-    _strokePaint.color = _color.withValues(alpha: alpha);
-    final beamEnd = _pierceBeamEnd;
-    if (beamEnd != null) {
-      canvas.drawLine(_origin.toOffset(), beamEnd, _strokePaint);
+    final end = _pierceEnd;
+    if (end != null) {
+      final weapon =
+          projection.project(
+            _origin.toOffset(),
+            height: projection.snowHeight,
+          ) +
+          weaponOffset;
+      final target = _drawnAt(projection, _beamTarget, lift);
+      // The weapon sits off the firing line, so aim through the target and run
+      // on for as long as the lane between the target and the end is drawn.
+      final aim = target - weapon;
+      final beyond =
+          projection.project(end.toOffset()) -
+          projection.project(_beamTarget.toOffset());
+      _strokePaint.color = _color.withValues(alpha: alpha);
+      canvas.drawLine(
+        weapon,
+        target + aim * (beyond.distance / aim.distance),
+        _strokePaint,
+      );
     }
+    _renderAccents(canvas, _drawnHits(projection), alpha);
+  }
+
+  void _renderAccents(Canvas canvas, List<Offset> hits, double alpha) {
     _accentPaint.color = _color.withValues(alpha: alpha * 0.35);
-    for (final accent in _accentOffsets) {
-      canvas.drawCircle(accent, 2.5, _accentPaint);
+    for (final hit in hits) {
+      canvas.drawCircle(hit, 2.5, _accentPaint);
     }
   }
 
@@ -368,8 +447,15 @@ class CombatFeedbackComponent extends Component {
 
   void _renderCoreImpact(Canvas canvas, double alpha) {
     _strokePaint.color = _color.withValues(alpha: alpha);
-    canvas.drawCircle(_origin.toOffset(), _radius, _strokePaint);
+    canvas.drawCircle(Offset.zero, _radius, _strokePaint);
     _accentPaint.color = _color.withValues(alpha: alpha);
     canvas.drawPath(_coreMarkPath, _accentPaint);
+  }
+
+  void _renderImpact(Canvas canvas, double alpha) {
+    _accentPaint.color = _color.withValues(alpha: alpha * 0.6);
+    canvas.drawCircle(Offset.zero, _radius * 0.55, _accentPaint);
+    _strokePaint.color = _color.withValues(alpha: alpha);
+    canvas.drawCircle(Offset.zero, _radius, _strokePaint);
   }
 }

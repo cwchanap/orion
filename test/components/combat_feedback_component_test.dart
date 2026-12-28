@@ -4,6 +4,8 @@ import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/combat_feedback_component.dart';
 
+import '../support/tilted_board.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -230,6 +232,12 @@ void main() {
           radius: 11,
         ),
         CombatFeedbackComponent.coreImpact(origin: Vector2(20, 90), radius: 14),
+        CombatFeedbackComponent.levelUp(origin: Vector2(20, 90), radius: 14),
+        CombatFeedbackComponent.impact(
+          origin: Vector2(20, 90),
+          lift: 20,
+          color: const Color(0xFFE8F1FF),
+        ),
       ];
 
       test('every kind renders at full opacity without throwing', () {
@@ -245,7 +253,7 @@ void main() {
           _renderToCanvas(feedback);
           feedback.update(feedback.lifetime * 0.95);
           final canvas = TestRecordingCanvas();
-          feedback.render(canvas);
+          renderCue(feedback, canvas);
           expect(feedback.isRemoved, isFalse);
           expect(canvas.invocations, isNotEmpty);
         }
@@ -259,7 +267,7 @@ void main() {
           color: const Color(0xFFFFB84D),
         );
         final splashCanvas = TestRecordingCanvas();
-        splash.render(splashCanvas);
+        renderCue(splash, splashCanvas);
         // Splash area circle first, then one accent per resolved position.
         expect(
           splashCanvas.invocations
@@ -271,17 +279,22 @@ void main() {
 
         final chain = CombatFeedbackComponent.chain(
           positions: [Vector2(10, 10), Vector2(40, 30), Vector2(70, 60)],
+          lifts: const [5, 10],
           color: const Color(0xFFD7B2FF),
         );
         final chainCanvas = TestRecordingCanvas();
-        chain.render(chainCanvas);
+        renderCue(chain, chainCanvas);
         // The chain polyline is a drawPath; its circles are accents only.
         expect(
           chainCanvas.invocations
               .where((call) => call.invocation.memberName == #drawCircle)
               .map((call) => call.invocation.positionalArguments[0] as Offset)
               .toList(),
-          [const Offset(10, 10), const Offset(40, 30), const Offset(70, 60)],
+          [
+            drawnAt(10, 10, lift: 5),
+            drawnAt(40, 30, lift: 10),
+            drawnAt(70, 60),
+          ],
         );
         // The chain polyline itself is drawn as a single path through the
         // resolved sequence — not only the accent circles.
@@ -304,8 +317,8 @@ void main() {
         );
         final destroyedCanvas = TestRecordingCanvas();
         final coreCanvas = TestRecordingCanvas();
-        destroyed.render(destroyedCanvas);
-        core.render(coreCanvas);
+        renderCue(destroyed, destroyedCanvas);
+        renderCue(core, coreCanvas);
 
         Path singleDrawnPath(TestRecordingCanvas canvas) =>
             canvas.invocations
@@ -337,36 +350,106 @@ void main() {
         );
       });
 
+      final weaponAtOrigin =
+          tiltedBoard.project(Offset.zero, height: tiltedBoard.snowHeight) +
+          const Offset(8, -20);
+
+      /// The beam from the weapon to [end] passes through [target].
+      void expectThrough(Offset end, Offset target) {
+        final beam = end - weaponAtOrigin;
+        final toTarget = target - weaponAtOrigin;
+        expect(beam.dx * toTarget.dy - beam.dy * toTarget.dx, closeTo(0, 1e-6));
+      }
+
+      test('each cue is drawn in one pass', () {
+        List<int> drawnPerPass(CombatFeedbackComponent cue) {
+          final passes = [for (var i = 0; i < 3; i++) TestRecordingCanvas()];
+          cue
+            ..renderLaneMarks(passes[0])
+            ..renderSnowMarks(passes[1])
+            ..renderAir(passes[2], tiltedBoard);
+          return [
+            for (final (index, canvas) in passes.indexed)
+              if (canvas.invocations.isNotEmpty) index,
+          ];
+        }
+
+        for (final cue in feedbacks()) {
+          expect(drawnPerPass(cue), [
+            switch (cue.kind) {
+              CombatFeedbackKind.splash => 0,
+              CombatFeedbackKind.levelUp => 1,
+              _ => 2,
+            },
+          ], reason: cue.kind.name);
+        }
+      });
+
+      test('kills, Hearth hits and flashes are drawn at their lift', () {
+        for (final cue in [
+          CombatFeedbackComponent.enemyDestroyed(
+            origin: Vector2(80, 80),
+            radius: 11,
+            lift: 20,
+          ),
+          CombatFeedbackComponent.coreImpact(
+            origin: Vector2(80, 80),
+            radius: 11,
+            lift: 20,
+          ),
+          CombatFeedbackComponent.impact(
+            origin: Vector2(80, 80),
+            lift: 20,
+            color: const Color(0xFFE8F1FF),
+          ),
+        ]) {
+          final canvas = TestRecordingCanvas();
+          cue.renderAir(canvas, tiltedBoard);
+          final moved = canvas.invocations
+              .singleWhere((c) => c.invocation.memberName == #translate)
+              .invocation
+              .positionalArguments;
+          final expected = drawnAt(80, 80, lift: 20);
+          expect(moved, [expected.dx, expected.dy], reason: cue.kind.name);
+        }
+      });
+
       test('pierce beam stays on the firing ray when hits sit off-axis', () {
         // selectPierceTargets accepts enemies within pierceWidth of the firing
         // line, so resolved centers can be off the origin -> primary ray.
         final feedback = CombatFeedbackComponent.pierce(
           origin: Vector2.zero(),
+          weaponOffset: const Offset(8, -20),
           beamTarget: Vector2(30, 0),
+          beamTargetLift: 12,
           positions: [Vector2(30, 0), Vector2(60, 20)],
           color: const Color(0xFFE8F1FF),
         );
         final canvas = TestRecordingCanvas();
 
-        feedback.render(canvas);
+        renderCue(feedback, canvas);
 
         final beams = canvas.invocations
             .where((call) => call.invocation.memberName == #drawLine)
             .toList();
         expect(beams, hasLength(1));
         final beam = beams.single.invocation.positionalArguments;
-        expect(beam[0], Offset.zero);
+        expect(beam[0], weaponAtOrigin);
         final beamEnd = beam[1] as Offset;
-        // Collinear with the +x firing ray instead of bending toward the
+        // Straight through the primary target instead of bending toward the
         // off-axis hit, and carried past the farthest hit's projection.
-        expect(beamEnd.dy, 0);
-        expect(beamEnd.dx, greaterThan(60));
+        final target = drawnAt(30, 0, lift: 12);
+        expectThrough(beamEnd, target);
+        expect(
+          (beamEnd - target).distance,
+          greaterThan((drawnAt(60, 0) - drawnAt(30, 0)).distance),
+        );
 
         final accents = canvas.invocations
             .where((call) => call.invocation.memberName == #drawCircle)
             .map((call) => call.invocation.positionalArguments[0] as Offset)
             .toList();
-        expect(accents, [const Offset(30, 0), const Offset(60, 20)]);
+        expect(accents, [drawnAt(30, 0), drawnAt(60, 20)]);
       });
 
       test('pierce beam follows the primary-target ray when a closer hit sits '
@@ -375,24 +458,26 @@ void main() {
         // off-axis enemy nearer than the primary target resolves first.
         final feedback = CombatFeedbackComponent.pierce(
           origin: Vector2.zero(),
+          weaponOffset: const Offset(8, -20),
           beamTarget: Vector2(60, 0),
+          beamTargetLift: 12,
           positions: [Vector2(30, 20), Vector2(60, 0)],
           color: const Color(0xFFE8F1FF),
         );
         final canvas = TestRecordingCanvas();
 
-        feedback.render(canvas);
+        renderCue(feedback, canvas);
 
         final beams = canvas.invocations
             .where((call) => call.invocation.memberName == #drawLine)
             .toList();
         expect(beams, hasLength(1));
         final beam = beams.single.invocation.positionalArguments;
-        expect(beam[0], Offset.zero);
+        expect(beam[0], weaponAtOrigin);
         final beamEnd = beam[1] as Offset;
-        // The beam tracks the +x primary-target ray rather than rotating
+        // The beam tracks the primary-target ray rather than rotating
         // toward the nearer off-axis hit.
-        expect(beamEnd.dy, 0);
+        expectThrough(beamEnd, drawnAt(60, 0, lift: 12));
         expect(beamEnd.dx, greaterThan(60));
       });
 
@@ -407,7 +492,7 @@ void main() {
           );
           final canvas = TestRecordingCanvas();
 
-          feedback.render(canvas);
+          renderCue(feedback, canvas);
 
           expect(
             canvas.invocations.where(
@@ -430,6 +515,6 @@ void main() {
 void _renderToCanvas(CombatFeedbackComponent feedback) {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder)..translate(60, 80);
-  feedback.render(canvas);
+  renderCue(feedback, canvas);
   recorder.endRecording().dispose();
 }

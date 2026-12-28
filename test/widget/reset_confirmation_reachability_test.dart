@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/orion_finders.dart';
 import '../support/real_fonts.dart';
+import '../support/enemy_sprite_files.dart';
 
 /// Compact/large-text reachability for the reset confirmation dialog
 /// (residual-fix cycle 2026-11-28). Lives in its own file on purpose: the
@@ -77,6 +78,7 @@ void main() {
         'orion_sprite_sheet.png',
         'orion_tower_variety_sheet.png',
         'orion_boss_sheet.png',
+        ...enemySpriteFiles,
         'characters/haruto/chibi.png',
         'characters/mio/chibi.png',
       ]) {
@@ -295,6 +297,7 @@ void main() {
           'orion_sprite_sheet.png',
           'orion_tower_variety_sheet.png',
           'orion_boss_sheet.png',
+          ...enemySpriteFiles,
           'characters/haruto/chibi.png',
           'characters/mio/chibi.png',
         ]) {

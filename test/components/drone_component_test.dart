@@ -1,9 +1,14 @@
+import 'dart:ui';
+
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/components/combat_feedback_component.dart';
 import 'package:orion/game/components/drone_component.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/enemy_logic.dart';
+
+import '../support/tilted_board.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -52,87 +57,81 @@ void main() {
     );
   }
 
-  group('DroneComponent launch render offset (HPA-1172 task 4)', () {
-    List<Symbol> drawnCalls(TestRecordingCanvas canvas) =>
-        canvas.invocations.map((call) => call.invocation.memberName).toList();
+  group('DroneComponent drawn flight (ORION-58)', () {
+    final cruise = tiltedBoard.cellSize * 0.8;
+    const weapon = Offset(10, -30);
 
-    void expectOffsetTranslate(
-      TestRecordingCanvas canvas,
-      Vector2 offset,
-      double k,
-    ) {
-      final translate = canvas.invocations
-          .where((call) => call.invocation.memberName == #translate)
-          .single
-          .invocation
-          .positionalArguments;
-      expect(translate[0], closeTo(offset.x * k, 1e-9));
-      expect(translate[1], closeTo(offset.y * k, 1e-9));
+    DroneComponent makeDrone({
+      double renderOffsetSeconds = 0.12,
+      DroneTargetProvider? acquireTarget,
+      List<CombatFeedbackComponent>? feedbacks,
+    }) => DroneComponent(
+      ownerTowerId: 1,
+      stats: makeDroneStats(),
+      startPosition: Vector2(100, 100),
+      acquireTarget: acquireTarget ?? (_) => null,
+      onExpired: (_) {},
+      onCombatFeedback: feedbacks?.add,
+      initialRenderOffset: Vector2(weapon.dx, weapon.dy),
+      renderOffsetSeconds: renderOffsetSeconds,
+    );
+
+    final atWeapon =
+        tiltedBoard.project(
+          const Offset(100, 100),
+          height: tiltedBoard.snowHeight,
+        ) +
+        weapon;
+    final cruising = drawnAt(100, 100, lift: cruise);
+
+    void expectDrawnAt(DroneComponent drone, Offset expected) {
+      final canvas = TestRecordingCanvas();
+      drone.renderAir(canvas, tiltedBoard);
+      final circle = canvas.invocations.single.invocation;
+      expect(circle.memberName, #drawCircle);
+      final center = circle.positionalArguments[0] as Offset;
+      expect(center.dx, closeTo(expected.dx, 1e-6));
+      expect(center.dy, closeTo(expected.dy, 1e-6));
     }
 
-    test('at elapsed 0 the drone draws from the initial offset', () {
-      final drone = DroneComponent(
-        ownerTowerId: 1,
-        stats: makeDroneStats(),
-        startPosition: Vector2.zero(),
-        acquireTarget: (_) => null,
-        onExpired: (_) {},
-        initialRenderOffset: Vector2(10, -30),
-        renderOffsetSeconds: 0.12,
-      );
-
-      final canvas = TestRecordingCanvas();
-      drone.render(canvas);
-
-      expect(drawnCalls(canvas), [#save, #translate, #drawCircle, #restore]);
-      expectOffsetTranslate(canvas, Vector2(10, -30), 1);
-    });
-
-    test('the offset decays linearly and is exactly zero at and after T', () {
-      final offset = Vector2(10, -30);
-      final drone = DroneComponent(
-        ownerTowerId: 1,
-        stats: makeDroneStats(),
-        startPosition: Vector2.zero(),
-        acquireTarget: (_) => null, // decay without any movement
-        onExpired: (_) {},
-        initialRenderOffset: offset.clone(),
-        renderOffsetSeconds: 0.12,
-      );
-
-      final canvas = TestRecordingCanvas();
+    test('leaves the weapon and glides to one cruise height', () {
+      final drone = makeDrone();
+      expectDrawnAt(drone, atWeapon);
       drone.update(0.06);
-      drone.render(canvas);
-      expectOffsetTranslate(canvas, offset, 0.5);
-
-      final spent = TestRecordingCanvas();
-      drone.update(0.06); // elapsed == T
-      drone.render(spent);
-      expect(drawnCalls(spent), [#drawCircle]); // exactly as today
-
-      drone.update(0.5); // well past T
-      final later = TestRecordingCanvas();
-      drone.render(later);
-      expect(drawnCalls(later), [#drawCircle]);
+      expectDrawnAt(drone, Offset.lerp(atWeapon, cruising, 0.5)!);
+      drone.update(0.06);
+      expectDrawnAt(drone, cruising);
+      drone.update(0.5);
+      expectDrawnAt(drone, cruising);
     });
 
-    test('a nonpositive renderOffsetSeconds draws exactly as today', () {
-      for (final t in [0.0, -0.01]) {
-        final drone = DroneComponent(
-          ownerTowerId: 1,
-          stats: makeDroneStats(),
-          startPosition: Vector2.zero(),
-          acquireTarget: (_) => null,
-          onExpired: (_) {},
-          initialRenderOffset: Vector2(10, -30),
-          renderOffsetSeconds: t,
-        );
-
-        final canvas = TestRecordingCanvas();
-        drone.render(canvas);
-
-        expect(drawnCalls(canvas), [#drawCircle], reason: 'T = $t');
+    test('without a glide it cruises from the start', () {
+      for (final seconds in [0.0, -0.01]) {
+        expectDrawnAt(makeDrone(renderOffsetSeconds: seconds), cruising);
       }
+    });
+
+    test('a hit flashes on the enemy it damaged after a change of target', () {
+      final first = makeEnemy(id: 1, position: const Offset(400, 100));
+      final second = makeEnemy(id: 2, position: const Offset(110, 100));
+      var target = first;
+      final feedbacks = <CombatFeedbackComponent>[];
+      final drone = makeDrone(
+        acquireTarget: (_) => target,
+        feedbacks: feedbacks,
+      );
+      drone.update(0.01);
+      expect(feedbacks, isEmpty);
+
+      target = second;
+      drone.update(0.01);
+
+      expect(first.health, 1000);
+      expect(second.health, 992);
+      final flash = feedbacks.single;
+      expect(flash.kind, CombatFeedbackKind.impact);
+      expect(flash.origin, second.position);
+      expect(flash.lift, second.midBodyLift);
     });
 
     test('movement, attack cadence and lifetime are identical with and without '

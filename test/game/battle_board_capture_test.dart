@@ -13,8 +13,8 @@ import '../support/real_fonts.dart';
 
 /// The measured board area of the running game at each reviewed screen size.
 final _screens = {
-  const Size(390, 844): const Rect.fromLTRB(8, 82, 382, 618.5),
-  const Size(320, 568): const Rect.fromLTRB(8, 82, 312, 286.5),
+  const Size(390, 844): const Rect.fromLTRB(3, 82, 387, 618.5),
+  const Size(320, 568): const Rect.fromLTRB(3, 82, 317, 286.5),
 };
 
 /// Every route on both screens. With `ORION_CAPTURE_DIR` set each board is
@@ -86,6 +86,8 @@ void main() {
           for (var t = 0.0; t < seconds; t += 1 / 30) {
             game.update(1 / 30);
             game.processLifecycleEvents();
+            // Effects only age once they have been drawn.
+            game.renderTree(Canvas(PictureRecorder()));
           }
         }
 

@@ -39,6 +39,9 @@ class BoardProjection {
   /// a bank is drawn.
   double get snowLift => snowHeight * _heightScale;
 
+  /// A bank's height in the flat frame of the lane's ground.
+  double get bankRise => snowLift / _rowScale;
+
   Offset project(Offset flat, {double height = 0}) {
     final ground = groundTransform(height);
     return Offset(flat.dx, flat.dy * ground.scaleY + ground.offsetY);

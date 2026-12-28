@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'assets/game_board_skin.dart';
 import 'assets/game_boss_sheet.dart';
+import 'assets/game_enemy_sprites.dart';
 import 'assets/game_path_tiles.dart';
 import 'assets/game_sprite_sheet.dart';
 import 'assets/game_tower_variety_sheet.dart';
@@ -17,6 +18,8 @@ import 'campaign/orion_campaign.dart';
 import 'campaign/stage_definition.dart';
 import 'components/board_backdrop_component.dart';
 import 'components/board_component.dart';
+import 'components/board_endpoint_component.dart';
+import 'components/board_passes.dart';
 import 'components/combat_feedback_component.dart';
 import 'components/drone_component.dart';
 import 'components/enemy_component.dart';
@@ -30,6 +33,7 @@ import 'models/game_models.dart';
 import 'rules/attack_animation.dart';
 import 'rules/board_camera.dart';
 import 'rules/board_layout.dart';
+import 'rules/board_projection.dart';
 import 'rules/combat_effects.dart';
 import 'rules/enemy_logic.dart';
 import 'rules/enemy_overlay_placement.dart';
@@ -138,6 +142,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   bool _cameraNotificationPending = false;
 
   BoardComponent? _board;
+  List<BoardEndpointComponent> _endpoints = const [];
   GridPosition? _selectedCell;
   PlacedTower? _selectedTower;
   // Transient placement-preview presentation state (scene 1e). Never part of
@@ -162,6 +167,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   double _previewRange = 0;
   double _cellSize = 0;
   Offset _boardOrigin = Offset.zero;
+
+  /// Maps flat board points to the tilted board the camera and taps work on.
+  /// Null until the first layout.
+  BoardProjection? _projection;
   Rect? _boardViewport;
   // The last viewport MissionChrome reported, before canvas containment.
   // The effective [_boardViewport] is derived from it on every resize, so
@@ -199,6 +208,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   GameSpriteSheet? _spriteSheet;
   GameTowerVarietySheet? _towerVarietySheet;
   GameBossSheet? _bossSheet;
+  GameEnemySprites? _enemySprites;
   Image? _boardImage;
   BoardBackdropComponent? _boardBackdrop;
   // Active-squad chibi sprites resolved at onLoad through the shared
@@ -243,15 +253,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       _boardViewportExposed &&
       (_boardViewport?.contains(canvasPosition) ?? false);
 
-  Rect? get _boardRect {
-    if (_cellSize <= 0) return null;
-    return Rect.fromLTWH(
-      _boardOrigin.dx,
-      _boardOrigin.dy,
-      BoardLayout.columns * _cellSize,
-      BoardLayout.rows * _cellSize,
-    );
-  }
+  /// The tilted board's outline, before the camera.
+  Rect? get _boardRect => _projection?.bounds;
 
   BoardCameraFrame get _cameraFrame => (
     camera: _camera,
@@ -374,6 +377,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _spriteSheet = await GameSpriteSheet.load(images);
     _towerVarietySheet = await GameTowerVarietySheet.load(images);
     _bossSheet = await GameBossSheet.load(images);
+    _enemySprites = await GameEnemySprites.load(images);
     // Only the active squad's chibis and attack grids are battle art;
     // portraits stay lazy for the Camp/roster UI and off-squad members are
     // never touched.
@@ -529,7 +533,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _cameraNotifier.value = _cameraFrame;
   }
 
-  /// Maps a canvas point to board coordinates, or null when zoomed and the
+  /// Maps a canvas point to the tilted board, or null when zoomed and the
   /// point lies outside the visible board viewport (a hidden board position
   /// can neither be selected nor deployed into). At fit the mapping is the
   /// previous unconditional one, so art overhang and 1× miss/dismiss parity
@@ -551,47 +555,32 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   void renderTree(Canvas canvas) {
     // Keep the backdrop full-bleed: the ground is drawn once, unclipped,
     // under the fitted-relative camera delta (inside renderGround), then
-    // the fixed screen vignette. Every combat component stays in its
-    // original coordinate system and receives the effective transform.
+    // the fixed screen vignette. Every combat component stays in flat board
+    // coordinates and is drawn through the projection and the camera.
     for (final component in children.whereType<BoardBackdropComponent>()) {
       component.renderGround(canvas, cameraTransform: _boardCameraTransform);
       component.renderVignette(canvas);
     }
+    final projection = _projection;
+    if (projection == null) return;
     canvas.save();
-    // Zoomed combat rendering clips to the measured viewport in canvas
-    // coordinates, before the effective transform — hidden board areas are
-    // neither drawn over the HUD/dock nor tappable (see _canvasToBoard).
+    // Zoomed combat rendering stays between the HUD and the dock, where it
+    // is also tappable (see _canvasToBoard). It spans the full width, because
+    // the lane runs off the left edge of the screen.
     final viewport = _boardViewport;
     if (!_camera.isFitted && viewport != null) {
-      canvas.clipRect(viewport);
+      canvas.clipRect(
+        Rect.fromLTRB(0, viewport.top, _canvasSize.x, viewport.bottom),
+      );
     }
     canvas.translate(_boardTranslation.dx, _boardTranslation.dy);
     canvas.scale(_boardScale);
-    // Row depth (HPA-1172 task 5): the mounted-member band renders in
-    // ascending board row so a lower row paints in front of an upper row
-    // when art overlaps. Only render order changes — priorities, update
-    // order, tap selection and every other child band stay exactly as
-    // today. Dart's List.sort is not stable, so ties break by child index
-    // explicitly; each mounted tower is substituted for exactly one loop
-    // visit, so it renders exactly once.
-    final towersByRow =
-        <(int, TowerComponent)>[
-          for (final (index, component) in children.indexed)
-            if (component is TowerComponent) (index, component),
-        ]..sort((a, b) {
-          final byRow = a.$2.position.y.compareTo(b.$2.position.y);
-          return byRow != 0 ? byRow : a.$1.compareTo(b.$1);
-        });
-    var nextTower = 0;
-    for (final component in children) {
-      if (component is! BoardBackdropComponent) {
-        if (component is TowerComponent) {
-          towersByRow[nextTower++].$2.renderTree(canvas);
-        } else {
-          component.renderTree(canvas);
-        }
-      }
-    }
+    renderBattle(
+      canvas,
+      components: children,
+      projection: projection,
+      westEdge: -_boardTranslation.dx / _boardScale,
+    );
     canvas.restore();
   }
 
@@ -620,16 +609,21 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   GridPosition? boardCellAt(Offset canvasPosition) {
     final boardPosition = _canvasToBoard(canvasPosition);
     if (boardPosition == null) return null;
-    return BoardLayout.cellAt(
-      boardPosition,
-      cellSize: _cellSize,
-      boardOrigin: _boardOrigin,
-    );
+    return _projection?.cellAt(boardPosition);
   }
 
   /// Canvas anchor for selection chrome; the board remains the geometry owner.
-  Offset boardCellCenter(GridPosition position) =>
-      _cellCenter(position).toOffset() * _boardScale + _boardTranslation;
+  Offset boardCellCenter(GridPosition position) => _boardToCanvas(
+    _projection?.cellAnchor(position) ?? _cellCenter(position).toOffset(),
+  );
+
+  Offset _boardToCanvas(Offset tilted) =>
+      tilted * _boardScale + _boardTranslation;
+
+  /// Where a flat simulation point at [height] is on screen.
+  @visibleForTesting
+  Offset boardPointOnCanvas(Offset flat, {double height = 0}) =>
+      _boardToCanvas(_projection!.project(flat, height: height));
 
   /// Routes a widget-layer tap to board handling when it lands on a board
   /// cell, returning whether the tap was consumed. Lets overlay chrome (e.g.
@@ -663,7 +657,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     }
 
     if (_session.phase == GamePhase.wave) {
-      final enemy = _enemyAt(Vector2(boardPosition.dx, boardPosition.dy));
+      final enemy = _enemyAt(boardPosition);
       if (enemy != null) {
         _setInspectedEnemy(enemy.enemyId);
         _publishSnapshot();
@@ -672,11 +666,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       _setInspectedEnemy(null);
     }
 
-    final tappedCell = BoardLayout.cellAt(
-      boardPosition,
-      cellSize: _cellSize,
-      boardOrigin: _boardOrigin,
-    );
+    final tappedCell = _projection?.cellAt(boardPosition);
 
     // A member opens from its feet cell. Its head also spills over the cell
     // above, and a tap on that art counts as a tap on the member, unless the
@@ -721,8 +711,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   /// before this runs, so at most one member can match here.
   PlacedTower? _memberArtAt(Offset boardPosition) {
     for (final component in _towerComponents.values) {
-      if (component.artHitBounds.contains(boardPosition)) {
-        return _session.towerAt(component.placedTower.position);
+      final cell = component.placedTower.position;
+      final feet = _projection!.cellAnchor(cell);
+      if (component.artHitBounds.shift(feet).contains(boardPosition)) {
+        return _session.towerAt(cell);
       }
     }
     return null;
@@ -1203,6 +1195,11 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
     _cellSize = cellSize;
     _boardOrigin = boardOrigin;
+    _projection = BoardProjection(
+      cellSize: cellSize,
+      origin: boardOrigin,
+      pathCells: stage.pathCells,
+    );
     _updateBoardTransform();
     // The skin fills the viewport; the grid sits above the command dock.
     final existingBackdrop = _boardBackdrop;
@@ -1229,7 +1226,6 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     final existingBoard = _board;
     if (existingBoard != null &&
         existingBoard.cellSize == _cellSize &&
-        identical(existingBoard.spriteSheet, _spriteSheet) &&
         identical(existingBoard.pathTiles, _pathTiles) &&
         _samePathCells(existingBoard.pathCells, stage.pathCells)) {
       existingBoard
@@ -1244,8 +1240,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       _board = BoardComponent(
         cellSize: _cellSize,
         pathCells: stage.pathCells,
+        bankRise: _projection!.bankRise,
         selectedCell: selectedCell,
-        spriteSheet: _spriteSheet,
         pathTiles: _pathTiles,
         position: Vector2(_boardOrigin.dx, _boardOrigin.dy),
         priority: 0,
@@ -1253,10 +1249,43 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       add(_board!);
     }
     _syncBoardPreview();
+    _layoutEndpoints();
 
     for (final tower in _towerComponents.values) {
       tower.position = _cellCenter(tower.placedTower.position);
       tower.radius = _towerRadius;
+    }
+  }
+
+  /// Stands the gate and the Hearth on the ends of the route.
+  void _layoutEndpoints() {
+    final reusable =
+        _endpoints.isNotEmpty &&
+        _endpoints.every(
+          (endpoint) =>
+              endpoint.cellSize == _cellSize &&
+              identical(endpoint.spriteSheet, _spriteSheet),
+        );
+    if (!reusable) {
+      for (final endpoint in _endpoints) {
+        endpoint.removeFromParent();
+      }
+      _endpoints = [
+        for (final end in BoardEndpoint.values)
+          BoardEndpointComponent(
+            endpoint: end,
+            cellSize: _cellSize,
+            spriteSheet: _spriteSheet,
+            priority: 5,
+          ),
+      ];
+      addAll(_endpoints);
+    }
+    for (final endpoint in _endpoints) {
+      endpoint.position = _cellCenter(switch (endpoint.endpoint) {
+        BoardEndpoint.gate => stage.pathCells.first,
+        BoardEndpoint.hearth => stage.pathCells.last,
+      });
     }
   }
 
@@ -1327,10 +1356,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       return true;
     }
 
-    // Render-only launch offset (HPA-1172 task 4): derived from the same
-    // candidate facing the tower commits on success and the shared weapon
-    // anchor — read-only here, never assigned. Physics ignores it. Without
-    // the bottom-anchored chibi the visible fallback is centered instead.
+    // Where the weapon is drawn from the feet: derived from the same
+    // candidate facing the tower commits on success, read-only here, never
+    // assigned. Physics ignores it. Without the bottom-anchored chibi the
+    // visible fallback is centered instead.
     final candidate = resolveAttackFacing(
       targetX: target.position.x,
       memberX: tower.position.x,
@@ -1341,17 +1370,16 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       facing: candidate,
       drawSize: tower.drawSize,
     );
-    final initialRenderOffset = tower.chibiSprite == null
-        ? Vector2.zero()
-        : Vector2(anchor.dx, anchor.dy);
-    final launchDistance = tower.position.distanceTo(target.position);
+    final weaponOffset = tower.chibiSprite == null
+        ? Offset.zero
+        : Offset(anchor.dx, anchor.dy);
 
     if (tower.stats.droneCount > 0) {
       return _launchDrones(
         tower,
-        initialRenderOffset: initialRenderOffset,
+        initialRenderOffset: Vector2(weaponOffset.dx, weaponOffset.dy),
         renderOffsetSeconds: _renderOffsetSeconds(
-          launchDistance,
+          tower.position.distanceTo(target.position),
           DroneComponent.speed, // the bay's fixed board-units-per-second cruise
         ),
       );
@@ -1367,18 +1395,14 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
         towerVarietySheet: _towerVarietySheet,
         onCombatFeedback: _addCombatFeedback,
         priority: 30,
-        initialRenderOffset: initialRenderOffset,
-        renderOffsetSeconds: _renderOffsetSeconds(
-          launchDistance,
-          tower.stats.projectileSpeed,
-        ),
+        weaponOffset: weaponOffset,
       ),
     );
     gameFeedback.towerFired(tower.stats.type);
     return true;
   }
 
-  /// Decay budget T for the cosmetic launch glide: min(0.12 s, launch
+  /// Decay budget T for a drone's cosmetic launch glide: min(0.12 s, launch
   /// distance / speed). A nonpositive speed or a zero distance gives 0 —
   /// no drawn offset at all.
   double _renderOffsetSeconds(double distance, double speed) {
@@ -1435,6 +1459,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
           startPosition: tower.position,
           acquireTarget: _selectNearestEnemyForDrone,
           onExpired: _handleDroneExpired,
+          onCombatFeedback: _addCombatFeedback,
           priority: 35,
           initialRenderOffset: initialRenderOffset,
           renderOffsetSeconds: renderOffsetSeconds,
@@ -1476,12 +1501,21 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     return selected;
   }
 
-  EnemyComponent? _enemyAt(Vector2 canvasPosition) {
+  /// The enemy drawn under [tilted], the one in front when several are.
+  EnemyComponent? _enemyAt(Offset tilted) {
     final viewport = _boardViewport;
-    for (final enemy in _activeEnemyComponents.values.toList().reversed) {
-      if (!enemy.isAlive || enemy.parent == null) {
-        continue;
-      }
+    // List.sort is not stable; among equal rows the later one is in front.
+    final frontToBack =
+        _activeEnemyComponents.values
+            .where((enemy) => enemy.isAlive && enemy.parent != null)
+            .indexed
+            .toList()
+          ..sort((a, b) {
+            final byDepth = b.$2.depth.compareTo(a.$2.depth);
+            return byDepth != 0 ? byDepth : b.$1.compareTo(a.$1);
+          });
+    for (final (_, enemy) in frontToBack) {
+      final feet = _projection!.project(enemy.position.toOffset());
 
       // At zoom a fully clipped sprite is invisible, so it must not
       // answer taps merely because its touch radius reaches into the
@@ -1492,16 +1526,17 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
           viewport != null &&
           !bodyIntersectsViewport(
             viewport: viewport,
-            screenAnchor:
-                enemy.position.toOffset() * _boardScale + _boardTranslation,
+            screenAnchor: _boardToCanvas(feet),
             scale: _boardScale,
             body: enemy.bodyBox,
           )) {
         continue;
       }
 
+      final body = enemy.bodyBox.shift(feet);
       final touchRadius = math.max(enemy.radius * 1.8, 24 / _boardScale);
-      if (enemy.position.distanceTo(canvasPosition) <= touchRadius) {
+      if (body.contains(tilted) ||
+          (body.center - tilted).distance <= touchRadius) {
         return enemy;
       }
     }
@@ -1633,6 +1668,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       enemyId: _nextEnemyId,
       stats: stats,
       logic: logic,
+      cellSize: _cellSize,
+      enemySprites: _enemySprites,
       spriteSheet: _spriteSheet,
       towerVarietySheet: _towerVarietySheet,
       bossSheet: _bossSheet,
@@ -1684,6 +1721,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       enemyId: _nextEnemyId,
       stats: stats,
       logic: logic,
+      cellSize: _cellSize,
+      enemySprites: _enemySprites,
       spriteSheet: _spriteSheet,
       towerVarietySheet: _towerVarietySheet,
       minionOf: boss.enemyId,
@@ -1714,6 +1753,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       case CombatFeedbackKind.enemyDestroyed:
       case CombatFeedbackKind.coreImpact:
       case CombatFeedbackKind.levelUp:
+      case CombatFeedbackKind.impact:
         break;
     }
     // Expired cues self-remove; pruning keeps the set to pending/live cues
@@ -1730,6 +1770,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       CombatFeedbackComponent.enemyDestroyed(
         origin: enemy.position,
         radius: enemy.radius,
+        lift: enemy.midBodyLift,
       ),
     );
     if (_inspectedEnemyId == enemy.enemyId) {
@@ -1755,6 +1796,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       CombatFeedbackComponent.coreImpact(
         origin: enemy.position,
         radius: enemy.radius,
+        lift: enemy.midBodyLift,
       ),
     );
     if (_inspectedEnemyId == enemy.enemyId) {

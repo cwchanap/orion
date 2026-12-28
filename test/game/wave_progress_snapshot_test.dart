@@ -13,6 +13,7 @@ import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
+import '../support/enemy_sprite_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -77,6 +78,7 @@ void main() {
         GameSpriteSheet.fileName,
         GameTowerVarietySheet.fileName,
         GameBossSheet.fileName,
+        ...enemySpriteFiles,
         // onLoad also preloads the active squad's chibis and attack grids —
         // this game runs the default starter squad.
         for (final member in [Character.haruto, Character.mio]) ...[

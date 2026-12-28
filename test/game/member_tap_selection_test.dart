@@ -33,8 +33,8 @@ void main() {
     game.processLifecycleEvents();
   }
 
-  /// A canvas point [cells] board cells straight above [cell]'s center, plus
-  /// [sideways] cells to the right.
+  /// A canvas point [cells] tilted rows straight above [cell]'s center, plus
+  /// [sideways] rows to the right.
   Offset above(
     OrionDefenseGame game,
     GridPosition cell,
@@ -42,9 +42,12 @@ void main() {
     double sideways = 0,
   }) {
     final center = game.boardCellCenter(cell);
+    // The next cell can be lane, which is drawn lower, so take the row height
+    // from two cells on open snow.
     final pitch =
-        (game.boardCellCenter(GridPosition(cell.column, cell.row + 1)).dy -
-        center.dy);
+        (game.boardCellCenter(const GridPosition(1, 9)) -
+                game.boardCellCenter(const GridPosition(1, 8)))
+            .dy;
     return center + Offset(sideways * pitch, -cells * pitch);
   }
 
@@ -54,8 +57,8 @@ void main() {
       deploy(game, feetCell, Character.haruto);
       game.handleBoardTap(const Offset(2, 2)); // deselect
 
-      // The chibi is drawn ~1.18 cells tall from its feet, so 0.9 cells up is
-      // on its head — and inside the cell above, which is enemy path.
+      // The chibi stands ~1.75 rows tall, so 0.9 rows up is on its body — and
+      // inside the cell above, which is enemy path.
       final head = above(game, feetCell, 0.9);
       expect(game.boardCellAt(head), cellAbove, reason: 'test precondition');
       expect(BoardLayout.isPathCell(cellAbove), isTrue);
@@ -111,9 +114,9 @@ void main() {
       deploy(game, feetCell, Character.haruto);
       game.handleBoardTap(const Offset(2, 2));
 
-      // 0.4 cells to the side is outside the body box (about 0.35 either
+      // 0.57 rows to the side is outside the body box (about 0.52 either
       // side of the feet) yet still inside the cell above.
-      final beside = above(game, feetCell, 0.9, sideways: 0.4);
+      final beside = above(game, feetCell, 0.9, sideways: 0.57);
       expect(game.boardCellAt(beside), cellAbove, reason: 'test precondition');
 
       game.handleBoardTap(beside);
@@ -122,22 +125,22 @@ void main() {
       expect(game.snapshot.selectedCell, cellAbove);
     });
 
-    test('above the top of the art the path cell above stays selectable', () {
+    test('above the top of the art a path cell stays selectable', () {
       final game = newGame();
-      deploy(game, feetCell, Character.haruto);
+      // The tilted chibi is about 1.75 rows tall, so its head reaches the
+      // lower part of the lane two rows up.
+      const feet = GridPosition(1, 3);
+      const lane = GridPosition(1, 1);
+      deploy(game, feet, Character.haruto);
       game.handleBoardTap(const Offset(2, 2));
 
-      final overhead = above(game, feetCell, 1.4);
-      expect(
-        game.boardCellAt(overhead),
-        cellAbove,
-        reason: 'test precondition',
-      );
+      final overhead = above(game, feet, 1.95);
+      expect(game.boardCellAt(overhead), lane, reason: 'test precondition');
 
       game.handleBoardTap(overhead);
 
       expect(game.snapshot.selectedTower, isNull);
-      expect(game.snapshot.selectedCell, cellAbove);
+      expect(game.snapshot.selectedCell, lane);
     });
 
     test('art hit box runs from the feet up the drawn height', () {
@@ -146,9 +149,9 @@ void main() {
       final tower = game.children.whereType<TowerComponent>().single;
 
       final bounds = tower.artHitBounds;
-      expect(bounds.bottom, tower.position.y);
+      expect(bounds.bottom, 0);
       expect(bounds.height, closeTo(tower.radius * 4.2, 1e-9));
-      expect(bounds.center.dx, closeTo(tower.position.x, 1e-9));
+      expect(bounds.center.dx, 0);
       expect(bounds.width, lessThan(bounds.height));
     });
 

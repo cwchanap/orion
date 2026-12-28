@@ -8,6 +8,7 @@ import '../assets/game_tower_variety_sheet.dart';
 import '../models/game_models.dart';
 import '../rules/attack_animation.dart';
 import '../ui/orion_ui_theme.dart';
+import 'board_passes.dart';
 import 'combat_colors.dart';
 import 'enemy_component.dart';
 
@@ -24,7 +25,7 @@ typedef LaunchCapacityPredicate = bool Function(TowerComponent tower);
 
 bool _capacityAlwaysAvailable(TowerComponent _) => true;
 
-class TowerComponent extends CircleComponent {
+class TowerComponent extends CircleComponent with BoardDrawing, StandingArt {
   TowerComponent({
     required PlacedTower tower,
     required Vector2 center,
@@ -87,6 +88,7 @@ class TowerComponent extends CircleComponent {
     ..strokeWidth = 2.2;
 
   final Paint _ringGlowPaint = Paint()..style = PaintingStyle.fill;
+  final Paint _footShadowPaint = Paint()..color = footShadowColor;
 
   /// The chibi ships 512px; it renders at `radius * 4.2`, so keep a filtered
   /// downsample rather than aliasing the approved art.
@@ -102,6 +104,7 @@ class TowerComponent extends CircleComponent {
   /// spawn/Hearth markers were buried, and the enlarged sprites resolved
   /// taps to the cells above them.
   static const double _memberDrawSizeFactor = 4.2;
+  static const double _ringRadiusFactor = 1.36;
 
   /// Board-unit draw size of the member art — the single owner of the 4.2
   /// factor, used by the chibi/attack-frame rendering, the weapon flash and
@@ -113,19 +116,13 @@ class TowerComponent extends CircleComponent {
   /// the empty cell beside a member's head tappable for placement.
   static const double _memberBodyWidthFactor = 0.6;
 
-  /// Board-space box a tap counts as touching this member's standing art: the
-  /// body and head the chibi draws above its feet. Feet sit on the socket
-  /// point, so the box runs from there up the full draw height, which is what
-  /// spills the head over the cell above. The feet cell's own taps are
-  /// resolved by the board grid, not by this box.
+  /// The box a tap counts as touching this member's standing art, relative to
+  /// its feet: the body and head the chibi draws above them, which is what
+  /// spills over the cell above. The feet cell's own taps are resolved by the
+  /// board grid, not by this box.
   Rect get artHitBounds {
     final halfWidth = drawSize * _memberBodyWidthFactor / 2;
-    return Rect.fromLTRB(
-      position.x - halfWidth,
-      position.y - drawSize,
-      position.x + halfWidth,
-      position.y,
-    );
+    return Rect.fromLTRB(-halfWidth, -drawSize, halfWidth, 0);
   }
 
   /// Outer radius of the muzzle-flash glow as a share of the drawn art
@@ -232,19 +229,34 @@ class TowerComponent extends CircleComponent {
   }
 
   @override
+  bool get standsOnSnow => true;
+
+  @override
   void render(Canvas canvas) {
+    renderSnowMarks(canvas);
+    renderUpright(canvas);
+  }
+
+  /// The member's shadow and rank ring, around the feet.
+  @override
+  void renderSnowMarks(Canvas canvas) {
+    if (chibiSprite == null) return;
+    final feet = Offset(radius, radius);
+    canvas.drawCircle(
+      feet.translate(radius * 0.2, radius * 0.1),
+      radius * 1.07,
+      _footShadowPaint,
+    );
+    _ringGlowPaint.color = _ringPaint.color.withValues(alpha: 0.22);
+    canvas
+      ..drawCircle(feet, radius * _ringRadiusFactor, _ringGlowPaint)
+      ..drawCircle(feet, radius * _ringRadiusFactor, _ringPaint);
+  }
+
+  @override
+  void renderUpright(Canvas canvas) {
     final chibi = chibiSprite;
     if (chibi != null) {
-      // The member stands centered on a squashed platform ring; its feet sit
-      // on the socket point so the ring's lower arc reads as ground.
-      final ring = Rect.fromCenter(
-        center: Offset(radius, radius),
-        width: radius * 2.6,
-        height: radius * 1.3,
-      );
-      _ringGlowPaint.color = _ringPaint.color.withValues(alpha: 0.22);
-      canvas.drawOval(ring, _ringGlowPaint);
-      canvas.drawOval(ring, _ringPaint);
       final frameIndex = _playback.currentFrame;
       final frames = attackFrames;
       final art = frames != null && frameIndex != null
