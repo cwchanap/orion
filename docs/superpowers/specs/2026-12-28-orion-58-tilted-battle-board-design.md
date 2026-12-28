@@ -90,9 +90,10 @@ This extends what `renderTree` already does today for member rows. Component pri
 
 **Heights.** An enemy's position is now its feet, on the lane's centre line. Mid-body is halfway between its feet and head lines.
 
-- A shot is drawn on a straight line from the weapon, on the snow, to the target's mid-body, by how much of the flight is done. This replaces the 0.12-second glide, which would leave a kink now that the two ends are at different heights. When the shot hits does not change.
+- A shot is drawn on a straight line from the weapon, on the snow, to the target's mid-body, by how much of the flight is done. Progress is the distance flown as a share of the distance flown plus the distance left to the target, so it follows a moving target. This replaces the 0.12-second glide, which would leave a kink now that the two ends are at different heights.
+- A shot hits as soon as it is within the target's radius, or within one step of it, and is then removed. Its last drawn position is therefore short of the body, and in a slow frame it may not be drawn near the target at all. So every successful hit leaves a brief impact flash at the target's mid-body, saved at the moment of the hit. It is one new silent kind of the existing combat feedback, which is always drawn at least once. If the target is already gone, there is no flash. When a shot hits does not change.
 - Chain lightning, beams and kill effects are drawn at mid-body height. Beams start at the weapon.
-- Drones hover at one fixed height and keep the short glide from the weapon.
+- Drones cruise at one fixed height and keep the short glide from the weapon. When a drone deals damage, the same impact flash appears at the mid-body of the enemy it damaged, which may not be the one it was launched at.
 
 ### Sizes
 
@@ -116,11 +117,13 @@ Sizes are in cells, for the square image. The feet line is a share of the image 
 
 **Which cell.** Read the point at snow height first. If that cell is not lane, it is the answer. If it is lane, read the point again at lane height. A tap on a bank then lands on the raised cell above it, as the ticket asks, with no special case. This was checked against the drawn picture on all 7 stages at 576,800 points with no mismatch.
 
-**Order.** As today: during a wave an enemy comes first, then the cell, and an open buildable cell wins over a member's art that overlaps it. Bodies are now tested where they are drawn, front to back, so the one in front wins. This matters for members too: a member's art is about 1.5 rows tall on screen, so two members in neighbouring rows can both cover the same lane cell. Enemies keep today's minimum touch size.
+**Order.** As today: during a wave an enemy comes first, then the cell, and an open buildable cell wins over a member's art that overlaps it. Bodies are now tested where they are drawn. If two enemies overlap, the one in front wins. Enemies keep today's minimum touch size.
+
+**Occupied cells.** A tap on an occupied cell selects the member standing there, even where the head of the member below covers it. That is today's rule and it stays. Two members can only overlap inside the upper one's cell: a member's art reaches 1.18 cells up, and the next lane cell starts at 1.21. So picking members needs no front-to-back order. Only drawing does.
 
 **Anchors.** The member menu, guide callouts and tips already ask the game for a cell's screen position, so they follow the tilt without changes.
 
-**One body box per enemy.** Four places work out an enemy's box from its radius today: bar height, boss name placement, the check that hides a boss's readouts when it is off screen, and the tap check while zoomed. All four will take the one box the enemy is drawn in, on screen. The bars then clear a tall elite and sit close to a crawler. The rule that keeps boss names inside the board area stays.
+**One body box per enemy.** Four places work out an enemy's box from its radius today: bar height, boss name placement, the check that hides a boss's readouts when it is off screen, and the tap check while zoomed. All four will take the one box the enemy is drawn in, on screen. The bars then clear a tall elite and sit close to a crawler. The rule that keeps boss names inside the board area stays, and gains a left and right limit.
 
 ## 5. Screen fit
 
@@ -133,6 +136,7 @@ Measured in the running game, in build and in a wave:
 | 320 × 568 | 304 × 204 | 17 × 17 | 18 × 15 |
 
 - The 48 × 39 in the ticket needs the board's side margin to shrink from 8 to 3 pt, which is what the mockup uses. With 8 it would be 47 × 38. The member menu and the Fit button also move 5 pt closer to the edge.
+- **Art may run off the sides, readouts may not.** Every route starts in the first column and ends in the last. There the gate runs about 15 pt past the left edge, as in the mockup, and a boss's body runs up to about 0.3 of a cell past the edge, which is less than a fifth of its width. A boss that has just come through the gate is clear of the edge in about 0.3 seconds on the six stages that start eastward. Making room for it would shrink the cells on every stage, so this is accepted. A boss's name and bars move sideways to stay inside the board area.
 - At 320 × 568 the HUD and dock leave little room, so cells are small, as they are today. Zoom covers precise taps. Changing the HUD is not part of this ticket.
 
 ## 6. Modules
@@ -146,7 +150,8 @@ Measured in the running game, in build and in a wave:
 | `components/board_component.dart` | Draws the terrain and the board's own lane and snow marks. The gate and Hearth move out. |
 | `components/board_endpoint_component.dart` | New. Draws the gate or the Hearth. |
 | Enemy, member, shot, drone, field and effect components | Split their drawing by pass. Behavior stays the same. |
-| `rules/enemy_overlay_state.dart`, `rules/enemy_overlay_placement.dart` | Take the drawn body box instead of a radius. |
+| `components/combat_feedback_component.dart` | New impact flash for shot and drone hits. |
+| `rules/enemy_overlay_state.dart`, `rules/enemy_overlay_placement.dart` | Take the drawn body box instead of a radius. Boss readouts are also limited left and right. |
 | `components/board_backdrop_component.dart` | New dusk-blue tint. |
 | `ui/mission_chrome.dart` | Side margin 8 → 3. |
 
@@ -154,6 +159,6 @@ There is no new package, setting, string or art.
 
 ## 7. Risks
 
-- **Tests are the largest part of the work.** `widget_test`, `orion_defense_game_test`, `enemy_component_test` and `member_tap_selection_test` rely on flat screen positions. `board_component_test`, `board_backdrop_component_test`, `enemy_overlay_test`, `enemy_overlay_placement_test`, `tower_component_test` and `projectile_component_test` check drawing that changes here. They must move to the new geometry without weakening what they check. The smoke test in `integration_test/` already asks the game for positions, so it should pass unchanged, which differs from the ticket's note.
+- **Tests are the largest part of the work.** `widget_test`, `orion_defense_game_test`, `enemy_component_test` and `member_tap_selection_test` rely on flat screen positions. `board_component_test`, `board_backdrop_component_test`, `enemy_overlay_test`, `enemy_overlay_placement_test`, `tower_component_test`, `projectile_component_test` and `drone_component_test` check drawing that changes here. They must move to the new geometry without weakening what they check. The smoke test in `integration_test/` already asks the game for positions, so it should pass unchanged, which differs from the ticket's note.
 - **Range rings near banks.** A member's ring is drawn at snow height, so where it crosses the lane it sits up to a quarter of a cell high. The mockup does the same. It is accepted.
 - **Missing enemy art.** If a sprite fails to load, the battle continues with the old sheet's sprite, like the member art fallback.
