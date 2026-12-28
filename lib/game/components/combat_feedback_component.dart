@@ -298,21 +298,27 @@ class CombatFeedbackComponent extends Component with BoardDrawing {
       ..close();
   }
 
-  /// Where the beam ends on the lane, or null without a direction.
+  /// The stretch of the firing line the beam follows, or null without a
+  /// direction: from beside the nearest hit to just past the farthest.
   ///
-  /// Pierce selects targets within pierceWidth of the firing line and sorts
-  /// them by projection, so the nearest resolved center can sit off-axis. The
-  /// beam follows the recorded origin -> primary-target ray past the farthest
-  /// hit; accents stay at the actual resolved positions.
-  Vector2? get _pierceEnd {
+  /// Hits may sit up to pierceWidth off that line, which runs from the origin
+  /// through the primary target. The beam stays on it; accents stay at the
+  /// actual resolved positions.
+  (Vector2 start, Vector2 end)? get _pierceLine {
     final direction = _beamTarget - _origin;
     if (direction.length == 0) return null;
+    var near = direction.length;
+    var reach = near;
     direction.normalize();
-    var reach = 0.0;
     for (final position in _positions) {
-      reach = math.max(reach, direction.dot(position - _origin));
+      final along = direction.dot(position - _origin);
+      near = math.min(near, along);
+      reach = math.max(reach, along);
     }
-    return _origin + direction * (reach + _pierceBeamOvershoot);
+    return (
+      _origin + direction * near,
+      _origin + direction * (reach + _pierceBeamOvershoot),
+    );
   }
 
   // --- Lifecycle ------------------------------------------------------------
@@ -408,23 +414,24 @@ class CombatFeedbackComponent extends Component with BoardDrawing {
     if (_positions.isEmpty) {
       return;
     }
-    final end = _pierceEnd;
-    if (end != null) {
+    final line = _pierceLine;
+    if (line != null) {
       final weapon =
           projection.project(
             _origin.toOffset(),
             height: projection.snowHeight,
           ) +
           weaponOffset;
-      final target = _drawnAt(projection, _beamTarget, lift);
       // The weapon sits off the firing line: the beam joins the line at the
-      // target and follows it from there, through everyone else it hits.
-      final beyond =
-          projection.project(end.toOffset()) -
-          projection.project(_beamTarget.toOffset());
+      // nearest hit and follows it from there, through everyone else it hits.
+      final (start, end) = line;
       _strokePaint.color = _color.withValues(alpha: alpha);
       canvas.drawPath(
-        Path()..addPolygon([weapon, target, target + beyond], false),
+        Path()..addPolygon([
+          weapon,
+          _drawnAt(projection, start, lift),
+          _drawnAt(projection, end, lift),
+        ], false),
         _strokePaint,
       );
     }
