@@ -714,8 +714,8 @@ class _FlareViewState extends State<FlareView> {
                               batch,
                               ambient,
                               rowWidth: rowWidth,
-                              viewportHeight: constraints.maxHeight,
-                              actionsStacked: actionsStacked,
+                              availableHeight:
+                                  viewport.maxHeight - scrollPadding.vertical,
                               duplicates: duplicates,
                               compact: compact,
                             ),
@@ -794,17 +794,11 @@ class _FlareViewState extends State<FlareView> {
     FlareBatch batch,
     DefaultTextStyle ambient, {
     required double rowWidth,
-    required double viewportHeight,
-    required bool actionsStacked,
+    required double availableHeight,
     required int duplicates,
     required bool compact,
   }) {
     final draw = batch.draws.single;
-    // B7: the actions block is measured at the live text scale — the
-    // buttons' `height` is only a floor, and a large label paints a far
-    // taller block than any constant assumes.
-    final actionsHeight =
-        _measureResultActionsHeight(actionsStacked, rowWidth, ambient) + 18;
     final chrome = _measureResultChrome(
       uiTheme,
       batch,
@@ -814,8 +808,7 @@ class _FlareViewState extends State<FlareView> {
       compact: compact,
     );
     double artHeightFor(double captionHeight) {
-      final leftover =
-          viewportHeight - actionsHeight - 20 - chrome - captionHeight;
+      final leftover = availableHeight - chrome - captionHeight;
       return math.min(
         leftover.clamp(_portraitMinHeight, _portraitMaxHeight),
         rowWidth * 3 / 2,
@@ -1009,44 +1002,6 @@ class _FlareViewState extends State<FlareView> {
     // 14px, 8 compact — which the single branch paints.
     final sectionGap = compact ? 8.0 : 14.0;
     return kicker + 2 + title + 12 + sectionGap + summaryChrome + summary;
-  }
-
-  /// The result actions' painted height at the live text scale. B7: the
-  /// buttons' `height` is only a floor, and a large label paints a far
-  /// taller block, so the single portrait's leftover is measured against
-  /// what the actions actually paint — the packs' measurement pattern,
-  /// one line at the width the label wraps, with the label's own guard
-  /// so the estimate never lands under the painted block.
-  double _measureResultActionsHeight(
-    bool stacked,
-    double rowWidth,
-    DefaultTextStyle ambient,
-  ) {
-    double buttonHeight(String label, double innerWidth) => math.max(
-      52.0,
-      _textHeight(
-            label,
-            OrionTypography.microLabel(size: 13),
-            ambient,
-            maxWidth: innerWidth,
-          ) +
-          16,
-    );
-    final inset = OrionPrimaryButton.scaledHorizontalInset(
-      12,
-      MediaQuery.textScalerOf(context),
-    );
-    if (stacked) {
-      final inner = rowWidth - 2 * inset;
-      return buttonHeight(context.l10n.flareFireAgain, inner) +
-          _packGap +
-          buttonHeight(context.l10n.flareToRoster, inner);
-    }
-    final inner = (rowWidth - _packGap) / 2 - 2 * inset;
-    return math.max(
-      buttonHeight(context.l10n.flareFireAgain, inner),
-      buttonHeight(context.l10n.flareToRoster, inner),
-    );
   }
 
   /// The painted balance column's width — its wider line — so the
