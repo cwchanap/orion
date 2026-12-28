@@ -65,6 +65,7 @@ import 'support/orion_finders.dart';
 import 'support/command_deck_fixtures.dart';
 import 'support/reactor_rim_visual_capture.dart';
 import 'support/real_fonts.dart';
+import 'support/enemy_bodies.dart';
 
 /// Common page shell for widget tests. Defaults to a no-op feedback service
 /// so ordinary tests never touch the native audio/haptics layer, and to an
@@ -11072,6 +11073,7 @@ void main() {
       final overlayLayout = EnemyOverlayLayout.compute(
         overlayState,
         boss.radius,
+        bodyTop: squareBody(boss.radius).top,
       );
       expect(
         overlayLayout.slowedRingRadius,
@@ -11239,12 +11241,15 @@ void main() {
       final pixels = await tester.runAsync(() async {
         final recorder = ui.PictureRecorder();
         final canvas = ui.Canvas(recorder)..translate(padding, padding);
-        EnemyOverlayRenderer().render(
+        final renderer = EnemyOverlayRenderer();
+        renderer.renderStatusRings(canvas, state: overlayState, radius: radius);
+        renderer.render(
           canvas,
           state: overlayState,
           radius: radius,
           towerVarietySheet: boss.towerVarietySheet,
           name: name,
+          body: squareBody(radius),
         );
         final picture = recorder.endRecording();
         final image = await picture.toImage(rasterSize, rasterSize);
@@ -11766,6 +11771,7 @@ void main() {
         final layout = EnemyOverlayLayout.compute(
           boss.overlayState,
           boss.radius,
+          bodyTop: squareBody(boss.radius).top,
         );
         final labelPainter = TextPainter(
           text: TextSpan(
@@ -11779,12 +11785,12 @@ void main() {
         )..layout();
         final placement = EnemyOverlayLabelPlacement.compute(
           radius: boss.radius,
+          body: boss.bodyBox,
           layout: layout,
-          labelHeight: labelPainter.height,
+          labelSize: labelPainter.size,
           scale: scale,
-          translationY: localTop,
-          minTopScreenY: floor,
-          maxBottomScreenY: ceiling,
+          translation: Offset(centerX - boss.radius * scale, localTop),
+          viewport: viewport,
         );
         labelPainter.dispose();
         final shiftPx = placement.stackShift * scale;
@@ -11978,6 +11984,7 @@ void main() {
           final twinLayout = EnemyOverlayLayout.compute(
             entry.value.overlayState,
             entry.value.radius,
+            bodyTop: squareBody(entry.value.radius).top,
           );
           expect(
             (

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/game_models.dart';
 
 enum EnemyOverlayBadge {
@@ -232,7 +234,8 @@ class EnemyOverlayState {
 /// Pure layout computation for [EnemyOverlayRenderer].
 ///
 /// Computes the vertical positions and sizes of every overlay element from the
-/// [EnemyOverlayState] and an enemy `radius`. The renderer consumes this layout
+/// [EnemyOverlayState], the enemy `radius` that sizes them and the `bodyTop`
+/// they stack up from. The renderer consumes this layout
 /// directly so the painting layer holds no derivation logic, and tests can
 /// assert on computed geometry without rasterizing pixels.
 class EnemyOverlayLayout {
@@ -251,6 +254,7 @@ class EnemyOverlayLayout {
     required this.shieldBarY,
     required this.shieldBarWidth,
     required this.shieldBarHeight,
+    required this.width,
     required this.height,
   });
 
@@ -264,17 +268,15 @@ class EnemyOverlayLayout {
   static const double _heavyBadgeCornerRadiusFactor = 0.1363636364;
   static const double _normalBarWidthFactor = 2.25;
   static const double _expandedBarWidthFactor = 2.8;
-  static const double spriteExtentFactor = 1.75;
-  static const double _spriteClearanceFactor = spriteExtentFactor + 0.5;
+  static const double _bodyClearanceFactor = 0.5;
   static const double _healthTrailingGapFactor = 0.0909090909;
   static const double _badgeTrailingGapFactor = 0.1818181818;
-  // EnemyComponent draws its sprite at spriteExtentFactor * 2 x radius
-  // (half-extent spriteExtentFactor), so the corrosion ring sits just outside
-  // the sprite and the slow ring sits further out so both stay visible together.
-  static const double _corrodedRingRadiusFactor = spriteExtentFactor + 0.15;
-  static const double _slowedRingRadiusFactor = spriteExtentFactor + 0.35;
+  // Sized from the radius, like the bars, so they frame the feet of small and
+  // large enemies alike. The slow ring sits further out so both stay visible.
+  static const double _corrodedRingRadiusFactor = 1.9;
+  static const double _slowedRingRadiusFactor = 2.1;
 
-  /// Top of the overlay region, measured relative to the enemy center.
+  /// Top of the overlay region, measured relative to the enemy position.
   final double originY;
 
   /// Radius of the thin corrosion status ring around the enemy body, or `0`
@@ -304,11 +306,18 @@ class EnemyOverlayLayout {
   final double shieldBarWidth;
   final double shieldBarHeight;
 
+  /// Width of the widest drawn element. `0` when nothing is drawn.
+  final double width;
+
   /// Bounding height of all drawn elements, measured from the top of the first
   /// element to the bottom of the last. `0` when nothing is drawn.
   final double height;
 
-  factory EnemyOverlayLayout.compute(EnemyOverlayState state, double radius) {
+  factory EnemyOverlayLayout.compute(
+    EnemyOverlayState state,
+    double radius, {
+    required double bodyTop,
+  }) {
     if (!state.shouldRender) {
       return const EnemyOverlayLayout._(
         originY: 0,
@@ -325,12 +334,13 @@ class EnemyOverlayLayout {
         shieldBarY: null,
         shieldBarWidth: 0,
         shieldBarHeight: 0,
+        width: 0,
         height: 0,
       );
     }
 
     final isExpanded = state.isExpanded;
-    final baseline = -radius * _spriteClearanceFactor;
+    final baseline = bodyTop - radius * _bodyClearanceFactor;
     final corrodedRingRadius = state.isCorroded
         ? radius * _corrodedRingRadiusFactor
         : 0.0;
@@ -404,6 +414,12 @@ class EnemyOverlayLayout {
       shieldBarY: shieldBarY,
       shieldBarWidth: shieldBarWidth,
       shieldBarHeight: shieldBarHeight,
+      width: [
+        shieldBarWidth,
+        healthBarWidth,
+        if (state.badges.isNotEmpty)
+          state.badges.length * (badgeSize + badgeGap) - badgeGap,
+      ].reduce(math.max),
       height: firstTop == null ? 0 : baseline - firstTop,
     );
   }

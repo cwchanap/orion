@@ -68,8 +68,12 @@ class EnemyComponent extends CircleComponent {
 
   static final EnemyOverlayRenderer _overlayRenderer = EnemyOverlayRenderer();
 
-  static const double spriteExtentFactor =
-      EnemyOverlayLayout.spriteExtentFactor;
+  static const double spriteExtentFactor = 1.75;
+
+  /// The body as it is drawn, relative to [position]. Bars, boss names, the
+  /// off-screen check and taps all use this one box.
+  Rect get bodyBox =>
+      Rect.fromCircle(center: Offset.zero, radius: radius * spriteExtentFactor);
 
   // read-through getters to logic
   double get health => logic.health;
@@ -201,10 +205,16 @@ class EnemyComponent extends CircleComponent {
       super.render(canvas);
     }
 
+    _overlayRenderer.renderStatusRings(
+      canvas,
+      state: overlayState,
+      radius: radius,
+    );
     _overlayRenderer.render(
       canvas,
       state: overlayState,
       radius: radius,
+      body: bodyBox,
       towerVarietySheet: towerVarietySheet,
       name: bossName,
       nameLocale: bossNameLocale,

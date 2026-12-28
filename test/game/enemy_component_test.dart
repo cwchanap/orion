@@ -17,6 +17,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
+import '../support/enemy_bodies.dart';
 
 void main() {
   group('EnemyComponent', () {
@@ -72,7 +73,11 @@ void main() {
         // overlayState is built through EnemyOverlayState.fromData, so the
         // flag + ring assertions below lock the whole production chain:
         // applySlow/applyCorrosion -> data -> fromData -> layout radii.
-        final layout = EnemyOverlayLayout.compute(state, enemy.radius);
+        final layout = EnemyOverlayLayout.compute(
+          state,
+          enemy.radius,
+          bodyTop: squareBody(enemy.radius).top,
+        );
         expect(layout.slowedRingRadius, greaterThan(0));
         expect(layout.corrodedRingRadius, greaterThan(0));
         expect(layout.corrodedRingRadius, greaterThan(1.2 * enemy.radius));
@@ -738,8 +743,16 @@ void main() {
           badges: [EnemyOverlayBadge.corroded, EnemyOverlayBadge.slowed],
         );
 
-        final small = EnemyOverlayLayout.compute(state, 10);
-        final large = EnemyOverlayLayout.compute(state, 20);
+        final small = EnemyOverlayLayout.compute(
+          state,
+          10,
+          bodyTop: squareBody(10).top,
+        );
+        final large = EnemyOverlayLayout.compute(
+          state,
+          20,
+          bodyTop: squareBody(20).top,
+        );
 
         expect(small.height, greaterThan(0));
         expect(large.height, greaterThan(small.height));
@@ -759,7 +772,11 @@ void main() {
           badges: [EnemyOverlayBadge.corroded],
         );
 
-        final layout = EnemyOverlayLayout.compute(state, 20);
+        final layout = EnemyOverlayLayout.compute(
+          state,
+          20,
+          bodyTop: squareBody(20).top,
+        );
 
         expect(layout.height, 0);
         expect(layout.badgesY, isNull);
@@ -787,6 +804,7 @@ void main() {
         final slowed = EnemyOverlayLayout.compute(
           stateWith(isSlowed: true, badges: [EnemyOverlayBadge.slowed]),
           20,
+          bodyTop: squareBody(20).top,
         );
         expect(slowed.slowedRingRadius, greaterThan(0));
         expect(slowed.corrodedRingRadius, 0);
@@ -794,6 +812,7 @@ void main() {
         final corroded = EnemyOverlayLayout.compute(
           stateWith(isCorroded: true, badges: [EnemyOverlayBadge.corroded]),
           20,
+          bodyTop: squareBody(20).top,
         );
         expect(corroded.corrodedRingRadius, greaterThan(0));
         expect(corroded.slowedRingRadius, 0);
@@ -805,6 +824,7 @@ void main() {
             badges: [EnemyOverlayBadge.corroded, EnemyOverlayBadge.slowed],
           ),
           20,
+          bodyTop: squareBody(20).top,
         );
         expect(both.slowedRingRadius, greaterThan(0));
         expect(both.corrodedRingRadius, greaterThan(0));
@@ -819,11 +839,16 @@ void main() {
         final noBadges = EnemyOverlayLayout.compute(
           stateWith(isSlowed: true, isCorroded: true),
           20,
+          bodyTop: squareBody(20).top,
         );
         expect(noBadges.slowedRingRadius, greaterThan(0));
         expect(noBadges.corrodedRingRadius, greaterThan(0));
 
-        final none = EnemyOverlayLayout.compute(stateWith(), 20);
+        final none = EnemyOverlayLayout.compute(
+          stateWith(),
+          20,
+          bodyTop: squareBody(20).top,
+        );
         expect(none.slowedRingRadius, 0);
         expect(none.corrodedRingRadius, 0);
       });
@@ -842,7 +867,11 @@ void main() {
           showShieldBar: false,
           badges: const [],
         );
-        final layout = EnemyOverlayLayout.compute(state, 20);
+        final layout = EnemyOverlayLayout.compute(
+          state,
+          20,
+          bodyTop: squareBody(20).top,
+        );
         expect(layout.corrodedRingRadius, greaterThan(1.2 * 20));
         expect(layout.slowedRingRadius, greaterThan(layout.corrodedRingRadius));
       });
@@ -859,7 +888,11 @@ void main() {
           showShieldBar: false,
           badges: const [],
         );
-        final layout = EnemyOverlayLayout.compute(state, 20);
+        final layout = EnemyOverlayLayout.compute(
+          state,
+          20,
+          bodyTop: squareBody(20).top,
+        );
         expect(layout.corrodedRingRadius, greaterThan(1.7 * 20));
         expect(layout.slowedRingRadius, greaterThan(layout.corrodedRingRadius));
       });
@@ -877,7 +910,11 @@ void main() {
           badges: [EnemyOverlayBadge.corroded, EnemyOverlayBadge.slowed],
         );
 
-        final layout = EnemyOverlayLayout.compute(state, 20);
+        final layout = EnemyOverlayLayout.compute(
+          state,
+          20,
+          bodyTop: squareBody(20).top,
+        );
 
         expect(layout.slowedRingRadius, 0);
         expect(layout.corrodedRingRadius, 0);
@@ -896,7 +933,11 @@ void main() {
           badges: [],
         );
 
-        final layout = EnemyOverlayLayout.compute(state, 20);
+        final layout = EnemyOverlayLayout.compute(
+          state,
+          20,
+          bodyTop: squareBody(20).top,
+        );
 
         expect(layout.badgesY, isNull);
         expect(layout.healthBarY, isNotNull);
@@ -999,6 +1040,7 @@ void main() {
             languageCode: 'zh',
             scriptCode: 'Hant',
           ),
+          body: squareBody(20),
         );
         expect(recorder.endRecording(), isNotNull);
       });
@@ -1651,7 +1693,11 @@ void main() {
             showShieldBar: true,
             badges: [EnemyOverlayBadge.shielded, EnemyOverlayBadge.heavy],
           );
-          final layout = EnemyOverlayLayout.compute(state, radius);
+          final layout = EnemyOverlayLayout.compute(
+            state,
+            radius,
+            bodyTop: squareBody(radius).top,
+          );
           final renderer = EnemyOverlayRenderer();
 
           Future<ui.Image> render({required String? name}) async {
@@ -1661,7 +1707,13 @@ void main() {
             final canvas = ui.Canvas(recorder)
               ..translate(80 - radius * scale, 90 - radius * scale)
               ..scale(scale);
-            renderer.render(canvas, state: state, radius: radius, name: name);
+            renderer.render(
+              canvas,
+              state: state,
+              radius: radius,
+              name: name,
+              body: squareBody(radius),
+            );
             final picture = recorder.endRecording();
             final image = await picture.toImage(160, 160);
             picture.dispose();
@@ -1781,6 +1833,7 @@ void main() {
               radius: radius,
               name: 'Probe Boss',
               screenViewport: viewport,
+              body: squareBody(radius),
             );
             final picture = recorder.endRecording();
             final image = await picture.toImage(160, 240);
@@ -1880,6 +1933,7 @@ void main() {
               160,
               capped ? ceiling - floor : 10000,
             ),
+            body: squareBody(radius),
           );
           final picture = recorder.endRecording();
           final image = await picture.toImage(160, 320);
@@ -1977,6 +2031,7 @@ void main() {
           radius: radius,
           name: 'Probe Boss',
           screenViewport: const Rect.fromLTWH(0, floor, 160, ceiling - floor),
+          body: squareBody(radius),
         );
         final picture = recorder.endRecording();
         final image = await picture.toImage(160, 320);
@@ -2041,6 +2096,7 @@ void main() {
               radius: radius,
               name: name,
               screenViewport: viewport,
+              body: squareBody(radius),
             );
             final picture = recorder.endRecording();
             final image = await picture.toImage(160, 240);
@@ -2148,6 +2204,7 @@ void _renderOverlayToCanvas({
     state: state,
     radius: radius,
     towerVarietySheet: towerVarietySheet,
+    body: squareBody(radius),
   );
   recorder.endRecording().dispose();
 }

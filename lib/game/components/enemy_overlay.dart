@@ -33,10 +33,29 @@ class EnemyOverlayRenderer {
       badge: Paint()..color = _fallbackColor(badge),
   };
 
+  /// The slow and corrosion rings, which lie on the ground around the feet.
+  void renderStatusRings(
+    Canvas canvas, {
+    required EnemyOverlayState state,
+    required double radius,
+  }) {
+    final layout = EnemyOverlayLayout.compute(state, radius, bodyTop: 0);
+    final center = Offset(radius, radius);
+    if (layout.corrodedRingRadius > 0) {
+      canvas.drawCircle(center, layout.corrodedRingRadius, _corrodedRingPaint);
+    }
+    if (layout.slowedRingRadius > 0) {
+      canvas.drawCircle(center, layout.slowedRingRadius, _slowRingPaint);
+    }
+  }
+
+  /// The bars, badges and boss name above [body], which is relative to the
+  /// enemy's position at local ([radius], [radius]).
   void render(
     Canvas canvas, {
     required EnemyOverlayState state,
     required double radius,
+    required Rect body,
     GameTowerVarietySheet? towerVarietySheet,
     String? name,
     Locale? nameLocale,
@@ -46,7 +65,7 @@ class EnemyOverlayRenderer {
       return;
     }
 
-    final layout = EnemyOverlayLayout.compute(state, radius);
+    final layout = EnemyOverlayLayout.compute(state, radius, bodyTop: body.top);
     // The boss name label must stay inside the board viewport: the widget
     // chrome above it (mission HUD / Modules chip) paints over the
     // unclipped board canvas, so a label crossing the viewport's top edge
@@ -60,7 +79,7 @@ class EnemyOverlayRenderer {
     // the viewport.
     TextPainter? labelPainter;
     EnemyOverlayLabelPlacement? labelPlacement;
-    var stackShift = 0.0;
+    var shift = Offset.zero;
     var labelScale = 1.0;
     try {
       final label = name;
@@ -81,14 +100,14 @@ class EnemyOverlayRenderer {
         // when the sprite really is outside it.
         final viewport = screenViewport;
         if (viewport != null &&
-            !spriteIntersectsViewport(
+            !bodyIntersectsViewport(
               viewport: viewport,
-              screenCenter: Offset(
+              screenAnchor: Offset(
                 transform[12] + scale * radius,
                 transform[13] + scale * radius,
               ),
               scale: scale,
-              radius: radius,
+              body: body,
             )) {
           return;
         }
@@ -107,15 +126,15 @@ class EnemyOverlayRenderer {
         )..layout();
         final placement = EnemyOverlayLabelPlacement.compute(
           radius: radius,
+          body: body,
           layout: layout,
-          labelHeight: labelPainter.height,
+          labelSize: labelPainter.size,
           scale: scale,
-          translationY: transform[13],
-          minTopScreenY: viewport?.top,
-          maxBottomScreenY: viewport?.bottom,
+          translation: Offset(transform[12], transform[13]),
+          viewport: viewport,
         );
         labelPlacement = placement;
-        stackShift = placement.stackShift;
+        shift = Offset(placement.sideShift, placement.stackShift);
       }
 
       _renderContent(
@@ -123,7 +142,7 @@ class EnemyOverlayRenderer {
         state: state,
         layout: layout,
         radius: radius,
-        stackShift: stackShift,
+        shift: shift,
         towerVarietySheet: towerVarietySheet,
         labelPainter: labelPainter,
         labelPlacement: labelPlacement,
@@ -139,16 +158,14 @@ class EnemyOverlayRenderer {
     required EnemyOverlayState state,
     required EnemyOverlayLayout layout,
     required double radius,
-    required double stackShift,
+    required Offset shift,
     required GameTowerVarietySheet? towerVarietySheet,
     required TextPainter? labelPainter,
     required EnemyOverlayLabelPlacement? labelPlacement,
     required double labelScale,
   }) {
-    final centerX = radius;
-    final yBase = radius + stackShift;
-
-    _renderStatusRings(canvas, layout: layout, centerX: centerX);
+    final centerX = radius + shift.dx;
+    final yBase = radius + shift.dy;
 
     final badgesY = layout.badgesY;
     if (badgesY != null && state.badges.isNotEmpty) {
@@ -196,11 +213,11 @@ class EnemyOverlayRenderer {
     if (painter != null && placement != null) {
       // Layout coordinates are relative to the center, while the canvas is
       // local to the component's top-left corner. The label sits just above
-      // the stack top; when a viewport bound clamps it, stackShift keeps the
+      // the stack top; when a viewport bound clamps it, the shift keeps the
       // label and the combat stack together.
       final position = Offset(
-        radius - painter.width / 2,
-        placement.labelTop + placement.stackShift,
+        centerX - painter.width / 2,
+        placement.labelTop + shift.dy,
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -210,20 +227,6 @@ class EnemyOverlayRenderer {
         _badgeBackgroundPaint,
       );
       painter.paint(canvas, position);
-    }
-  }
-
-  void _renderStatusRings(
-    Canvas canvas, {
-    required EnemyOverlayLayout layout,
-    required double centerX,
-  }) {
-    final center = Offset(centerX, centerX);
-    if (layout.corrodedRingRadius > 0) {
-      canvas.drawCircle(center, layout.corrodedRingRadius, _corrodedRingPaint);
-    }
-    if (layout.slowedRingRadius > 0) {
-      canvas.drawCircle(center, layout.slowedRingRadius, _slowRingPaint);
     }
   }
 
