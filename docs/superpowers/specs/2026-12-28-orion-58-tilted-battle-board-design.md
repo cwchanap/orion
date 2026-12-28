@@ -117,7 +117,7 @@ Sizes are in cells, for the square image. The feet line is a share of the image 
 
 **Which cell.** Read the point at snow height first. If that cell is not lane, it is the answer. If it is lane, read the point again at lane height. A tap on a bank then lands on the raised cell above it, as the ticket asks, with no special case. This was checked against the drawn picture on all 7 stages at 576,800 points with no mismatch.
 
-**Order.** As today: during a wave an enemy comes first, then the cell, and an open buildable cell wins over a member's art that overlaps it. Bodies are now tested where they are drawn. If two enemies overlap, the one in front wins. Enemies keep today's minimum touch size.
+**Order.** As today: during a wave an enemy comes first, then the cell, and an open buildable cell wins over a member's art that overlaps it. Bodies are now tested where they are drawn. If two enemies overlap, the one in front wins. A tap that misses every body goes to the nearest enemy within today's minimum touch size.
 
 **Occupied cells.** A tap on an occupied cell selects the member standing there, even where the head of the member below covers it. That is today's rule and it stays. Two members can only overlap inside the upper one's cell: a member's art reaches 1.18 cells up, and the next lane cell starts at 1.21. So picking members needs no front-to-back order. Only drawing does.
 

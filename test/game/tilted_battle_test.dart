@@ -260,6 +260,41 @@ void main() {
     }
     expect(checked, greaterThan(0), reason: 'the two must overlap');
   });
+
+  for (final screen in _screens.keys) {
+    test('a tap on one enemy alone picks it, even beside another, '
+        '${screen.width.toInt()} wide', () async {
+      final game = await start(
+        withWave(OrionCampaign.stageOne, [
+          WaveGroup(
+            enemyCount: 5,
+            enemyStats: GameBalance.enemyArchetype(EnemyArchetype.swarmDrone),
+            spawnInterval: 0.4,
+          ),
+        ]),
+        screen,
+      );
+      game.startWave();
+      var checked = 0;
+      var wrong = 0;
+      for (var i = 0; i < 300; i += 1) {
+        tick(game, 0.05);
+        final enemies = enemiesOf(game);
+        for (final enemy in enemies) {
+          final tap = bodyOf(game, enemy).center;
+          final alone = enemies.every(
+            (other) => other == enemy || !bodyOf(game, other).contains(tap),
+          );
+          if (!alone) continue;
+          checked += 1;
+          game.handleBoardTap(tap);
+          if (game.inspectedEnemyId != enemy.enemyId) wrong += 1;
+        }
+      }
+      expect(checked, greaterThan(100));
+      expect(wrong, 0, reason: '$wrong of $checked taps picked a neighbour');
+    });
+  }
 }
 
 /// Records which images are painted.

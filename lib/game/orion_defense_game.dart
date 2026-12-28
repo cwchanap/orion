@@ -1501,7 +1501,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     return selected;
   }
 
-  /// The enemy drawn under [tilted], the one in front when several are.
+  /// The enemy drawn under [tilted], the one in front when several are. A tap
+  /// that misses every body goes to the nearest one within touch size.
   EnemyComponent? _enemyAt(Offset tilted) {
     final viewport = _boardViewport;
     // List.sort is not stable; among equal rows the later one is in front.
@@ -1514,6 +1515,8 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
             final byDepth = b.$2.depth.compareTo(a.$2.depth);
             return byDepth != 0 ? byDepth : b.$1.compareTo(a.$1);
           });
+    EnemyComponent? nearest;
+    var nearestDistance = double.infinity;
     for (final (_, enemy) in frontToBack) {
       final feet = _projection!.project(enemy.position.toOffset());
 
@@ -1534,13 +1537,15 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       }
 
       final body = enemy.bodyBox.shift(feet);
+      if (body.contains(tilted)) return enemy;
       final touchRadius = math.max(enemy.radius * 1.8, 24 / _boardScale);
-      if (body.contains(tilted) ||
-          (body.center - tilted).distance <= touchRadius) {
-        return enemy;
+      final distance = (body.center - tilted).distance;
+      if (distance <= touchRadius && distance < nearestDistance) {
+        nearest = enemy;
+        nearestDistance = distance;
       }
     }
-    return null;
+    return nearest;
   }
 
   void _setInspectedEnemy(int? enemyId) {

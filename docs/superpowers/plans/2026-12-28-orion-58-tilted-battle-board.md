@@ -38,7 +38,7 @@ An agent runs all of these. The web build on one platform is enough, because not
 - [x] A tap on an occupied cell selects that cell's member, even on the head of the member below. An open buildable cell stays a deploy target, and member art over the lane or off the board still selects the member.
 - [x] On the first frame after a boss spawns in Dead Foundry, at fit and at maximum zoom in the top left corner, its name plate and bars are fully inside the board area in all three languages, and at least four fifths of its body is on screen.
 - [x] Tapping and dropping onto a buildable cell picks that cell at fit, zoomed in and panned.
-- [ ] The end-to-end smoke test in `integration_test/` passes in CI.
+- [x] The end-to-end smoke test in `integration_test/` passes in CI.
 
 **End to end in the browser** (release web build, driven by Playwright MCP at 390 × 844 with touch)
 
@@ -56,4 +56,4 @@ An agent runs all of these. The web build on one platform is enough, because not
 - [x] Shots land on bodies. Bars and badges sit just above the right enemy, for a crawler as well as an elite.
 - [x] A boss in Dead Foundry's top row is not cut off at the top at either size, at fit or zoomed in. Only the small side overhang described in the spec is allowed. Its name and bars are readable and clear of the HUD and its body.
 - [x] Status rings lie at the enemies' feet, rank rings lie at the members' feet, and splashes and gravity fields have no strip missing at a bank.
-- [ ] The final screenshots are on the PR and the Plane ticket.
+- [x] The final screenshots are on the PR and the Plane ticket.
