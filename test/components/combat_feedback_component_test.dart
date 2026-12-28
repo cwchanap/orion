@@ -1,8 +1,12 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/combat_feedback_component.dart';
+import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/rules/attack_animation.dart';
+import 'package:orion/game/rules/board_projection.dart';
 
 import '../support/tilted_board.dart';
 
@@ -354,12 +358,26 @@ void main() {
           tiltedBoard.project(Offset.zero, height: tiltedBoard.snowHeight) +
           const Offset(8, -20);
 
-      /// The beam from the weapon to [end] passes through [target].
-      void expectThrough(Offset end, Offset target) {
-        final beam = end - weaponAtOrigin;
-        final toTarget = target - weaponAtOrigin;
-        expect(beam.dx * toTarget.dy - beam.dy * toTarget.dx, closeTo(0, 1e-6));
+      /// The beam's course, as points about half a unit apart.
+      List<Offset> beamOf(TestRecordingCanvas canvas) {
+        final path =
+            canvas.invocations
+                    .singleWhere(
+                      (call) => call.invocation.memberName == #drawPath,
+                    )
+                    .invocation
+                    .positionalArguments[0]
+                as Path;
+        final metric = path.computeMetrics().single;
+        final steps = (metric.length * 2).ceil();
+        return [
+          for (var i = 0; i <= steps; i += 1)
+            metric.getTangentForOffset(metric.length * i / steps)!.position,
+        ];
       }
+
+      double missBy(List<Offset> beam, Offset point) =>
+          beam.map((at) => (at - point).distance).reduce(math.min);
 
       test('each cue is drawn in one pass', () {
         List<int> drawnPerPass(CombatFeedbackComponent cue) {
@@ -429,21 +447,13 @@ void main() {
 
         renderCue(feedback, canvas);
 
-        final beams = canvas.invocations
-            .where((call) => call.invocation.memberName == #drawLine)
-            .toList();
-        expect(beams, hasLength(1));
-        final beam = beams.single.invocation.positionalArguments;
-        expect(beam[0], weaponAtOrigin);
-        final beamEnd = beam[1] as Offset;
-        // Straight through the primary target instead of bending toward the
-        // off-axis hit, and carried past the farthest hit's projection.
-        final target = drawnAt(30, 0, lift: 12);
-        expectThrough(beamEnd, target);
-        expect(
-          (beamEnd - target).distance,
-          greaterThan((drawnAt(60, 0) - drawnAt(30, 0)).distance),
-        );
+        // Through the primary target and on along the firing line, instead of
+        // bending toward the off-axis hit.
+        final beam = beamOf(canvas);
+        expect((beam.first - weaponAtOrigin).distance, lessThan(1e-3));
+        expect(missBy(beam, drawnAt(30, 0, lift: 12)), lessThan(0.5));
+        expect(missBy(beam, drawnAt(60, 0, lift: 12)), lessThan(0.5));
+        expect(beam.last.dx, greaterThan(60));
 
         final accents = canvas.invocations
             .where((call) => call.invocation.memberName == #drawCircle)
@@ -468,42 +478,48 @@ void main() {
 
         renderCue(feedback, canvas);
 
-        final beams = canvas.invocations
-            .where((call) => call.invocation.memberName == #drawLine)
-            .toList();
-        expect(beams, hasLength(1));
-        final beam = beams.single.invocation.positionalArguments;
-        expect(beam[0], weaponAtOrigin);
-        final beamEnd = beam[1] as Offset;
         // The beam tracks the primary-target ray rather than rotating
         // toward the nearer off-axis hit.
-        expectThrough(beamEnd, drawnAt(60, 0, lift: 12));
-        expect(beamEnd.dx, greaterThan(60));
+        final beam = beamOf(canvas);
+        expect((beam.first - weaponAtOrigin).distance, lessThan(1e-3));
+        expect(missBy(beam, drawnAt(60, 0, lift: 12)), lessThan(0.5));
+        expect(beam.last.dx, greaterThan(60));
       });
 
-      test('pierce draws no beam at a target drawn right on the weapon', () {
-        final target = drawnAt(30, 0, lift: 12);
-        final shooter = tiltedBoard.project(
-          Offset.zero,
-          height: tiltedBoard.snowHeight,
+      test('pierce beam passes through every enemy up a vertical lane', () {
+        // Elena at (3, 5) on a 390-wide phone fires straight up the lane,
+        // with her muzzle well to the side of it.
+        const cell = 48.0;
+        final board = BoardProjection(
+          cellSize: cell,
+          origin: Offset.zero,
+          pathCells: const [],
         );
-        final feedback = CombatFeedbackComponent.pierce(
-          origin: Vector2.zero(),
-          weaponOffset: target - shooter,
-          beamTarget: Vector2(30, 0),
-          beamTargetLift: 12,
-          positions: [Vector2(30, 0), Vector2(60, 0)],
-          color: const Color(0xFFE8F1FF),
+        final muzzle = attackWeaponAnchor(
+          character: Character.elena,
+          facing: AttackFacing.left,
+          drawSize: cell * 1.18,
         );
+        final shooter = Vector2(3.5 * cell, 5.5 * cell);
+        final first = Vector2(3.5 * cell, 4.5 * cell);
+        final second = first - Vector2(0, 35);
+        const lift = 12.0;
         final canvas = TestRecordingCanvas();
 
-        renderCue(feedback, canvas);
+        CombatFeedbackComponent.pierce(
+          origin: shooter,
+          weaponOffset: Offset(muzzle.dx, muzzle.dy),
+          beamTarget: first,
+          beamTargetLift: lift,
+          positions: [first, second],
+          color: const Color(0xFFE8F1FF),
+        ).renderAir(canvas, board);
 
-        Iterable<Symbol> calls(Symbol name) => canvas.invocations
-            .map((call) => call.invocation.memberName)
-            .where((member) => member == name);
-        expect(calls(#drawLine), isEmpty);
-        expect(calls(#drawCircle), hasLength(2));
+        final beam = beamOf(canvas);
+        for (final enemy in [first, second]) {
+          final body = board.project(enemy.toOffset()) - const Offset(0, lift);
+          expect(missBy(beam, body), lessThan(0.5), reason: '$enemy');
+        }
       });
 
       test(
@@ -521,7 +537,7 @@ void main() {
 
           expect(
             canvas.invocations.where(
-              (call) => call.invocation.memberName == #drawLine,
+              (call) => call.invocation.memberName == #drawPath,
             ),
             isEmpty,
           );
