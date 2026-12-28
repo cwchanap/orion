@@ -5,6 +5,7 @@ import 'package:flame/components.dart' hide Timer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
+import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
@@ -26,8 +27,14 @@ void main() {
     final dir = Platform.environment['ORION_CAPTURE_DIR'];
     if (dir == null || dir.isEmpty) return;
     const pixelRatio = 2.0;
+    // Boss names are kept on screen by reading the canvas transform, so the
+    // game draws at 1x as it does in the app and is enlarged afterwards.
+    final board = PictureRecorder();
+    game.renderTree(Canvas(board));
     final recorder = PictureRecorder();
-    game.renderTree(Canvas(recorder)..scale(pixelRatio));
+    Canvas(recorder)
+      ..scale(pixelRatio)
+      ..drawPicture(board.endRecording());
     final picture = recorder.endRecording();
     final image = await picture.toImage(
       (screen.width * pixelRatio).round(),
@@ -56,42 +63,134 @@ void main() {
     ];
   }
 
+  StageDefinition withWave(StageDefinition stage, List<WaveGroup> groups) =>
+      StageDefinition(
+        id: stage.id,
+        pathCells: stage.pathCells,
+        waves: [WaveDefinition(groups: groups, clearBonus: 0)],
+        mapColumn: 0,
+        mapRow: 0,
+      );
+
+  Future<OrionDefenseGame> start(StageDefinition stage, Size screen) async {
+    final game = OrionDefenseGame(
+      stage: stage,
+      squad: const {Character.haruto: 1, Character.mio: 1},
+    );
+    addTearDown(game.stateNotifier.dispose);
+    game.onGameResize(Vector2(screen.width, screen.height));
+    // ignore: invalid_use_of_internal_member
+    game.setMounted();
+    await game.onLoad();
+    game.setBoardViewport(_screens[screen]!);
+    return game;
+  }
+
+  void deploy(OrionDefenseGame game, Character member, GridPosition cell) {
+    game.handleBoardTap(game.boardCellCenter(cell));
+    game.placeTower(member);
+  }
+
+  void settle(OrionDefenseGame game, double seconds) {
+    for (var t = 0.0; t < seconds; t += 1 / 30) {
+      game.update(1 / 30);
+      game.processLifecycleEvents();
+      // Effects only age once they have been drawn.
+      game.renderTree(Canvas(PictureRecorder()));
+    }
+  }
+
   for (final MapEntry(key: screen, value: viewport) in _screens.entries) {
+    final width = screen.width.toInt();
+
+    test('a boss enters Dead Foundry $width wide', () async {
+      await loadRealFonts();
+      final game = await start(
+        withWave(
+          OrionCampaign.stages.firstWhere((s) => s.id == 'asteroid-foundry'),
+          const [
+            WaveGroup(enemyCount: 1, enemyStats: GameBalance.armoredExcavator),
+          ],
+        ),
+        screen,
+      );
+      game.startWave();
+      settle(game, 0.02);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await capture(game, screen, 'boss-$width-fit');
+      game.zoomBoardCameraAt(
+        oldFocalPoint: viewport.topLeft,
+        newFocalPoint: viewport.topLeft,
+        scaleFactor: 100,
+      );
+      await capture(game, screen, 'boss-$width-zoomed');
+    });
+
+    test('a crawler passes behind a member $width wide', () async {
+      await loadRealFonts();
+      final stage = OrionCampaign.stageOne;
+      final game = await start(
+        withWave(stage, [
+          WaveGroup(
+            enemyCount: 1,
+            enemyStats: GameBalance.enemyArchetype(EnemyArchetype.swarmDrone),
+          ),
+        ]),
+        screen,
+      );
+      // A member just below the lane stands in front of it. Past the first
+      // bend, so the gate is out of the picture.
+      final lane = stage.pathCells.firstWhere(
+        (cell) =>
+            cell.row > stage.pathCells.first.row &&
+            BoardLayout.isBuildableCell(
+              GridPosition(cell.column, cell.row + 1),
+              pathCells: stage.pathCells,
+            ),
+      );
+      deploy(game, Character.haruto, GridPosition(lane.column, lane.row + 1));
+      game.startWave();
+      final passing = game.boardCellCenter(lane);
+      // Enemies walk a little off the middle of the lane.
+      final reach =
+          (game.boardCellCenter(const GridPosition(1, 0)) -
+                  game.boardCellCenter(const GridPosition(0, 0)))
+              .dx /
+          3;
+      var away = double.infinity;
+      for (var i = 0; i < 400 && away > reach; i += 1) {
+        settle(game, 0.03);
+        final crawler = game.children.whereType<EnemyComponent>().single;
+        // It must live long enough to get there.
+        crawler.logic.health = crawler.maxHealth;
+        final feet = game.boardPointOnCanvas(crawler.position.toOffset());
+        away = (feet - passing).distance;
+      }
+      expect(away, lessThanOrEqualTo(reach));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await capture(game, screen, 'hidden-$width');
+    });
+
     for (final stage in OrionCampaign.stages) {
       test('${stage.id} fits ${screen.width.toInt()} wide', () async {
         await loadRealFonts();
-        const squad = [Character.haruto, Character.mio];
-        final game = OrionDefenseGame(
-          stage: stage,
-          squad: {for (final member in squad) member: 1},
+        final game = await start(
+          withWave(stage, [
+            for (final archetype in EnemyArchetype.values)
+              WaveGroup(
+                enemyCount: 1,
+                enemyStats: GameBalance.enemyArchetype(archetype),
+              ),
+          ]),
+          screen,
         );
-        addTearDown(game.stateNotifier.dispose);
-        game.onGameResize(Vector2(screen.width, screen.height));
-        // ignore: invalid_use_of_internal_member
-        game.setMounted();
-        await game.onLoad();
-        game.setBoardViewport(viewport);
         for (final cell in stage.pathCells) {
           expect(viewport.contains(game.boardCellCenter(cell)), isTrue);
         }
 
         final camps = campsBeside(stage, 5);
-        void deploy(Character member, GridPosition cell) {
-          game.handleBoardTap(game.boardCellCenter(cell));
-          game.placeTower(member);
-        }
-
-        deploy(Character.haruto, camps[1]);
-        void settle(double seconds) {
-          for (var t = 0.0; t < seconds; t += 1 / 30) {
-            game.update(1 / 30);
-            game.processLifecycleEvents();
-            // Effects only age once they have been drawn.
-            game.renderTree(Canvas(PictureRecorder()));
-          }
-        }
-
-        settle(0.1);
+        deploy(game, Character.haruto, camps[1]);
+        settle(game, 0.1);
         await Future<void>.delayed(const Duration(milliseconds: 60));
         final prefix = '${stage.id}-${screen.width.toInt()}';
         await capture(game, screen, '$prefix-build');
@@ -99,9 +198,9 @@ void main() {
         game.updateTowerPlacementPreview(game.boardCellCenter(camps[3]));
         await capture(game, screen, '$prefix-place');
         game.cancelTowerPlacementPreview();
-        deploy(Character.mio, camps[3]);
+        deploy(game, Character.mio, camps[3]);
         game.startWave();
-        settle(7);
+        settle(game, 8.5);
         await capture(game, screen, '$prefix-wave');
       });
     }
