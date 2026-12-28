@@ -21,7 +21,7 @@ enum BoardEndpoint {
     feetShare: 0.79,
     feetDrop: 0.12,
     depthOffset: -0.5,
-    footShadow: Size(1.6, 0.5),
+    footShadow: Size.zero,
     fallbackColor: Color(0xFF58C4F6),
     haloColor: Color(0xE646E6FF),
     haloSigma: 12,
@@ -69,7 +69,8 @@ enum BoardEndpoint {
   /// Where it sorts among the characters, in cells from its cell's centre.
   final double depthOffset;
 
-  /// Flat size of the shadow at its feet, in cells.
+  /// Flat size of the shadow at its feet, in cells. The gate's art has its
+  /// own snowy base and needs none.
   final Size footShadow;
   final Color fallbackColor;
   final Color haloColor;

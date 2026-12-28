@@ -256,7 +256,7 @@ class BoardComponent extends PositionComponent with BoardDrawing {
     _bankPaint.shader = Gradient.linear(
       Offset(0, top),
       Offset(0, lane.top),
-      const [Color(0xFF5C74A8), Color(0xFF33467A)],
+      const [Color(0xFF8499BE), Color(0xFF526CA2)],
     );
     canvas.drawRect(
       Rect.fromLTRB(lane.left, top, lane.right, lane.top),
