@@ -4976,16 +4976,19 @@ void main() {
     _expectCaptionsInsideCards(tester, 'the grown caption at 3x');
   });
 
-  testWidgets('the measured action block keeps the lone portrait '
+  testWidgets('the allocated result height keeps the lone portrait '
       'scroll-free at huge text', (tester) async {
-    // B7: the actions' `height` is only a floor — at 3.7x the stacked
-    // result labels paint a far taller block (164px painted here) than
-    // the old 52px-per-button constant assumed (134px), and a portrait
-    // reserved on the constant rides the width cap no matter how tall
-    // the actions really paint. The viewport below leaves the card
-    // 450px: enough that the art settles strictly between the 200px
-    // floor and the 438px row-width cap, where the action height is
-    // what limits it — the old constant lands the art on the cap.
+    // At 3.7x the stacked result labels paint a far taller actions
+    // block (164px here) than the buttons' 52px height floor. The
+    // portrait must size from the height the Expanded actually receives
+    // after that block, not from a reconstruction of the buttons: at
+    // this scale Material has tapered their vertical padding away, so
+    // the old fixed 16px-per-button reconstruction overestimates the
+    // block by about 32px. The constructed viewport below leaves the
+    // painted content 420px for the art — strictly below the 438px
+    // row-width cap — so that reconstruction would shrink the art under
+    // 400px while the allocated height keeps it just a few estimate
+    // guard pixels under 420.
     const scale = 3.7;
     const rowWidth = 320.0 - 28;
     Future<(double, double)> contentAt(double viewportHeight) async {
@@ -5031,9 +5034,9 @@ void main() {
       reason: 'the stacked actions paint past the old 52px constant',
     );
 
-    // The viewport that leaves the card 450px — the art lands strictly
-    // between the floor and the width cap, so the action height binds.
-    final target = contentNoArt + actionsBlock + 450;
+    // The viewport that leaves the art 420px — strictly between the
+    // floor and the width cap, so the allocated height binds.
+    final target = contentNoArt + actionsBlock + 420;
     await _pumpFlare(
       tester,
       scrip: 10,
@@ -5045,7 +5048,7 @@ void main() {
     expect(
       position.maxScrollExtent,
       lessThan(0.5),
-      reason: 'the measured actions keep the constructed layout scroll-free',
+      reason: 'the allocated height keeps the constructed layout scroll-free',
     );
     final art = tester.getRect(
       find
@@ -5057,15 +5060,17 @@ void main() {
     );
     expect(
       art.height,
-      greaterThan(200),
-      reason: 'the art stays clear of the floor',
+      greaterThan(400),
+      reason:
+          'the art uses the allocated height; reconstructing the tapered '
+          'actions would shrink it by about 32px',
     );
     expect(
       art.height,
       lessThan(rowWidth * 3 / 2),
       reason:
           'the art stays strictly below the width-derived cap — the '
-          'measured action block, not the cap, limits it',
+          'allocated height, not the cap, limits it',
     );
   });
 
@@ -5207,6 +5212,12 @@ void main() {
   testWidgets('no result text is cut at 1.5x, 2x and 3x text in any '
       'language', (tester) async {
     const viewport = Size(320, 568);
+    // A focused run must measure the same CJK advances as the full
+    // file — both the theme fallback and the title style's own family.
+    await tester.runAsync(() async {
+      await loadCjkMetricsFont();
+      await loadCjkTitleMetrics();
+    });
     final batches = <FlareBatch Function()>[
       _allDuplicateBatch,
       () => FlareBatch([_newDraw(Character.sayo)]),
