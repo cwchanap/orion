@@ -204,16 +204,50 @@ enum StageModifier {
   amplifiedGravityWells,
 }
 
+/// Where an enemy's body sits in its square art, and how big that art is
+/// drawn. Presentation only: the simulation uses the enemy's radius.
+class EnemyBody {
+  const EnemyBody({
+    required this.size,
+    required this.headLine,
+    this.feetLine = 0.953,
+    this.widthShare = 0.6,
+  });
+
+  /// One shared body for the seven bosses; their art differs by about 2 pt.
+  static const EnemyBody boss = EnemyBody(
+    size: 1.8,
+    headLine: 0.05,
+    feetLine: 0.93,
+    widthShare: 0.88,
+  );
+
+  /// Side of the square art, in board cells.
+  final double size;
+
+  /// Top of the head and bottom of the feet, as shares of the art's height.
+  final double headLine;
+  final double feetLine;
+
+  /// Width of the body, as a share of the art's width.
+  final double widthShare;
+}
+
 enum EnemyArchetype {
-  basicDrone,
-  basicEliteDrone,
-  armoredDrone,
-  shieldedDrone,
-  swarmDrone,
-  regenDrone,
-  heavyDrone,
-  armoredHeavyDrone,
-  regenHeavyDrone,
+  basicDrone(EnemyBody(size: 1.35, headLine: 0.26)),
+  basicEliteDrone(EnemyBody(size: 1.35, headLine: 0.113)),
+  armoredDrone(EnemyBody(size: 1.35, headLine: 0.238)),
+  shieldedDrone(EnemyBody(size: 1.35, headLine: 0.227)),
+  swarmDrone(EnemyBody(size: 1.35, headLine: 0.582)),
+  regenDrone(EnemyBody(size: 1.35, headLine: 0.248)),
+  heavyDrone(EnemyBody(size: 1.5, headLine: 0.295)),
+  armoredHeavyDrone(EnemyBody(size: 1.5, headLine: 0.277)),
+  regenHeavyDrone(EnemyBody(size: 1.5, headLine: 0.277));
+
+  const EnemyArchetype(this.body);
+
+  /// Matches the type's sprite; `enemy_art_contract_test.dart` checks it.
+  final EnemyBody body;
 }
 
 enum PlacementFailure {
@@ -1533,6 +1567,21 @@ class GameBalance {
     }
     return null;
   }
+
+  /// Enemies with at least this much health read as heavy when their stats
+  /// are not in the catalog.
+  static const double heavyEnemyHealthThreshold = 70;
+
+  /// The type [stats] are drawn as: their catalog type, or the walker or the
+  /// brute by health.
+  static EnemyArchetype drawnArchetypeFor(EnemyStats stats) =>
+      _archetypeForStats(stats) ??
+      (stats.health >= heavyEnemyHealthThreshold
+          ? EnemyArchetype.heavyDrone
+          : EnemyArchetype.basicDrone);
+
+  static EnemyBody enemyBodyFor(EnemyStats stats) =>
+      stats is BossDefinition ? EnemyBody.boss : drawnArchetypeFor(stats).body;
 
   static List<TowerType> _recommendedTowerTypes(
     WaveDefinition wave,

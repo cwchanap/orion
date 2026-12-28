@@ -27,7 +27,6 @@ class GameSpriteSheet {
   static const String assetPath = 'assets/images/$fileName';
   static const int columns = 4;
   static const int rows = 3;
-  static const double heavyEnemyHealthThreshold = 70;
 
   final Map<GameSprite, Sprite> _sprites;
 
@@ -108,7 +107,7 @@ class GameSpriteSheet {
   }
 
   static GameSprite spriteForEnemy(EnemyStats stats) {
-    if (stats.health >= heavyEnemyHealthThreshold) {
+    if (stats.health >= GameBalance.heavyEnemyHealthThreshold) {
       return GameSprite.heavyDroneEnemy;
     }
     return GameSprite.basicDroneEnemy;
