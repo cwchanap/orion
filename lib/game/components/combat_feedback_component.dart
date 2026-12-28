@@ -417,21 +417,16 @@ class CombatFeedbackComponent extends Component with BoardDrawing {
           ) +
           weaponOffset;
       final target = _drawnAt(projection, _beamTarget, lift);
-      // The weapon sits off the firing line, so aim through the target and run
-      // on for as long as the lane between the target and the end is drawn.
-      final aim = target - weapon;
+      // The weapon sits off the firing line: the beam joins the line at the
+      // target and follows it from there, through everyone else it hits.
       final beyond =
           projection.project(end.toOffset()) -
           projection.project(_beamTarget.toOffset());
-      // A target drawn right on the weapon leaves no line to aim along.
-      if (aim.distance > 0) {
-        _strokePaint.color = _color.withValues(alpha: alpha);
-        canvas.drawLine(
-          weapon,
-          target + aim * (beyond.distance / aim.distance),
-          _strokePaint,
-        );
-      }
+      _strokePaint.color = _color.withValues(alpha: alpha);
+      canvas.drawPath(
+        Path()..addPolygon([weapon, target, target + beyond], false),
+        _strokePaint,
+      );
     }
     _renderAccents(canvas, _drawnHits(projection), alpha);
   }

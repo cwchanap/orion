@@ -628,6 +628,21 @@ void main() {
       expect(await alphaAt(open, -0.5 * cell, 1.4 * cell), 255);
       expect(await alphaAt(open, -0.5 * cell, cell - rise / 2), 255);
     });
+
+    test('far from the gate the lane is one plain strip, without a gap', () {
+      const columns = 500;
+      final canvas = _RectCanvas();
+      board().renderTerrain(canvas, westEdge: -columns * cell);
+
+      bool painted(double x, double y) =>
+          canvas.rects.any((painted) => painted.$1.contains(Offset(x, y)));
+      for (var column = 1; column <= columns; column += 1) {
+        final x = (0.5 - column) * cell;
+        expect(painted(x, 1.4 * cell), isTrue, reason: 'lane at -$column');
+        expect(painted(x, cell - rise / 2), isTrue, reason: 'bank at -$column');
+      }
+      expect(canvas.rects.length, lessThan(200));
+    });
   });
 }
 

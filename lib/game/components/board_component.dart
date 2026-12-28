@@ -68,6 +68,11 @@ class BoardComponent extends PositionComponent with BoardDrawing {
   final Map<int, Gradient> _bankGradients = {};
   final Map<GridPosition, List<(double x, double length)>> _icicles = {};
 
+  /// How far west of the gate the lane keeps its tiles and icicles. No phone
+  /// shows this much, except while an open panel squeezes the board to almost
+  /// nothing; then thousands of invisible cells would reach the screen's edge.
+  static const int _maxEntranceTiles = 24;
+
   bool _isLane(GridPosition cell) =>
       _lane.contains(cell) ||
       (cell.row == pathCells.first.row && cell.column < pathCells.first.column);
@@ -186,12 +191,11 @@ class BoardComponent extends PositionComponent with BoardDrawing {
   void renderTerrain(Canvas canvas, {double westEdge = 0}) {
     if (cellSize <= 0) return;
     final gate = pathCells.first;
+    final west = (westEdge / cellSize).floor();
+    final tiled = math.max(west, gate.column - _maxEntranceTiles);
+    if (west < tiled) _renderFarLane(canvas, west, tiled, gate.row);
     final cells = [
-      for (
-        var column = (westEdge / cellSize).floor();
-        column < gate.column;
-        column++
-      )
+      for (var column = tiled; column < gate.column; column++)
         GridPosition(column, gate.row),
       ...pathCells,
     ];
@@ -207,6 +211,22 @@ class BoardComponent extends PositionComponent with BoardDrawing {
     for (final cell in cells) {
       _renderSnowEdges(canvas, cell);
     }
+  }
+
+  /// The lane between two columns west of the tiled stretch, in plain colours.
+  void _renderFarLane(Canvas canvas, int from, int to, int row) {
+    final left = from * cellSize;
+    final right = to * cellSize;
+    canvas.drawRect(
+      Rect.fromLTRB(
+        left,
+        row * cellSize,
+        right,
+        (row + 1) * cellSize - bankRise,
+      ),
+      _lanePaint,
+    );
+    if (bankRise > 0) _renderBankFace(canvas, left, right, row);
   }
 
   void _renderLaneCell(Canvas canvas, GridPosition cell) {
@@ -246,19 +266,23 @@ class BoardComponent extends PositionComponent with BoardDrawing {
     }
   }
 
+  /// The snow wall that stands north of a lane row.
+  void _renderBankFace(Canvas canvas, double left, double right, int row) {
+    final foot = row * cellSize;
+    final top = foot - bankRise;
+    _bankPaint.shader = _bankGradients[row] ??= Gradient.linear(
+      Offset(0, top),
+      Offset(0, foot),
+      const [Color(0xFF8499BE), Color(0xFF526CA2)],
+    );
+    canvas.drawRect(Rect.fromLTRB(left, top, right, foot), _bankPaint);
+  }
+
   /// The snow wall north of a lane cell, with a few icicles.
   void _renderBank(Canvas canvas, GridPosition cell) {
     final lane = cellRect(cell);
     final top = lane.top - bankRise;
-    _bankPaint.shader = _bankGradients[cell.row] ??= Gradient.linear(
-      Offset(0, top),
-      Offset(0, lane.top),
-      const [Color(0xFF8499BE), Color(0xFF526CA2)],
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(lane.left, top, lane.right, lane.top),
-      _bankPaint,
-    );
+    _renderBankFace(canvas, lane.left, lane.right, cell.row);
     _iciclePaint.strokeWidth = cellSize * 0.033;
     for (final (x, length) in _icicles[cell] ??= _placeIcicles(cell)) {
       canvas.drawLine(Offset(x, top), Offset(x, top + length), _iciclePaint);

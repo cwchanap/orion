@@ -80,7 +80,7 @@ This extends what `renderTree` already does today for member rows. Component pri
 **Lane and banks.** The backdrop is already a full-screen snow image, so it serves as the raised ground. Only the lane is drawn on top of it, as a cut into the snow.
 
 - A bank shows wherever the cell to the north is not lane. This also gives the right result where two stretches touch in Aurora Gate and The Cold Heart.
-- The lane runs from the gate to the left edge of the screen at any width. On a 320 pt screen the board is only about 153 pt wide, so this is more than four cells. The lane renderer therefore adds cells to the west of the route before it picks tiles. The tile rules stay as they are and give a straight tile on six stages and a corner on The Cold Heart, whose route starts by going south.
+- The lane runs from the gate to the left edge of the screen at any width. On a 320 pt screen the board is only about 153 pt wide, so this is more than four cells. The lane renderer therefore adds cells to the west of the route before it picks tiles. Past 24 cells, which only a board squeezed by an open panel reaches, the lane goes on as one plain strip. The tile rules stay as they are and give a straight tile on six stages and a corner on The Cold Heart, whose route starts by going south.
 - While zoomed, the drawing area keeps its top and bottom limits but spans the full screen width. Otherwise the lane would stop just short of the edge.
 - `BoardComponent` draws the lane and banks directly each frame, as it does with the path tiles today. There is no cached picture and no separate lane component.
 
@@ -92,7 +92,7 @@ This extends what `renderTree` already does today for member rows. Component pri
 
 - A shot is drawn on a straight line from the weapon, on the snow, to the target's mid-body, by how much of the flight is done. Progress is the distance flown as a share of the distance flown plus the distance left to the target, so it follows a moving target. This replaces the 0.12-second glide, which would leave a kink now that the two ends are at different heights.
 - A shot hits as soon as it is within the target's radius, or within one step of it, and is then removed. Its last drawn position is therefore short of the body, and in a slow frame it may not be drawn near the target at all. So every successful hit leaves a brief impact flash at the target's mid-body, saved at the moment of the hit. It is one new silent kind of the existing combat feedback, which is always drawn at least once. If the target is already gone, there is no flash. When a shot hits does not change.
-- Chain lightning, beams and kill effects are drawn at mid-body height. Beams start at the weapon.
+- Chain lightning, beams and kill effects are drawn at mid-body height. Beams start at the weapon; a piercing beam runs to its target and then along the firing line, through everyone else it hits.
 - Drones cruise at one fixed height and keep the short glide from the weapon. When a drone deals damage, the same impact flash appears at the mid-body of the enemy it damaged, which may not be the one it was launched at.
 
 ### Sizes

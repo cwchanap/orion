@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_enemy_sprites.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
+import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
@@ -186,6 +187,24 @@ void main() {
         }
       }
     }
+  });
+
+  test('a board squeezed to a sliver costs no more to draw', () async {
+    final game = await start(OrionCampaign.stages.first, const Size(320, 568));
+    int calls() {
+      tick(game, 0);
+      final canvas = TestRecordingCanvas();
+      game.children.whereType<BoardComponent>().single.renderTerrain(
+        canvas,
+        westEdge: -game.boardPointOnCanvas(Offset.zero).dx / scaleOf(game),
+      );
+      return canvas.invocations.length;
+    }
+
+    final open = calls();
+    // What an expanded Field Modules panel can leave of the board.
+    game.setBoardViewport(const Rect.fromLTRB(3, 82, 317, 83));
+    expect(calls(), lessThan(open * 3));
   });
 
   test('every enemy type wears its own sprite, also when Endless Watch '
