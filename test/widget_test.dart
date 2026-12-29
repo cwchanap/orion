@@ -9884,8 +9884,15 @@ void main() {
       // The briefing sheet is already fully visible under reduced motion —
       // no slide transition to wait out: one pump after the tap is enough.
       await openStageBriefingFromMap(tester, settle: false);
-      expect(findOrionTitle('Ember Road'), findsOneWidget);
-      expect(findOrionTooltip('Start Mission'), findsOneWidget);
+      // Widget presence alone would also pass mid-slide: the sheet must
+      // already fill the view, and the title and launch action must be
+      // hit-testable, not parked below the fold or still translated in.
+      expect(
+        tester.getRect(find.byKey(const ValueKey('stage-briefing'))),
+        const Rect.fromLTRB(0, 0, 360, 640),
+      );
+      expect(findOrionTitle('Ember Road').hitTestable(), findsOneWidget);
+      expect(findOrionTooltip('Start Mission').hitTestable(), findsOneWidget);
 
       // Dismiss without starting the mission.
       await tester.tap(findOrionTooltip('Dismiss'));
