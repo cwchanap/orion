@@ -2326,8 +2326,7 @@ void main() {
         id: OrionCampaign.stageOne.id,
         pathCells: OrionCampaign.stageOne.pathCells,
         waves: OrionCampaign.stageOne.waves,
-        mapColumn: OrionCampaign.stageOne.mapColumn,
-        mapRow: OrionCampaign.stageOne.mapRow,
+        mapPosition: OrionCampaign.stageOne.mapPosition,
       );
       await _pumpBriefing(tester, stage: fixture);
       expect(section(), findsNothing);

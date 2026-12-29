@@ -17,8 +17,6 @@ StageDefinition stageWithWaveCount(
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
     modifiers: modifiers,
   );
 }

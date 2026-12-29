@@ -70,8 +70,6 @@ void main() {
       id: 'test-fixture',
       pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
       waves: const [],
-      mapColumn: 0,
-      mapRow: 0,
     );
     expect(fixture.name(englishL10n), 'test-fixture');
     expect(fixture.mapLabel(englishL10n), 'test-fixture');

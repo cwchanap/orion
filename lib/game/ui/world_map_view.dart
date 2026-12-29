@@ -178,9 +178,9 @@ class _WorldMapViewState extends State<WorldMapView> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    SectorMapLayout.horizontalPadding,
+                    _LegacySectorMapLayout.horizontalPadding,
                     8,
-                    SectorMapLayout.horizontalPadding,
+                    _LegacySectorMapLayout.horizontalPadding,
                     0,
                   ),
                   child: Column(
@@ -208,9 +208,11 @@ class _WorldMapViewState extends State<WorldMapView> {
                       final regionSize = region.biggest;
                       final plotHeight = math.max(
                         regionSize.height - _footerReserveExtent,
-                        SectorMapLayout.minContentHeightFor(widget.stages),
+                        _LegacySectorMapLayout.minContentHeightFor(
+                          widget.stages,
+                        ),
                       );
-                      final sectorLayout = SectorMapLayout.fromStages(
+                      final sectorLayout = _LegacySectorMapLayout.fromStages(
                         stages: widget.stages,
                         size: Size(regionSize.width, plotHeight),
                       );
@@ -438,9 +440,9 @@ class _EmptySectorMap extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: SectorMapLayout.horizontalPadding,
+          left: _LegacySectorMapLayout.horizontalPadding,
           top: 8,
-          right: SectorMapLayout.horizontalPadding,
+          right: _LegacySectorMapLayout.horizontalPadding,
           child: _SectorHeader(
             showTitle: showTitle,
             mainCleared: 0,
@@ -1574,4 +1576,142 @@ class _MissionDestination extends StatelessWidget {
       ),
     );
   }
+}
+
+// TODO(ORION-43 task 3): delete with the WorldMapView rebuild. This is a
+// copy of the pre-redesign SectorMapLayout geometry so the current view
+// keeps rendering exactly as before while the new SectorMapLayout lands
+// for the rebuild. The old grid fallback needed mapColumn/mapRow, which no
+// longer exist, so unanchored stages are placed from their mapPosition
+// fractions instead; every stage the view receives today is anchored, so
+// that path is unreachable in practice.
+final class _LegacySectorMapLayout {
+  _LegacySectorMapLayout._(this._size, this._fallbackNodeRects);
+
+  static const horizontalPadding = 12.0;
+  static const nodeSize = Size(72, 94);
+
+  /// Vertical insets the node field keeps inside its own box. Anchored and
+  /// fallback-placed nodes share this frame, so both baselines agree.
+  static const plotTopInset = 28.0;
+  static const plotBottomInset = 24.0;
+
+  /// Smallest node-top spread that keeps the tightest anchor pair a full
+  /// node apart.
+  static const minNodeSpan = 300.0;
+
+  static const _anchors = <String, Offset>{
+    'outpost-alpha': Offset(70 / 393, 640 / 852),
+    'nebula-relay': Offset(150 / 393, 550 / 852),
+    'salvage-rift': Offset(262 / 393, 588 / 852),
+    'asteroid-foundry': Offset(118 / 393, 420 / 852),
+    'aurora-gate': Offset(228 / 393, 370 / 852),
+    'void-bastion': Offset(318 / 393, 440 / 852),
+    'singularity-core': Offset(232 / 393, 240 / 852),
+  };
+
+  static final double _anchorMinDy = _anchors.values
+      .map((anchor) => anchor.dy)
+      .reduce(math.min);
+  static final double _anchorMaxDy = _anchors.values
+      .map((anchor) => anchor.dy)
+      .reduce(math.max);
+
+  final Size _size;
+  final Map<String, Rect> _fallbackNodeRects;
+
+  factory _LegacySectorMapLayout.fromStages({
+    required List<StageDefinition> stages,
+    required Size size,
+  }) {
+    if (stages.isEmpty) {
+      throw ArgumentError.value(stages, 'stages', 'Must not be empty');
+    }
+    final contentWidth = size.width.clamp(360, double.infinity);
+    final nodeSpan = math.max(
+      0.0,
+      size.height - plotTopInset - plotBottomInset - nodeSize.height,
+    );
+    final maxFallbackTop = math.max(
+      size.height - plotBottomInset - nodeSize.height,
+      plotTopInset,
+    );
+    final maxFallbackLeft = math.max(
+      contentWidth - nodeSize.width - horizontalPadding,
+      horizontalPadding,
+    );
+    final fallbackNodeRects = <String, Rect>{};
+    var fallbackRow = 0;
+    for (final stage in stages) {
+      if (_anchors.containsKey(stage.id)) continue;
+      final position = stage.mapPosition;
+      if (position != null) {
+        fallbackNodeRects[stage.id] = Rect.fromLTWH(
+          (position.x * contentWidth - nodeSize.width / 2).clamp(
+            horizontalPadding,
+            maxFallbackLeft,
+          ),
+          (plotTopInset + position.y * nodeSpan).clamp(
+            plotTopInset,
+            maxFallbackTop,
+          ),
+          nodeSize.width,
+          nodeSize.height,
+        );
+      } else {
+        fallbackNodeRects[stage.id] = Rect.fromLTWH(
+          horizontalPadding,
+          plotTopInset + fallbackRow * (nodeSize.height + 8),
+          nodeSize.width,
+          nodeSize.height,
+        );
+        fallbackRow += 1;
+      }
+    }
+    return _LegacySectorMapLayout._(size, fallbackNodeRects);
+  }
+
+  double get _contentWidth => _size.width.clamp(360, double.infinity);
+
+  /// Vertical distance node tops can spread over inside the plot box.
+  double get _nodeSpan => math.max(
+    0.0,
+    _size.height - plotTopInset - plotBottomInset - nodeSize.height,
+  );
+
+  /// Smallest plot height that keeps every node a full node apart. The
+  /// caller grows the plot (and scrolls) rather than let nodes overlap
+  /// below this height.
+  static double minContentHeightFor(List<StageDefinition> stages) {
+    if (stages.isEmpty) {
+      throw ArgumentError.value(stages, 'stages', 'Must not be empty');
+    }
+    return plotTopInset + plotBottomInset + nodeSize.height + minNodeSpan;
+  }
+
+  Rect nodeRect(StageDefinition stage) {
+    final anchor = _anchors[stage.id];
+    if (anchor != null) {
+      // Fit the anchor dy range into the plot's own top/bottom insets.
+      final t = (anchor.dy - _anchorMinDy) / (_anchorMaxDy - _anchorMinDy);
+      return Rect.fromLTWH(
+        anchor.dx * _contentWidth - nodeSize.width / 2,
+        plotTopInset + t * _nodeSpan,
+        nodeSize.width,
+        nodeSize.height,
+      );
+    }
+    return _fallbackNodeRects[stage.id] ??
+        Rect.fromLTWH(
+          horizontalPadding,
+          plotTopInset,
+          nodeSize.width,
+          nodeSize.height,
+        );
+  }
+
+  /// Total width the plot content occupies. The anchored campaign never
+  /// exceeds the viewport width, so this only enforces the 360px floor the
+  /// old grid fallback could overflow past.
+  double get plotContentWidth => _contentWidth;
 }

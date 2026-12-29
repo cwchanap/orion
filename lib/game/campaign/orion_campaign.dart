@@ -18,8 +18,7 @@ class OrionCampaign {
       blueprint: RunModuleId.relayCalibration,
       firstClearScrip: 900,
       replayScrip: 100,
-      mapColumn: 0,
-      mapRow: 1,
+      mapPosition: (x: 0.26, y: 0.86),
     ),
     StageDefinition(
       id: 'nebula-relay',
@@ -31,8 +30,7 @@ class OrionCampaign {
       blueprint: RunModuleId.relayArc,
       firstClearScrip: 180,
       replayScrip: 120,
-      mapColumn: 1,
-      mapRow: 1,
+      mapPosition: (x: 0.47, y: 0.65),
       modifiers: const [StageModifier.shieldRecharge],
     ),
     StageDefinition(
@@ -46,8 +44,7 @@ class OrionCampaign {
       blueprint: RunModuleId.salvagedDrones,
       firstClearScrip: 220,
       replayScrip: 140,
-      mapColumn: 2,
-      mapRow: 0,
+      mapPosition: (x: 0.79, y: 0.71),
       modifiers: const [StageModifier.swarmBounty],
     ),
     StageDefinition(
@@ -60,8 +57,7 @@ class OrionCampaign {
       blueprint: RunModuleId.foundryNanites,
       firstClearScrip: 240,
       replayScrip: 160,
-      mapColumn: 2,
-      mapRow: 1,
+      mapPosition: (x: 0.28, y: 0.48),
       modifiers: const [StageModifier.reinforcedArmor],
     ),
     StageDefinition(
@@ -74,8 +70,7 @@ class OrionCampaign {
       blueprint: RunModuleId.auroraFocus,
       firstClearScrip: 300,
       replayScrip: 200,
-      mapColumn: 3,
-      mapRow: 1,
+      mapPosition: (x: 0.54, y: 0.31),
       modifiers: const [StageModifier.regenPressurePulses],
     ),
     StageDefinition(
@@ -89,8 +84,7 @@ class OrionCampaign {
       blueprint: RunModuleId.siegeRounds,
       firstClearScrip: 380,
       replayScrip: 220,
-      mapColumn: 4,
-      mapRow: 2,
+      mapPosition: (x: 0.83, y: 0.36),
       modifiers: const [
         StageModifier.reducedStartingHealth,
         StageModifier.enhancedClearBonus,
@@ -106,8 +100,7 @@ class OrionCampaign {
       blueprint: RunModuleId.gravityEcho,
       firstClearScrip: 440,
       replayScrip: 260,
-      mapColumn: 4,
-      mapRow: 1,
+      mapPosition: (x: 0.38, y: 0.14),
       modifiers: const [
         StageModifier.enemySpeedSurge,
         StageModifier.amplifiedGravityWells,
@@ -223,6 +216,13 @@ class OrionCampaign {
             1) {
           errors.add('${stage.id} path is not continuous at index $index.');
         }
+      }
+      final mapPosition = stage.mapPosition;
+      if (mapPosition == null) {
+        errors.add('${stage.id} must define a map position.');
+      } else if (!(mapPosition.x >= 0 && mapPosition.x <= 1) ||
+          !(mapPosition.y >= 0 && mapPosition.y <= 1)) {
+        errors.add('${stage.id} map position must be within 0 to 1.');
       }
       final bossGroups = <int>[];
       for (var w = 0; w < stage.waves.length; w++) {

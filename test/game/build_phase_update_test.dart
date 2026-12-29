@@ -42,8 +42,6 @@ void main() {
           clearBonus: 30,
         ),
       ],
-      mapColumn: 0,
-      mapRow: 0,
     );
   }
 
