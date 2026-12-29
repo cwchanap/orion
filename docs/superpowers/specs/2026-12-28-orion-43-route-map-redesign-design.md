@@ -31,7 +31,8 @@ Today a tap opens the briefing at once and the panel only ever shows the recomme
 | --- | --- |
 | Open the map | The recommended route is selected, using the existing `recommendedStage` rule. |
 | Tap any route, locked or not | It becomes the selected route. Nothing else opens. |
-| Deploy on an open or cleared route | The existing briefing opens for that route. Dismissing it returns to the map with the same route selected. |
+| Deploy on an open or cleared route | The existing briefing opens for that route. Dismissing it returns to the map with the same route selected, and Deploy opens that route again. |
+| Deploy right after another tap, before the screen redraws | Deploy reads the selection, the busy flag and the lock when it fires, not when it was drawn. It opens the newly selected route, or nothing if that route is locked. It never opens the earlier one. |
 | A locked route is selected | The panel still shows its waves and Hearth health. The button is disabled and reads `LOCKED`, with `Clear Frozen Rail Yard to unlock` below. |
 | A save or reset is in flight | Deploy is disabled and shows a spinner with `SAVING…` under its label. Routes can still be selected. A locked route keeps its `LOCKED` state. |
 | The recommended route changes while the map is open, such as after a reset | The selection returns to the recommended route. |
@@ -55,7 +56,9 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in t
 
 **Panel.** An 80 × 64 picture, the route name, then the wave count and Hearth health with their icons. When compact, the picture is 54 × 46.
 
-**Deploy.** The bevelled gold button that Flare uses, 56 high at both sizes. That height holds the two-line locked and saving states in all three languages, so selecting a route never moves the map.
+**Deploy.** The bevelled gold button that Flare uses. At default text it is 56 high at both sizes, which holds the two-line locked and saving states in all three languages. Selecting a route, or starting or ending a save, then moves no node as long as the shell message stays the same.
+
+The 56 is a minimum. With larger text a wrapped reason makes the button taller, the panel can grow too, and the plot takes what is left. Nodes may then move when the selection changes. That is accepted, because reserving the tallest state would need measured text.
 
 **When it does not fit.** The plot never gets shorter than 240 px. With larger text or in landscape, the plot, panel and button scroll together as one region. The map's own text wraps and is never cut.
 
@@ -79,7 +82,7 @@ A throwaway widget test ran this structure in the real shell with the real title
   - The shell gets `_mapFeedback` on the map and `_shellFeedback` on the other tabs. No writer changes, so no notice is lost.
 - The map's busy flag is `_isBusy`, as for Camp and Flare. The "is locked" message and its callback go, because selecting a locked route now explains itself. `_startStage` keeps its unlock guard and its busy messages.
 - **`orion_menu_shell.dart`:** the map's visible title uses the existing short string `Map`, as in the mockup. `PATROL MAP` is cut to `PATROL…` at 320 px today. Its spoken name stays `Patrol Map`, as on the tab. `OrionTitle` always speaks its visible text, so it gains an optional `semanticsLabel`.
-- **Strings.** New: the locked label, the unlock reason, the panel sentence, and the spoken forms of the button. `mapDeploy` becomes `DEPLOY`, like the other gold buttons. Every string that only the deleted parts used goes from all three ARB files. The short stage names stay, because the Codex uses them, and so does the reset message.
+- **Strings.** New: the unlock reason, the panel sentence, and the spoken forms of the button. The locked label is the existing `commonStatusLocked` in capitals. `mapDeploy` becomes `DEPLOY`, like the other gold buttons. Every string that only the deleted parts used goes from all three ARB files. The short stage names stay, because the Codex uses them, and so does the reset message.
 
 ## 5. Trade-offs
 
@@ -87,4 +90,4 @@ A throwaway widget test ran this structure in the real shell with the real title
 - **Names leave the map.** Only the selected route shows its name, as in the mockup. This is what lets seven routes fit at 320 px. Each node keeps its tooltip and spoken label.
 - **Modifiers, route numbers, optional rewards and blueprints are no longer visible on the map.** The briefing already shows them, one tap away. The tracker asks for less text.
 - **Medal icons instead of the mockup's plain check.** The map is where a player looks for a route that still lacks gold.
-- **Shell messages push the map down.** A message takes 30 px at the top, or 46 when it wraps to its maximum of two lines. The plot still has 246 px at 320 × 568. The nodes move only when a message appears or clears, not when a route is selected.
+- **Shell messages push the map down.** A message takes 30 px at the top, or 46 when it wraps to its maximum of two lines. The plot still has 246 px at 320 × 568. At default text the nodes move only when a message appears or clears, not when a route is selected.
