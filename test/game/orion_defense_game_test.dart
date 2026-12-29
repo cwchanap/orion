@@ -1770,8 +1770,6 @@ void main() {
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
       final completions = <StageCompletion>[];
       final game = OrionDefenseGame(
@@ -3693,8 +3691,6 @@ void main() {
               ),
             ],
             modifiers: const [StageModifier.regenPressurePulses],
-            mapColumn: 0,
-            mapRow: 0,
           );
           final game = OrionDefenseGame(squad: testGameSquad, stage: stage);
           game.onGameResize(Vector2(800, 1200));
@@ -6523,8 +6519,6 @@ void main() {
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       /// Five empty unlock waves, then [enemyCount] enemies walking the
@@ -6562,8 +6556,6 @@ void main() {
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       /// Resizes, deploys [member] at cell (0,1), starts wave 1, spawns
@@ -7906,8 +7898,6 @@ StageDefinition _modifierStage({
       ),
     ],
     modifiers: modifiers,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -7923,8 +7913,6 @@ StageDefinition _clearBonusStage({required int clearBonus, int waveCount = 2}) {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -7951,8 +7939,6 @@ StageDefinition _singleEnemyStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -7980,8 +7966,6 @@ StageDefinition _twoEnemyDelayedSpawnStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8009,8 +7993,6 @@ StageDefinition _twoEnemyImmediateSpawnStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8058,8 +8040,6 @@ StageDefinition _bossSummonStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8094,8 +8074,6 @@ StageDefinition _multipleBossStage() {
     unlockDependencies: [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8123,8 +8101,6 @@ StageDefinition _singleBossVictoryStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8151,8 +8127,6 @@ StageDefinition _lethalSingleEnemyStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8180,8 +8154,6 @@ StageDefinition _oneEnemyStage({int waveCount = 1}) {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8214,8 +8186,6 @@ StageDefinition _impactColocatedStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8244,8 +8214,6 @@ StageDefinition _twoEnemyStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8275,8 +8243,6 @@ StageDefinition _twoEnemyDefeatStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8310,8 +8276,6 @@ StageDefinition _droneBayUnlockStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8341,8 +8305,6 @@ StageDefinition _droneBayModuleRefreshStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8376,8 +8338,6 @@ StageDefinition _gravityWellModuleRefreshStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 
@@ -8413,8 +8373,6 @@ StageDefinition _gravityWellUnlockStage({
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
     modifiers: modifiers,
   );
 }
@@ -8446,8 +8404,6 @@ StageDefinition _lethalGravityFieldStage() {
     unlockDependencies: const [],
     isMainPath: true,
     mainPathOrder: 1,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }
 

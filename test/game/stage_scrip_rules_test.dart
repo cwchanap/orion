@@ -110,8 +110,6 @@ void main() {
         id: 'zero-scrip',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       expect(stage.firstClearScrip, 0);
@@ -182,8 +180,6 @@ void main() {
         id: 'zero-scrip',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       expect(StageScripRules.leftoverGoldBonus(stage, 0), 0);
@@ -202,7 +198,5 @@ StageDefinition _scripStage({
     waves: const [],
     firstClearScrip: firstClearScrip,
     replayScrip: replayScrip,
-    mapColumn: 0,
-    mapRow: 0,
   );
 }

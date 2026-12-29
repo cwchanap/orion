@@ -14,8 +14,7 @@ class StageDefinition {
     this.blueprint,
     this.firstClearScrip = 0,
     this.replayScrip = 0,
-    required this.mapColumn,
-    required this.mapRow,
+    this.mapPosition,
     List<StageModifier> modifiers = const [],
   }) : pathCells = List.unmodifiable(pathCells),
        waves = List.unmodifiable(waves),
@@ -45,8 +44,11 @@ class StageDefinition {
   /// including the first; zero for lightweight test fixtures outside
   /// campaign validation.
   final int replayScrip;
-  final int mapColumn;
-  final int mapRow;
+
+  /// The stage's centre on the route map, as fractions of the plot (0–1,
+  /// y growing downward). Optional so fixtures that never show the map can
+  /// omit it; campaign validation and the map layout both require it.
+  final ({double x, double y})? mapPosition;
   final List<StageModifier> modifiers;
 
   /// The number shown beside this stage as "ROUTE nn" on the map and in its

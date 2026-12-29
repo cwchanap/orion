@@ -31,8 +31,6 @@ void main() {
         ),
         WaveDefinition(groups: [], clearBonus: 0),
       ],
-      mapColumn: 0,
-      mapRow: 0,
     );
   }
 
@@ -57,8 +55,6 @@ void main() {
           clearBonus: 30,
         ),
       ],
-      mapColumn: 0,
-      mapRow: 0,
     );
   }
 

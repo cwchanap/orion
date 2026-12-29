@@ -68,8 +68,6 @@ void main() {
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
         modifiers: const [StageModifier.shieldRecharge],
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       expect(
@@ -144,8 +142,6 @@ void main() {
         id: 'blueprint-less',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       expect(stage.blueprint, isNull);
@@ -165,8 +161,7 @@ void main() {
           reward: source.reward,
           firstClearScrip: source.firstClearScrip,
           replayScrip: source.replayScrip,
-          mapColumn: source.mapColumn,
-          mapRow: source.mapRow,
+          mapPosition: source.mapPosition,
           modifiers: const [
             StageModifier.shieldRecharge,
             StageModifier.shieldRecharge,
@@ -626,8 +621,6 @@ void main() {
         id: 'scrip-less',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [],
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       expect(stage.firstClearScrip, 0);
@@ -639,6 +632,93 @@ void main() {
         _stage(id: 'stage-1', mainPathOrder: 1),
         _stage(id: 'stage-2', mainPathOrder: 2),
         _stage(id: 'stage-3', mainPathOrder: 3),
+        _stage(id: 'stage-4', mainPathOrder: 4),
+        _stage(id: 'stage-5', mainPathOrder: 5),
+        _stage(
+          id: 'side-a',
+          isMainPath: false,
+          reward: CampaignReward.bonusGold,
+        ),
+        _stage(
+          id: 'side-b',
+          isMainPath: false,
+          reward: CampaignReward.bonusHealth,
+        ),
+      ];
+
+      expect(OrionCampaign.validateStages(stages), isEmpty);
+    });
+
+    test('validation rejects a stage with no map position', () {
+      final invalidStages = [
+        _stage(id: 'stage-1', mainPathOrder: 1, mapPosition: null),
+        _stage(id: 'stage-2', mainPathOrder: 2),
+        _stage(id: 'stage-3', mainPathOrder: 3),
+        _stage(id: 'stage-4', mainPathOrder: 4),
+        _stage(id: 'stage-5', mainPathOrder: 5),
+        _stage(
+          id: 'side-a',
+          isMainPath: false,
+          reward: CampaignReward.bonusGold,
+        ),
+        _stage(
+          id: 'side-b',
+          isMainPath: false,
+          reward: CampaignReward.bonusHealth,
+        ),
+      ];
+
+      final errors = OrionCampaign.validateStages(invalidStages);
+
+      expect(errors, contains('stage-1 must define a map position.'));
+    });
+
+    test('validation rejects map positions outside the 0 to 1 range', () {
+      final invalidStages = [
+        _stage(
+          id: 'stage-1',
+          mainPathOrder: 1,
+          mapPosition: const (x: -0.1, y: 0.5),
+        ),
+        _stage(
+          id: 'stage-2',
+          mainPathOrder: 2,
+          mapPosition: const (x: 0.5, y: 1.5),
+        ),
+        _stage(id: 'stage-3', mainPathOrder: 3),
+        _stage(id: 'stage-4', mainPathOrder: 4),
+        _stage(id: 'stage-5', mainPathOrder: 5),
+        _stage(
+          id: 'side-a',
+          isMainPath: false,
+          reward: CampaignReward.bonusGold,
+        ),
+        _stage(
+          id: 'side-b',
+          isMainPath: false,
+          reward: CampaignReward.bonusHealth,
+        ),
+      ];
+
+      final errors = OrionCampaign.validateStages(invalidStages);
+
+      expect(errors, contains('stage-1 map position must be within 0 to 1.'));
+      expect(errors, contains('stage-2 map position must be within 0 to 1.'));
+    });
+
+    test('validation accepts map positions on the 0 to 1 boundary', () {
+      final stages = [
+        _stage(
+          id: 'stage-1',
+          mainPathOrder: 1,
+          mapPosition: const (x: 0, y: 0),
+        ),
+        _stage(id: 'stage-2', mainPathOrder: 2),
+        _stage(
+          id: 'stage-3',
+          mainPathOrder: 3,
+          mapPosition: const (x: 1, y: 1),
+        ),
         _stage(id: 'stage-4', mainPathOrder: 4),
         _stage(id: 'stage-5', mainPathOrder: 5),
         _stage(
@@ -759,6 +839,7 @@ StageDefinition _stage({
   List<WaveDefinition>? waves,
   int firstClearScrip = 900,
   int replayScrip = 100,
+  ({double x, double y})? mapPosition = const (x: 0.5, y: 0.5),
 }) {
   return StageDefinition(
     id: id,
@@ -769,8 +850,7 @@ StageDefinition _stage({
     reward: reward,
     firstClearScrip: firstClearScrip,
     replayScrip: replayScrip,
-    mapColumn: mainPathOrder ?? 0,
-    mapRow: isMainPath ? 1 : 0,
+    mapPosition: mapPosition,
   );
 }
 

@@ -561,8 +561,6 @@ void main() {
         pathCells: pathCells,
         waves: waves,
         unlockDependencies: dependencies,
-        mapColumn: 2,
-        mapRow: 1,
       );
 
       pathCells.add(const GridPosition(2, 0));
@@ -747,7 +745,5 @@ StageDefinition _stage({
     isMainPath: isMainPath,
     mainPathOrder: mainPathOrder,
     reward: reward,
-    mapColumn: mainPathOrder ?? 0,
-    mapRow: isMainPath ? 1 : 0,
   );
 }

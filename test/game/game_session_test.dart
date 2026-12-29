@@ -292,8 +292,6 @@ void main() {
         unlockDependencies: [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       // The starter squad's styles (laser, rocket) bound the recommendation:
@@ -337,8 +335,6 @@ void main() {
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: const [WaveDefinition(groups: [], clearBonus: 30)],
         modifiers: const [StageModifier.enhancedClearBonus],
-        mapColumn: 0,
-        mapRow: 0,
       );
       final session = GameSession.initial(squad: testDeploySquad, stage: stage);
       final startingGold = session.gold;
@@ -1013,8 +1009,6 @@ void main() {
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
       final session = GameSession.initial(squad: testDeploySquad, stage: stage);
 
@@ -1040,8 +1034,6 @@ void main() {
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
       final session = GameSession.initial(squad: testDeploySquad, stage: stage);
 
@@ -1073,8 +1065,6 @@ void main() {
         unlockDependencies: const [],
         isMainPath: true,
         mainPathOrder: 1,
-        mapColumn: 0,
-        mapRow: 0,
       );
 
       expect(
@@ -1203,8 +1193,6 @@ void main() {
           WaveDefinition(groups: [], clearBonus: 0),
         ],
         modifiers: const [StageModifier.enhancedClearBonus],
-        mapColumn: 0,
-        mapRow: 0,
       );
       final session = GameSession.initial(squad: testDeploySquad, stage: stage);
 
@@ -2380,8 +2368,6 @@ void main() {
         id: 'endless-distinct-stage',
         pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
         waves: waves,
-        mapColumn: 0,
-        mapRow: 0,
       );
       final session = GameSession.initial(
         squad: testDeploySquad,
@@ -2449,8 +2435,6 @@ void main() {
             clearBonus: 50,
           ),
         ],
-        mapColumn: 0,
-        mapRow: 0,
       );
       final session = GameSession.initial(
         squad: testDeploySquad,

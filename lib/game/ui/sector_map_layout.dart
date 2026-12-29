@@ -20,169 +20,191 @@ final class SectorRoute {
   final StageMedal? medal;
 }
 
-final class SectorMapLayout {
-  const SectorMapLayout._(
-    this._size, {
-    required this.maxColumn,
-    required this.maxRow,
-    required this._hasUnanchoredStages,
+/// One route node's geometry inside the map plot, in plot coordinates.
+/// Every rect stays inside the plot: [SectorMapLayout] clamps the node
+/// centre inward until the node disc, its selection glow and the bottom
+/// badge all fit.
+final class SectorMapNode {
+  const SectorMapNode({
+    required this.stage,
+    required this.center,
+    required this.diameter,
+    required this.nodeRect,
+    required this.glowRect,
+    required this.badgeRect,
+    required this.tapRect,
+    required this.isLocked,
   });
 
-  static const railWidth = 52.0;
-  static const horizontalPadding = 12.0;
-  static const nodeSize = Size(72, 94);
+  final StageDefinition stage;
 
-  /// Vertical insets the node field keeps inside its own box. Anchored and
-  /// grid-placed nodes share this frame, so both baselines agree. The top
-  /// inset also reserves headroom for the recommended node's NEXT flag,
-  /// which hangs 24px above its crest and would otherwise clip against the
-  /// scroll viewport for the topmost stage. The bottom inset likewise
-  /// reserves room for the bottommost node's caption — its chip and medal
-  /// pips reach ~17px below the node rect and would clip against the
-  /// plot's own bounds.
-  static const plotTopInset = 28.0;
-  static const plotBottomInset = 24.0;
+  /// Centre of the node disc.
+  final Offset center;
 
-  /// Smallest node-top spread that keeps the tightest anchor pair a full
-  /// node apart. The closest pair (singularity-core/aurora-gate and
-  /// nebula-relay/asteroid-foundry) spans ~0.325 of the anchor dy range, so
-  /// 300 guarantees ~97px between node tops at the minimum content height.
-  static const minNodeSpan = 300.0;
+  /// Node disc diameter in plot pixels.
+  final double diameter;
 
-  final Size _size;
-  final int maxColumn;
-  final int maxRow;
-  final bool _hasUnanchoredStages;
+  /// Bounds of the node disc itself.
+  final Rect nodeRect;
+
+  /// Node disc plus the ordinary selection glow around it.
+  final Rect glowRect;
+
+  /// The status badge pinned to the node's bottom edge.
+  final Rect badgeRect;
+
+  /// Hit target: a square of at least 48x48 centred on [center]. Tap rects
+  /// of different nodes never overlap.
+  final Rect tapRect;
+
+  /// Whether the stage is locked for [SectorMapLayout]'s progress; locked
+  /// nodes render smaller and dimmed.
+  final bool isLocked;
+}
+
+/// Pure geometry for the route map plot: where each stage's node sits and
+/// how big it is for a given plot [size]. The plot never scrolls
+/// horizontally — every rect the view can draw is inside the plot bounds.
+final class SectorMapLayout {
+  SectorMapLayout._(this.size, this.nodesById);
+
+  /// Playable node diameter: 14% of plot height, clamped to 48–72.
+  static const playableNodeFraction = 0.14;
+  static const minNodeDiameter = 48.0;
+  static const maxNodeDiameter = 72.0;
+
+  /// Locked node diameter: 12.5% of plot height, clamped to 44–64.
+  static const lockedNodeFraction = 0.125;
+  static const minLockedNodeDiameter = 44.0;
+  static const maxLockedNodeDiameter = 64.0;
+
+  /// Every node's hit target is at least this square.
+  static const minTapTarget = 48.0;
+
+  /// The ordinary selection glow reaches this far past the node edge. The
+  /// badge may hang further below the node — the reserved bottom extent
+  /// covers whichever reaches lower.
+  static const glowPadding = 10.0;
+
+  /// Side of the square status badge centred on the node's bottom edge.
+  static const badgeDiameter = 24.0;
+
+  /// The plot size this layout was computed for.
+  final Size size;
+
+  /// Per-stage geometry keyed by stage id, in stage order.
+  final Map<String, SectorMapNode> nodesById;
 
   factory SectorMapLayout.fromStages({
     required List<StageDefinition> stages,
     required Size size,
+    required CampaignProgress progress,
   }) {
     if (stages.isEmpty) {
       throw ArgumentError.value(stages, 'stages', 'Must not be empty');
     }
     return SectorMapLayout._(
       size,
-      maxColumn: stages
-          .map((stage) => stage.mapColumn)
-          .reduce((left, right) => left > right ? left : right),
-      maxRow: stages
-          .map((stage) => stage.mapRow)
-          .reduce((left, right) => left > right ? left : right),
-      hasUnanchoredStages: stages.any(
-        (stage) => !_anchors.containsKey(stage.id),
+      Map.unmodifiable({
+        for (final stage in stages) stage.id: _nodeFor(stage, size, progress),
+      }),
+    );
+  }
+
+  static SectorMapNode _nodeFor(
+    StageDefinition stage,
+    Size size,
+    CampaignProgress progress,
+  ) {
+    final position = stage.mapPosition;
+    if (position == null) {
+      throw ArgumentError.value(
+        stage.id,
+        'mapPosition',
+        'Stage has no map position.',
+      );
+    }
+    // The negated form also rejects NaN, which no range comparison matches.
+    if (!(position.x >= 0 && position.x <= 1) ||
+        !(position.y >= 0 && position.y <= 1)) {
+      throw ArgumentError.value(
+        position,
+        'mapPosition',
+        'Stage ${stage.id} position must be within 0 to 1.',
+      );
+    }
+
+    final isLocked = progress.statusFor(stage) == StageProgressStatus.locked;
+    final diameter = isLocked
+        ? _clamp(
+            lockedNodeFraction * size.height,
+            minLockedNodeDiameter,
+            maxLockedNodeDiameter,
+          )
+        : _clamp(
+            playableNodeFraction * size.height,
+            minNodeDiameter,
+            maxNodeDiameter,
+          );
+    final radius = diameter / 2;
+
+    // The bottom edge carries the badge, which hangs half its diameter
+    // below the node; the glow surrounds the disc on every side.
+    final sideExtent = radius + glowPadding;
+    final topExtent = radius + glowPadding;
+    final bottomExtent = math.max(
+      radius + glowPadding,
+      radius + badgeDiameter / 2,
+    );
+    final center = Offset(
+      _fitAxis(position.x * size.width, sideExtent, sideExtent, size.width),
+      _fitAxis(position.y * size.height, topExtent, bottomExtent, size.height),
+    );
+
+    final nodeRect = Rect.fromCenter(
+      center: center,
+      width: diameter,
+      height: diameter,
+    );
+    final tapSide = math.max(diameter, minTapTarget);
+    return SectorMapNode(
+      stage: stage,
+      center: center,
+      diameter: diameter,
+      nodeRect: nodeRect,
+      glowRect: nodeRect.inflate(glowPadding),
+      badgeRect: Rect.fromCenter(
+        center: Offset(center.dx, center.dy + radius),
+        width: badgeDiameter,
+        height: badgeDiameter,
       ),
+      tapRect: Rect.fromCenter(center: center, width: tapSide, height: tapSide),
+      isLocked: isLocked,
     );
   }
 
-  static const _anchors = <String, Offset>{
-    'outpost-alpha': Offset(70 / 393, 640 / 852),
-    'nebula-relay': Offset(150 / 393, 550 / 852),
-    'salvage-rift': Offset(262 / 393, 588 / 852),
-    'asteroid-foundry': Offset(118 / 393, 420 / 852),
-    'aurora-gate': Offset(228 / 393, 370 / 852),
-    'void-bastion': Offset(318 / 393, 440 / 852),
-    'singularity-core': Offset(232 / 393, 240 / 852),
-  };
+  static double _clamp(double value, double lo, double hi) =>
+      math.min(math.max(value, lo), hi);
 
-  static final double _anchorMinDy = _anchors.values
-      .map((anchor) => anchor.dy)
-      .reduce(math.min);
-  static final double _anchorMaxDy = _anchors.values
-      .map((anchor) => anchor.dy)
-      .reduce(math.max);
-
-  /// Vertical distance node tops can spread over inside the plot box.
-  double get _nodeSpan =>
-      (_size.height - plotTopInset - plotBottomInset - nodeSize.height).clamp(
-        0.0,
-        double.infinity,
-      );
-
-  /// Smallest plot height that keeps every node a full node apart: the
-  /// anchor fit needs [minNodeSpan]; unanchored grid rows need one node
-  /// height per row step. The caller should grow the plot (and scroll)
-  /// rather than let nodes overlap below this height.
-  double get minContentHeight =>
-      _minContentHeight(maxRow, _hasUnanchoredStages);
-
-  static double minContentHeightFor(List<StageDefinition> stages) {
-    if (stages.isEmpty) {
-      throw ArgumentError.value(stages, 'stages', 'Must not be empty');
-    }
-    var maxRow = stages.first.mapRow;
-    var hasUnanchoredStages = false;
-    for (final stage in stages) {
-      if (stage.mapRow > maxRow) maxRow = stage.mapRow;
-      if (!_anchors.containsKey(stage.id)) hasUnanchoredStages = true;
-    }
-    return _minContentHeight(maxRow, hasUnanchoredStages);
+  /// Keeps [position - topExtent, position + bottomExtent] inside
+  /// [0, limit]. When the limit is too small to satisfy both sides the
+  /// centre wins.
+  static double _fitAxis(
+    double position,
+    double topExtent,
+    double bottomExtent,
+    double limit,
+  ) {
+    final lo = math.min(topExtent, limit / 2);
+    final hi = math.max(limit - bottomExtent, lo);
+    if (position < lo) return lo;
+    if (position > hi) return hi;
+    return position;
   }
 
-  static double _minContentHeight(int maxRow, bool hasUnanchoredStages) {
-    final gridSpan = hasUnanchoredStages ? maxRow * nodeSize.height : 0.0;
-    return plotTopInset +
-        plotBottomInset +
-        nodeSize.height +
-        math.max(minNodeSpan, gridSpan);
-  }
-
-  Rect nodeRect(StageDefinition stage) {
-    final anchor = _anchors[stage.id];
-    if (anchor != null) {
-      // Fit the anchor dy range into the plot's own top/bottom insets: the
-      // chart fills whatever height it is given instead of floating inside
-      // a fixed 680px frame with a hand-tuned vertical offset.
-      final t = (anchor.dy - _anchorMinDy) / (_anchorMaxDy - _anchorMinDy);
-      return Rect.fromLTWH(
-        anchor.dx * _size.width.clamp(360, double.infinity) -
-            nodeSize.width / 2,
-        plotTopInset + t * _nodeSpan,
-        nodeSize.width,
-        nodeSize.height,
-      );
-    }
-    final xStep = _horizontalStep;
-    // Grid-placed stages share the anchored nodes' top baseline and spread;
-    // the row step floors at a full node height so compact boxes scroll
-    // instead of stacking every stage on one spot.
-    final yStep = maxRow == 0
-        ? 0.0
-        : math.max(_nodeSpan / maxRow, nodeSize.height);
-    return Rect.fromLTWH(
-      horizontalPadding + (stage.mapColumn * xStep),
-      plotTopInset + (stage.mapRow * yStep),
-      nodeSize.width,
-      nodeSize.height,
-    );
-  }
-
-  /// Horizontal step between adjacent columns. Never falls below
-  /// [nodeSize.width] so neighboring nodes cannot overlap; when the viewport
-  /// cannot fit all columns at that minimum, [plotContentWidth] exceeds the
-  /// available plot width and the view scrolls horizontally.
-  double get _horizontalStep {
-    final plotWidth = _size.width - (horizontalPadding * 2) - railWidth;
-    final availableWidth = (plotWidth - nodeSize.width).clamp(
-      0.0,
-      double.infinity,
-    );
-    final naturalStep = maxColumn == 0 ? 0.0 : availableWidth / maxColumn;
-    return naturalStep < nodeSize.width ? nodeSize.width : naturalStep;
-  }
-
-  /// Total width the plot content occupies (left padding + last column right
-  /// edge + right padding). When this exceeds the viewport's plot width the
-  /// caller should wrap the plot in a horizontal scroll.
-  double get plotContentWidth {
-    if (maxColumn <= 4) return _size.width.clamp(360, double.infinity);
-    final xStep = _horizontalStep;
-    return horizontalPadding +
-        (maxColumn * xStep) +
-        nodeSize.width +
-        horizontalPadding;
-  }
-
+  /// The painted connections between stages, derived from
+  /// [StageDefinition.unlockDependencies]. A dependency whose endpoint is
+  /// absent from [stages] is skipped rather than reported.
   static List<SectorRoute> routes(
     List<StageDefinition> stages,
     CampaignProgress progress,

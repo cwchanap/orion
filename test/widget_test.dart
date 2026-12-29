@@ -10895,8 +10895,6 @@ void main() {
             ),
             WaveDefinition(groups: [], clearBonus: 0),
           ],
-          mapColumn: 0,
-          mapRow: 0,
         ),
       );
       await tester.pumpWidget(
@@ -11372,8 +11370,6 @@ void main() {
             ),
             const WaveDefinition(groups: [], clearBonus: 0),
           ],
-          mapColumn: 0,
-          mapRow: 0,
         ),
       );
       Rect? reportedViewport;

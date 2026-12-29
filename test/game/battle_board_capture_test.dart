@@ -70,8 +70,6 @@ void main() {
         id: stage.id,
         pathCells: stage.pathCells,
         waves: [WaveDefinition(groups: groups, clearBonus: 0)],
-        mapColumn: 0,
-        mapRow: 0,
       );
 
   Future<OrionDefenseGame> start(StageDefinition stage, Size screen) async {
