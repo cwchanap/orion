@@ -310,7 +310,10 @@ class _MapPlotContent extends StatelessWidget {
           progress: progress,
         );
         return Stack(
-          clipBehavior: Clip.none,
+          // Nothing may paint past the plot: node shadows, the selection
+          // glow and the route dashes all live inside it by contract, and
+          // this clip is the backstop that keeps stray paint off the panel.
+          clipBehavior: Clip.hardEdge,
           children: [
             Positioned.fill(
               child: CustomPaint(
@@ -324,7 +327,7 @@ class _MapPlotContent extends StatelessWidget {
             ),
             for (final stage in stages)
               Positioned.fromRect(
-                rect: layout.nodesById[stage.id]!.tapRect,
+                rect: layout.nodesById[stage.id]!.hitRect,
                 child: _StageNode(
                   key: ValueKey('sector-stage-${stage.id}'),
                   node: layout.nodesById[stage.id]!,
@@ -350,8 +353,9 @@ class _MapPlotContent extends StatelessWidget {
 
 /// One route node: the stage's key art in a circle ringed by its status or
 /// medal colour, a single bottom-edge badge, and the cyan selection ring
-/// and glow when selected. The whole [SectorMapNode.tapRect] — always at
-/// least 48 × 48 — is the tap target, locked routes included.
+/// and glow when selected. The whole [SectorMapNode.hitRect] — the tap
+/// square grown to the badge's bottom edge — is the tap target, locked
+/// routes included.
 class _StageNode extends StatelessWidget {
   const _StageNode({
     super.key,
@@ -418,10 +422,11 @@ class _StageNode extends StatelessWidget {
               children: [
                 if (isSelected)
                   Positioned.fromRect(
-                    rect: node.nodeRect
-                        .inflate(5)
-                        .translate(-tapOrigin.dx, -tapOrigin.dy),
-                    child: const _SelectionGlow(),
+                    rect: node.glowRect.translate(-tapOrigin.dx, -tapOrigin.dy),
+                    child: _SelectionGlow(
+                      key: ValueKey('sector-stage-${stage.id}-glow'),
+                      diameter: node.diameter,
+                    ),
                   ),
                 Positioned.fromRect(
                   rect: node.nodeRect.translate(-tapOrigin.dx, -tapOrigin.dy),
@@ -446,26 +451,89 @@ class _StageNode extends StatelessWidget {
   }
 }
 
-/// The cyan ring and glow marking the selected route.
+/// The cyan ring and glow marking the selected route. It paints inside
+/// [SectorMapNode.glowRect] — the node disc plus [SectorMapLayout
+/// .glowPadding] on every side — so the reference's three-layer ring
+/// (dark separator, ice ring, cyan falloff) is compressed into the 10 px
+/// the layout reserves and can never spill past it or the plot.
 class _SelectionGlow extends StatelessWidget {
-  const _SelectionGlow();
+  const _SelectionGlow({super.key, required this.diameter});
+
+  /// The selected node's disc diameter; the glow rect is that disc plus
+  /// the shared padding, so the node radius is half of [glowRect]'s
+  /// inset.
+  final double diameter;
 
   @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: uiTheme.systemCyan, width: 2.5),
-        boxShadow: [
-          BoxShadow(
-            color: uiTheme.systemCyan.withValues(alpha: 0.45),
-            blurRadius: 14,
-            spreadRadius: 1,
-          ),
-        ],
+    return CustomPaint(
+      painter: _SelectionGlowPainter(
+        nodeRadius: diameter / 2,
+        ringColor: orionSelectionRing,
+        glowColor: uiTheme.systemCyan,
       ),
     );
+  }
+}
+
+class _SelectionGlowPainter extends CustomPainter {
+  const _SelectionGlowPainter({
+    required this.nodeRadius,
+    required this.ringColor,
+    required this.glowColor,
+  });
+
+  final double nodeRadius;
+  final Color ringColor;
+  final Color glowColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    // glowRect is square: its radius is the node radius plus the padding,
+    // and the falloff reaches zero exactly at the reservation's edge.
+    final glowRadius = size.shortestSide / 2;
+    canvas.drawCircle(
+      center,
+      glowRadius,
+      Paint()
+        ..shader = RadialGradient(
+          // Bright just off the disc, gone at the reservation's edge; the
+          // flat inner half hides behind the node art drawn over it.
+          colors: [
+            glowColor.withValues(alpha: 0.42),
+            glowColor.withValues(alpha: 0.0),
+          ],
+          stops: const [0.6, 1.0],
+        ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
+    );
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    // The dark separator just off the disc edge, then the ice ring —
+    // the reference's 3 px / 5 px pair at the reservation's scale.
+    canvas.drawCircle(
+      center,
+      nodeRadius + 2.2,
+      ring
+        ..strokeWidth = 1.6
+        ..color = ringColor,
+    );
+    canvas.drawCircle(
+      center,
+      nodeRadius + 4.2,
+      ring
+        ..strokeWidth = 2
+        ..color = glowColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SelectionGlowPainter oldDelegate) {
+    return oldDelegate.nodeRadius != nodeRadius ||
+        oldDelegate.ringColor != ringColor ||
+        oldDelegate.glowColor != glowColor;
   }
 }
 
@@ -753,15 +821,25 @@ class _DeployButton extends StatelessWidget {
       final lockedLabel = l10n.commonStatusLocked.toUpperCase();
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: OrionPrimaryButton(
-          key: const ValueKey('map-deploy-button'),
-          label: lockedLabel,
-          icon: Icons.lock_rounded,
-          height: 56,
-          subline: reason,
-          semanticsLabel: l10n.flarePackStateSemantics(lockedLabel, reason),
-          onPressed: null,
-          bevelled: true,
+        // The drawn-locked button stays disabled for sight and semantics,
+        // but a same-frame re-selection must still reach the fire-time
+        // guard: tap an open node then this still-drawn-locked Deploy
+        // before the next frame and the route must launch. The gesture
+        // only forwards to that guard, which re-checks lock and busy
+        // itself, so a still-locked selection dispatches nothing.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onDeploy,
+          child: OrionPrimaryButton(
+            key: const ValueKey('map-deploy-button'),
+            label: lockedLabel,
+            icon: Icons.lock_rounded,
+            height: 56,
+            subline: reason,
+            semanticsLabel: l10n.flarePackStateSemantics(lockedLabel, reason),
+            onPressed: null,
+            bevelled: true,
+          ),
         ),
       );
     }

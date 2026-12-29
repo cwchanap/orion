@@ -17,6 +17,7 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/sector_map_layout.dart';
 import 'package:orion/game/ui/world_map_view.dart';
 
 import '../support/reactor_rim_visual_capture.dart';
@@ -84,6 +85,18 @@ String panelLabel(
   expectedHull(progress, stage),
 );
 
+/// The theme with the generated CJK metrics font installed the way the
+/// l10n layout tests do it: the text theme's fallback covers
+/// ChakraPetch-family styles, while [loadCjkTitleMetrics] covers the
+/// readout/title styles whose `fontFamilyFallback` is hard-coded to
+/// ChakraPetch. Latin copy never reaches either fallback, so English
+/// fixtures measure identically under it.
+ThemeData cjkTheme() => orionThemeData.copyWith(
+  textTheme: orionThemeData.textTheme.apply(
+    fontFamilyFallback: const [cjkMetricsFamily],
+  ),
+);
+
 Widget buildMap({
   required CampaignProgress progress,
   List<StageDefinition>? stages,
@@ -94,6 +107,7 @@ Widget buildMap({
   TextScaler? textScaler,
   bool inShell = false,
   String? shellFeedback,
+  ThemeData? theme,
 }) {
   final resolvedStages = stages ?? OrionCampaign.stages;
   final map = WorldMapView(
@@ -112,7 +126,7 @@ Widget buildMap({
     // The product app hides this banner; a fixture host must too, or the
     // parity evidence carries a stripe the shipped game never shows.
     debugShowCheckedModeBanner: false,
-    theme: orionThemeData,
+    theme: theme ?? orionThemeData,
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
@@ -149,6 +163,35 @@ List<OrionAtlasSprite> stageArtSprites(WidgetTester tester) => tester
     )
     .where((sprite) => sprite.art.fileName.startsWith('reactor_rim_ui/stages/'))
     .toList();
+
+/// Warms the exact `ResizeImage` cache entries the map's `Image.asset`
+/// branch decodes, at the same `cacheWidth` the view computes. Finding
+/// the `Image` widgets or loading Flame's sprite cache is not enough —
+/// a capture taken before these futures resolve paints placeholders.
+Future<void> warmStageArt(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    final cacheWidth = (80 * tester.view.devicePixelRatio).round();
+    for (final stage in OrionCampaign.stages) {
+      await precacheImage(
+        ResizeImage.resizeIfNeeded(
+          cacheWidth,
+          null,
+          AssetImage('assets/images/reactor_rim_ui/stages/${stage.id}.png'),
+        ),
+        tester.element(find.byType(WorldMapView)),
+      );
+    }
+  });
+}
+
+/// The map column's scroll position, for the no-scroll layout proofs.
+ScrollableState mapScrollable(WidgetTester tester) =>
+    tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(WorldMapView),
+        matching: find.byType(Scrollable),
+      ),
+    );
 
 void main() {
   group('selection', () {
@@ -313,11 +356,16 @@ void main() {
         await tester.pumpWidget(buildMap(progress: progress));
         await tester.pumpAndSettle();
 
+        // The expected sentence is built from the literal required hull —
+        // the test must not recompute production's modifier formula, or a
+        // formula regression would move both sides together.
         Future<void> expectHull(StageDefinition stage, int hull) async {
           await tester.tap(nodeFinder(stage.id));
           await tester.pumpAndSettle();
           expect(
-            find.bySemanticsLabel(panelLabel(en, stage, progress)),
+            find.bySemanticsLabel(
+              en.mapPanelSemantics(stage.name(en), stage.waves.length, hull),
+            ),
             findsOneWidget,
             reason: '${stage.id} should announce $hull Hearth health',
           );
@@ -544,6 +592,55 @@ void main() {
       expect(deployed.map((stage) => stage.id), ['salvage-rift']);
     });
 
+    testWidgets('a drawn-locked Deploy still reaches the fire-time guard', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        // Dead Foundry cleared: Sunken Depot and Aurora Gate open, the
+        // Bastion and the Core still locked.
+        final progress = progressClearing({
+          OrionCampaign.stageOneId,
+          'nebula-relay',
+          'asteroid-foundry',
+        });
+        final deployed = <StageDefinition>[];
+        await tester.pumpWidget(
+          buildMap(progress: progress, onDeploy: deployed.add),
+        );
+        await tester.pumpAndSettle();
+
+        // Draw the locked state — disabled for pointer, keyboard and
+        // screen reader alike — then re-select an open route and press
+        // Deploy before the next frame. The tap must still reach the
+        // fire-time guard, which launches the now-open route.
+        await tester.tap(nodeFinder('singularity-core'));
+        await tester.pumpAndSettle();
+        expect(deployButton(tester).onPressed, isNull);
+        final drawnLocked = deploySemantics(tester);
+        expect(drawnLocked.flagsCollection.isEnabled, Tristate.isFalse);
+        expect(drawnLocked.actions & SemanticsAction.tap.index, 0);
+
+        await tester.tap(nodeFinder('salvage-rift'));
+        await tester.tap(deployFinder());
+        await tester.pumpAndSettle();
+        expect(deployed.map((stage) => stage.id), ['salvage-rift']);
+
+        // Drawn locked once more: a same-frame locked selection reaches
+        // the handler but dispatches nothing.
+        deployed.clear();
+        await tester.tap(nodeFinder('singularity-core'));
+        await tester.pumpAndSettle();
+        expect(deployButton(tester).onPressed, isNull);
+        await tester.tap(nodeFinder('void-bastion'));
+        await tester.tap(deployFinder());
+        await tester.pumpAndSettle();
+        expect(deployed, isEmpty);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
     testWidgets('locked wins over busy and locked routes stay selectable '
         'while busy', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -554,6 +651,11 @@ void main() {
           buildMap(progress: progress, isBusy: true, onDeploy: deployed.add),
         );
         await settleBusy(tester);
+
+        Rect rectOf(String id) => tester.getRect(nodeFinder(id));
+        final resting = {
+          for (final stage in OrionCampaign.stages) stage.id: rectOf(stage.id),
+        };
 
         // Aurora Gate is locked; its panel/button show the lock, not
         // SAVING, even though a save is in flight.
@@ -567,11 +669,27 @@ void main() {
         expect(deployButton(tester).loading, isFalse);
         expect(deployButton(tester).onPressed, isNull);
 
-        // And an open route still selects and shows the saving state.
+        // And an open route still selects and shows the saving state —
+        // the spinner itself, not just the flag — while every node keeps
+        // its painted position.
         await tester.tap(nodeFinder('nebula-relay'));
         await settleBusy(tester);
         expect(deployButton(tester).loading, isTrue);
         expect(deployButton(tester).subline, en.commonSaving);
+        expect(
+          find.descendant(
+            of: deployFinder(),
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsOneWidget,
+        );
+        for (final stage in OrionCampaign.stages) {
+          expect(
+            rectOf(stage.id),
+            resting[stage.id],
+            reason: '${stage.id} moved while busy',
+          );
+        }
       } finally {
         semantics.dispose();
       }
@@ -743,11 +861,90 @@ void main() {
         semantics.dispose();
       }
     });
+
+    testWidgets('tapping a badge\'s lower edge still selects its node', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final progress = progressClearing({OrionCampaign.stageOneId});
+        await tester.pumpWidget(buildMap(progress: progress));
+        await tester.pumpAndSettle();
+
+        // The badge hangs below the tap square; its bottom tip is outside
+        // tapRect but inside hitRect. Tap it for every route.
+        final plotFinder = find.byKey(const ValueKey('world-map-plot'));
+        final plotRect = tester.getRect(plotFinder);
+        final layout = SectorMapLayout.fromStages(
+          stages: OrionCampaign.stages,
+          size: tester.getSize(plotFinder),
+          progress: progress,
+        );
+        for (final stage in OrionCampaign.stages) {
+          final badge = layout.nodesById[stage.id]!.badgeRect;
+          final tip =
+              plotRect.topLeft + Offset(badge.center.dx, badge.bottom - 1);
+          await tester.tapAt(tip);
+          await tester.pumpAndSettle();
+          expect(
+            nodeSemantics(tester, stage.id).flagsCollection.isSelected,
+            Tristate.isTrue,
+            reason: '${stage.id} badge tip must select the node',
+          );
+        }
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('the selection glow fills the layout\'s glow reservation '
+        'inside the plot', (tester) async {
+      final progress = progressClearing({OrionCampaign.stageOneId});
+      await tester.pumpWidget(buildMap(progress: progress));
+      await tester.pumpAndSettle();
+
+      // nebula-relay is the recommended route, so its glow is already up.
+      const stageId = 'nebula-relay';
+      final glowFinder = find.byKey(ValueKey('sector-stage-$stageId-glow'));
+      expect(glowFinder, findsOneWidget);
+
+      final plotFinder = find.byKey(const ValueKey('world-map-plot'));
+      final plotRect = tester.getRect(plotFinder);
+      final layout = SectorMapLayout.fromStages(
+        stages: OrionCampaign.stages,
+        size: tester.getSize(plotFinder),
+        progress: progress,
+      );
+      final glowRect = layout.nodesById[stageId]!.glowRect;
+      final expected = Rect.fromLTWH(
+        plotRect.left + glowRect.left,
+        plotRect.top + glowRect.top,
+        glowRect.width,
+        glowRect.height,
+      );
+      // The glow widget is exactly the shared reservation translated into
+      // global space — no hand-tuned inflate — and it sits inside the plot.
+      expect(tester.getRect(glowFinder), expected);
+      expect(plotRect.contains(expected.topLeft), isTrue);
+      expect(
+        plotRect.contains(expected.bottomRight - const Offset(1, 1)),
+        isTrue,
+      );
+    });
   });
 
   group('layout', () {
-    testWidgets('Deploy is 56px at default text and selecting or saving '
-        'moves no node', (tester) async {
+    testWidgets('Deploy is 56px at default text and selecting, saving or '
+        'a two-line shell message moves no node', (tester) async {
+      const feedbackA =
+          'Campaign progress could not be saved. Try again when the '
+          'connection returns.';
+      const feedbackB =
+          'The campaign could not be loaded. Check your connection and '
+          'try again.';
+      await loadRealFonts();
+      await loadCjkMetricsFont();
+      await loadCjkTitleMetrics();
       for (final size in [const Size(390, 844), const Size(320, 568)]) {
         for (final locale in [
           const Locale('en'),
@@ -756,44 +953,103 @@ void main() {
         ]) {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
-          await loadRealFonts();
-          final progress = progressClearing({OrionCampaign.stageOneId});
-          await tester.pumpWidget(
-            buildMap(progress: progress, locale: locale, inShell: true),
+          // Dead Foundry cleared: Sunken Depot is open but not the
+          // recommendation, so tapping it is a real selection change and
+          // its unlocked Deploy exercises the saving spinner.
+          final progress = progressClearing({
+            OrionCampaign.stageOneId,
+            'nebula-relay',
+          });
+          Widget map({bool busy = false, String? feedback}) => buildMap(
+            progress: progress,
+            locale: locale,
+            isBusy: busy,
+            inShell: true,
+            shellFeedback: feedback,
+            theme: cjkTheme(),
           );
-          await tester.pumpAndSettle();
 
+          // Baseline: no shell message, default text.
+          await tester.pumpWidget(map());
+          await tester.pumpAndSettle();
           expect(
             tester.getSize(deployFinder()).height,
             56,
             reason: 'Deploy height at $size $locale',
           );
+          expect(
+            tester.getSize(find.byKey(const ValueKey('world-map-plot'))).height,
+            greaterThanOrEqualTo(240),
+            reason: 'plot floor at $size $locale',
+          );
 
           Rect rectOf(String id) => tester.getRect(nodeFinder(id));
-          final before = {
+          Map<String, Rect> nodeRects() => {
             for (final stage in OrionCampaign.stages)
               stage.id: rectOf(stage.id),
           };
+          final scrollable = mapScrollable(tester);
+          expect(scrollable.position.pixels, 0);
 
-          // Selecting another route and toggling the busy flag repaint the
-          // chrome only; every node keeps its painted position.
-          await tester.tap(nodeFinder('salvage-rift'));
+          // The two-line message appears: no exception, no scroll-jump,
+          // and at 390x844 the map still does not scroll at all.
+          await tester.pumpWidget(map(feedback: feedbackA));
           await tester.pumpAndSettle();
-          await tester.pumpWidget(
-            buildMap(
-              progress: progress,
-              locale: locale,
-              isBusy: true,
-              inShell: true,
-            ),
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'feedback appearance at $size $locale',
           );
-          await tester.pumpAndSettle();
+          expect(scrollable.position.pixels, 0);
+          if (size == const Size(390, 844)) {
+            expect(
+              scrollable.position.maxScrollExtent,
+              0,
+              reason: 'two-line message must not scroll at $size $locale',
+            );
+          }
+          expect(
+            tester.getSize(deployFinder()).height,
+            56,
+            reason: 'Deploy height with message at $size $locale',
+          );
 
+          // A different two-line message is the same layout: nothing moves.
+          final withMessage = nodeRects();
+          await tester.pumpWidget(map(feedback: feedbackB));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
           for (final stage in OrionCampaign.stages) {
             expect(
               rectOf(stage.id),
-              before[stage.id],
-              reason: '${stage.id} moved at $size $locale after select+busy',
+              withMessage[stage.id],
+              reason:
+                  '${stage.id} moved at $size $locale when feedback changed',
+            );
+          }
+
+          // Select the open route, then saving: the spinner runs while
+          // every node keeps its painted position.
+          await tester.tap(nodeFinder('salvage-rift'));
+          await tester.pumpAndSettle();
+          final beforeBusy = nodeRects();
+          await tester.pumpWidget(map(busy: true, feedback: feedbackB));
+          await settleBusy(tester);
+          expect(tester.takeException(), isNull);
+          expect(deployButton(tester).loading, isTrue);
+          expect(deployButton(tester).subline, l10nFor(locale).commonSaving);
+          expect(
+            find.descendant(
+              of: deployFinder(),
+              matching: find.byType(CircularProgressIndicator),
+            ),
+            findsOneWidget,
+          );
+          for (final stage in OrionCampaign.stages) {
+            expect(
+              rectOf(stage.id),
+              beforeBusy[stage.id],
+              reason: '${stage.id} moved at $size $locale under saving',
             );
           }
         }
@@ -811,6 +1067,61 @@ void main() {
         AppLanguage.zhHant.locale,
       ];
       await loadRealFonts();
+      await loadCjkMetricsFont();
+      await loadCjkTitleMetrics();
+
+      Rect viewportRect() =>
+          Offset.zero &
+          (tester.view.physicalSize / tester.view.devicePixelRatio);
+
+      /// The plot must keep a real, on-screen presence at the top of the
+      /// column — the 240 px floor is proven at default text; here the
+      /// column legitimately scrolls, so visibility is the contract.
+      void expectPlotVisible(String reason) {
+        final plotRect = tester.getRect(
+          find.byKey(const ValueKey('world-map-plot')),
+        );
+        expect(plotRect.height, greaterThan(0), reason: reason);
+        expect(
+          plotRect.overlaps(viewportRect()),
+          isTrue,
+          reason: 'plot not visible: $reason',
+        );
+      }
+
+      /// After scrolling Deploy into view it must be on screen — fully
+      /// whenever the viewport can hold it — and the panel, text included,
+      /// must still be visible above it.
+      void expectDeployReachable(String reason) {
+        final viewport = viewportRect();
+        final deployRect = tester.getRect(deployFinder());
+        expect(
+          viewport.overlaps(deployRect),
+          isTrue,
+          reason: 'Deploy not visible: $reason',
+        );
+        if (deployRect.height <= viewport.height) {
+          expect(
+            deployRect.top >= viewport.top - 0.01 &&
+                deployRect.bottom <= viewport.bottom + 0.01,
+            isTrue,
+            reason: 'Deploy not fully visible though it fits: $reason',
+          );
+        }
+        expect(
+          viewport.overlaps(tester.getRect(panelFinder())),
+          isTrue,
+          reason: 'panel not visible: $reason',
+        );
+        final panelText = tester.getRect(
+          find.descendant(of: panelFinder(), matching: find.byType(Text)).first,
+        );
+        expect(
+          viewport.overlaps(panelText),
+          isTrue,
+          reason: 'panel text not visible: $reason',
+        );
+      }
 
       for (final size in sizes) {
         for (final scale in scales) {
@@ -827,6 +1138,7 @@ void main() {
                     'Campaign progress could not be saved. Try again when '
                     'the connection returns.',
                 textScaler: TextScaler.linear(scale),
+                theme: cjkTheme(),
               ),
             );
             await tester.pumpAndSettle();
@@ -835,11 +1147,13 @@ void main() {
               isNull,
               reason: 'overflow at $size scale $scale $locale',
             );
+            expectPlotVisible('enabled at $size scale $scale $locale');
 
             // Enabled state: Deploy reachable by scrolling.
             await tester.ensureVisible(deployFinder());
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
+            expectDeployReachable('enabled at $size scale $scale $locale');
 
             // Saving state: the spinner never settles, so pump frames.
             await tester.pumpWidget(
@@ -852,13 +1166,20 @@ void main() {
                     'Campaign progress could not be saved. Try again when '
                     'the connection returns.',
                 textScaler: TextScaler.linear(scale),
+                theme: cjkTheme(),
               ),
             );
             await settleBusy(tester);
             expect(tester.takeException(), isNull);
+            // The previous ensureVisible leaves the column scrolled; the
+            // plot check needs the top of the column again.
+            mapScrollable(tester).position.jumpTo(0);
+            await tester.pump();
+            expectPlotVisible('busy at $size scale $scale $locale');
             await tester.ensureVisible(deployFinder());
             await settleBusy(tester);
             expect(tester.takeException(), isNull);
+            expectDeployReachable('busy at $size scale $scale $locale');
 
             // Longest locked state: the unlock reason is the length case.
             await tester.pumpWidget(
@@ -870,27 +1191,22 @@ void main() {
                     'Campaign progress could not be saved. Try again when '
                     'the connection returns.',
                 textScaler: TextScaler.linear(scale),
+                theme: cjkTheme(),
               ),
             );
             await tester.pumpAndSettle();
             // The earlier ensureVisible calls leave the column scrolled
             // down; the plot must be back at the top before node taps.
-            tester
-                .state<ScrollableState>(
-                  find.descendant(
-                    of: find.byType(WorldMapView),
-                    matching: find.byType(Scrollable),
-                  ),
-                )
-                .position
-                .jumpTo(0);
+            mapScrollable(tester).position.jumpTo(0);
             await tester.pumpAndSettle();
+            expectPlotVisible('locked at $size scale $scale $locale');
             await tester.tap(nodeFinder('singularity-core'));
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             await tester.ensureVisible(deployFinder());
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
+            expectDeployReachable('locked at $size scale $scale $locale');
           }
         }
       }
@@ -968,18 +1284,7 @@ void main() {
 
       // Warm every stage picture at the same cacheWidth the view decodes
       // (80 logical px at dpr 1) so the capture shows real art.
-      await tester.runAsync(() async {
-        for (final stage in OrionCampaign.stages) {
-          await precacheImage(
-            ResizeImage.resizeIfNeeded(
-              80,
-              null,
-              AssetImage('assets/images/reactor_rim_ui/stages/${stage.id}.png'),
-            ),
-            tester.element(find.byType(WorldMapView)),
-          );
-        }
-      });
+      await warmStageArt(tester);
       await tester.pump();
 
       expect(find.byKey(const ValueKey('world-map-backdrop')), findsOneWidget);
@@ -1040,6 +1345,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // Warm the exact ResizeImage entries the stage art decodes through
+        // or the capture paints placeholders.
+        await warmStageArt(tester);
+        await tester.pump();
 
         // The bounded image branch paints stage art inside every node and
         // the selected-route panel; nothing falls back to Flame sprites.

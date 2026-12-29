@@ -298,6 +298,10 @@ const orionChipFill = Color(0xD10A121A);
 
 const orionArtFrame = Color(0xFF3A5A74);
 
+/// The dark separator ring inside the selected map node's glow — the
+/// reference's `0 0 0 3px #0e3560` compressed into the glow reservation.
+const orionSelectionRing = Color(0xFF0E3560);
+
 const orionPipEmpty = Color(0xFF2A3A48);
 
 const orionRouteDim = Color(0xFF5F7487);

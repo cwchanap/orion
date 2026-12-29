@@ -52,6 +52,7 @@ void main() {
           expectInsidePlot(node.glowRect, size, '$label glow');
           expectInsidePlot(node.badgeRect, size, '$label badge');
           expectInsidePlot(node.tapRect, size, '$label tap target');
+          expectInsidePlot(node.hitRect, size, '$label hit target');
           expect(
             node.tapRect.width,
             greaterThanOrEqualTo(SectorMapLayout.minTapTarget - 0.001),
@@ -62,14 +63,16 @@ void main() {
             greaterThanOrEqualTo(SectorMapLayout.minTapTarget - 0.001),
             reason: '$label tap target height',
           );
-          tapRects.add(node.tapRect);
+          // The hit rect is the tap square grown over the badge's lower
+          // half — the area that must never overlap a neighbour's.
+          tapRects.add(node.hitRect);
         }
         for (var i = 0; i < tapRects.length; i += 1) {
           for (var j = i + 1; j < tapRects.length; j += 1) {
             expect(
               tapRects[i].overlaps(tapRects[j]),
               isFalse,
-              reason: 'tap targets $i and $j overlap',
+              reason: 'hit targets $i and $j overlap',
             );
           }
         }

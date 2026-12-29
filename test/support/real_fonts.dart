@@ -73,3 +73,17 @@ Future<void> loadCjkMetricsFont() async {
     ..addFont(Future.value(ByteData.view(file.readAsBytesSync().buffer)));
   await loader.load();
 }
+
+/// Registers the CJK metrics font as a second face of `ChakraPetch`.
+/// [OrionTypography.readout]/[OrionTypography.title] hard-code
+/// `fontFamilyFallback: ['ChakraPetch']`, so the theme-level fallback
+/// ([cjkMetricsFamily] via `textTheme.apply`) never reaches them — without
+/// this loader a CJK heading or numeral paints the harness's 0.59em
+/// notdef boxes and layout is measured 40% narrower than on a device.
+Future<void> loadCjkTitleMetrics() async {
+  final file = File('test/support/fonts/cjk_metrics.ttf');
+  if (!file.existsSync()) fail('Missing test font: ${file.path}');
+  final loader = FontLoader('ChakraPetch')
+    ..addFont(Future.value(ByteData.view(file.readAsBytesSync().buffer)));
+  await loader.load();
+}

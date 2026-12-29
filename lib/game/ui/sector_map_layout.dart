@@ -33,6 +33,7 @@ final class SectorMapNode {
     required this.glowRect,
     required this.badgeRect,
     required this.tapRect,
+    required this.hitRect,
     required this.isLocked,
   });
 
@@ -56,6 +57,12 @@ final class SectorMapNode {
   /// Hit target: a square of at least 48x48 centred on [center]. Tap rects
   /// of different nodes never overlap.
   final Rect tapRect;
+
+  /// The node's real tap area: [tapRect] grown to include [badgeRect]. The
+  /// badge's lower half hangs below the tap square, so taps there must
+  /// still select the node; hit rects of different nodes never overlap
+  /// either at the sizes [SectorMapLayout] is tested for.
+  final Rect hitRect;
 
   /// Whether the stage is locked for [SectorMapLayout]'s progress; locked
   /// nodes render smaller and dimmed.
@@ -167,18 +174,25 @@ final class SectorMapLayout {
       height: diameter,
     );
     final tapSide = math.max(diameter, minTapTarget);
+    final badgeRect = Rect.fromCenter(
+      center: Offset(center.dx, center.dy + radius),
+      width: badgeDiameter,
+      height: badgeDiameter,
+    );
+    final tapRect = Rect.fromCenter(
+      center: center,
+      width: tapSide,
+      height: tapSide,
+    );
     return SectorMapNode(
       stage: stage,
       center: center,
       diameter: diameter,
       nodeRect: nodeRect,
       glowRect: nodeRect.inflate(glowPadding),
-      badgeRect: Rect.fromCenter(
-        center: Offset(center.dx, center.dy + radius),
-        width: badgeDiameter,
-        height: badgeDiameter,
-      ),
-      tapRect: Rect.fromCenter(center: center, width: tapSide, height: tapSide),
+      badgeRect: badgeRect,
+      tapRect: tapRect,
+      hitRect: tapRect.expandToInclude(badgeRect),
       isLocked: isLocked,
     );
   }
