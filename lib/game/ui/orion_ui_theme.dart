@@ -306,6 +306,15 @@ const orionPipEmpty = Color(0xFF2A3A48);
 
 const orionRouteDim = Color(0xFF5F7487);
 
+/// Locked route-node outline on the map — the reference's lighter
+/// blue-grey `#8196af`, kept apart from `frameSteel` so the shared token
+/// stays dark for the rest of the chrome.
+const orionLockedNodeBorder = Color(0xFF8196AF);
+
+/// Dashed route connections on the map — the reference's pale ice
+/// `#c3e6ff` stroke, legible over the snow scrim.
+const orionRouteDash = Color(0xFFC3E6FF);
+
 const orionWordmarkMid = Color(0xFFFFE9C2);
 
 const orionWordmarkLip = Color(0xE65A2A0A);
