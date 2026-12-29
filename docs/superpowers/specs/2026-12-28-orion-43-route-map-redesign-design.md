@@ -33,7 +33,7 @@ Today a tap opens the briefing at once and the panel only ever shows the recomme
 | Tap any route, locked or not | It becomes the selected route. Nothing else opens. |
 | Deploy on an open or cleared route | The existing briefing opens for that route. Dismissing it returns to the map with the same route selected. |
 | A locked route is selected | The panel still shows its waves and Hearth health. The button is disabled and reads `LOCKED`, with `Clear Frozen Rail Yard to unlock` below. |
-| A save or reset is in flight | Deploy is disabled and shows a spinner with `SAVING…`. Routes can still be selected. |
+| A save or reset is in flight | Deploy is disabled and shows a spinner with `SAVING…` under its label. Routes can still be selected. A locked route keeps its `LOCKED` state. |
 | The recommended route changes while the map is open, such as after a reset | The selection returns to the recommended route. |
 | Leave the tab or finish a mission, then come back | The recommended route is selected again, so a first clear moves the player on to the next route. |
 
@@ -57,7 +57,11 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in t
 
 **Deploy.** The bevelled gold button that Flare uses, 56 high at both sizes. That height holds the two-line locked and saving states in all three languages, so selecting a route never moves the map.
 
-**When it does not fit.** The plot never gets shorter than 240 px. With larger text or in landscape, the plot, panel and button scroll together as one region. Text wraps and is never cut.
+**When it does not fit.** The plot never gets shorter than 240 px. With larger text or in landscape, the plot, panel and button scroll together as one region. The map's own text wraps and is never cut.
+
+**How it is sized.** One `CustomScrollView` holds a `SliverFillRemaining(hasScrollBody: false)` with a column: the plot in an `Expanded`, then the panel, then Deploy. The plot is a `CustomMultiChildLayout` whose delegate takes all the height it is given, or 240 when the height is unbounded, and places its children with `SectorMapLayout`. The sliver asks for the column's intrinsic height, which gives the 240 px floor. No text is measured by hand, unlike in Flare.
+
+A throwaway widget test ran this structure in the real shell with the real title and button, at 390 × 844, 320 × 568 and 568 × 320, at 1×, 1.5×, 2× and 3× text, with and without a shell message. It threw no layout error, the plot never went below 240 px, and it scrolled only where the content did not fit.
 
 **Screen readers.** Each node is a button with a selected state, and keeps today's label: name, main or optional, status or medal, reward and blueprint. The panel reads as one sentence with the name, waves and Hearth health. The button says `Deploy to Frozen Rail Yard`, or why it is unavailable.
 
@@ -65,12 +69,17 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in t
 
 - **`world_map_view.dart`** keeps the selection as local state and builds the plot, panel and button. Its parameters shrink to the stages, progress, campaign modifiers, one busy flag and `onDeploy`.
   - Deleted: the header with its counters, completion line and swipe hint, the name captions, medal pips, extra node glyphs, pulse rings, the `NEXT` flag, the empty-campaign state, the horizontal scroll and the standalone mode.
-- **`sector_map_layout.dart`** stays pure and returns node positions and sizes for a plot size, plus the list of connections. The per-id anchor table and the grid fallback for unknown stages go.
-- **`stage_definition.dart`:** `mapColumn` and `mapRow` become one optional map position in fractions of the plot. A new route then declares its place next to its other data, and test fixtures that never show the map can omit it.
-- **`orion_atlas_sprite.dart`:** nodes and the panel use the existing stage art, decoded once per route at display size. The crest descriptors lose their only user and go, and `pubspec.yaml` stops bundling the crest folder. The crest files stay in DVC, so this PR changes no asset.
-- **`orion_game_page.dart`:** the map's messages go to the shell's message line, as on the other tabs. The "is locked" message and its callback go, because selecting a locked route now explains itself. `_startStage` keeps its unlock guard.
-- **`orion_menu_shell.dart`:** the map's visible title uses the existing short string `Map`, as in the mockup. `PATROL MAP` is cut to `PATROL…` at 320 px today. Its spoken name stays `Patrol Map`.
-- **Strings.** New: the locked label, the unlock reason, the panel sentence, and the spoken forms of the button. `mapDeploy` becomes `DEPLOY`, like the other gold buttons. Every string that only the deleted parts used goes from all three ARB files.
+- **`sector_map_layout.dart`** stays pure and returns node positions and sizes for a plot size, plus the list of connections. The per-id anchor table and the grid fallback for unknown stages go. A stage with no map position, or one outside 0 to 1, throws an `ArgumentError`.
+- **`stage_definition.dart`:** `mapColumn` and `mapRow` become one optional `({double x, double y})? mapPosition`, in fractions of the plot. It is a plain record, so `campaign/` stays free of `dart:ui`. A new route then declares its place next to its other data, and test fixtures that never show the map can omit it.
+- **`orion_campaign.dart`:** `validateStages` reports a stage whose position is missing or outside 0 to 1, so a campaign mistake fails in the campaign tests and not when the map opens.
+- **`orion_atlas_sprite.dart`:** nodes and the panel use the existing stage art through `cacheWidth`. Every use on the map passes the same width, 80 px (the panel picture, the largest use) times the device pixel ratio. Each route is then decoded once, and a node that changes size does not decode it again. The square stage crop stays, because the title screen uses it. The crest descriptors lose their only user and go, and `pubspec.yaml` stops bundling the crest folder. The crest files stay in DVC, so this PR changes no asset.
+- **`orion_game_page.dart`:** the map's messages move from its header to the shell's message line. The page keeps its two message fields, each with one job:
+  - `_mapFeedback` holds campaign notices: a failed load, a recovered profile, an unsaved mission or Endless result, a failed save, a finished reset. The title screen and the map show it. It outlives a tab switch and clears as today, when the problem is resolved or a mission starts.
+  - `_shellFeedback` holds notices raised on Camp, Flare or Codex. Leaving the tab clears it.
+  - The shell gets `_mapFeedback` on the map and `_shellFeedback` on the other tabs. No writer changes, so no notice is lost.
+- The map's busy flag is `_isBusy`, as for Camp and Flare. The "is locked" message and its callback go, because selecting a locked route now explains itself. `_startStage` keeps its unlock guard and its busy messages.
+- **`orion_menu_shell.dart`:** the map's visible title uses the existing short string `Map`, as in the mockup. `PATROL MAP` is cut to `PATROL…` at 320 px today. Its spoken name stays `Patrol Map`, as on the tab. `OrionTitle` always speaks its visible text, so it gains an optional `semanticsLabel`.
+- **Strings.** New: the locked label, the unlock reason, the panel sentence, and the spoken forms of the button. `mapDeploy` becomes `DEPLOY`, like the other gold buttons. Every string that only the deleted parts used goes from all three ARB files. The short stage names stay, because the Codex uses them, and so does the reset message.
 
 ## 5. Trade-offs
 
@@ -78,4 +87,4 @@ Sizes are logical pixels. **Compact** means a viewport height under 740, as in t
 - **Names leave the map.** Only the selected route shows its name, as in the mockup. This is what lets seven routes fit at 320 px. Each node keeps its tooltip and spoken label.
 - **Modifiers, route numbers, optional rewards and blueprints are no longer visible on the map.** The briefing already shows them, one tap away. The tracker asks for less text.
 - **Medal icons instead of the mockup's plain check.** The map is where a player looks for a route that still lacks gold.
-- **Shell messages push the map down.** A message takes 29 to 44 px at the top. The nodes move only when a message appears or clears, not when a route is selected.
+- **Shell messages push the map down.** A message takes 30 px at the top, or 46 when it wraps to its maximum of two lines. The plot still has 246 px at 320 × 568. The nodes move only when a message appears or clears, not when a route is selected.

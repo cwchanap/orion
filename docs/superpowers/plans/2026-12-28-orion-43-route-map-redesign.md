@@ -13,46 +13,54 @@
 
 **Risks to check early**
 
-- The plot takes the height the panel leaves, inside a scroll region, and the panel grows with text. Flutter cannot size a `LayoutBuilder` by its intrinsic height, so the plot must not depend on one there. Prove this first with 3× text at 320 × 568.
-- The stage art is 1024 px square and is drawn at 44 to 80 px. Decode it at display size, or it looks jagged and holds seven full bitmaps in memory.
-- The tap on a node changes meaning. Many tests outside the map suite open a briefing by tapping a node or its caption (step 4).
+- The layout has passed a throwaway test with a stand-in panel (spec section 3). Repeat that check with the real panel at the start of step 2, at 3× text and 320 × 568, before the rest of the screen is built. No child of the panel may be a plain `LayoutBuilder`, which has no intrinsic height.
+- The tap on a node changes meaning, and tests all over the suite open a briefing with one tap. Step 1 puts those flows behind one helper first, so that step 2 changes the helper and not every flow.
 
-## 1. Layout
+Every step compiles and leaves its tests green.
 
-- [ ] Replace `mapColumn` and `mapRow` with the optional map position on `StageDefinition`, set it on the seven stages, and drop the old arguments from the test fixtures.
-- [ ] Rewrite `SectorMapLayout` as positions, sizes and connections for a given plot size.
-- [ ] Tests in `sector_map_layout_test.dart`, for plots of 537, 292, 263 and 240 px at widths of 320 and 390: no two tap areas overlap, and every node, glow and badge is inside the plot. The six connections match the unlock rules.
+## 1. Strings and the test helper (same screen and flow)
 
-## 2. Strings
+- [ ] Add the locked label, unlock reason, panel sentence and spoken button forms, and change `mapDeploy`. Regenerate and run the parity test.
+- [ ] Add one shared test helper that opens a route's briefing from the map, with today's tap, and move every flow to it. Search `test/` for `sector-stage-`, `find.text('Ember')`, `mapLabel` and `PATROL MAP`: the flows are spread over the page, language, tips, sell, camera, report and scene suites.
 
-- [ ] Add the locked label, unlock reason, panel sentence and spoken button forms, and change `mapDeploy`. Delete unused strings at the end of step 4, once nothing refers to them.
+## 2. The new map, wired into the page
 
-## 3. Map screen
+- [ ] Replace `mapColumn` and `mapRow` with `mapPosition`, set it on the seven stages, and drop the old arguments from the test fixtures. Add the check to `OrionCampaign.validateStages`, with tests for a missing position and one out of range.
+- [ ] Rewrite `SectorMapLayout` as positions, sizes and connections for a given plot size. It throws on a missing or out-of-range position.
+- [ ] Rebuild `WorldMapView`: the scroll structure from spec section 3, nodes, connections, backdrop, Challenge Badge, panel, the three Deploy states, and the selection with its reset rule. Delete the parts listed in spec section 4.
+  - The saving state keeps `DEPLOY` as the label and passes `SAVING…` as the second line. The button draws its spinner on that line.
+- [ ] Wire `onDeploy`, `_isBusy` and the shell message in `orion_game_page.dart`. Add `semanticsLabel` to `OrionTitle` and use the short map title in the shell.
+- [ ] Change the shared helper to select and then Deploy. Do the same in `integration_test/app_smoke_test.dart`, which runs only in CI, so check it by hand.
 
-- [ ] Build the nodes, connections, backdrop and Challenge Badge.
-- [ ] Build the panel and the Deploy button with its open, locked and saving states.
-- [ ] Add the selection and its reset rule.
-- [ ] Delete the parts listed in spec section 4.
-- [ ] Replace the header, caption, pip, flag and footer tests in `world_map_command_deck_test.dart`. New tests:
+Tests:
+
+- [ ] `sector_map_layout_test.dart`, for plots of 537, 292, 246 and 240 px at widths of 320 and 390: no two tap areas overlap, and every node, glow and badge is inside the plot. The six connections match the unlock rules.
+- [ ] `world_map_command_deck_test.dart`, with the CJK metrics font loaded for the Japanese and Chinese layout cases. These replace the header, caption, pip, flag and footer tests:
   - The recommended route is selected first. Tapping each of the seven selects only that one, updates the name, picture, waves and Hearth health, and opens nothing.
   - Hearth health is right with and without the campaign bonus, and for White Bastion.
-  - Deploy calls back once with the selected route. For a locked route and while busy it does nothing by tap, keyboard or screen reader action.
+  - Deploy calls back once with the selected route. For a locked route and while busy it does nothing by tap, keyboard or screen reader action. While busy it shows the spinner.
   - Each locked route names the route that unlocks it, in all three languages.
   - The selection survives a rebuild with the same progress and resets when the recommended route changes.
   - Clear, Silver and Gold show different icons. The Challenge Badge shows only when earned.
   - Selecting any route, and starting or ending a save, moves no node at either size in any language.
-  - At both sizes and default text nothing scrolls, in any language, with and without a shell message. At 1.5×, 2× and 3× text and at 568 × 320, nothing overflows or is cut, and Deploy can be scrolled into view.
+  - At both sizes and default text nothing scrolls, in any language, with and without a two-line shell message. At 1.5×, 2× and 3× text and at 568 × 320, nothing overflows, none of the map's own text is cut, and Deploy can be scrolled into view.
+  - Every stage picture on the map requests the same `cacheWidth`, before and after the plot changes height.
   - Node semantics report the selected state and keep their label. The panel sentence is read once.
+- [ ] `orion_menu_shell_test.dart`: the map's title shows `MAP` and speaks `Patrol Map`.
+- [ ] Page tests:
+  - Open a briefing, dismiss it and find the same route selected. Clear Ember Road and find Frozen Rail Yard selected on return. Reset the campaign from a later route and find Ember Road selected.
+  - A failed load, a failed save, an unsaved mission result and a recovered profile each show once on the map. They are still there after a visit to Camp. A Camp notice does not follow the player to the map.
 
-## 4. Page and regression tests
+## 3. Cleanup and language coverage
 
-- [ ] Wire `onDeploy`, the busy flag and the shell message in `orion_game_page.dart`, and use the short map title in the shell.
-- [ ] Remove the crest descriptors, their string and the `pubspec.yaml` line, and update the art and scene tests that load a crest.
-- [ ] Update every flow that opened a briefing from a node to select and then Deploy, through one shared test helper. Search `test/` and `integration_test/` for `sector-stage-`, `find.text('Ember')`, `mapLabel` and `PATROL MAP`: the flows are spread over the page, language, tips, sell, camera and scene suites. The integration smoke test runs only in CI, so check it by hand.
-- [ ] Remove the deleted keys from the allowlist in `design_system_tripwire_test.dart`.
-- [ ] Page tests: open a briefing, dismiss it and find the same route selected. Clear Ember Road and find Frozen Rail Yard selected on return. Reset the campaign from a later route and find Ember Road selected. A failed save shows its message on the map.
-- [ ] Delete the unused strings, regenerate, and run the parity test.
+- [ ] Add a map flow to `l10n_layout_test.dart` in all three languages at 390 × 844 and 320 × 568: recommended, locked and fully cleared. Its scan for leftover English then covers every new visible and spoken string.
+- [ ] Remove the crest descriptors, their string and the `pubspec.yaml` line. `scene_art_contract_test.dart` goes from 28 registered images to 21.
+- [ ] In `scene_parity_regression_test.dart`, warm the stage art with `precacheImage(ResizeImage(...))` at the map's `cacheWidth`, or the captures show empty nodes. Stop loading crests there.
+- [ ] Delete the unused strings and their entries in the `design_system_tripwire_test.dart` allowlist. Keep the `stage*MapLabel` keys (Codex) and `campaignResetting` (`_startStage`). Regenerate and run the parity test.
 - [ ] Update the map notes in `CLAUDE.md`.
+
+## 4. Full checks
+
 - [ ] `flutter gen-l10n`, `dart format --output=none --set-exit-if-changed lib test integration_test`, `flutter analyze`, `flutter test` and `flutter build web --release --no-web-resources-cdn` all pass on the Flutter version CI pins, and the CI smoke test passes.
 - [ ] The diff contains no binary file and no `.dvc` change.
 
