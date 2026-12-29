@@ -628,7 +628,7 @@
   "mapDestinationHintModifiers": "{qualifier}。{waves} 波。爐火生命 {health}。條件：{modifiers}。",
   "mapDeploy": "出擊",
   "mapUnlockReason": "通關{stage}即可解鎖",
-  "mapPanelSemantics": "{stage}。{waves} 波。爐火生命 {health}。",
+  "mapPanelSemantics": "{stage}。{waves} 波次。爐火生命 {health}。",
   "mapDeploySemantics": "出擊{stage}",
 
   "briefingFactWaves": "波次",

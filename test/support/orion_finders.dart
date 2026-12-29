@@ -40,13 +40,22 @@ Finder findOrionTooltip(Pattern message, {bool skipOffstage = true}) {
 /// view and tapped, then the briefing sheet is confirmed open. The
 /// route-map redesign (ORION-43) changes this one helper to select the
 /// route and then tap Deploy, instead of every call site.
+///
+/// Pass `settle: false` to take exactly one pump after the tap instead of
+/// settling — for tests that assert first-frame visibility, such as the
+/// reduced-motion sheet check.
 Future<void> openStageBriefingFromMap(
   WidgetTester tester, {
   String mapLabel = 'Ember',
+  bool settle = true,
 }) async {
   await tester.ensureVisible(find.text(mapLabel));
   await tester.tap(find.text(mapLabel));
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   expect(
     find.byKey(const ValueKey('stage-briefing')),
     findsOneWidget,
