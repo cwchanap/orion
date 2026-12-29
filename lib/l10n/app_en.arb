@@ -773,6 +773,12 @@
   "mapDestinationHintModifiers": "{qualifier}. {waves} waves. {health} Hearth health. Modifiers: {modifiers}.",
   "@mapDestinationHintModifiers": {"placeholders": {"qualifier": {"type": "String"}, "waves": {"type": "int"}, "health": {"type": "int"}, "modifiers": {"type": "String"}}, "description": "{modifiers} is the stage's modifier titles joined with the list separator."},
   "mapDeploy": "Deploy",
+  "mapUnlockReason": "Clear {stage} to unlock",
+  "@mapUnlockReason": {"placeholders": {"stage": {"type": "String"}}, "description": "Reason shown under a locked Deploy button and spoken for it; {stage} is the full name of the route whose clear unlocks the selected route."},
+  "mapPanelSemantics": "{stage}. {waves} waves. {health} Hearth health.",
+  "@mapPanelSemantics": {"placeholders": {"stage": {"type": "String"}, "waves": {"type": "int"}, "health": {"type": "int"}}, "description": "Screen-reader sentence for the selected route panel: route name, wave count and Hearth health."},
+  "mapDeploySemantics": "Deploy to {stage}",
+  "@mapDeploySemantics": {"placeholders": {"stage": {"type": "String"}}, "description": "Spoken label of the Deploy button while the selected route can launch; {stage} is the route's full name."},
 
   "briefingFactWaves": "WAVES",
   "briefingFactHearth": "HEARTH",

@@ -2226,6 +2226,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapDeploy => 'Deploy';
 
   @override
+  String mapUnlockReason(String stage) {
+    return 'Clear $stage to unlock';
+  }
+
+  @override
+  String mapPanelSemantics(String stage, int waves, int health) {
+    return '$stage. $waves waves. $health Hearth health.';
+  }
+
+  @override
+  String mapDeploySemantics(String stage) {
+    return 'Deploy to $stage';
+  }
+
+  @override
   String get briefingFactWaves => 'WAVES';
 
   @override

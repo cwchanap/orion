@@ -43,9 +43,7 @@ Widget _host(
 }
 
 Future<void> _startStage(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('Ember'));
-  await tester.tap(find.text('Ember'));
-  await tester.pumpAndSettle();
+  await openStageBriefingFromMap(tester);
   expect(findOrionTooltip('Start Mission'), findsOneWidget);
   await tester.tap(findOrionTooltip('Start Mission'));
   await tester.pump();

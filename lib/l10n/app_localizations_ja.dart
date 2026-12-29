@@ -2146,6 +2146,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mapDeploy => '出撃';
 
   @override
+  String mapUnlockReason(String stage) {
+    return '$stageをクリアすると解放';
+  }
+
+  @override
+  String mapPanelSemantics(String stage, int waves, int health) {
+    return '$stage。$wavesウェーブ。炉の火のHP $health。';
+  }
+
+  @override
+  String mapDeploySemantics(String stage) {
+    return '$stageに出撃';
+  }
+
+  @override
   String get briefingFactWaves => 'ウェーブ';
 
   @override

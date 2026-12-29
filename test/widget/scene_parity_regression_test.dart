@@ -895,9 +895,7 @@ void main() {
 
         // Open Alpha's briefing through the real map route — the projection
         // must read at the Clear-medal floor beside the squad editor.
-        await tester.ensureVisible(find.text('Ember'));
-        await tester.tap(find.text('Ember'));
-        await tester.pumpAndSettle();
+        await openStageBriefingFromMap(tester);
         expect(scripSection(), findsOneWidget);
         await tester.ensureVisible(scripSection());
         await tester.pumpAndSettle();
@@ -942,9 +940,7 @@ void main() {
 
         // Reopen the briefing: the committed clear claims the first-clear
         // tile — no stale 1,000 payout projection rides into the replay.
-        await tester.ensureVisible(find.text('Ember'));
-        await tester.tap(find.text('Ember'));
-        await tester.pumpAndSettle();
+        await openStageBriefingFromMap(tester);
         expect(scripSection(), findsOneWidget);
         expect(
           find.descendant(of: scripSection(), matching: find.text('CLAIMED')),
