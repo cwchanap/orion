@@ -18,19 +18,22 @@
 
 Every step compiles and leaves its tests green.
 
-## 1. Strings and the test helper (same screen and flow)
+## 1. Strings and the test helper (no visible change)
 
-- [ ] Add the locked label, unlock reason, panel sentence and spoken button forms, and change `mapDeploy`. Regenerate and run the parity test.
-- [ ] Add one shared test helper that opens a route's briefing from the map, with today's tap, and move every flow to it. Search `test/` for `sector-stage-`, `find.text('Ember')`, `mapLabel` and `PATROL MAP`: the flows are spread over the page, language, tips, sell, camera, report and scene suites.
+- [ ] Add the unlock reason, panel sentence and spoken button forms. Regenerate and run the parity test. The locked label reuses `commonStatusLocked`, and `mapDeploy` changes in step 2 with the button that shows it.
+- [ ] Add one shared test helper that opens a route's briefing from the map, with today's tap, and move every flow to it. Extract it from the launch helper in `widget_test.dart`. Search `test/` for `sector-stage-`, `find.text('Ember')`, `mapLabel` and `PATROL MAP`: the flows are spread over the page, language, tips, sell, camera, report and scene suites.
 
 ## 2. The new map, wired into the page
 
-- [ ] Replace `mapColumn` and `mapRow` with `mapPosition`, set it on the seven stages, and drop the old arguments from the test fixtures. Add the check to `OrionCampaign.validateStages`, with tests for a missing position and one out of range.
+- [ ] Replace `mapColumn` and `mapRow` with `mapPosition`, set it on the seven stages, and drop the old arguments from the test fixtures. The stage helper in `orion_campaign_test.dart` needs a valid position instead, or its valid campaigns fail the new check. Add the check to `OrionCampaign.validateStages`, with tests for a missing position and one out of range.
 - [ ] Rewrite `SectorMapLayout` as positions, sizes and connections for a given plot size. It throws on a missing or out-of-range position.
 - [ ] Rebuild `WorldMapView`: the scroll structure from spec section 3, nodes, connections, backdrop, Challenge Badge, panel, the three Deploy states, and the selection with its reset rule. Delete the parts listed in spec section 4.
+  - Deploy's handler reads the current selection and checks busy and unlocked when it fires. It does not capture the route it was drawn with. The page's own unlock check runs only after the briefing closes, so it does not cover this.
+  - Change `mapDeploy` to `DEPLOY` in the English file. Japanese and Chinese stay as they are.
   - The saving state keeps `DEPLOY` as the label and passes `SAVING…` as the second line. The button draws its spinner on that line.
 - [ ] Wire `onDeploy`, `_isBusy` and the shell message in `orion_game_page.dart`. Add `semanticsLabel` to `OrionTitle` and use the short map title in the shell.
 - [ ] Change the shared helper to select and then Deploy. Do the same in `integration_test/app_smoke_test.dart`, which runs only in CI, so check it by hand.
+- [ ] Update the map scene in `scene_parity_regression_test.dart`: the new constructor and panel finder, and stage art warmed with `precacheImage(ResizeImage(...))` at the map's `cacheWidth`, or the captures show empty nodes.
 
 Tests:
 
@@ -39,23 +42,25 @@ Tests:
   - The recommended route is selected first. Tapping each of the seven selects only that one, updates the name, picture, waves and Hearth health, and opens nothing.
   - Hearth health is right with and without the campaign bonus, and for White Bastion.
   - Deploy calls back once with the selected route. For a locked route and while busy it does nothing by tap, keyboard or screen reader action. While busy it shows the spinner.
+  - Two taps in one frame, without a pump between them. From an open route, tap a locked one and Deploy: nothing opens. From one open route, tap another and Deploy: only the second is dispatched.
   - Each locked route names the route that unlocks it, in all three languages.
   - The selection survives a rebuild with the same progress and resets when the recommended route changes.
   - Clear, Silver and Gold show different icons. The Challenge Badge shows only when earned.
-  - Selecting any route, and starting or ending a save, moves no node at either size in any language.
-  - At both sizes and default text nothing scrolls, in any language, with and without a two-line shell message. At 1.5×, 2× and 3× text and at 568 × 320, nothing overflows, none of the map's own text is cut, and Deploy can be scrolled into view.
+  - At default text, Deploy is 56 px high and selecting any route, or starting or ending a save, moves no node, at either size in any language, with the shell message unchanged.
+  - At both sizes and default text nothing scrolls, in any language, with and without a two-line shell message. At 1.5×, 2× and 3× text and at 568 × 320, nothing overflows, none of the map's own text is cut, and Deploy can be scrolled into view. Check this for the enabled, saving and longest locked states. Nodes may move between them.
   - Every stage picture on the map requests the same `cacheWidth`, before and after the plot changes height.
   - Node semantics report the selected state and keep their label. The panel sentence is read once.
 - [ ] `orion_menu_shell_test.dart`: the map's title shows `MAP` and speaks `Patrol Map`.
 - [ ] Page tests:
-  - Open a briefing, dismiss it and find the same route selected. Clear Ember Road and find Frozen Rail Yard selected on return. Reset the campaign from a later route and find Ember Road selected.
+  - With Ember Road cleared and Frozen Rail Yard recommended, open Ember Road's briefing and dismiss it. Press Deploy again without touching a node: Ember Road's briefing opens. Change the squad order and choose Replay Mission: the battle is Ember Road with that exact order.
+  - Leave a mission with its save held back, using the delayed store of the existing pending-save test. Another open route can be selected and the panel follows, but Deploy opens nothing. A locked route shows its lock reason, not the saving state. Use fixed pumps until the save is released, because the spinner never settles.
+  - Clear Ember Road and find Frozen Rail Yard selected on return. Reset the campaign from a later route and find Ember Road selected.
   - A failed load, a failed save, an unsaved mission result and a recovered profile each show once on the map. They are still there after a visit to Camp. A Camp notice does not follow the player to the map.
 
 ## 3. Cleanup and language coverage
 
-- [ ] Add a map flow to `l10n_layout_test.dart` in all three languages at 390 × 844 and 320 × 568: recommended, locked and fully cleared. Its scan for leftover English then covers every new visible and spoken string.
-- [ ] Remove the crest descriptors, their string and the `pubspec.yaml` line. `scene_art_contract_test.dart` goes from 28 registered images to 21.
-- [ ] In `scene_parity_regression_test.dart`, warm the stage art with `precacheImage(ResizeImage(...))` at the map's `cacheWidth`, or the captures show empty nodes. Stop loading crests there.
+- [ ] Add a map flow to `l10n_layout_test.dart` in all three languages at 390 × 844 and 320 × 568: recommended, locked, saving and fully cleared. Its scan for leftover English then covers every new visible and spoken string. The saving state uses the delayed store and `check(settle: false)`, and releases the save before anything settles.
+- [ ] Remove the crest descriptors, their string and the `pubspec.yaml` line. In the same step, `scene_art_contract_test.dart` goes from 28 registered images to 21, the crest test in `orion_art_test.dart` goes, and `scene_parity_regression_test.dart` stops loading crests.
 - [ ] Delete the unused strings and their entries in the `design_system_tripwire_test.dart` allowlist. Keep the `stage*MapLabel` keys (Codex) and `campaignResetting` (`_startStage`). Regenerate and run the parity test.
 - [ ] Update the map notes in `CLAUDE.md`.
 
@@ -76,7 +81,7 @@ Serve the release web build and drive it through Playwright MCP at 390 × 844 an
 
 - [ ] **AC1 · Select a route.** Profile A opens with Frozen Rail Yard selected. Tap all seven routes in turn. The highlight, picture, name, 8 waves and Hearth health match each route: 20, and 15 for White Bastion. Profile B shows 25, and 20 for White Bastion. Nothing needs a scroll.
 - [ ] **AC2 · Locked routes.** With Profile A, select each locked route. The button reads `LOCKED` and names the right route to clear. Tapping it, and its screen reader action, open nothing and leave the stored profile identical.
-- [ ] **AC3 · Launch.** With Profile A, select Ember Road, deploy, inspect the briefing and dismiss it. Ember Road is still selected. Select Frozen Rail Yard, deploy, change the squad order and launch. The battle is Frozen Rail Yard with that squad in that order, and the order persists after a reload.
+- [ ] **AC3 · Launch.** With Profile A, select Ember Road, deploy, inspect the briefing and dismiss it. Ember Road is still selected. Without touching a node, deploy again: the briefing is Ember Road's. Change the squad order and choose Replay Mission. The battle is Ember Road, not the recommended Frozen Rail Yard, with that squad in that exact order. The order persists after a reload.
 - [ ] **AC4 · Progress moves the map on.** With Profile C, Ember Road is selected and the other six are locked. Win Ember Road and return to the map: it shows its medal, and Frozen Rail Yard is open and selected.
 - [ ] **AC5 · Visual parity.** Compare Profile A with both attached map mockups and `Last-Hearth.html`. Compare the locked, fully cleared and language states with `map-screens-390.jpg` and `map-screens-320.jpg`. Compare the saving state from a widget test capture, because a web save can finish before the next frame.
   - Expected differences from the first package: the shell bars, medal icons on cleared routes, the reason inside the locked button, the 56 px button and Material icons. Any other layout or styling difference is a failure.
