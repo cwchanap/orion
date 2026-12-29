@@ -48,7 +48,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final (destination, kicker, title) in [
-      (OrionMenuDestination.sectors, 'CAMP ORION', 'PATROL MAP'),
+      (OrionMenuDestination.sectors, 'CAMP ORION', 'MAP'),
       (OrionMenuDestination.camp, 'CHARACTER ROSTER', 'CAMP'),
       (OrionMenuDestination.flare, 'RECRUIT SURVIVORS', 'SIGNAL FLARE'),
       (OrionMenuDestination.codex, 'FIELD MANUAL', 'CODEX'),
@@ -61,6 +61,27 @@ void main() {
       expect(titleRect.right, lessThanOrEqualTo(medalsRect.left));
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('the map title reads MAP but speaks Patrol Map', (tester) async {
+    await tester.pumpWidget(
+      buildShell(destination: OrionMenuDestination.sectors),
+    );
+
+    // The compact title shows 'MAP'; its Semantics label keeps the full
+    // destination name, matching the tab's spoken copy.
+    expect(find.text('MAP'), findsOneWidget);
+    expect(find.text('PATROL MAP'), findsNothing);
+    final spoken = tester.widget<Semantics>(
+      find.ancestor(
+        of: find.text('MAP'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.label == 'Patrol Map',
+        ),
+      ),
+    );
+    expect(spoken.properties.label, 'Patrol Map');
   });
 
   testWidgets('active camp tab uses the camp accent', (tester) async {

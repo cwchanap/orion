@@ -2223,7 +2223,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapDeploy => 'Deploy';
+  String get mapDeploy => 'DEPLOY';
 
   @override
   String mapUnlockReason(String stage) {

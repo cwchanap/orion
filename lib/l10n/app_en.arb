@@ -772,7 +772,7 @@
   "@mapDestinationHint": {"placeholders": {"qualifier": {"type": "String"}, "waves": {"type": "int"}, "health": {"type": "int"}}},
   "mapDestinationHintModifiers": "{qualifier}. {waves} waves. {health} Hearth health. Modifiers: {modifiers}.",
   "@mapDestinationHintModifiers": {"placeholders": {"qualifier": {"type": "String"}, "waves": {"type": "int"}, "health": {"type": "int"}, "modifiers": {"type": "String"}}, "description": "{modifiers} is the stage's modifier titles joined with the list separator."},
-  "mapDeploy": "Deploy",
+  "mapDeploy": "DEPLOY",
   "mapUnlockReason": "Clear {stage} to unlock",
   "@mapUnlockReason": {"placeholders": {"stage": {"type": "String"}}, "description": "Reason shown under a locked Deploy button and spoken for it; {stage} is the full name of the route whose clear unlocks the selected route."},
   "mapPanelSemantics": "{stage}. {waves} waves. {health} Hearth health.",

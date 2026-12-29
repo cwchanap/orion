@@ -912,16 +912,12 @@ class _OrionGamePageState extends State<OrionGamePage> {
             _ => WorldMapView(
               stages: OrionCampaign.stages,
               progress: _progress,
-              embeddedInMenuShell: true,
               campaignModifiers: CampaignModifiers.fromProgress(
                 _progress,
                 OrionCampaign.stages,
               ),
-              feedback: _mapFeedback?.text(l10n),
-              isSavingProgress: _isSavingProgress,
-              isResetting: _isResetting,
-              onStageSelected: _showStageBriefing,
-              onLockedStageSelected: _showLockedStageFeedback,
+              isBusy: _isBusy,
+              onDeploy: _showStageBriefing,
             ),
           };
     return OrionMenuShell(
@@ -935,8 +931,10 @@ class _OrionGamePageState extends State<OrionGamePage> {
       showTopBar: !detailOpen,
       onDestinationSelected: _openMenuDestination,
       onOpenSettings: _feedbackPreferencesLoaded ? _openFeedbackSettings : null,
+      // Campaign notices live on the map's shell message line; notices
+      // raised on the other tabs stay there.
       feedback: _activeView == _ShellView.worldMap
-          ? null
+          ? _mapFeedback?.text(l10n)
           : _shellFeedback?.text(l10n),
       child: body,
     );
