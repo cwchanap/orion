@@ -9882,9 +9882,8 @@ void main() {
       expect(tester.view.physicalSize, const Size(360, 640));
 
       // The briefing sheet is already fully visible under reduced motion —
-      // no slide transition to wait out.
-      await openStageBriefingFromMap(tester);
-      await tester.pump();
+      // no slide transition to wait out: one pump after the tap is enough.
+      await openStageBriefingFromMap(tester, settle: false);
       expect(findOrionTitle('Ember Road'), findsOneWidget);
       expect(findOrionTooltip('Start Mission'), findsOneWidget);
 
