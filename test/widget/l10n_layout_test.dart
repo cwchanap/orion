@@ -551,6 +551,15 @@ void main() {
       find.byKey(const ValueKey('map-selected-panel')),
     );
     expect(find.text(l10n.mapDeploy), findsOneWidget);
+    // Ember Road's clear leaves Frozen Rail Yard recommended; the panel
+    // header names the selected route.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('map-selected-panel')),
+        matching: find.text(OrionCampaign.stages[1].name(l10n).toUpperCase()),
+      ),
+      findsOneWidget,
+    );
 
     // The Cold Heart's first unmet dependency is Aurora Gate, so its
     // locked Deploy names that route as the way in.
@@ -637,6 +646,20 @@ void main() {
       find.byKey(const ValueKey('map-selected-panel')),
     );
     expect(find.text(l10n.mapDeploy), findsOneWidget);
+    // Every route cleared: the panel names the last stage and the earned
+    // Challenge Badge star carries its localized semantics.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('map-selected-panel')),
+        matching: find.text(OrionCampaign.stages.last.name(l10n).toUpperCase()),
+      ),
+      findsOneWidget,
+    );
+    fixtures.expectSemanticsLabel(
+      tester,
+      l10n.mapChallengeBadgeEarned,
+      findsOneWidget,
+    );
 
     screens.expectNoProblems();
   }
