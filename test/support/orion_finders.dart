@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show RawTooltip, Widget;
+import 'package:flutter/widgets.dart' show RawTooltip, ValueKey, Widget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Tooltip;
 import 'package:orion/game/ui/orion_typography.dart';
@@ -33,4 +33,23 @@ Finder findOrionTooltip(Pattern message, {bool skipOffstage = true}) {
             ? message.hasMatch(widget.semanticsTooltip ?? '')
             : widget.semanticsTooltip == message);
   }, skipOffstage: skipOffstage);
+}
+
+/// Opens a route's briefing from the patrol map with today's one-tap
+/// behavior: [mapLabel] is the stage's short map caption, scrolled into
+/// view and tapped, then the briefing sheet is confirmed open. The
+/// route-map redesign (ORION-43) changes this one helper to select the
+/// route and then tap Deploy, instead of every call site.
+Future<void> openStageBriefingFromMap(
+  WidgetTester tester, {
+  String mapLabel = 'Ember',
+}) async {
+  await tester.ensureVisible(find.text(mapLabel));
+  await tester.tap(find.text(mapLabel));
+  await tester.pumpAndSettle();
+  expect(
+    find.byKey(const ValueKey('stage-briefing')),
+    findsOneWidget,
+    reason: 'tapping $mapLabel on the patrol map opens its briefing',
+  );
 }

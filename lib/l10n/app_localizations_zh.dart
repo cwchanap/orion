@@ -2140,6 +2140,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mapDeploy => '出擊';
 
   @override
+  String mapUnlockReason(String stage) {
+    return '通關$stage即可解鎖';
+  }
+
+  @override
+  String mapPanelSemantics(String stage, int waves, int health) {
+    return '$stage。$waves 波。爐火生命 $health。';
+  }
+
+  @override
+  String mapDeploySemantics(String stage) {
+    return '出擊$stage';
+  }
+
+  @override
   String get briefingFactWaves => '波次';
 
   @override

@@ -1095,9 +1095,7 @@ void main() {
     }
 
     Future<void> openBriefing(WidgetTester tester, String mapLabel) async {
-      await tester.ensureVisible(find.text(mapLabel));
-      await tester.tap(find.text(mapLabel));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester, mapLabel: mapLabel);
       expect(findOrionTooltip('Start Mission'), findsOneWidget);
     }
 

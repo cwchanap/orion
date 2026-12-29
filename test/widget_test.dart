@@ -253,9 +253,7 @@ Future<void> startStageFromBriefing(
   String actionLabel = 'Start Mission',
   List<Completer<void>>? drainCompletions,
 }) async {
-  await tester.ensureVisible(find.text(mapLabel));
-  await tester.tap(find.text(mapLabel));
-  await tester.pumpAndSettle();
+  await openStageBriefingFromMap(tester, mapLabel: mapLabel);
   expect(findOrionTooltip(actionLabel), findsOneWidget);
   final completionsBefore = drainCompletions?.length ?? 0;
   await tester.tap(findOrionTooltip(actionLabel));
@@ -766,8 +764,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
 
     expect(findOrionTitle('Ember Road'), findsOneWidget);
     expectSemanticsLabel(tester, 'Standard Conditions', findsOneWidget);
@@ -797,8 +794,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
     expect(findOrionTooltip('Replay Mission'), findsOneWidget);
     expect(find.text('Best: Silver • 14 hearth health'), findsOneWidget);
     await tester.tap(findOrionTooltip('Dismiss'));
@@ -818,8 +814,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('sector-stage-outpost-alpha')));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
 
     expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
@@ -845,9 +840,10 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final stage in OrionCampaign.stages.skip(1)) {
-      await tester.ensureVisible(find.text(stage.mapLabel(englishL10n)));
-      await tester.tap(find.text(stage.mapLabel(englishL10n)));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(
+        tester,
+        mapLabel: stage.mapLabel(englishL10n),
+      );
       for (final modifier in stage.modifiers) {
         // The lead modifier's name is the fact-row tile, which shows caps and
         // keeps real copy as its semantics label; later ones stay as
@@ -891,10 +887,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Cold Heart'));
-    await tester.pump();
-    await tester.tap(find.text('Cold Heart'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester, mapLabel: 'Cold Heart');
     await tester.ensureVisible(findOrionTooltip('Replay Mission'));
     await tester.pump();
 
@@ -935,7 +928,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Ember'));
+        await openStageBriefingFromMap(tester);
         await tester.pump();
         expect(findOrionTitle('Ember Road'), findsOneWidget);
 
@@ -970,10 +963,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Cold Heart'));
-    await tester.pump();
-    await tester.tap(find.text('Cold Heart'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester, mapLabel: 'Cold Heart');
     await tester.tap(findOrionTooltip('Replay Mission'));
     await tester.pump();
 
@@ -3112,9 +3102,7 @@ void main() {
 
     // Unlocked but uncleared: Frozen Rail Yard opens on the Alpha clear yet has
     // no committed result, so the sheet keeps the single mission launch.
-    await tester.ensureVisible(find.text('Rail Yard'));
-    await tester.tap(find.text('Rail Yard'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester, mapLabel: 'Rail Yard');
     expect(findOrionTooltip('Start Mission'), findsOneWidget);
     expect(findOrionTooltip('Endless'), findsNothing);
     expect(find.text('No endless run yet'), findsNothing);
@@ -3123,9 +3111,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The committed Alpha clear offers Endless and surfaces the saved best.
-    await tester.ensureVisible(find.text('Ember'));
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
     expect(findOrionTooltip('Replay Mission'), findsOneWidget);
     expect(findOrionTooltip('Endless'), findsOneWidget);
     expect(find.text('Endless best: 3 waves'), findsOneWidget);
@@ -3299,9 +3285,7 @@ void main() {
     expect(store.progress.isCleared('outpost-alpha'), isFalse);
 
     // Without the committed clear the briefing no longer offers Endless.
-    await tester.ensureVisible(find.text('Ember'));
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
     expect(findOrionTooltip('Start Mission'), findsOneWidget);
     expect(findOrionTooltip('Endless'), findsNothing);
     expect(find.textContaining('Endless best:'), findsNothing);
@@ -3792,9 +3776,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('PATROL MAP'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Ember'));
-      await tester.tap(find.text('Ember'));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester);
       expect(find.text('No endless run yet'), findsOneWidget);
       expect(findOrionTooltip('Endless'), findsOneWidget);
     },
@@ -4126,9 +4108,7 @@ void main() {
     expect(find.text('Saved.'), findsOneWidget);
     await tester.tap(find.text('Patrol Map'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Ember'));
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
     expect(find.text('Endless best: 7 waves'), findsOneWidget);
 
     final reloaded = await store.load();
@@ -5813,9 +5793,7 @@ void main() {
 
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Ember'));
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
     await tester.tap(findOrionTooltip('Start Mission'));
     await tester.pumpAndSettle();
 
@@ -5854,9 +5832,7 @@ void main() {
 
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Ember'));
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
     await tester.tap(findOrionTooltip('Start Mission'));
     await tester.pump();
     await tester.pump();
@@ -6173,9 +6149,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Ember'));
-      await tester.tap(find.text('Ember'));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester);
       await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
@@ -6249,9 +6223,7 @@ void main() {
       );
 
       // Open Alpha briefing while initial load failed (starter defaults shown).
-      await tester.ensureVisible(find.text('Ember'));
-      await tester.tap(find.text('Ember'));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester);
       await tester.tap(findOrionTooltip('Start Mission'));
       await tester.pumpAndSettle();
 
@@ -6269,9 +6241,7 @@ void main() {
 
       // Reopening the briefing now displays the recovered real squad and
       // launches cleanly — and Replay Tutorial's in-memory false survived.
-      await tester.ensureVisible(find.text('Ember'));
-      await tester.tap(find.text('Ember'));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester);
       expect(
         find.byKey(const ValueKey('briefing-squad-token-kaito')),
         findsOneWidget,
@@ -6322,9 +6292,7 @@ void main() {
 
       // Open the Alpha briefing while the initial load failed — it shows the
       // starter defaults.
-      await tester.ensureVisible(find.text('Ember'));
-      await tester.tap(find.text('Ember'));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester);
       final sheetElement = tester.element(
         find.byKey(const ValueKey('stage-briefing')),
       );
@@ -8113,9 +8081,7 @@ void main() {
       // The briefing's squad picker now offers sayo among owned members.
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Ember'));
-      await tester.tap(find.text('Ember'));
-      await tester.pumpAndSettle();
+      await openStageBriefingFromMap(tester);
       await tester.ensureVisible(
         find.byKey(const ValueKey('briefing-squad-edit')),
       );
@@ -9106,8 +9072,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
 
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
     expect(
@@ -9128,8 +9093,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(tester);
 
     final module = runModuleDefinition(OrionCampaign.stageOne.blueprint!);
     expect(
@@ -9917,9 +9881,9 @@ void main() {
 
       expect(tester.view.physicalSize, const Size(360, 640));
 
-      // The briefing sheet is already fully visible after a single pump — no
-      // slide transition under reduced motion.
-      await tester.tap(find.text('Ember'));
+      // The briefing sheet is already fully visible under reduced motion —
+      // no slide transition to wait out.
+      await openStageBriefingFromMap(tester);
       await tester.pump();
       expect(findOrionTitle('Ember Road'), findsOneWidget);
       expect(findOrionTooltip('Start Mission'), findsOneWidget);
@@ -12440,12 +12404,7 @@ void main() {
     Future<void> openBriefing(
       WidgetTester tester, {
       String mapLabel = 'Ember',
-    }) async {
-      await tester.ensureVisible(find.text(mapLabel));
-      await tester.tap(find.text(mapLabel));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
-    }
+    }) => openStageBriefingFromMap(tester, mapLabel: mapLabel);
 
     /// Toggles [member] inside the briefing's local draft via the picker's
     /// row — exactly what the draft-edit affordance renders as a tap.
@@ -13975,8 +13934,7 @@ void main() {
         expect(find.text('Could not save campaign progress.'), findsNothing);
         // A real relaunch through the briefing uses the committed level.
         // The squad is unchanged, so no launch write queues — fixed pumps.
-        await tester.tap(find.text('Ember'));
-        await tester.pumpAndSettle();
+        await openStageBriefingFromMap(tester);
         await tester.tap(findOrionTooltip('Start Mission'));
         for (var i = 0; i < 6; i++) {
           await tester.pump();

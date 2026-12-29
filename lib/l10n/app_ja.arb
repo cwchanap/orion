@@ -627,6 +627,9 @@
   "mapDestinationHint": "{qualifier}。{waves}ウェーブ。炉の火のHP {health}。",
   "mapDestinationHintModifiers": "{qualifier}。{waves}ウェーブ。炉の火のHP {health}。補正：{modifiers}。",
   "mapDeploy": "出撃",
+  "mapUnlockReason": "{stage}をクリアすると解放",
+  "mapPanelSemantics": "{stage}。{waves}ウェーブ。炉の火のHP {health}。",
+  "mapDeploySemantics": "{stage}に出撃",
 
   "briefingFactWaves": "ウェーブ",
   "briefingFactHearth": "炉の火",

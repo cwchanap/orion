@@ -3664,6 +3664,24 @@ abstract class AppLocalizations {
   /// **'Deploy'**
   String get mapDeploy;
 
+  /// Reason shown under a locked Deploy button and spoken for it; {stage} is the full name of the route whose clear unlocks the selected route.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear {stage} to unlock'**
+  String mapUnlockReason(String stage);
+
+  /// Screen-reader sentence for the selected route panel: route name, wave count and Hearth health.
+  ///
+  /// In en, this message translates to:
+  /// **'{stage}. {waves} waves. {health} Hearth health.'**
+  String mapPanelSemantics(String stage, int waves, int health);
+
+  /// Spoken label of the Deploy button while the selected route can launch; {stage} is the route's full name.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy to {stage}'**
+  String mapDeploySemantics(String stage);
+
   /// No description provided for @briefingFactWaves.
   ///
   /// In en, this message translates to:

@@ -10,6 +10,7 @@ import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/l10n/tip_text.dart';
 import 'package:orion/game/l10n/tower_text.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -546,7 +547,10 @@ void main() {
           find.byKey(const ValueKey('world-map-plot')),
         );
 
-        await tester.tap(find.byKey(screens.emberNode));
+        await openStageBriefingFromMap(
+          tester,
+          mapLabel: OrionCampaign.stages.first.mapLabel(screens.l10n),
+        );
         await screens.check(
           tester,
           'stage briefing',
@@ -810,9 +814,10 @@ void main() {
 
         // Frozen Rail Yard carries a modifier, so its briefing shows the tip.
         await pumpHost(tester, language, screens);
-        final railYard = ValueKey('sector-stage-${OrionCampaign.stages[1].id}');
-        await tester.ensureVisible(find.byKey(railYard));
-        await tester.tap(find.byKey(railYard));
+        await openStageBriefingFromMap(
+          tester,
+          mapLabel: OrionCampaign.stages[1].mapLabel(screens.l10n),
+        );
         await screens.checkTip(tester, ContextualTip.stageModifier);
         await tester.tap(findOrionTooltip(screens.l10n.briefingDismiss));
         await tester.pumpAndSettle();
@@ -1173,15 +1178,12 @@ class _Screens {
   final AppLocalizations l10n;
   final List<String> problems = [];
 
-  /// The Ember Road node on the patrol map.
-  Key get emberNode =>
-      ValueKey('sector-stage-${OrionCampaign.stages.first.id}');
-
   /// Opens the Ember Road briefing from the patrol map and launches it.
   Future<void> startEmber(WidgetTester tester) async {
-    await tester.ensureVisible(find.byKey(emberNode));
-    await tester.tap(find.byKey(emberNode));
-    await tester.pumpAndSettle();
+    await openStageBriefingFromMap(
+      tester,
+      mapLabel: OrionCampaign.stages.first.mapLabel(l10n),
+    );
     await tester.tap(findOrionTooltip(l10n.briefingStartMission));
     await tester.pump();
     // The mounted game keeps a live ticker, so only fixed pumps from here.
