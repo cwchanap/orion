@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flame/flame.dart';
@@ -10,6 +11,7 @@ import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/character_text.dart';
+import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/l10n/tip_text.dart';
 import 'package:orion/game/l10n/tower_text.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -524,6 +526,121 @@ void main() {
     screens.expectNoProblems();
   }
 
+  /// The route map's four states at [size]: the recommended route selected
+  /// on open, a locked route's Deploy reason, the busy Deploy while a
+  /// campaign write is in flight, and a fully cleared campaign. The busy
+  /// state holds a delayed reset open — the same `_isBusy` flag a pending
+  /// save raises, which is the only busy trigger reachable on the map
+  /// without a battle — and releases it before anything settles, because
+  /// the Deploy spinner never lets `pumpAndSettle` return while it spins.
+  Future<void> runRouteMapFlow(
+    WidgetTester tester,
+    _Screens screens,
+    Size size,
+  ) async {
+    await prepare(tester, size: size);
+    final l10n = screens.l10n;
+    // Ember Road cleared leaves Frozen Rail Yard recommended; everything
+    // past it stays locked until its own clear lands.
+    final store = _DelayedResetStore(screens.richStore());
+    await pumpHost(tester, screens.language, screens, store: store);
+
+    await screens.check(
+      tester,
+      'route map, recommended',
+      find.byKey(const ValueKey('map-selected-panel')),
+    );
+    expect(find.text(l10n.mapDeploy), findsOneWidget);
+
+    // The Cold Heart's first unmet dependency is Aurora Gate, so its
+    // locked Deploy names that route as the way in.
+    final lockedNode = find.byKey(
+      const ValueKey('sector-stage-singularity-core'),
+    );
+    await tester.ensureVisible(lockedNode);
+    await tester.pump();
+    await tester.tap(lockedNode);
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('map-deploy-button')));
+    await tester.pump();
+    await screens.check(
+      tester,
+      'route map, locked',
+      find.text(l10n.mapUnlockReason(OrionCampaign.stages[4].name(l10n))),
+    );
+
+    // A locked Deploy ignores the busy flag, so re-select the open route
+    // before holding a write: Deploy then carries the saving state.
+    final openNode = find.byKey(const ValueKey('sector-stage-nebula-relay'));
+    await tester.ensureVisible(openNode);
+    await tester.pump();
+    await tester.tap(openNode);
+    await tester.pump();
+
+    await tester.tap(findOrionTooltip(l10n.settingsTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.settingsResetCampaign));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.resetCampaignConfirm));
+    // The confirm pops a dialog whose exit animation only advances on
+    // clocked pumps, then the reset queues behind the save queue; give it
+    // frames to reach the store without ever settling the spinner.
+    for (var i = 0; i < 40 && store.resetGates.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(store.resetGates, hasLength(1));
+    await screens.check(
+      tester,
+      'route map, saving',
+      find.text(l10n.commonSaving),
+      settle: false,
+    );
+
+    // Release before anything settles: the busy flag clears, the wiped
+    // profile re-selects Ember Road and the shell reports the reset.
+    store.resetGates.single.complete();
+    await tester.pumpAndSettle();
+    await screens.check(
+      tester,
+      'route map, after reset',
+      find.text(l10n.campaignResetDone),
+    );
+
+    // Fully cleared needs its own profile: every route holds a medal, so
+    // the recommended pick is the last stage and the Challenge Badge star
+    // joins the scan.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+    final cleared = InMemoryCampaignProgressStore(
+      knownStages: OrionCampaign.stages,
+    );
+    await cleared.save(
+      CampaignSave(
+        progress: CampaignProgress(
+          bestResultsByStageId: {
+            for (final stage in OrionCampaign.stages)
+              stage.id: const StageResult(
+                medal: StageMedal.gold,
+                bestBaseHealth: 20,
+              ),
+          },
+        ),
+        ownedLevels: CampaignSave.starterOwnedLevels,
+        squad: CampaignSave.starterSquad,
+        scrip: 0,
+      ),
+    );
+    await pumpHost(tester, screens.language, screens, store: cleared);
+    await screens.check(
+      tester,
+      'route map, fully cleared',
+      find.byKey(const ValueKey('map-selected-panel')),
+    );
+    expect(find.text(l10n.mapDeploy), findsOneWidget);
+
+    screens.expectNoProblems();
+  }
+
   for (final language in [AppLanguage.ja, AppLanguage.zhHant]) {
     group(language.label, () {
       late _Screens screens;
@@ -596,6 +713,10 @@ void main() {
 
         testWidgets('underfunded flare$sizeSuffix', (tester) async {
           await runUnderfundedFlare(tester, screens, size);
+        });
+
+        testWidgets('route map states$sizeSuffix', (tester) async {
+          await runRouteMapFlow(tester, screens, size);
         });
       }
 
@@ -1027,6 +1148,10 @@ void main() {
       testWidgets('underfunded flare$sizeSuffix', (tester) async {
         await runUnderfundedFlare(tester, screens, size);
       });
+
+      testWidgets('route map states$sizeSuffix', (tester) async {
+        await runRouteMapFlow(tester, screens, size);
+      });
     }
 
     testWidgets('codex tabs and details (320x568)', (tester) async {
@@ -1306,6 +1431,30 @@ class _Screens {
   }
 
   void expectNoProblems() => expect(problems, isEmpty);
+}
+
+/// A campaign store whose `reset` waits on a test-held completer — this
+/// file's copy of widget_test's delayed-store pattern, so the map's busy
+/// Deploy can be checked while a campaign write is in flight. Saves pass
+/// straight through: the route-map flow only ever holds a reset.
+class _DelayedResetStore implements CampaignProgressStore {
+  _DelayedResetStore(this._inner);
+
+  final CampaignProgressStore _inner;
+  final List<Completer<void>> resetGates = [];
+
+  @override
+  Future<CampaignSave> load() => _inner.load();
+
+  @override
+  Future<void> save(CampaignSave save) => _inner.save(save);
+
+  @override
+  Future<void> reset() {
+    final gate = Completer<void>();
+    resetGates.add(gate);
+    return gate.future.then((_) => _inner.reset());
+  }
 }
 
 /// Latin letters the game keeps in Japanese and Chinese: the HP and level

@@ -2074,11 +2074,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artWinterClearingBackdrop => 'Winter clearing backdrop';
 
   @override
-  String artStageCrest(String stage) {
-    return '$stage crest';
-  }
-
-  @override
   String artStageKeyArt(String stage) {
     return '$stage route key art';
   }
@@ -2117,50 +2112,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get characterPreviewNext => 'Next character';
 
   @override
-  String get mapNoStages => 'No stages available';
-
-  @override
-  String mapSummaryInProgress(int cleared, int total) {
-    return 'Main $cleared of $total stages cleared';
-  }
-
-  @override
-  String mapSummaryComplete(int cleared, int total) {
-    return 'Campaign complete. Main $cleared of $total stages.';
-  }
-
-  @override
-  String mapSummaryCompleteOptional(
-    int cleared,
-    int total,
-    int optionalCleared,
-    int optionalTotal,
-  ) {
-    return 'Campaign complete. Main $cleared of $total stages, optional $optionalCleared of $optionalTotal stages.';
-  }
-
-  @override
-  String mapBadgeMain(int cleared, int total) {
-    return 'MAIN $cleared/$total';
-  }
-
-  @override
-  String mapBadgeOptional(int cleared, int total) {
-    return 'OPTIONAL $cleared/$total';
-  }
-
-  @override
   String get mapChallengeBadgeEarned =>
       'Challenge Badge Earned - All side stages cleared';
-
-  @override
-  String get mapAllRoutesSecured => 'ALL ROUTES SECURED';
-
-  @override
-  String get mapSwipeUp => 'SWIPE UP FOR MISSION';
-
-  @override
-  String get mapNextFlag => 'NEXT';
 
   @override
   String get mapNodeMainMission => 'Main mission';
@@ -2187,40 +2140,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonStatusLocked => 'Locked';
-
-  @override
-  String get mapQualifierNextMain => 'NEXT MAIN';
-
-  @override
-  String get mapQualifierOptional => 'OPTIONAL';
-
-  @override
-  String get mapQualifierReplay => 'REPLAY';
-
-  @override
-  String mapRouteQualifier(String number, String qualifier) {
-    return 'ROUTE $number / $qualifier';
-  }
-
-  @override
-  String mapDestinationSemantics(String stage) {
-    return 'Briefing for $stage';
-  }
-
-  @override
-  String mapDestinationHint(String qualifier, int waves, int health) {
-    return '$qualifier. $waves waves. $health Hearth health.';
-  }
-
-  @override
-  String mapDestinationHintModifiers(
-    String qualifier,
-    int waves,
-    int health,
-    String modifiers,
-  ) {
-    return '$qualifier. $waves waves. $health Hearth health. Modifiers: $modifiers.';
-  }
 
   @override
   String get mapDeploy => 'DEPLOY';

@@ -3432,12 +3432,6 @@ abstract class AppLocalizations {
   /// **'Winter clearing backdrop'**
   String get artWinterClearingBackdrop;
 
-  /// No description provided for @artStageCrest.
-  ///
-  /// In en, this message translates to:
-  /// **'{stage} crest'**
-  String artStageCrest(String stage);
-
   /// No description provided for @artStageKeyArt.
   ///
   /// In en, this message translates to:
@@ -3498,70 +3492,11 @@ abstract class AppLocalizations {
   /// **'Next character'**
   String get characterPreviewNext;
 
-  /// No description provided for @mapNoStages.
-  ///
-  /// In en, this message translates to:
-  /// **'No stages available'**
-  String get mapNoStages;
-
-  /// Screen-reader summary of the Patrol Map header while the main route is unfinished.
-  ///
-  /// In en, this message translates to:
-  /// **'Main {cleared} of {total} stages cleared'**
-  String mapSummaryInProgress(int cleared, int total);
-
-  /// No description provided for @mapSummaryComplete.
-  ///
-  /// In en, this message translates to:
-  /// **'Campaign complete. Main {cleared} of {total} stages.'**
-  String mapSummaryComplete(int cleared, int total);
-
-  /// No description provided for @mapSummaryCompleteOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Campaign complete. Main {cleared} of {total} stages, optional {optionalCleared} of {optionalTotal} stages.'**
-  String mapSummaryCompleteOptional(
-    int cleared,
-    int total,
-    int optionalCleared,
-    int optionalTotal,
-  );
-
-  /// No description provided for @mapBadgeMain.
-  ///
-  /// In en, this message translates to:
-  /// **'MAIN {cleared}/{total}'**
-  String mapBadgeMain(int cleared, int total);
-
-  /// No description provided for @mapBadgeOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'OPTIONAL {cleared}/{total}'**
-  String mapBadgeOptional(int cleared, int total);
-
   /// No description provided for @mapChallengeBadgeEarned.
   ///
   /// In en, this message translates to:
   /// **'Challenge Badge Earned - All side stages cleared'**
   String get mapChallengeBadgeEarned;
-
-  /// No description provided for @mapAllRoutesSecured.
-  ///
-  /// In en, this message translates to:
-  /// **'ALL ROUTES SECURED'**
-  String get mapAllRoutesSecured;
-
-  /// No description provided for @mapSwipeUp.
-  ///
-  /// In en, this message translates to:
-  /// **'SWIPE UP FOR MISSION'**
-  String get mapSwipeUp;
-
-  /// No description provided for @mapNextFlag.
-  ///
-  /// In en, this message translates to:
-  /// **'NEXT'**
-  String get mapNextFlag;
 
   /// No description provided for @mapNodeMainMission.
   ///
@@ -3610,53 +3545,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Locked'**
   String get commonStatusLocked;
-
-  /// No description provided for @mapQualifierNextMain.
-  ///
-  /// In en, this message translates to:
-  /// **'NEXT MAIN'**
-  String get mapQualifierNextMain;
-
-  /// No description provided for @mapQualifierOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'OPTIONAL'**
-  String get mapQualifierOptional;
-
-  /// No description provided for @mapQualifierReplay.
-  ///
-  /// In en, this message translates to:
-  /// **'REPLAY'**
-  String get mapQualifierReplay;
-
-  /// {number} is a zero-padded route number such as 03; {qualifier} is NEXT MAIN, OPTIONAL or REPLAY.
-  ///
-  /// In en, this message translates to:
-  /// **'ROUTE {number} / {qualifier}'**
-  String mapRouteQualifier(String number, String qualifier);
-
-  /// No description provided for @mapDestinationSemantics.
-  ///
-  /// In en, this message translates to:
-  /// **'Briefing for {stage}'**
-  String mapDestinationSemantics(String stage);
-
-  /// No description provided for @mapDestinationHint.
-  ///
-  /// In en, this message translates to:
-  /// **'{qualifier}. {waves} waves. {health} Hearth health.'**
-  String mapDestinationHint(String qualifier, int waves, int health);
-
-  /// {modifiers} is the stage's modifier titles joined with the list separator.
-  ///
-  /// In en, this message translates to:
-  /// **'{qualifier}. {waves} waves. {health} Hearth health. Modifiers: {modifiers}.'**
-  String mapDestinationHintModifiers(
-    String qualifier,
-    int waves,
-    int health,
-    String modifiers,
-  );
 
   /// No description provided for @mapDeploy.
   ///
