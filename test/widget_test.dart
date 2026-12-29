@@ -13447,6 +13447,7 @@ void main() {
       WidgetTester tester, {
       required _TestCampaignProgressStore store,
       GameFeedback? feedback,
+      FeedbackPreferencesStore? feedbackPreferencesStore,
       bool deployMio = true,
       bool playWaves = true,
     }) async {
@@ -13464,6 +13465,7 @@ void main() {
         testGamePage(
           progressStore: store,
           gameFeedback: feedback ?? const NoOpGameFeedback(),
+          feedbackPreferencesStore: feedbackPreferencesStore,
           moduleOfferPicker: _ScriptedModuleOfferPicker(const [
             [
               RunModuleId.emergencySalvage,
@@ -14045,9 +14047,21 @@ void main() {
       (tester) async {
         // Same held-back-write shape as the pending-save test, but the
         // drained write fails: the map's shell line carries the save
-        // failure once and keeps it across a Camp visit.
+        // failure once and keeps it across a Camp visit. The feedback
+        // store fails too, so an enabled Camp-side action — the Settings
+        // sheet's Sound Effects toggle — raises a distinct Camp notice.
         final store = battleStore(failOnSaveIndices: {0});
-        final game = await launchGoldRichBattle(tester, store: store);
+        final feedbackStore = _FailingFeedbackPreferencesStore(
+          value: const FeedbackPreferences(
+            soundEffectsEnabled: true,
+            hapticsEnabled: true,
+          ),
+        );
+        final game = await launchGoldRichBattle(
+          tester,
+          store: store,
+          feedbackPreferencesStore: feedbackStore,
+        );
         await selectHaruto(tester, game);
         await tester.tap(findOrionTooltip('LV+ 100'));
         await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
@@ -14073,18 +14087,24 @@ void main() {
 
         // Camp shows its own message slot — the map notice does not
         // follow — and a Camp-raised notice does not follow back either.
+        // The level-up gate is disabled at this wallet, so the Camp notice
+        // comes from an enabled action instead: toggling Sound Effects in
+        // Settings fails its save and reports on the Camp shell line.
         await tester.tap(findOrionTooltip('Camp'));
         await tester.pumpAndSettle();
         expect(find.text('Could not save campaign progress.'), findsNothing);
-        final campView = tester.widget<CampView>(find.byType(CampView));
-        campView.onLevelUp!(Character.mio, 1);
+        await tester.tap(findOrionTooltip('Settings'));
         await tester.pumpAndSettle();
-        expect(find.text('Not enough Scrip.'), findsOneWidget);
+        await tester.tap(find.widgetWithText(SwitchListTile, 'Sound Effects'));
+        await tester.pump();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.text('Could not save feedback settings.'), findsOneWidget);
 
         await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pumpAndSettle();
         expect(find.text('MAP'), findsOneWidget);
-        expect(find.text('Not enough Scrip.'), findsNothing);
+        expect(find.text('Could not save feedback settings.'), findsNothing);
         expect(find.text('Could not save campaign progress.'), findsOneWidget);
       },
     );

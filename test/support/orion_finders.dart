@@ -41,6 +41,10 @@ Finder findOrionTooltip(Pattern message, {bool skipOffstage = true}) {
 /// route, one pump commits the selection, the map Deploy button is then
 /// scrolled into view and tapped, and the briefing sheet is confirmed open.
 ///
+/// `ensureVisible` moves the scroll offset synchronously but the moved
+/// geometry only lands on the next frame, so each scroll is followed by a
+/// pump before its tap — otherwise the tap hit-tests stale coordinates.
+///
 /// Pass `settle: false` to take exactly one pump after the Deploy tap
 /// instead of settling — for tests that assert first-frame visibility,
 /// such as the reduced-motion sheet check. Selection setup may pump
@@ -52,11 +56,13 @@ Future<void> openStageBriefingFromMap(
 }) async {
   final node = find.byKey(ValueKey('sector-stage-$stageId'));
   await tester.ensureVisible(node);
+  await tester.pump();
   await tester.tap(node);
   // Commit the selection before Deploy reads it at fire time.
   await tester.pump();
   final deploy = find.byKey(const ValueKey('map-deploy-button'));
   await tester.ensureVisible(deploy);
+  await tester.pump();
   await tester.tap(deploy);
   if (settle) {
     await tester.pumpAndSettle();
