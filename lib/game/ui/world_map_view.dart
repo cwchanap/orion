@@ -321,7 +321,6 @@ class _MapPlotContent extends StatelessWidget {
                 painter: SectorRoutePainter(
                   routes: SectorMapLayout.routes(stages, progress),
                   nodes: layout.nodesById,
-                  uiTheme: OrionUiTheme.of(context),
                 ),
               ),
             ),
@@ -499,13 +498,15 @@ class _SelectionGlowPainter extends CustomPainter {
       glowRadius,
       Paint()
         ..shader = RadialGradient(
-          // Bright just off the disc, gone at the reservation's edge; the
-          // flat inner half hides behind the node art drawn over it.
+          // The fade starts at the node's own edge — nodeRadius over
+          // glowRadius — so the glow spends the whole 10 px reservation,
+          // then reaches zero exactly at the reservation's edge. The flat
+          // inner region hides behind the node art drawn over it.
           colors: [
-            glowColor.withValues(alpha: 0.42),
+            glowColor.withValues(alpha: 0.5),
             glowColor.withValues(alpha: 0.0),
           ],
-          stops: const [0.6, 1.0],
+          stops: [nodeRadius / glowRadius, 1.0],
         ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
     );
     final ring = Paint()
@@ -875,20 +876,15 @@ class _DeployButton extends StatelessWidget {
 /// dashed line, each end trimmed just past its node's edge so the dashes
 /// never touch the art.
 class SectorRoutePainter extends CustomPainter {
-  const SectorRoutePainter({
-    required this.routes,
-    required this.nodes,
-    required this.uiTheme,
-  });
+  const SectorRoutePainter({required this.routes, required this.nodes});
 
   final List<SectorRoute> routes;
   final Map<String, SectorMapNode> nodes;
-  final OrionUiTheme uiTheme;
 
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = uiTheme.textMuted.withValues(alpha: 0.55)
+      ..color = orionRouteDash
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2;
     for (final route in routes) {
@@ -907,8 +903,7 @@ class SectorRoutePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SectorRoutePainter oldDelegate) {
-    if (oldDelegate.uiTheme != uiTheme ||
-        oldDelegate.nodes.length != nodes.length) {
+    if (oldDelegate.nodes.length != nodes.length) {
       return true;
     }
     for (final entry in nodes.entries) {
@@ -958,7 +953,7 @@ Color _statusColor(
   return switch (status) {
     StageProgressStatus.cleared => uiTheme.naniteGreen,
     StageProgressStatus.unlocked => uiTheme.systemCyan,
-    StageProgressStatus.locked => uiTheme.frameSteel,
+    StageProgressStatus.locked => orionLockedNodeBorder,
   };
 }
 
