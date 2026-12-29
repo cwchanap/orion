@@ -506,7 +506,7 @@ void main() {
     // pinned outside its scrolling preferences, so no scroll is needed here.
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    await harness.startStageFromBriefing(tester, mapLabel: 'Rail Yard');
+    await harness.startStageFromBriefing(tester, stageId: 'nebula-relay');
     await tester.pump();
     await tester.pump();
 
@@ -1094,8 +1094,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> openBriefing(WidgetTester tester, String mapLabel) async {
-      await openStageBriefingFromMap(tester, mapLabel: mapLabel);
+    Future<void> openBriefing(WidgetTester tester, String stageId) async {
+      await openStageBriefingFromMap(tester, stageId: stageId);
       expect(findOrionTooltip('Start Mission'), findsOneWidget);
     }
 
@@ -1134,7 +1134,7 @@ void main() {
       (tester) async {
         final store = InMemoryFirstMissionGuideStore(completed: true);
         await pumpMap(tester, guideStore: store);
-        await openBriefing(tester, 'Rail Yard');
+        await openBriefing(tester, 'nebula-relay');
 
         expect(find.text(modifierCopy), findsOneWidget);
         expect(find.text('Got it'), findsOneWidget);
@@ -1153,7 +1153,7 @@ void main() {
       // A fresh campaign: Alpha's briefing offers Start Mission.
       final store = InMemoryFirstMissionGuideStore(completed: true);
       await pumpMap(tester, guideStore: store, results: const {});
-      await openBriefing(tester, 'Ember');
+      await openBriefing(tester, 'outpost-alpha');
 
       expect(find.text(modifierCopy), findsNothing);
       expect(find.text('Got it'), findsNothing);
@@ -1166,13 +1166,13 @@ void main() {
       await pumpMap(tester, guideStore: store);
 
       // Dismiss without Got it.
-      await openBriefing(tester, 'Rail Yard');
+      await openBriefing(tester, 'nebula-relay');
       expect(find.text(modifierCopy), findsOneWidget);
       await dismissBriefing(tester);
       expect(await store.loadSeenTips(), isEmpty);
 
       // Reopen: still unseen.
-      await openBriefing(tester, 'Rail Yard');
+      await openBriefing(tester, 'nebula-relay');
       expect(find.text(modifierCopy), findsOneWidget);
 
       // Launch without Got it: starting the mission is not an
@@ -1183,7 +1183,7 @@ void main() {
       expect(await store.loadSeenTips(), isEmpty);
       await tester.tap(find.byKey(const ValueKey('world-map-action')));
       await tester.pumpAndSettle();
-      await openBriefing(tester, 'Rail Yard');
+      await openBriefing(tester, 'nebula-relay');
       expect(find.text(modifierCopy), findsOneWidget);
 
       // A full page remount ("restart") still shows it.
@@ -1197,7 +1197,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openBriefing(tester, 'Rail Yard');
+      await openBriefing(tester, 'nebula-relay');
       expect(find.text(modifierCopy), findsOneWidget);
       expect(await store.loadSeenTips(), isEmpty);
     });
@@ -1212,7 +1212,7 @@ void main() {
         );
         await store.setCompleted(true);
         await pumpMap(tester, guideStore: store);
-        await openBriefing(tester, 'Rail Yard');
+        await openBriefing(tester, 'nebula-relay');
         expect(find.text(modifierCopy), findsOneWidget);
 
         await tester.tap(find.text('Got it'));
@@ -1226,7 +1226,7 @@ void main() {
 
         // Reopen: the acknowledged tip stays suppressed.
         await dismissBriefing(tester);
-        await openBriefing(tester, 'Rail Yard');
+        await openBriefing(tester, 'nebula-relay');
         expect(find.text(modifierCopy), findsNothing);
         expect(find.byType(ContextualTipCallout), findsNothing);
 
@@ -1241,7 +1241,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await openBriefing(tester, 'Rail Yard');
+        await openBriefing(tester, 'nebula-relay');
         expect(find.text(modifierCopy), findsNothing);
       },
     );
@@ -1261,7 +1261,7 @@ void main() {
           'aurora-gate': goldResult,
         },
       );
-      await openBriefing(tester, 'Bastion');
+      await openBriefing(tester, 'void-bastion');
 
       expect(find.text(modifierCopy), findsOneWidget);
       expect(find.text('Got it'), findsOneWidget);
@@ -1273,7 +1273,7 @@ void main() {
         'independently tappable', (tester) async {
       final store = InMemoryFirstMissionGuideStore(completed: true);
       await pumpMap(tester, guideStore: store, textScaleFactor: 1.3);
-      await openBriefing(tester, 'Rail Yard');
+      await openBriefing(tester, 'nebula-relay');
 
       expect(find.text(modifierCopy), findsOneWidget);
       expectBubbleClearOfControls(tester);

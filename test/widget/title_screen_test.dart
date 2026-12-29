@@ -283,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(OrionTitleView), findsOneWidget);
-      expect(find.text('PATROL MAP'), findsNothing);
+      expect(find.text('MAP'), findsNothing);
       expect(findOrionTooltip('Start Wave'), findsNothing);
     });
 
@@ -360,7 +360,7 @@ void main() {
       );
       await tester.tap(cta);
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
     });
 
     testWidgets('the Routes shortcut opens the patrol map', (tester) async {
@@ -368,7 +368,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(findOrionTooltip('Routes'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
     });
 
     testWidgets('the Camp shortcut opens the camp roster', (tester) async {
@@ -572,7 +572,7 @@ void main() {
 
         await tester.tap(findOrionTooltip('Routes'));
         await tester.pumpAndSettle();
-        expect(find.text('PATROL MAP'), findsOneWidget);
+        expect(find.text('MAP'), findsOneWidget);
         expectMedals();
 
         await tester.tap(findOrionTooltip('Camp'));
@@ -680,7 +680,7 @@ void main() {
       final sectorsRect = inkRect('Routes');
       await tester.tapAt(Offset(sectorsRect.center.dx, sectorsRect.top + 1));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
     });
 
     testWidgets('the Settings shortcut does not fire from its edges while a '

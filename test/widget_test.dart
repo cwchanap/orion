@@ -241,18 +241,18 @@ Future<void> rebuildMountedPage(
   await tester.pumpAndSettle();
 }
 
-/// Opens the briefing for [mapLabel] and taps [actionLabel]. Launch awaits
+/// Opens the briefing for [stageId] and taps [actionLabel]. Launch awaits
 /// one queued squad write before the route pops (HPA-922 task 6), so a
 /// delayed store holds the stage start hostage: pass the store's
 /// save-completions list as [drainCompletions] and this helper completes the
 /// launch write so the stage can mount.
 Future<void> startStageFromBriefing(
   WidgetTester tester, {
-  String mapLabel = 'Ember',
+  String stageId = 'outpost-alpha',
   String actionLabel = 'Start Mission',
   List<Completer<void>>? drainCompletions,
 }) async {
-  await openStageBriefingFromMap(tester, mapLabel: mapLabel);
+  await openStageBriefingFromMap(tester, stageId: stageId);
   expect(findOrionTooltip(actionLabel), findsOneWidget);
   final completionsBefore = drainCompletions?.length ?? 0;
   await tester.tap(findOrionTooltip(actionLabel));
@@ -744,8 +744,13 @@ void main() {
     await tester.pumpWidget(testGamePage());
     await tester.pumpAndSettle();
 
-    expect(find.text('PATROL MAP'), findsOneWidget);
-    expect(find.text('Ember'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
+    // The recommended route's panel names it in caps.
+    expect(find.text('EMBER ROAD'), findsOneWidget);
     expect(findOrionTooltip('Start Wave'), findsNothing);
   });
 
@@ -839,10 +844,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final stage in OrionCampaign.stages.skip(1)) {
-      await openStageBriefingFromMap(
-        tester,
-        mapLabel: stage.mapLabel(englishL10n),
-      );
+      await openStageBriefingFromMap(tester, stageId: stage.id);
       for (final modifier in stage.modifiers) {
         // The lead modifier's name is the fact-row tile, which shows caps and
         // keeps real copy as its semantics label; later ones stay as
@@ -886,7 +888,7 @@ void main() {
     await tester.pumpWidget(testGamePage(progressStore: store));
     await tester.pumpAndSettle();
 
-    await openStageBriefingFromMap(tester, mapLabel: 'Cold Heart');
+    await openStageBriefingFromMap(tester, stageId: 'singularity-core');
     await tester.ensureVisible(findOrionTooltip('Replay Mission'));
     await tester.pump();
 
@@ -962,7 +964,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await openStageBriefingFromMap(tester, mapLabel: 'Cold Heart');
+    await openStageBriefingFromMap(tester, stageId: 'singularity-core');
     await tester.tap(findOrionTooltip('Replay Mission'));
     await tester.pump();
 
@@ -1469,7 +1471,7 @@ void main() {
       await tester.tapAt(tester.getCenter(find.bySubtype<GameWidget>()));
       await tester.pump();
       expect(find.text('MISSION FAILED'), findsOneWidget);
-      expect(find.text('PATROL MAP'), findsNothing);
+      expect(find.text('MAP'), findsNothing);
     },
   );
 
@@ -1538,7 +1540,7 @@ void main() {
     expect(find.textContaining('Environment:'), findsNothing);
   });
 
-  testWidgets('locked stage tap shows feedback and stays on map', (
+  testWidgets('locked stage tap selects it and Deploy explains the lock', (
     tester,
   ) async {
     OrionDefenseGame? createdGame;
@@ -1548,53 +1550,184 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Cold Heart'));
+    // Tapping a locked route only selects it: the Deploy button carries the
+    // lock reason, no briefing opens, no shell message appears and no game
+    // is created.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('sector-stage-singularity-core')),
+    );
     await tester.pump();
-    await tester.tap(find.text('Cold Heart'));
+    await tester.tap(
+      find.byKey(const ValueKey('sector-stage-singularity-core')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('The Cold Heart is locked.'), findsOneWidget);
+    expect(find.text('The Cold Heart is locked.'), findsNothing);
+    expect(find.byKey(const ValueKey('map-selected-panel')), findsOneWidget);
+    expect(find.text('Clear Aurora Gate to unlock'), findsOneWidget);
     expect(findOrionTooltip('Start Wave'), findsNothing);
     expect(findOrionTooltip('Start Mission'), findsNothing);
     expect(findOrionTooltip('Replay Mission'), findsNothing);
     expect(createdGame, isNull);
   });
 
-  testWidgets('locked stage feedback stays in map slot without shifting nodes '
-      'or leaking to other tabs', (tester) async {
-    await tester.pumpWidget(testGamePage());
+  testWidgets('map feedback stays on the map across tab visits', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      testGamePage(
+        progressStore: _TestCampaignProgressStore(loadError: StateError('no')),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Cold Heart'));
-    await tester.pump();
-    final coreTopBefore = tester.getTopLeft(find.text('Cold Heart')).dy;
-    final alphaTopBefore = tester.getTopLeft(find.text('Ember')).dy;
+    // The failed load reports once on the map's shell message line.
+    expect(find.text('MAP'), findsOneWidget);
+    expect(find.text('Could not load campaign progress.'), findsOneWidget);
 
-    await tester.tap(find.text('Cold Heart'));
+    // Camp and Codex show their own (empty) message slot — the map notice
+    // does not follow the player to another destination.
+    await tester.tap(findOrionTooltip('Camp'));
     await tester.pumpAndSettle();
-
-    expect(find.text('The Cold Heart is locked.'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Cold Heart')).dy,
-      closeTo(coreTopBefore, 0.01),
-    );
-    expect(
-      tester.getTopLeft(find.text('Ember')).dy,
-      closeTo(alphaTopBefore, 0.01),
-    );
+    expect(find.text('Could not load campaign progress.'), findsNothing);
 
     await tester.tap(findOrionTooltip('Codex'));
     await tester.pumpAndSettle();
-    expect(find.text('The Cold Heart is locked.'), findsNothing);
+    expect(find.text('Could not load campaign progress.'), findsNothing);
 
-    await tester.tap(findOrionTooltip('Camp'));
-    await tester.pumpAndSettle();
-    expect(find.text('The Cold Heart is locked.'), findsNothing);
-
+    // Back on the map the same notice is still there — once, not duplicated.
     await tester.tap(findOrionTooltip('Patrol Map'));
     await tester.pumpAndSettle();
-    expect(find.text('The Cold Heart is locked.'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
+    expect(find.text('Could not load campaign progress.'), findsOneWidget);
   });
+
+  testWidgets(
+    'Deploy reopens the dismissed briefing for the tapped route and Replay '
+    'launches it with the edited squad order',
+    (tester) async {
+      OrionDefenseGame? game;
+      await tester.pumpWidget(
+        testGamePage(
+          // Ember Road cleared: Frozen Rail Yard is the recommended route,
+          // but the player can still pick Ember Road on the map.
+          progressStore: _TestCampaignProgressStore(
+            progress: _progressWithAlphaCleared(),
+          ),
+          onGameCreated: (created) => game = created,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('MAP'), findsOneWidget);
+      expect(find.text('FROZEN RAIL YARD'), findsOneWidget);
+      await openStageBriefingFromMap(tester, stageId: 'outpost-alpha');
+      expect(findOrionTitle('Ember Road'), findsOneWidget);
+      expect(findOrionTooltip('Replay Mission'), findsOneWidget);
+
+      // Dismiss, then Deploy without touching a node: the tapped selection
+      // survives the sheet, so Ember Road's briefing opens again — not the
+      // recommended Frozen Rail Yard's.
+      await tester.ensureVisible(findOrionTooltip('Dismiss'));
+      await tester.tap(findOrionTooltip('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
+      expect(find.text('EMBER ROAD'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('map-deploy-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
+      expect(findOrionTitle('Ember Road'), findsOneWidget);
+
+      // Reorder the draft — drop Haruto and re-append him so the squad
+      // reads Mio, Haruto — then Replay Mission must launch Ember Road
+      // with that exact order.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('briefing-squad-edit')),
+      );
+      await tester.tap(find.byKey(const ValueKey('briefing-squad-edit')));
+      await tester.pumpAndSettle();
+      final harutoPick = find.byKey(
+        const ValueKey('briefing-squad-pick-haruto'),
+      );
+      await tester.ensureVisible(harutoPick);
+      await tester.tap(harutoPick);
+      await tester.pumpAndSettle();
+      await tester.tap(harutoPick);
+      await tester.pumpAndSettle();
+      await tester.tap(findOrionTooltip('Replay Mission'));
+      // Fixed pumps: the mounted game's ticker never settles.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump();
+      }
+
+      expect(game, isNotNull);
+      expect(game!.stage.id, 'outpost-alpha');
+      expect(game!.snapshot.squad, [Character.mio, Character.haruto]);
+    },
+  );
+
+  testWidgets(
+    'clearing a route moves selection to the new recommended route and a '
+    'reset returns it to Ember Road',
+    (tester) async {
+      final store = _TestCampaignProgressStore();
+      OrionDefenseGame? game;
+      await tester.pumpWidget(
+        testGamePage(
+          progressStore: store,
+          onGameCreated: (created) => game = created,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Fresh profile: Ember Road is recommended and selected.
+      expect(find.text('EMBER ROAD'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('sector-stage-outpost-alpha-glow')),
+        findsOneWidget,
+      );
+
+      // Clear Ember Road and return: the recommended route moved on to
+      // Frozen Rail Yard, so the selection snaps to it.
+      await startStageFromBriefing(tester);
+      await publishVictory(
+        tester,
+        game!,
+        result: const StageResult(medal: StageMedal.gold, bestBaseHealth: 20),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Patrol Map'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('MAP'), findsOneWidget);
+      expect(find.text('FROZEN RAIL YARD'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('sector-stage-nebula-relay-glow')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('sector-stage-outpost-alpha-glow')),
+        findsNothing,
+      );
+
+      // Reset from the later route: the empty profile recommends Ember
+      // Road again and the selection follows.
+      await openResetCampaignDialog(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Campaign reset.'), findsOneWidget);
+      expect(find.text('EMBER ROAD'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('sector-stage-outpost-alpha-glow')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('sector-stage-nebula-relay-glow')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('reset confirmation clears campaign progress', (tester) async {
     SharedPreferences.setMockInitialValues({
@@ -1616,7 +1749,10 @@ void main() {
     await tester.pumpWidget(testGamePage());
     await tester.pumpAndSettle();
 
-    expect(find.text('Cold Heart'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-singularity-core')),
+      findsOneWidget,
+    );
     expectSemanticsLabel(
       tester,
       RegExp(r'The Cold Heart.*Open'),
@@ -1650,8 +1786,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Campaign reset.'), findsOneWidget);
-    expect(find.text('Ember'), findsOneWidget);
-    expect(find.text('Cold Heart'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('sector-stage-singularity-core')),
+      findsOneWidget,
+    );
     expectSemanticsLabel(
       tester,
       RegExp(r'The Cold Heart.*Locked'),
@@ -1728,9 +1870,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
     expect(find.text('Could not load campaign progress.'), findsOneWidget);
-    expect(find.text('Ember'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
     expect(findOrionTooltip('Start Wave'), findsNothing);
   });
 
@@ -1937,7 +2082,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Depot',
+        stageId: 'salvage-rift',
         actionLabel: 'Start Mission',
       );
 
@@ -2081,7 +2226,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Depot',
+        stageId: 'salvage-rift',
         actionLabel: 'Start Mission',
       );
 
@@ -2126,7 +2271,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Rail Yard',
+        stageId: 'nebula-relay',
         actionLabel: 'Start Mission',
       );
 
@@ -2195,7 +2340,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Bastion',
+        stageId: 'void-bastion',
         actionLabel: 'Start Mission',
       );
       expect(
@@ -2251,7 +2396,7 @@ void main() {
       await tester.pumpAndSettle();
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Rail Yard',
+        stageId: 'nebula-relay',
         actionLabel: 'Replay Mission',
       );
 
@@ -2305,7 +2450,7 @@ void main() {
 
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Rail Yard',
+        stageId: 'nebula-relay',
         actionLabel: 'Replay Mission',
       );
       expect(game!.availableRunModules, contains(RunModuleId.relayArc));
@@ -2385,7 +2530,7 @@ void main() {
 
     await startStageFromBriefing(
       tester,
-      mapLabel: 'Rail Yard',
+      stageId: 'nebula-relay',
       actionLabel: 'Start Mission',
     );
     // The second launch reads the same committed squad and levels.
@@ -2840,7 +2985,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Saving result…'), findsOneWidget);
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
 
     store.saveCompletions[0].complete();
     await tester.pumpAndSettle();
@@ -2870,7 +3015,7 @@ void main() {
     );
     await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
   });
 
   testWidgets('an active wave exposes no actionable map exit', (tester) async {
@@ -2912,7 +3057,7 @@ void main() {
       await tester.tap(chip.last, warnIfMissed: false);
       await tester.pumpAndSettle();
     }
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
     expect(game!.snapshot.phase, GamePhase.wave);
   });
 
@@ -2957,7 +3102,7 @@ void main() {
       await tester.tap(chip.last, warnIfMissed: false);
       await tester.pumpAndSettle();
     }
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
     expect(game!.snapshot.isPaused, isTrue);
   });
 
@@ -3024,7 +3169,7 @@ void main() {
     await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
     expect(
       find.text('Mission result and 150 Scrip were not saved.'),
       findsOneWidget,
@@ -3048,6 +3193,23 @@ void main() {
       tester,
       RegExp(r'Ember Road.*Medal • Gold'),
       findsNothing,
+    );
+
+    // The unsaved-result notice stays on the map across a Camp visit —
+    // Camp shows its own (empty) message slot and the notice returns
+    // with the map, once.
+    await tester.tap(findOrionTooltip('Camp'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Mission result and 150 Scrip were not saved.'),
+      findsNothing,
+    );
+    await tester.tap(findOrionTooltip('Patrol Map'));
+    await tester.pumpAndSettle();
+    expect(find.text('MAP'), findsOneWidget);
+    expect(
+      find.text('Mission result and 150 Scrip were not saved.'),
+      findsOneWidget,
     );
   });
 
@@ -3101,7 +3263,7 @@ void main() {
 
     // Unlocked but uncleared: Frozen Rail Yard opens on the Alpha clear yet has
     // no committed result, so the sheet keeps the single mission launch.
-    await openStageBriefingFromMap(tester, mapLabel: 'Rail Yard');
+    await openStageBriefingFromMap(tester, stageId: 'nebula-relay');
     expect(findOrionTooltip('Start Mission'), findsOneWidget);
     expect(findOrionTooltip('Endless'), findsNothing);
     expect(find.text('No endless run yet'), findsNothing);
@@ -3509,7 +3671,7 @@ void main() {
     await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
     expect(find.text('Endless best was not saved.'), findsOneWidget);
     expect(store.progress.endlessBestFor('outpost-alpha'), isNull);
   });
@@ -3552,7 +3714,7 @@ void main() {
       await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
 
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
       expect(
         find.text('Endless save failed — best 4 waves kept.'),
         findsOneWidget,
@@ -3586,7 +3748,7 @@ void main() {
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
 
-      expect(find.text('PATROL MAP'), findsNothing);
+      expect(find.text('MAP'), findsNothing);
       expect(
         find.text('Saving Endless best… Finish saving before returning.'),
         findsOneWidget,
@@ -3598,7 +3760,7 @@ void main() {
 
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
     },
   );
 
@@ -3738,7 +3900,7 @@ void main() {
       expect(reportActionOnPressed(tester, 'Patrol Map'), isNotNull);
       await tester.tap(find.text('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
     },
   );
 
@@ -3773,7 +3935,7 @@ void main() {
 
       await tester.tap(find.text('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
 
       await openStageBriefingFromMap(tester);
       expect(find.text('No endless run yet'), findsOneWidget);
@@ -3826,7 +3988,7 @@ void main() {
 
       await tester.tap(find.text('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
       expect(find.text('Could not save campaign progress.'), findsNothing);
     },
   );
@@ -3901,21 +4063,21 @@ void main() {
     // Save A is in flight, save B is queued behind it — the exit is gated.
     game!.returnToMap();
     await tester.pump();
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
 
     // Save A drains but B is still pending, so the exit stays gated.
     store.saveCompletions[0].complete();
     await _pumpUntil(tester, () => store.saveCompletions.length > 1);
     game!.returnToMap();
     await tester.pump();
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
 
     store.saveCompletions[1].complete();
     await tester.pumpAndSettle();
 
     game!.returnToMap();
     await tester.pumpAndSettle();
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
     expect(store.saveCalls, 2);
     // The queued saves committed in order: the later best (7) survives.
     expect(store.progress.endlessBestFor('outpost-alpha'), 7);
@@ -4269,11 +4431,13 @@ void main() {
     await tester.pump();
 
     // The bottom tabs are inert while the reset is in flight — Camp cannot
-    // be reached.
+    // be reached. Fixed pumps: the in-flight reset spins the map's Deploy
+    // button forever, so pumpAndSettle can never return while busy.
     await tester.tap(findOrionTooltip('Camp'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(findOrionTitle('Camp'), findsNothing);
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
 
     final settingsGear = tester.widget<InkWell>(
       find.descendant(
@@ -5464,7 +5628,7 @@ void main() {
 
     expect(find.text('Could not reset campaign progress.'), findsOneWidget);
     expect(findOrionTitle('Codex'), findsOneWidget);
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
     expect(store.resetCalls, 1);
     expect(store.progress.bestResultsByStageId.keys, {'outpost-alpha'});
   });
@@ -5487,7 +5651,7 @@ void main() {
 
     expect(find.text('Campaign reset.'), findsOneWidget);
     expect(findOrionTitle('Codex'), findsOneWidget);
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
     expect(store.resetCalls, 1);
     expect(store.progress.bestResultsByStageId, isEmpty);
   });
@@ -5517,7 +5681,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Campaign reset.'), findsOneWidget);
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
     expect(store.resetCalls, 1);
   });
 
@@ -5629,15 +5793,25 @@ void main() {
 
     await openResetCampaignDialog(tester);
     await tester.tap(find.widgetWithText(TextButton, 'Reset'));
-    await tester.pumpAndSettle();
+    // Fixed pumps: the in-flight reset spins the map's Deploy button
+    // forever, so pumpAndSettle can never return while busy.
+    await _pumpUntil(tester, () => store.resetCompletions.isNotEmpty);
+    await tester.pump();
 
     // The reset is now in flight (delayed). The Reset button must be
     // disabled, so tapping it does nothing.
     expect(store.resetCalls, 1);
     expect(store.resetCompletions, isNotEmpty);
 
-    await tester.tap(find.text('Ember'));
-    await tester.pumpAndSettle();
+    // A route select plus Deploy during the in-flight reset still opens
+    // nothing: _isBusy holds the map's Deploy inert.
+    await tester.tap(find.byKey(const ValueKey('sector-stage-outpost-alpha')));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('map-deploy-button')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
     expect(findOrionTooltip('Start Mission'), findsNothing);
     expect(findOrionTooltip('Replay Mission'), findsNothing);
     expect(createdGame, isNull);
@@ -5706,7 +5880,7 @@ void main() {
         find.text('Mission result and 150 Scrip were not saved.'),
         findsOneWidget,
       );
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
     },
   );
 
@@ -5760,7 +5934,7 @@ void main() {
     await tester.tap(findOrionTooltip('Patrol Map').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
     expect(find.text('Mission result was not saved.'), findsNothing);
     expect(
       store.progress.resultFor('outpost-alpha'),
@@ -6238,6 +6412,25 @@ void main() {
         findsOneWidget,
       );
 
+      // The recovered-profile notice stays on the map across a Camp visit
+      // and returns with it — once, not duplicated.
+      await tester.tap(findOrionTooltip('Camp'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Campaign progress recovered — review squad before launching.',
+        ),
+        findsNothing,
+      );
+      await tester.tap(findOrionTooltip('Patrol Map'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Campaign progress recovered — review squad before launching.',
+        ),
+        findsOneWidget,
+      );
+
       // Reopening the briefing now displays the recovered real squad and
       // launches cleanly — and Replay Tutorial's in-memory false survived.
       await openStageBriefingFromMap(tester);
@@ -6413,7 +6606,7 @@ void main() {
     // CampView is now rendered: its header appears and the world-map
     // header is replaced.
     expect(findOrionTitle('Camp'), findsOneWidget);
-    expect(find.text('PATROL MAP'), findsNothing);
+    expect(find.text('MAP'), findsNothing);
     expect(findOrionTooltip('Patrol Map'), findsOneWidget);
 
     // The two starters render as owned squad members.
@@ -6424,7 +6617,7 @@ void main() {
     await tester.tap(findOrionTooltip('Patrol Map'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PATROL MAP'), findsOneWidget);
+    expect(find.text('MAP'), findsOneWidget);
     expect(findOrionTitle('Camp'), findsNothing);
   });
 
@@ -8720,7 +8913,7 @@ void main() {
       // Tap the salvage-rift stage node (it should be unlocked).
       await startStageFromBriefing(
         tester,
-        mapLabel: 'Depot',
+        stageId: 'salvage-rift',
         actionLabel: 'Replay Mission',
       );
 
@@ -10227,7 +10420,7 @@ void main() {
     // only an explicit false leaves the stage gate as the sole suppressor.
     await pumpMountedMission(
       tester,
-      mapLabel: 'Rail Yard',
+      stageId: 'nebula-relay',
       progressStore: progressStore,
       firstMissionGuideStore: InMemoryFirstMissionGuideStore(completed: false),
     );
@@ -12257,8 +12450,8 @@ void main() {
   group('squad launch persistence (HPA-922 task 6)', () {
     Future<void> openBriefing(
       WidgetTester tester, {
-      String mapLabel = 'Ember',
-    }) => openStageBriefingFromMap(tester, mapLabel: mapLabel);
+      String stageId = 'outpost-alpha',
+    }) => openStageBriefingFromMap(tester, stageId: stageId);
 
     /// Toggles [member] inside the briefing's local draft via the picker's
     /// row — exactly what the draft-edit affordance renders as a tap.
@@ -12497,7 +12690,11 @@ void main() {
           const Offset(0, 300),
           1200,
         );
-        await tester.pumpAndSettle();
+        // Fixed pumps: the pending launch save keeps the map's Deploy
+        // spinner animating under the sheet, so pumpAndSettle can never
+        // return while the write is in flight.
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
         expect(store.saveCompletions, hasLength(1));
         expect(find.byKey(const ValueKey('stage-briefing')), findsOneWidget);
         expect(find.text('Saving squad…'), findsOneWidget);
@@ -12915,12 +13112,16 @@ void main() {
 
       // The failed write offered exit; committed progress still locks
       // Frozen Rail Yard — the uncommitted win never advanced the aggregate.
+      // Selecting the locked node shows the lock reason on Deploy instead
+      // of the old "is locked" breadcrumb.
       await tester.tap(findOrionTooltip('Patrol Map (Unsaved)'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Rail Yard'));
-      await tester.tap(find.text('Rail Yard'));
+      await tester.tap(find.byKey(const ValueKey('sector-stage-nebula-relay')));
       await tester.pumpAndSettle();
-      expect(find.text('Frozen Rail Yard is locked.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('map-selected-panel')), findsOneWidget);
+      expect(find.text('Frozen Rail Yard is locked.'), findsNothing);
+      expect(find.text('Clear Ember Road to unlock'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
 
       // The next write — the launch-time squad draft — must compose on
       // the committed aggregate: the squad delta lands WITHOUT the failed
@@ -13554,7 +13755,7 @@ void main() {
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
       expect(find.text('Could not save campaign progress.'), findsOneWidget);
     });
 
@@ -13632,7 +13833,7 @@ void main() {
         await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         await tester.pump();
-        expect(find.text('PATROL MAP'), findsOneWidget);
+        expect(find.text('MAP'), findsOneWidget);
         expect(find.text('Endless best was not saved.'), findsOneWidget);
       },
     );
@@ -13694,14 +13895,22 @@ void main() {
         await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         await tester.pump();
-        expect(find.text('PATROL MAP'), findsOneWidget);
+        expect(find.text('MAP'), findsOneWidget);
         expect(find.text('Could not save campaign progress.'), findsNothing);
-        await tester.ensureVisible(find.text('Rail Yard'));
-        await tester.pump();
-        await tester.tap(find.text('Rail Yard'));
-        await tester.pump();
-        await tester.pump();
-        expect(find.text('Frozen Rail Yard is locked.'), findsOneWidget);
+        // Frozen Rail Yard stays locked — the committed aggregate never
+        // saw the side-stage clear — so selecting it shows the lock reason
+        // on Deploy instead of the old "is locked" breadcrumb.
+        await tester.tap(
+          find.byKey(const ValueKey('sector-stage-nebula-relay')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('map-selected-panel')),
+          findsOneWidget,
+        );
+        expect(find.text('Frozen Rail Yard is locked.'), findsNothing);
+        expect(find.text('Clear Ember Road to unlock'), findsOneWidget);
+        expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
       },
     );
 
@@ -13739,6 +13948,11 @@ void main() {
         );
         await tester.pumpAndSettle();
         await startStageFromBriefing(tester);
+        // The launch sheet's exit animation only advances on clocked
+        // pumps; bare pumps leave it frozen mid-flight and its key still
+        // matches later findsNothing checks. Flush it once here.
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
         await tester.pump();
         await tester.pump();
         await tester.pump();
@@ -13766,24 +13980,51 @@ void main() {
         await tester.tap(findOrionTooltip('Patrol Map'));
         await tester.pump();
         await tester.pump();
-        expect(find.text('PATROL MAP'), findsOneWidget);
-        // Launch stays busy-gated while the write pends: the map shows
-        // its own saving indicator and the Ember node does not respond.
-        expect(find.text('Saving campaign progress\u2026'), findsOneWidget);
-        await tester.ensureVisible(find.text('Ember'));
+        expect(find.text('MAP'), findsOneWidget);
+        // Launch stays busy-gated while the write pends: Deploy carries the
+        // saving state and tapping it opens nothing.
+        expect(find.text('SAVING\u2026'), findsOneWidget);
+        // Fixed pumps throughout the pending write: the map's Deploy
+        // spinner animates until the save lands, so pumpAndSettle can
+        // never return while busy.
+        await tester.tap(find.byKey(const ValueKey('map-deploy-button')));
         await tester.pump();
-        await tester.tap(find.text('Ember'));
-        await tester.pumpAndSettle();
-        expect(find.text('PATROL MAP'), findsOneWidget);
-        expect(findOrionTooltip('Start Mission'), findsNothing);
-        expect(find.text('Saving campaign progress\u2026'), findsOneWidget);
+        await tester.pump();
+        expect(find.text('MAP'), findsOneWidget);
+        expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
+        expect(find.text('SAVING\u2026'), findsOneWidget);
+        // Another open route can still be selected and the panel follows —
+        // cleared salvage-rift is playable, so its Deploy stays busy-inert.
+        await tester.tap(
+          find.byKey(const ValueKey('sector-stage-salvage-rift')),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('map-selected-panel')),
+          findsOneWidget,
+        );
+        expect(find.text('SUNKEN DEPOT'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('map-deploy-button')));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
+        // A locked route shows its lock reason, not the saving state.
+        await tester.tap(
+          find.byKey(const ValueKey('sector-stage-nebula-relay')),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('SAVING\u2026'), findsNothing);
+        expect(find.text('LOCKED'), findsOneWidget);
+        expect(find.text('Clear Ember Road to unlock'), findsOneWidget);
         // The commit drains silently on the map: durable level lands, the
         // busy indicator clears, and no battle toast appears.
         store.saveCompletions[0].complete();
         await tester.pump();
         await tester.pump();
         expect(store.ownedLevels[Character.haruto], 2);
-        expect(find.text('Saving campaign progress\u2026'), findsNothing);
+        expect(find.text('SAVING\u2026'), findsNothing);
         expect(find.text(savedToast('Haruto', 2)), findsNothing);
         expect(find.text('Could not save campaign progress.'), findsNothing);
         // A real relaunch through the briefing uses the committed level.
@@ -13797,12 +14038,62 @@ void main() {
         expect(game!.snapshot.squadLevels[Character.haruto], 2);
       },
     );
+
+    testWidgets(
+      'a failed drained save reports once on the map and survives Camp '
+      'visits without a Camp notice following',
+      (tester) async {
+        // Same held-back-write shape as the pending-save test, but the
+        // drained write fails: the map's shell line carries the save
+        // failure once and keeps it across a Camp visit.
+        final store = battleStore(failOnSaveIndices: {0});
+        final game = await launchGoldRichBattle(tester, store: store);
+        await selectHaruto(tester, game);
+        await tester.tap(findOrionTooltip('LV+ 100'));
+        await _pumpUntil(tester, () => store.saveCompletions.isNotEmpty);
+        await tester.pump();
+        await tester.pump();
+        expect(store.saveCalls, 1);
+
+        // Leave with the write pending, then let it fail on the map.
+        await tester.tap(findOrionTooltip('Patrol Map'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('MAP'), findsOneWidget);
+        expect(find.text('SAVING…'), findsOneWidget);
+        store.saveCompletions[0].complete();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+
+        expect(store.ownedLevels[Character.haruto], 1);
+        expect(find.text('MAP'), findsOneWidget);
+        expect(find.text('SAVING…'), findsNothing);
+        expect(find.text('Could not save campaign progress.'), findsOneWidget);
+
+        // Camp shows its own message slot — the map notice does not
+        // follow — and a Camp-raised notice does not follow back either.
+        await tester.tap(findOrionTooltip('Camp'));
+        await tester.pumpAndSettle();
+        expect(find.text('Could not save campaign progress.'), findsNothing);
+        final campView = tester.widget<CampView>(find.byType(CampView));
+        campView.onLevelUp!(Character.mio, 1);
+        await tester.pumpAndSettle();
+        expect(find.text('Not enough Scrip.'), findsOneWidget);
+
+        await tester.tap(findOrionTooltip('Patrol Map'));
+        await tester.pumpAndSettle();
+        expect(find.text('MAP'), findsOneWidget);
+        expect(find.text('Not enough Scrip.'), findsNothing);
+        expect(find.text('Could not save campaign progress.'), findsOneWidget);
+      },
+    );
   });
 }
 
 /// Warms fonts and the game's sprite sheets into their process-global caches
 /// so a mounted game's onLoad resolves instantly, pumps [testGamePage] at the
-/// 360x640 guided-path viewport, starts the stage named by [mapLabel] from
+/// 360x640 guided-path viewport, starts the stage named by [stageId] from
 /// its briefing, and returns the mounted game.
 ///
 /// [squad] must name the members the mounted game's progress store will
@@ -13810,7 +14101,7 @@ void main() {
 /// cover them and nothing more.
 Future<OrionDefenseGame> pumpMountedMission(
   WidgetTester tester, {
-  String mapLabel = 'Ember',
+  String stageId = 'outpost-alpha',
   String actionLabel = 'Start Mission',
   CampaignProgressStore? progressStore,
   FirstMissionGuideStore? firstMissionGuideStore,
@@ -13840,7 +14131,7 @@ Future<OrionDefenseGame> pumpMountedMission(
   await tester.pumpAndSettle();
   await startStageFromBriefing(
     tester,
-    mapLabel: mapLabel,
+    stageId: stageId,
     actionLabel: actionLabel,
   );
   // The mounted game loop never settles under fake async: fixed pumps only.

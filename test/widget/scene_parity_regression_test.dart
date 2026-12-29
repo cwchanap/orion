@@ -235,11 +235,10 @@ void main() {
             await Flame.images.load(path);
           }
           if (scene == 'map') {
+            // The backdrop still resolves through Flame's sprite cache;
+            // stage art decodes through Image.asset's ResizeImage branch
+            // below, so no per-stage Flame loads are needed here.
             await Flame.images.load('reactor_rim_ui/backdrops/world-map.png');
-            for (final stage in OrionCampaign.stages) {
-              await Flame.images.load('reactor_rim_ui/stages/${stage.id}.png');
-              await Flame.images.load('reactor_rim_ui/crests/${stage.id}.png');
-            }
           }
         });
         final errors = <FlutterErrorDetails>[];
@@ -297,8 +296,7 @@ void main() {
           await warmSceneImages(tester.element(find.byType(Scaffold)), [
             if (scene == 'scanner')
               'reactor_rim_ui/backdrops/command-center.png',
-            if (scene == 'map' || scene == 'codex')
-              'reactor_rim_ui/backdrops/map-room.png',
+            if (scene == 'codex') 'reactor_rim_ui/backdrops/map-room.png',
             if (scene == 'camp')
               'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
           ]);
@@ -306,14 +304,15 @@ void main() {
         });
         if (scene == 'map') {
           // Stage art decodes through Image.asset's ResizeImage branch at
-          // 80 logical px (dpr 1); warm those exact cache entries or the
-          // capture paints placeholders. Flame's stage loads above only
-          // cover the backdrop path.
+          // the same cacheWidth the view computes — 80 logical px times the
+          // device pixel ratio — so warm those exact cache entries or the
+          // capture paints placeholders.
           await tester.runAsync(() async {
+            final cacheWidth = (80 * tester.view.devicePixelRatio).round();
             for (final stage in OrionCampaign.stages) {
               await precacheImage(
                 ResizeImage.resizeIfNeeded(
-                  80,
+                  cacheWidth,
                   null,
                   AssetImage(
                     'assets/images/reactor_rim_ui/stages/${stage.id}.png',

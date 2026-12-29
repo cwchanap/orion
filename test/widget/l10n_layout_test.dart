@@ -10,7 +10,6 @@ import 'package:orion/game/campaign/campaign_progress_store.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/l10n/app_language.dart';
 import 'package:orion/game/l10n/character_text.dart';
-import 'package:orion/game/l10n/stage_text.dart';
 import 'package:orion/game/l10n/tip_text.dart';
 import 'package:orion/game/l10n/tower_text.dart';
 import 'package:orion/game/models/game_models.dart';
@@ -549,7 +548,7 @@ void main() {
 
         await openStageBriefingFromMap(
           tester,
-          mapLabel: OrionCampaign.stages.first.mapLabel(screens.l10n),
+          stageId: OrionCampaign.stages.first.id,
         );
         await screens.check(
           tester,
@@ -816,7 +815,7 @@ void main() {
         await pumpHost(tester, language, screens);
         await openStageBriefingFromMap(
           tester,
-          mapLabel: OrionCampaign.stages[1].mapLabel(screens.l10n),
+          stageId: OrionCampaign.stages[1].id,
         );
         await screens.checkTip(tester, ContextualTip.stageModifier);
         await tester.tap(findOrionTooltip(screens.l10n.briefingDismiss));
@@ -1182,7 +1181,7 @@ class _Screens {
   Future<void> startEmber(WidgetTester tester) async {
     await openStageBriefingFromMap(
       tester,
-      mapLabel: OrionCampaign.stages.first.mapLabel(l10n),
+      stageId: OrionCampaign.stages.first.id,
     );
     await tester.tap(findOrionTooltip(l10n.briefingStartMission));
     await tester.pump();

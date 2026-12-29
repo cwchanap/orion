@@ -46,14 +46,17 @@ void main() {
     await _pumpUntil(tester, () => tester.any(findOrionTooltip('Routes')));
     await tester.tap(findOrionTooltip('Routes'));
 
-    // 1. Patrol Map is showing with the first route ("Ember").
-    await _pumpUntil(tester, () => tester.any(find.text('PATROL MAP')));
-    expect(find.text('Ember'), findsOneWidget);
+    // 1. Patrol Map is showing with Ember Road selected.
+    await _pumpUntil(tester, () => tester.any(find.text('MAP')));
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
 
-    // 2. Enter the first stage: the briefing opens first (scene 1b), its
-    //    launch action is "Start Mission", and Dismiss must return to the
-    //    map without launching.
-    await tester.tap(find.text('Ember'));
+    // 2. Enter the first stage: select Ember Road's node, then Deploy opens
+    //    its briefing (scene 1b); its launch action is "Start Mission", and
+    //    Dismiss must return to the map without launching.
+    await _deployFromMap(tester);
     // The launch action renders "DEPLOY" (artboard 1b); its Tooltip and
     // Semantics label keep the readable "Start Mission" copy.
     await _pumpUntil(
@@ -76,13 +79,16 @@ void main() {
     await _pumpUntil(
       tester,
       () =>
-          tester.any(find.text('PATROL MAP')) &&
+          tester.any(find.text('MAP')) &&
           !tester.any(findOrionTooltip('Start Mission')),
     );
-    expect(find.text('Ember'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
 
     // 3. Re-enter and start for real.
-    await tester.tap(find.text('Ember'));
+    await _deployFromMap(tester);
     await _pumpUntil(
       tester,
       () => tester.any(findOrionTooltip('Start Mission')),
@@ -416,12 +422,15 @@ void main() {
     await _tapUntil(
       tester,
       () => tester.tap(find.byKey(const ValueKey('world-map-action'))),
-      () => tester.any(find.text('PATROL MAP')),
+      () => tester.any(find.text('MAP')),
       timeoutMessage:
           'Tapping the Patrol Map action in the build phase did not return '
           'to the patrol map.',
     );
-    expect(find.text('Ember'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
 
     // 13. Camp: open from the bottom nav and verify the fresh profile owns
     //     the two starters. The app always embeds Camp in the menu shell,
@@ -460,12 +469,12 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(findOrionTooltip('Patrol Map'));
-    await _pumpUntil(tester, () => tester.any(find.text('PATROL MAP')));
+    await _pumpUntil(tester, () => tester.any(find.text('MAP')));
 
     // 14. Mission Report representative action path: run a fresh defense
     //     with no towers, let leaked waves extinguish the Hearth, and
     //     return to the map from the loss report.
-    await tester.tap(find.text('Ember'));
+    await _deployFromMap(tester);
     await _pumpUntil(
       tester,
       () => tester.any(findOrionTooltip('Start Mission')),
@@ -519,13 +528,35 @@ void main() {
     await _tapUntil(
       tester,
       () => tester.tap(find.text('Patrol Map')),
-      () => tester.any(find.text('PATROL MAP')),
+      () => tester.any(find.text('MAP')),
       timeoutMessage:
           'Tapping the loss report Patrol Map action did not return to the '
           'patrol map.',
     );
-    expect(find.text('Ember'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sector-stage-outpost-alpha')),
+      findsOneWidget,
+    );
   });
+}
+
+/// Selects [stageId]'s node on the world map and taps Deploy — the
+/// select-then-deploy route flow (ORION-43). Real pumps only: the map has
+/// no pending frames of its own here, and the caller owns the briefing's
+/// real-frame entrance wait.
+Future<void> _deployFromMap(
+  WidgetTester tester, {
+  String stageId = 'outpost-alpha',
+}) async {
+  final node = find.byKey(ValueKey('sector-stage-$stageId'));
+  await tester.ensureVisible(node);
+  await tester.pump();
+  await tester.tap(node);
+  await tester.pump();
+  final deploy = find.byKey(const ValueKey('map-deploy-button'));
+  await tester.ensureVisible(deploy);
+  await tester.pump();
+  await tester.tap(deploy);
 }
 
 /// Long-press drags Mio's squad card to [dropPoint]. The hold runs in

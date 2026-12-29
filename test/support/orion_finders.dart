@@ -35,22 +35,29 @@ Finder findOrionTooltip(Pattern message, {bool skipOffstage = true}) {
   }, skipOffstage: skipOffstage);
 }
 
-/// Opens a route's briefing from the patrol map with today's one-tap
-/// behavior: [mapLabel] is the stage's short map caption, scrolled into
-/// view and tapped, then the briefing sheet is confirmed open. The
-/// route-map redesign (ORION-43) changes this one helper to select the
-/// route and then tap Deploy, instead of every call site.
+/// Opens a route's briefing from the patrol map with the route-map
+/// select-then-deploy flow (ORION-43): the node keyed
+/// `sector-stage-<stageId>` is scrolled into view and tapped to select the
+/// route, one pump commits the selection, the map Deploy button is then
+/// scrolled into view and tapped, and the briefing sheet is confirmed open.
 ///
-/// Pass `settle: false` to take exactly one pump after the tap instead of
-/// settling — for tests that assert first-frame visibility, such as the
-/// reduced-motion sheet check.
+/// Pass `settle: false` to take exactly one pump after the Deploy tap
+/// instead of settling — for tests that assert first-frame visibility,
+/// such as the reduced-motion sheet check. Selection setup may pump
+/// before that.
 Future<void> openStageBriefingFromMap(
   WidgetTester tester, {
-  String mapLabel = 'Ember',
+  String stageId = 'outpost-alpha',
   bool settle = true,
 }) async {
-  await tester.ensureVisible(find.text(mapLabel));
-  await tester.tap(find.text(mapLabel));
+  final node = find.byKey(ValueKey('sector-stage-$stageId'));
+  await tester.ensureVisible(node);
+  await tester.tap(node);
+  // Commit the selection before Deploy reads it at fire time.
+  await tester.pump();
+  final deploy = find.byKey(const ValueKey('map-deploy-button'));
+  await tester.ensureVisible(deploy);
+  await tester.tap(deploy);
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -59,6 +66,8 @@ Future<void> openStageBriefingFromMap(
   expect(
     find.byKey(const ValueKey('stage-briefing')),
     findsOneWidget,
-    reason: 'tapping $mapLabel on the patrol map opens its briefing',
+    reason:
+        'selecting $stageId on the patrol map and tapping Deploy opens '
+        'its briefing',
   );
 }
