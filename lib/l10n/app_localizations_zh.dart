@@ -1989,11 +1989,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get artWinterClearingBackdrop => '冬日空地背景';
 
   @override
-  String artStageCrest(String stage) {
-    return '$stage徽章';
-  }
-
-  @override
   String artStageKeyArt(String stage) {
     return '$stage路線主視覺圖';
   }
@@ -2032,49 +2027,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get characterPreviewNext => '下一個角色';
 
   @override
-  String get mapNoStages => '沒有可用的關卡';
-
-  @override
-  String mapSummaryInProgress(int cleared, int total) {
-    return '主線已通關 $cleared/$total 個關卡';
-  }
-
-  @override
-  String mapSummaryComplete(int cleared, int total) {
-    return '戰役完成。主線 $cleared/$total 個關卡。';
-  }
-
-  @override
-  String mapSummaryCompleteOptional(
-    int cleared,
-    int total,
-    int optionalCleared,
-    int optionalTotal,
-  ) {
-    return '戰役完成。主線 $cleared/$total 個關卡，支線 $optionalCleared/$optionalTotal 個關卡。';
-  }
-
-  @override
-  String mapBadgeMain(int cleared, int total) {
-    return '主線 $cleared/$total';
-  }
-
-  @override
-  String mapBadgeOptional(int cleared, int total) {
-    return '支線 $cleared/$total';
-  }
-
-  @override
   String get mapChallengeBadgeEarned => '已獲得挑戰徽章 - 所有支線關卡皆已通關';
-
-  @override
-  String get mapAllRoutesSecured => '所有路線已守住';
-
-  @override
-  String get mapSwipeUp => '上滑查看任務';
-
-  @override
-  String get mapNextFlag => '下一關';
 
   @override
   String get mapNodeMainMission => '主線任務';
@@ -2101,40 +2054,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commonStatusLocked => '未解鎖';
-
-  @override
-  String get mapQualifierNextMain => '下一主線';
-
-  @override
-  String get mapQualifierOptional => '支線';
-
-  @override
-  String get mapQualifierReplay => '重玩';
-
-  @override
-  String mapRouteQualifier(String number, String qualifier) {
-    return '路線 $number / $qualifier';
-  }
-
-  @override
-  String mapDestinationSemantics(String stage) {
-    return '$stage任務簡報';
-  }
-
-  @override
-  String mapDestinationHint(String qualifier, int waves, int health) {
-    return '$qualifier。$waves 波。爐火生命 $health。';
-  }
-
-  @override
-  String mapDestinationHintModifiers(
-    String qualifier,
-    int waves,
-    int health,
-    String modifiers,
-  ) {
-    return '$qualifier。$waves 波。爐火生命 $health。條件：$modifiers。';
-  }
 
   @override
   String get mapDeploy => '出擊';

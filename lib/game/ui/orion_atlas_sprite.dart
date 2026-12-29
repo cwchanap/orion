@@ -366,16 +366,6 @@ abstract final class OrionArt {
         ),
       });
 
-  static final Map<String, OrionArtDescriptor> _crests = Map.unmodifiable({
-    for (final stage in OrionCampaign.stages)
-      stage.id: OrionArtDescriptor(
-        fileName: 'reactor_rim_ui/crests/${stage.id}.png',
-        sourceRectFor: _fullRectFor,
-        semanticLabel: (l10n) => l10n.artStageCrest(stage.name(l10n)),
-        fallbackIcon: Icons.shield_outlined,
-      ),
-  });
-
   static final OrionArtDescriptor _victoryArt = OrionArtDescriptor(
     fileName: 'reactor_rim_ui/results/victory.png',
     sourceRectFor: _fullRectFor,
@@ -474,9 +464,6 @@ abstract final class OrionArt {
   }
 
   static OrionArtDescriptor scene(OrionSceneArt scene) => _scenes[scene]!;
-
-  static OrionArtDescriptor crestFor(StageDefinition stage) =>
-      _crests[stage.id]!;
 
   static ui.Rect _stageRectFor(
     OrionStageArtCrop crop, {

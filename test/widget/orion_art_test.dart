@@ -9,7 +9,6 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 
 import 'package:orion/game/l10n/character_text.dart';
 import 'package:orion/game/l10n/l10n.dart';
-import 'package:orion/game/l10n/stage_text.dart';
 
 void main() {
   group('OrionArt stage key art', () {
@@ -211,22 +210,6 @@ void main() {
       expect(offenders, isEmpty);
     },
   );
-
-  test('every campaign stage has a crest descriptor', () {
-    for (final stage in OrionCampaign.stages) {
-      final crest = OrionArt.crestFor(stage);
-      expect(
-        crest.fileName,
-        'reactor_rim_ui/crests/${stage.id}.png',
-        reason: stage.id,
-      );
-      expect(
-        crest.semanticLabel(englishL10n),
-        '${stage.name(englishL10n)} crest',
-        reason: stage.id,
-      );
-    }
-  });
 
   test('commandCenter scene art is registered', () {
     expect(OrionSceneArt.values, contains(OrionSceneArt.commandCenter));

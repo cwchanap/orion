@@ -37,7 +37,6 @@ void main() {
     'reactor_rim_ui/backdrops/winter-clearing.png': (1254, 1254),
     'reactor_rim_ui/boards/nebula.png': (512, 768),
     for (final name in stages) 'reactor_rim_ui/stages/$name.png': (1024, 1024),
-    for (final name in stages) 'reactor_rim_ui/crests/$name.png': (160, 160),
     for (final name in ['victory', 'defeat'])
       'reactor_rim_ui/results/$name.png': (512, 256),
     'reactor_rim_ui/signatures/signature-sheet.png': (724, 543),
@@ -60,9 +59,9 @@ void main() {
   };
 
   test(
-    'all 28 scene images are registered and decode at the required sizes',
+    'all 21 scene images are registered and decode at the required sizes',
     () async {
-      expect(sizes, hasLength(28));
+      expect(sizes, hasLength(21));
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       final registered = manifest.listAssets().toSet();
       for (final entry in sizes.entries) {
@@ -78,9 +77,7 @@ void main() {
         }
         final isSprite = grid != null && entry.key != 'orion_path_tiles.png';
         if (isSprite) expect(info.colorType, 6, reason: path);
-        final fullBleed =
-            entry.key.startsWith('reactor_rim_ui/') &&
-            !entry.key.contains('/crests/');
+        final fullBleed = entry.key.startsWith('reactor_rim_ui/');
         await decodePngFrame(
           bytes,
           name: path,
