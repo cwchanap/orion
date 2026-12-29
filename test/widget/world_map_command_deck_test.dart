@@ -620,6 +620,34 @@ void main() {
         final drawnLocked = deploySemantics(tester);
         expect(drawnLocked.flagsCollection.isEnabled, Tristate.isFalse);
         expect(drawnLocked.actions & SemanticsAction.tap.index, 0);
+        // The disabled button keeps its own announced label.
+        expect(
+          drawnLocked.label,
+          en.flarePackStateSemantics(
+            en.commonStatusLocked.toUpperCase(),
+            en.mapUnlockReason(OrionCampaign.stageById('aurora-gate').name(en)),
+          ),
+        );
+        // The forwarding gesture must not leak an unlabeled actionable
+        // semantics node over the disabled button.
+        final deployRect = tester.getRect(deployFinder());
+        var ancestor = tester.getSemantics(deployFinder()).parent;
+        var leakedActionable = false;
+        while (ancestor != null) {
+          final data = ancestor.getSemanticsData();
+          if (data.label.isEmpty &&
+              data.hasAction(SemanticsAction.tap) &&
+              ancestor.rect.overlaps(deployRect)) {
+            leakedActionable = true;
+            break;
+          }
+          ancestor = ancestor.parent;
+        }
+        expect(
+          leakedActionable,
+          isFalse,
+          reason: 'unlabeled actionable semantics node overlaps Deploy',
+        );
 
         await tester.tap(nodeFinder('salvage-rift'));
         await tester.tap(deployFinder());
@@ -990,9 +1018,13 @@ void main() {
           };
           final scrollable = mapScrollable(tester);
           expect(scrollable.position.pixels, 0);
+          // The compact contract: the whole column fits at both test
+          // sizes — zero scroll extent with or without the shell
+          // message, in every language.
+          expect(scrollable.position.maxScrollExtent, 0);
 
           // The two-line message appears: no exception, no scroll-jump,
-          // and at 390x844 the map still does not scroll at all.
+          // and the map still does not scroll at all.
           await tester.pumpWidget(map(feedback: feedbackA));
           await tester.pumpAndSettle();
           expect(
@@ -1001,13 +1033,7 @@ void main() {
             reason: 'feedback appearance at $size $locale',
           );
           expect(scrollable.position.pixels, 0);
-          if (size == const Size(390, 844)) {
-            expect(
-              scrollable.position.maxScrollExtent,
-              0,
-              reason: 'two-line message must not scroll at $size $locale',
-            );
-          }
+          expect(scrollable.position.maxScrollExtent, 0);
           expect(
             tester.getSize(deployFinder()).height,
             56,
@@ -1019,6 +1045,7 @@ void main() {
           await tester.pumpWidget(map(feedback: feedbackB));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          expect(scrollable.position.maxScrollExtent, 0);
           for (final stage in OrionCampaign.stages) {
             expect(
               rectOf(stage.id),
@@ -1036,6 +1063,7 @@ void main() {
           await tester.pumpWidget(map(busy: true, feedback: feedbackB));
           await settleBusy(tester);
           expect(tester.takeException(), isNull);
+          expect(scrollable.position.maxScrollExtent, 0);
           expect(deployButton(tester).loading, isTrue);
           expect(deployButton(tester).subline, l10nFor(locale).commonSaving);
           expect(
@@ -1070,9 +1098,15 @@ void main() {
       await loadCjkMetricsFont();
       await loadCjkTitleMetrics();
 
-      Rect viewportRect() =>
-          Offset.zero &
-          (tester.view.physicalSize / tester.view.devicePixelRatio);
+      /// The map's real visible slot: the CustomScrollView's own rect,
+      /// already clipped by the shell's ClipRect — not the device screen,
+      /// which is taller than the slot the column actually gets.
+      Rect viewportRect() => tester.getRect(
+        find.descendant(
+          of: find.byType(WorldMapView),
+          matching: find.byType(CustomScrollView),
+        ),
+      );
 
       /// The plot must keep a real, on-screen presence at the top of the
       /// column — the 240 px floor is proven at default text; here the
@@ -1089,16 +1123,19 @@ void main() {
         );
       }
 
-      /// After scrolling Deploy into view it must be on screen — fully
-      /// whenever the viewport can hold it — and the panel, text included,
-      /// must still be visible above it.
+      /// After scrolling Deploy into view it must overlap the clipped map
+      /// slot — fully whenever the slot can hold it. The panel is checked
+      /// only where panel and Deploy can be simultaneously visible: at
+      /// degenerate slots (568x320 @3x leaves ~66 px for a ~107 px
+      /// button) the spec's fallback is that the whole column scrolls, so
+      /// simultaneity there is physically impossible and not asserted.
       void expectDeployReachable(String reason) {
         final viewport = viewportRect();
         final deployRect = tester.getRect(deployFinder());
         expect(
           viewport.overlaps(deployRect),
           isTrue,
-          reason: 'Deploy not visible: $reason',
+          reason: 'Deploy not visible in the map slot: $reason',
         );
         if (deployRect.height <= viewport.height) {
           expect(
@@ -1108,19 +1145,24 @@ void main() {
             reason: 'Deploy not fully visible though it fits: $reason',
           );
         }
-        expect(
-          viewport.overlaps(tester.getRect(panelFinder())),
-          isTrue,
-          reason: 'panel not visible: $reason',
-        );
-        final panelText = tester.getRect(
-          find.descendant(of: panelFinder(), matching: find.byType(Text)).first,
-        );
-        expect(
-          viewport.overlaps(panelText),
-          isTrue,
-          reason: 'panel text not visible: $reason',
-        );
+        final panelRect = tester.getRect(panelFinder());
+        if (panelRect.height + deployRect.height <= viewport.height) {
+          expect(
+            viewport.overlaps(panelRect),
+            isTrue,
+            reason: 'panel not visible beside Deploy: $reason',
+          );
+          final panelText = tester.getRect(
+            find
+                .descendant(of: panelFinder(), matching: find.byType(Text))
+                .first,
+          );
+          expect(
+            viewport.overlaps(panelText),
+            isTrue,
+            reason: 'panel text not visible beside Deploy: $reason',
+          );
+        }
       }
 
       for (final size in sizes) {
@@ -1147,6 +1189,11 @@ void main() {
               isNull,
               reason: 'overflow at $size scale $scale $locale',
             );
+            // The ScrollableState survives pumpWidget, so the previous
+            // iteration's ensureVisible leaves the column scrolled; the
+            // plot check needs the top of the column again.
+            mapScrollable(tester).position.jumpTo(0);
+            await tester.pump();
             expectPlotVisible('enabled at $size scale $scale $locale');
 
             // Enabled state: Deploy reachable by scrolling.
