@@ -3661,7 +3661,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapDeploy.
   ///
   /// In en, this message translates to:
-  /// **'Deploy'**
+  /// **'DEPLOY'**
   String get mapDeploy;
 
   /// Reason shown under a locked Deploy button and spoken for it; {stage} is the full name of the route whose clear unlocks the selected route.

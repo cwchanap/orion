@@ -127,12 +127,15 @@ abstract final class OrionTypography {
 /// label, so assistive tech announces "Outpost Alpha" rather than spelling
 /// out a shouted string, and the visible Text is excluded from the tree.
 /// Call sites therefore pass normal copy — never a pre-uppercased literal.
+/// [semanticsLabel] overrides the spoken name when the visible title is a
+/// shorter form of it (the map tab reads "Map" but speaks "Patrol Map").
 class OrionTitle extends StatelessWidget {
   const OrionTitle(
     this.data, {
     super.key,
     required this.color,
     this.size = 15,
+    this.semanticsLabel,
     this.shadows,
     this.textAlign,
     this.maxLines,
@@ -144,6 +147,9 @@ class OrionTitle extends StatelessWidget {
   final String data;
   final Color color;
   final double size;
+
+  /// Spoken name when it differs from [data]; null speaks [data].
+  final String? semanticsLabel;
 
   final List<Shadow>? shadows;
   final TextAlign? textAlign;
@@ -200,7 +206,7 @@ class OrionTitle extends StatelessWidget {
       }
     }
     return Semantics(
-      label: data,
+      label: semanticsLabel ?? data,
       child: ExcludeSemantics(child: title),
     );
   }

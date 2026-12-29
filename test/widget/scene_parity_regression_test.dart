@@ -22,7 +22,6 @@ import 'package:orion/game/ui/mission_chrome.dart';
 import 'package:orion/game/ui/mission_command_dock.dart';
 import 'package:orion/game/ui/next_wave_scanner.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
-import 'package:orion/game/ui/orion_surface.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_inspector.dart';
 import 'package:orion/game/ui/world_map_view.dart';
@@ -262,8 +261,8 @@ void main() {
             content = WorldMapView(
               stages: OrionCampaign.stages,
               progress: CampaignProgress(),
-              feedback: null,
-              onStageSelected: (_) {},
+              isBusy: false,
+              onDeploy: (_) {},
             );
           case 'codex':
             content = CodexView(progress: CampaignProgress(), onBack: () {});
@@ -311,15 +310,7 @@ void main() {
         );
         bool? obscuresAlpha;
         if (scene == 'map') {
-          final destination = find.byWidgetPredicate(
-            (w) =>
-                w is Semantics &&
-                w.properties.label == 'Briefing for Ember Road',
-          );
-          final panel = find.ancestor(
-            of: destination,
-            matching: find.byType(OrionSurface),
-          );
+          final panel = find.byKey(const ValueKey('map-selected-panel'));
           final footer = tester.getRect(panel);
           final alpha = tester.getRect(
             find.byKey(const ValueKey('sector-stage-outpost-alpha')),

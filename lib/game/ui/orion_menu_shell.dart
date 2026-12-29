@@ -135,17 +135,23 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
-    final (kicker, title) = switch (destination) {
+    final (kicker, title, titleSemantics) = switch (destination) {
       OrionMenuDestination.sectors => (
         l10n.menuKickerPatrolMap,
+        l10n.menuTabMap,
         l10n.commonPatrolMap,
       ),
-      OrionMenuDestination.camp => (l10n.menuKickerCamp, l10n.commonCamp),
+      OrionMenuDestination.camp => (l10n.menuKickerCamp, l10n.commonCamp, null),
       OrionMenuDestination.flare => (
         l10n.menuKickerFlare,
         l10n.commonSignalFlare,
+        null,
       ),
-      OrionMenuDestination.codex => (l10n.menuKickerCodex, l10n.commonCodex),
+      OrionMenuDestination.codex => (
+        l10n.menuKickerCodex,
+        l10n.commonCodex,
+        null,
+      ),
     };
     final accent = switch (destination) {
       OrionMenuDestination.camp => uiTheme.systemViolet,
@@ -193,6 +199,7 @@ class _TopBar extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textScaler: textScaler,
                         color: uiTheme.textPrimary,
+                        semanticsLabel: titleSemantics,
                       ),
                     ],
                   ),
