@@ -545,6 +545,13 @@ void main() {
           'patrol map',
           find.byKey(const ValueKey('world-map-plot')),
         );
+        // The selected-route panel carries the localized stage name,
+        // description and Deploy copy — the plot alone does not prove it.
+        await screens.check(
+          tester,
+          'patrol map selected route',
+          find.byKey(const ValueKey('map-selected-panel')),
+        );
 
         await openStageBriefingFromMap(
           tester,
