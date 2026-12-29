@@ -697,7 +697,12 @@ class _SelectedRoutePanel extends StatelessWidget {
       child: OrionSurface(
         key: const ValueKey('map-selected-panel'),
         role: OrionSurfaceRole.sheet,
-        padding: const EdgeInsets.all(12),
+        // Compact heights shave the sheet's vertical padding so the column
+        // still fits without scrolling; the picture and text keep their
+        // required sizes.
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+            : const EdgeInsets.all(12),
         child: Semantics(
           label: l10n.mapPanelSemantics(
             stage.name(l10n),
@@ -827,8 +832,12 @@ class _DeployButton extends StatelessWidget {
         // before the next frame and the route must launch. The gesture
         // only forwards to that guard, which re-checks lock and busy
         // itself, so a still-locked selection dispatches nothing.
+        // excludeFromSemantics keeps the forwarding pointer path from
+        // adding an unlabeled actionable node on top of the disabled
+        // button's own label.
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTap: onDeploy,
           child: OrionPrimaryButton(
             key: const ValueKey('map-deploy-button'),
