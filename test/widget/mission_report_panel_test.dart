@@ -1444,7 +1444,7 @@ void main() {
       expect(find.text('Continue'), findsNothing);
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
     });
 
@@ -1468,7 +1468,7 @@ void main() {
       await tester.pumpAndSettle();
       await fixtures.startStageFromBriefing(
         tester,
-        mapLabel: 'Cold Heart',
+        stageId: 'singularity-core',
         actionLabel: 'Replay Mission',
       );
       await fixtures.publishVictory(
@@ -1481,7 +1481,7 @@ void main() {
       expect(find.text('Continue'), findsNothing);
       await tester.tap(findOrionTooltip('Patrol Map'));
       await tester.pumpAndSettle();
-      expect(find.text('PATROL MAP'), findsOneWidget);
+      expect(find.text('MAP'), findsOneWidget);
       expect(find.byKey(const ValueKey('stage-briefing')), findsNothing);
     });
 
