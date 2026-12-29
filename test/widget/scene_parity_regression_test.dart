@@ -304,6 +304,27 @@ void main() {
           ]);
           await Future<void>.delayed(const Duration(milliseconds: 100));
         });
+        if (scene == 'map') {
+          // Stage art decodes through Image.asset's ResizeImage branch at
+          // 80 logical px (dpr 1); warm those exact cache entries or the
+          // capture paints placeholders. Flame's stage loads above only
+          // cover the backdrop path.
+          await tester.runAsync(() async {
+            for (final stage in OrionCampaign.stages) {
+              await precacheImage(
+                ResizeImage.resizeIfNeeded(
+                  80,
+                  null,
+                  AssetImage(
+                    'assets/images/reactor_rim_ui/stages/${stage.id}.png',
+                  ),
+                ),
+                tester.element(find.byType(WorldMapView)),
+              );
+            }
+          });
+          await tester.pump();
+        }
         await tester.pumpAndSettle();
         await tester.runAsync(
           () => captureReactorRimFixture(boundary, '$scene-text-$scale.png'),
