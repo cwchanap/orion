@@ -611,8 +611,8 @@
   "commonStatusLocked": "未解鎖",
   "mapDeploy": "出擊",
   "mapUnlockReason": "通關{stage}即可解鎖",
-  "mapPanelSemantics": "{stage}。{waves} 波次。爐火生命 {health}。",
-  "mapDeploySemantics": "出擊{stage}",
+  "mapPanelSemantics": "{stage}。{waves} 波。爐火生命 {health}。",
+  "mapDeploySemantics": "前往{stage}出擊",
 
   "briefingFactWaves": "波次",
   "briefingFactHearth": "爐火",
