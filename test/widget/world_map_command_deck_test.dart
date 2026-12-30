@@ -951,6 +951,108 @@ void main() {
       expect(badgeIcon('singularity-core'), Icons.lock_rounded);
     });
 
+    testWidgets('open unselected nodes keep the mockup pale border', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildMap(progress: CampaignProgress()));
+      await tester.pumpAndSettle();
+
+      // Select locked Dead Foundry so Frozen Rail Yard is open but
+      // unselected — the case where cyan borders read as two selections.
+      await tester.tap(nodeFinder('asteroid-foundry'));
+      await tester.pumpAndSettle();
+
+      final discs = tester
+          .widgetList<Container>(
+            find.descendant(
+              of: nodeFinder(OrionCampaign.stageOneId),
+              matching: find.byType(Container),
+            ),
+          )
+          .where((container) {
+            final decoration = container.decoration;
+            if (decoration is! BoxDecoration) return false;
+            final border = decoration.border;
+            return decoration.shape == BoxShape.circle &&
+                border is Border &&
+                border.top.width == 2.5;
+          })
+          .toList();
+      expect(discs, hasLength(1), reason: 'exactly one node disc container');
+      final decoration = discs.single.decoration! as BoxDecoration;
+      final border = decoration.border! as Border;
+      expect(border.top.color, const Color(0xFFC3DAF3));
+      expect(border.top.color, isNot(OrionUiTheme.dark.systemCyan));
+    });
+
+    testWidgets('route nodes expose focus and paint a visible focus ring', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final progress = progressClearing({
+          OrionCampaign.stageOneId,
+          'nebula-relay',
+        });
+        await tester.pumpWidget(buildMap(progress: progress));
+        await tester.pumpAndSettle();
+
+        // Sunken Depot is open and unselected: Dead Foundry is the
+        // recommended route after Nebula Relay clears.
+        const stageId = 'salvage-rift';
+        final focusFinder = find.byKey(ValueKey('route-stage-$stageId-focus'));
+        expect(focusFinder, findsNothing);
+        var data = nodeSemantics(tester, stageId);
+        expect(data.flagsCollection.isFocused, Tristate.isFalse);
+        expect(data.hasAction(SemanticsAction.focus), isTrue);
+
+        var tabReachedNode = false;
+        for (var i = 0; i < 12; i += 1) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          if (nodeSemantics(tester, stageId).flagsCollection.isFocused ==
+              Tristate.isTrue) {
+            tabReachedNode = true;
+            break;
+          }
+        }
+        expect(
+          tabReachedNode,
+          isTrue,
+          reason: 'Tab traversal never reached the route node',
+        );
+        expect(focusFinder, findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(
+          nodeSemantics(tester, stageId).flagsCollection.isFocused,
+          Tristate.isFalse,
+        );
+        expect(focusFinder, findsNothing);
+
+        final node = tester.getSemantics(nodeFinder(stageId));
+        node.owner!.performAction(node.id, SemanticsAction.focus);
+        // The focus change is delivered in a microtask; the first pump runs
+        // it and schedules the frame, the second paints the ring/semantics.
+        await tester.pump();
+        await tester.pump();
+
+        data = nodeSemantics(tester, stageId);
+        expect(data.flagsCollection.isFocused, Tristate.isTrue);
+        expect(focusFinder, findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(
+          nodeSemantics(tester, stageId).flagsCollection.isSelected,
+          Tristate.isTrue,
+        );
+      } finally {
+        semantics.dispose();
+      }
+    });
+
     testWidgets('Challenge Badge star appears only when earned', (
       tester,
     ) async {

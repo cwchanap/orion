@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart' show RawTooltip, ValueKey, Widget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Tooltip;
 import 'package:orion/game/ui/orion_typography.dart';
+import 'package:orion/game/ui/stage_briefing_sheet.dart';
 
 /// Finds an [OrionTitle] by the copy it was given, not the caps it renders.
 ///
@@ -39,7 +40,8 @@ Finder findOrionTooltip(Pattern message, {bool skipOffstage = true}) {
 /// select-then-deploy flow (ORION-43): the node keyed
 /// `sector-stage-<stageId>` is scrolled into view and tapped to select the
 /// route, one pump commits the selection, the map Deploy button is then
-/// scrolled into view and tapped, and the briefing sheet is confirmed open.
+/// scrolled into view and tapped, and that route's briefing sheet is
+/// confirmed open.
 ///
 /// `ensureVisible` moves the scroll offset synchronously but the moved
 /// geometry only lands on the next frame, so each scroll is followed by a
@@ -75,5 +77,10 @@ Future<void> openStageBriefingFromMap(
     reason:
         'selecting $stageId on the patrol map and tapping Deploy opens '
         'its briefing',
+  );
+  expect(
+    tester.widget<StageBriefingSheet>(find.byType(StageBriefingSheet)).stage.id,
+    stageId,
+    reason: 'the open briefing is for the requested route',
   );
 }

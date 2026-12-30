@@ -359,7 +359,7 @@ class _MapPlotContent extends StatelessWidget {
 /// and glow when selected. The whole [SectorMapNode.hitRect] — the tap
 /// square grown to the badge's bottom edge — is the tap target, locked
 /// routes included.
-class _StageNode extends StatelessWidget {
+class _StageNode extends StatefulWidget {
   const _StageNode({
     super.key,
     required this.node,
@@ -378,9 +378,26 @@ class _StageNode extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_StageNode> createState() => _StageNodeState();
+}
+
+class _StageNodeState extends State<_StageNode> {
+  final FocusNode _focusNode = FocusNode();
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final uiTheme = OrionUiTheme.of(context);
     final l10n = context.l10n;
+    final node = widget.node;
+    final status = widget.status;
+    final result = widget.result;
     final stage = node.stage;
     final isLocked = status == StageProgressStatus.locked;
     final isCleared = status == StageProgressStatus.cleared;
@@ -396,7 +413,7 @@ class _StageNode extends StatelessWidget {
       stage.name(l10n),
       stage.isMainPath ? l10n.mapNodeMainMission : l10n.mapNodeOptionalMission,
       if (isCleared && result != null)
-        l10n.mapNodeMedal(result!.medal.label(l10n))
+        l10n.mapNodeMedal(result.medal.label(l10n))
       else
         _statusLabel(l10n, status),
       ?rewardLabel,
@@ -407,23 +424,28 @@ class _StageNode extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: true,
-      selected: isSelected,
+      selected: widget.isSelected,
+      focusable: true,
+      focused: _focused,
       label: semanticsLabel,
-      onTap: onTap,
+      onTap: widget.onTap,
+      onFocus: _focusNode.requestFocus,
       excludeSemantics: true,
       child: Tooltip(
         message: semanticsLabel,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: onTap,
+            focusNode: _focusNode,
+            onTap: widget.onTap,
+            onFocusChange: (focused) => setState(() => _focused = focused),
             borderRadius: BorderRadius.circular(node.tapRect.width / 2),
             splashColor: uiTheme.systemCyan.withValues(alpha: 0.20),
             highlightColor: uiTheme.systemCyan.withValues(alpha: 0.10),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                if (isSelected)
+                if (widget.isSelected)
                   Positioned.fromRect(
                     rect: node.glowRect.translate(-tapOrigin.dx, -tapOrigin.dy),
                     child: _SelectionGlow(
@@ -438,13 +460,31 @@ class _StageNode extends StatelessWidget {
                     diameter: node.diameter,
                     borderColor: _statusColor(uiTheme, status, result),
                     isLocked: isLocked,
-                    cacheWidth: cacheWidth,
+                    cacheWidth: widget.cacheWidth,
                   ),
                 ),
                 Positioned.fromRect(
                   rect: node.badgeRect.translate(-tapOrigin.dx, -tapOrigin.dy),
                   child: _StageBadge(status: status, result: result),
                 ),
+                if (_focused)
+                  Positioned.fromRect(
+                    rect: node.nodeRect
+                        .translate(-tapOrigin.dx, -tapOrigin.dy)
+                        .inflate(1.5),
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        key: ValueKey('route-stage-${stage.id}-focus'),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: uiTheme.textPrimary,
+                            width: 2.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -963,7 +1003,7 @@ Color _statusColor(
   }
   return switch (status) {
     StageProgressStatus.cleared => uiTheme.naniteGreen,
-    StageProgressStatus.unlocked => uiTheme.systemCyan,
+    StageProgressStatus.unlocked => orionOpenNodeBorder,
     StageProgressStatus.locked => orionLockedNodeBorder,
   };
 }
