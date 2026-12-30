@@ -17,6 +17,7 @@ import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_menu_shell.dart';
 import 'package:orion/game/ui/orion_primary_button.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
+import 'package:orion/game/ui/orion_ui_theme.dart';
 import 'package:orion/game/ui/sector_map_layout.dart';
 import 'package:orion/game/ui/world_map_view.dart';
 
@@ -1293,6 +1294,80 @@ void main() {
       tester.view.physicalSize = const Size(390, 568);
       await tester.pumpAndSettle();
       expectUniformCacheWidth();
+    });
+  });
+
+  group('backdrop and panel styling', () {
+    testWidgets('the backdrop fills the whole map slot behind the footer', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(buildMap(progress: CampaignProgress()));
+      await tester.pumpAndSettle();
+
+      final backdropRect = tester.getRect(
+        find.byKey(const ValueKey('world-map-backdrop')),
+      );
+      final plotRect = tester.getRect(
+        find.byKey(const ValueKey('world-map-plot')),
+      );
+      // Regression: the backdrop used to be a plot child, so the snowy
+      // art stopped at the plot's bottom edge and the panel and Deploy
+      // sat on bare shell black. It must reach the bottom of the map
+      // slot instead.
+      expect(backdropRect.bottom, greaterThan(plotRect.bottom));
+      expect(
+        backdropRect,
+        tester.getRect(
+          find.descendant(
+            of: find.byType(WorldMapView),
+            matching: find.byType(CustomScrollView),
+          ),
+        ),
+      );
+    });
+
+    testWidgets('panel title and metrics follow the compact breakpoint', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(buildMap(progress: CampaignProgress()));
+      await tester.pumpAndSettle();
+
+      Finder panelText() =>
+          find.descendant(of: panelFinder(), matching: find.byType(Text));
+      TextStyle? styleAt(int index) =>
+          tester.widget<Text>(panelText().at(index)).style;
+
+      // Title, waves and Hearth health, in order.
+      expect(panelText(), findsNWidgets(3));
+      // Regular height: the reference's 20 px name over 14 px light
+      // metrics, both metric icons in ice.
+      expect(styleAt(0)?.fontSize, 20);
+      expect(styleAt(1)?.fontSize, 14);
+      expect(styleAt(2)?.fontSize, 14);
+      expect(styleAt(1)?.color, OrionUiTheme.dark.textPrimary);
+      expect(styleAt(2)?.color, OrionUiTheme.dark.textPrimary);
+      for (final icon in [Icons.waves, Icons.shield_outlined]) {
+        expect(
+          tester
+              .widget<Icon>(
+                find.descendant(of: panelFinder(), matching: find.byIcon(icon)),
+              )
+              .color,
+          OrionUiTheme.dark.systemCyan,
+          reason: '$icon keeps the reference ice',
+        );
+      }
+
+      // Compact height: only the title drops, to 16.
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      expect(styleAt(0)?.fontSize, 16);
     });
   });
 
