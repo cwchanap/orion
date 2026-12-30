@@ -45,13 +45,15 @@ final class SectorMapNode {
   final Rect badgeRect;
 
   /// Hit target: a square of at least 48x48 centred on [center]. Tap rects
-  /// of different nodes never overlap.
+  /// of different nodes never overlap at the product's supported plot
+  /// widths, 320 px and wider. Narrower plots are outside the layout
+  /// contract: adjacent targets can overlap there.
   final Rect tapRect;
 
   /// The node's real tap area: [tapRect] grown to include [badgeRect]. The
   /// badge's lower half hangs below the tap square, so taps there must
-  /// still select the node; hit rects of different nodes never overlap
-  /// either at the sizes [SectorMapLayout] is tested for.
+  /// still select the node. Hit rects keep [tapRect]'s supported-width
+  /// contract.
   final Rect hitRect;
 }
 
