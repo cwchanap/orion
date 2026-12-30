@@ -51,9 +51,9 @@ class StageDefinition {
   final ({double x, double y})? mapPosition;
   final List<StageModifier> modifiers;
 
-  /// The number shown beside this stage as "ROUTE nn" on the map and in its
-  /// briefing, so the two always agree. It is the [mainPathOrder], which
-  /// optional side routes do not have: they return 0, and callers show no
-  /// number rather than one that collides with a main route.
+  /// The number shown as "ROUTE nn" in this stage's briefing. It is the
+  /// [mainPathOrder], which optional side routes do not have: they return 0,
+  /// and callers show no number rather than one that collides with a main
+  /// route.
   int get routeNumber => mainPathOrder ?? 0;
 }

@@ -302,6 +302,10 @@ const orionArtFrame = Color(0xFF3A5A74);
 /// reference's `0 0 0 3px #0e3560` compressed into the glow reservation.
 const orionSelectionRing = Color(0xFF0E3560);
 
+/// Open route-node outline on the map — the reference's pale ice `#c3daf3`,
+/// distinct from the cyan reserved for selection.
+const orionOpenNodeBorder = Color(0xFFC3DAF3);
+
 /// Locked route-node outline on the map — the reference's lighter
 /// blue-grey `#8196af`, kept apart from `frameSteel` so the shared token
 /// stays dark for the rest of the chrome.
