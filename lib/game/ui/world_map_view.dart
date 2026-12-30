@@ -108,47 +108,56 @@ class _WorldMapViewState extends State<WorldMapView> {
     final selected = _resolveSelection();
     final cacheWidth = _stageArtCacheWidth(context);
     return SafeArea(
-      child: ScrollConfiguration(
-        behavior: const _NoOverscrollBehavior(),
-        child: CustomScrollView(
-          physics: const ClampingScrollPhysics(),
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: _MapPlot(
-                      key: const ValueKey('world-map-plot'),
-                      stages: widget.stages,
-                      progress: widget.progress,
-                      selectedStageId: selected?.id,
-                      cacheWidth: cacheWidth,
-                      hasChallengeBadge:
-                          widget.campaignModifiers?.hasChallengeBadge == true,
-                      onStageTap: _select,
-                    ),
+      child: Stack(
+        children: [
+          // The backdrop fills the whole map slot, not just the plot, so
+          // the art stays continuous behind the panel and Deploy.
+          const Positioned.fill(child: _MapBackdrop()),
+          ScrollConfiguration(
+            behavior: const _NoOverscrollBehavior(),
+            child: CustomScrollView(
+              physics: const ClampingScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: _MapPlot(
+                          key: const ValueKey('world-map-plot'),
+                          stages: widget.stages,
+                          progress: widget.progress,
+                          selectedStageId: selected?.id,
+                          cacheWidth: cacheWidth,
+                          hasChallengeBadge:
+                              widget.campaignModifiers?.hasChallengeBadge ==
+                              true,
+                          onStageTap: _select,
+                        ),
+                      ),
+                      if (selected != null) ...[
+                        _SelectedRoutePanel(
+                          stage: selected,
+                          campaignModifiers:
+                              widget.campaignModifiers ??
+                              CampaignModifiers.empty,
+                          cacheWidth: cacheWidth,
+                        ),
+                        _DeployButton(
+                          stage: selected,
+                          stages: widget.stages,
+                          progress: widget.progress,
+                          isBusy: widget.isBusy,
+                          onDeploy: _deploySelected,
+                        ),
+                      ],
+                    ],
                   ),
-                  if (selected != null) ...[
-                    _SelectedRoutePanel(
-                      stage: selected,
-                      campaignModifiers:
-                          widget.campaignModifiers ?? CampaignModifiers.empty,
-                      cacheWidth: cacheWidth,
-                    ),
-                    _DeployButton(
-                      stage: selected,
-                      stages: widget.stages,
-                      progress: widget.progress,
-                      isBusy: widget.isBusy,
-                      onDeploy: _deploySelected,
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -161,9 +170,11 @@ class _WorldMapViewState extends State<WorldMapView> {
 int _stageArtCacheWidth(BuildContext context) =>
     (80 * MediaQuery.devicePixelRatioOf(context)).round();
 
-/// The plot's own scroll-free region: backdrop and map content each get
-/// the full plot. The delegate reports the height it is given, or the
-/// 240 px floor while the sliver probes the column's intrinsic height.
+/// The plot's own scroll-free region: the map content gets the full plot.
+/// The backdrop lives one level up, behind the whole column, so the art
+/// stays continuous under the panel and Deploy. The delegate reports the
+/// height it is given, or the 240 px floor while the sliver probes the
+/// column's intrinsic height.
 class _MapPlot extends StatelessWidget {
   const _MapPlot({
     super.key,
@@ -182,7 +193,6 @@ class _MapPlot extends StatelessWidget {
   final bool hasChallengeBadge;
   final ValueChanged<StageDefinition> onStageTap;
 
-  static const _backdropId = 'backdrop';
   static const _contentId = 'content';
 
   @override
@@ -196,7 +206,6 @@ class _MapPlot extends StatelessWidget {
       child: CustomMultiChildLayout(
         delegate: _MapPlotDelegate(),
         children: [
-          LayoutId(id: _backdropId, child: const _MapBackdrop()),
           LayoutId(
             id: _contentId,
             child: _MapPlotContent(
@@ -230,11 +239,9 @@ class _MapPlotDelegate extends MultiChildLayoutDelegate {
 
   @override
   void performLayout(Size size) {
-    for (final childId in const [_MapPlot._backdropId, _MapPlot._contentId]) {
-      if (hasChild(childId)) {
-        layoutChild(childId, BoxConstraints.tight(size));
-        positionChild(childId, Offset.zero);
-      }
+    if (hasChild(_MapPlot._contentId)) {
+      layoutChild(_MapPlot._contentId, BoxConstraints.tight(size));
+      positionChild(_MapPlot._contentId, Offset.zero);
     }
   }
 
@@ -242,8 +249,9 @@ class _MapPlotDelegate extends MultiChildLayoutDelegate {
   bool shouldRelayout(covariant _MapPlotDelegate oldDelegate) => false;
 }
 
-/// The map art cover-fitted inside the plot under a lighter, even scrim —
-/// the snow stays visible where the old bottom-heavy gradient hid it.
+/// The map art cover-fitted behind the whole map view under a lighter,
+/// even scrim — the snow stays visible where the old bottom-heavy
+/// gradient hid it.
 class _MapBackdrop extends StatelessWidget {
   const _MapBackdrop();
 
@@ -742,20 +750,23 @@ class _SelectedRoutePanel extends StatelessWidget {
                     Text(
                       stage.name(l10n).toUpperCase(),
                       style: OrionTypography.readout(
-                        size: 16,
+                        // The reference sets the name at 20 and drops to
+                        // 16 only below the compact breakpoint.
+                        size: compact ? 16 : 20,
                         color: uiTheme.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.waves, size: 16, color: uiTheme.textMuted),
+                        // Both metric icons take the reference's ice.
+                        Icon(Icons.waves, size: 16, color: uiTheme.systemCyan),
                         const SizedBox(width: 4),
                         Text(
                           '${stage.waves.length}',
                           style: OrionTypography.readout(
-                            size: 13,
-                            color: uiTheme.textMuted,
+                            size: 14,
+                            color: uiTheme.textPrimary,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -768,8 +779,8 @@ class _SelectedRoutePanel extends StatelessWidget {
                         Text(
                           '$startingHull',
                           style: OrionTypography.readout(
-                            size: 13,
-                            color: uiTheme.textMuted,
+                            size: 14,
+                            color: uiTheme.textPrimary,
                           ),
                         ),
                       ],
