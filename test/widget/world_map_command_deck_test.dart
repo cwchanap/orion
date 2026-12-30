@@ -957,7 +957,7 @@ void main() {
       await tester.pumpWidget(buildMap(progress: CampaignProgress()));
       await tester.pumpAndSettle();
 
-      // Select locked Dead Foundry so Frozen Rail Yard is open but
+      // Select locked Dead Foundry so Ember Road is open but
       // unselected — the case where cyan borders read as two selections.
       await tester.tap(nodeFinder('asteroid-foundry'));
       await tester.pumpAndSettle();
@@ -1000,7 +1000,7 @@ void main() {
         // Sunken Depot is open and unselected: Dead Foundry is the
         // recommended route after Nebula Relay clears.
         const stageId = 'salvage-rift';
-        final focusFinder = find.byKey(ValueKey('route-stage-$stageId-focus'));
+        final focusFinder = find.byKey(ValueKey('sector-stage-$stageId-focus'));
         expect(focusFinder, findsNothing);
         var data = nodeSemantics(tester, stageId);
         expect(data.flagsCollection.isFocused, Tristate.isFalse);

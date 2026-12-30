@@ -2065,12 +2065,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mapPanelSemantics(String stage, int waves, int health) {
-    return '$stage。$waves 波次。爐火生命 $health。';
+    return '$stage。$waves 波。爐火生命 $health。';
   }
 
   @override
   String mapDeploySemantics(String stage) {
-    return '出擊$stage';
+    return '前往$stage出擊';
   }
 
   @override

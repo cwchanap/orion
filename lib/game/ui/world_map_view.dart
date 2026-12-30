@@ -463,10 +463,6 @@ class _StageNodeState extends State<_StageNode> {
                     cacheWidth: widget.cacheWidth,
                   ),
                 ),
-                Positioned.fromRect(
-                  rect: node.badgeRect.translate(-tapOrigin.dx, -tapOrigin.dy),
-                  child: _StageBadge(status: status, result: result),
-                ),
                 if (_focused)
                   Positioned.fromRect(
                     rect: node.nodeRect
@@ -474,7 +470,7 @@ class _StageNodeState extends State<_StageNode> {
                         .inflate(1.5),
                     child: IgnorePointer(
                       child: DecoratedBox(
-                        key: ValueKey('route-stage-${stage.id}-focus'),
+                        key: ValueKey('sector-stage-${stage.id}-focus'),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
@@ -485,6 +481,10 @@ class _StageNodeState extends State<_StageNode> {
                       ),
                     ),
                   ),
+                Positioned.fromRect(
+                  rect: node.badgeRect.translate(-tapOrigin.dx, -tapOrigin.dy),
+                  child: _StageBadge(status: status, result: result),
+                ),
               ],
             ),
           ),
