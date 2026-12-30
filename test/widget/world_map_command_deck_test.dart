@@ -614,16 +614,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(deployed, isEmpty, reason: 'busy Deploy fired on Enter');
 
-      // Locked: back to the enabled state, then a locked selection draws
-      // the disabled button under the forwarding gesture — a remount, so
-      // focus is gone for certain. Assert the drawn state, prove Tab
-      // still cannot reach it, and Enter dispatches nothing.
+      // Locked: isolate the scenario with a fresh mount — the busy
+      // phase's bounded Tab probe leaves focus on an arbitrary control
+      // and its Enter can select a route, neither of which may leak
+      // into the enabled-to-locked transition proven here. On the fresh
+      // mount the recommended route is selected again, so prove Deploy
+      // is enabled and focused before selecting a locked node.
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(
         buildMap(progress: progress, onDeploy: deployed.add),
       );
       await tester.pumpAndSettle();
+      expect(
+        deployButton(tester).onPressed,
+        isNotNull,
+        reason: 'locked phase must start from an enabled Deploy',
+      );
+      expect(
+        await focusDeployButton(tester),
+        isTrue,
+        reason: 'Deploy never received keyboard focus',
+      );
       await tester.tap(nodeFinder('singularity-core'));
       await tester.pumpAndSettle();
+      // A locked selection draws the disabled button under the
+      // forwarding gesture — a remount, so focus is gone for certain.
+      // Assert the drawn state, prove Tab still cannot reach it, and
+      // Enter dispatches nothing.
       expect(deployButton(tester).onPressed, isNull);
       expect(
         deployHasFocus(tester),
