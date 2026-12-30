@@ -302,10 +302,6 @@ const orionArtFrame = Color(0xFF3A5A74);
 /// reference's `0 0 0 3px #0e3560` compressed into the glow reservation.
 const orionSelectionRing = Color(0xFF0E3560);
 
-const orionPipEmpty = Color(0xFF2A3A48);
-
-const orionRouteDim = Color(0xFF5F7487);
-
 /// Locked route-node outline on the map — the reference's lighter
 /// blue-grey `#8196af`, kept apart from `frameSteel` so the shared token
 /// stays dark for the rest of the chrome.
@@ -331,24 +327,6 @@ const orionTitleShade = LinearGradient(
   end: Alignment.bottomCenter,
   colors: [Color(0x6603070C), Color(0x4D03070C), Color(0xF003070C)],
   stops: [0, .45, 1],
-);
-
-const orionMapScrim = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [
-    Color(0x0005080D),
-    Color(0x0005080D),
-    Color(0xF205080D),
-    Color(0xF205080D),
-  ],
-  stops: [0, 0.6, 0.72, 1],
-);
-
-const orionMapVignette = RadialGradient(
-  center: Alignment(0, -0.2),
-  radius: 1.2,
-  colors: [Color(0x0005080D), Color(0x8C05080D)],
 );
 
 const orionReportScrim = LinearGradient(

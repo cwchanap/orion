@@ -37,7 +37,7 @@ void expectInsidePlot(Rect rect, Size size, String what) {
 }
 
 void main() {
-  for (final height in [537.0, 292.0, 246.0, 240.0]) {
+  for (final height in [537.0, 380.0, 292.0, 246.0, 240.0]) {
     for (final width in [320.0, 390.0]) {
       test('plot ${width.toInt()}x${height.toInt()} keeps every node, glow, '
           'badge and tap target inside with no overlap', () {
@@ -128,23 +128,23 @@ void main() {
     }
   });
 
-  test('locked nodes are flagged for the view and smaller than playable', () {
+  test('locked nodes take the locked diameter, not the playable one', () {
     final layout = layoutFor(const Size(390, 537));
-    // Fresh progress: outpost-alpha is the only unlocked stage.
-    expect(nodeAt(layout, 'outpost-alpha').isLocked, isFalse);
-    expect(nodeAt(layout, 'nebula-relay').isLocked, isTrue);
+    // Fresh progress: outpost-alpha is the only unlocked stage. At
+    // h = 537 the playable diameter clamps to 72 and the locked one to 64.
+    expect(
+      nodeAt(layout, 'outpost-alpha').diameter,
+      SectorMapLayout.maxNodeDiameter,
+    );
     expect(
       nodeAt(layout, 'nebula-relay').diameter,
-      lessThan(nodeAt(layout, 'outpost-alpha').diameter),
+      SectorMapLayout.maxLockedNodeDiameter,
     );
   });
 
   test('routes derive the six production connections from unlock '
       'dependencies', () {
-    final routes = SectorMapLayout.routes(
-      OrionCampaign.stages,
-      CampaignProgress(),
-    );
+    final routes = SectorMapLayout.routes(OrionCampaign.stages);
 
     expect(routes, hasLength(6));
     expect(routes.map((route) => (route.from.id, route.to.id)).toSet(), {
@@ -155,10 +155,6 @@ void main() {
       ('aurora-gate', 'void-bastion'),
       ('aurora-gate', 'singularity-core'),
     });
-    expect(
-      routes.where((route) => route.isOptional).map((route) => route.to.id),
-      {'salvage-rift', 'void-bastion'},
-    );
   });
 
   test('routes skip a connection whose endpoint is absent from the stage '
@@ -169,7 +165,7 @@ void main() {
         .where((stage) => stage.id != 'nebula-relay')
         .toList(growable: false);
 
-    final routes = SectorMapLayout.routes(subset, CampaignProgress());
+    final routes = SectorMapLayout.routes(subset);
 
     expect(routes.map((route) => (route.from.id, route.to.id)).toSet(), {
       ('asteroid-foundry', 'aurora-gate'),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -146,24 +145,6 @@ ThemeData _cjkTheme() {
       fontFamilyFallback: const [cjkMetricsFamily],
     ),
   );
-}
-
-/// Registers the CJK metrics font as a second face of the title style's
-/// own fallback family. [OrionTypography.title] hard-codes
-/// `fontFamilyFallback: ['ChakraPetch']`, so the theme-level fallback
-/// ([_cjkTheme]/[loadCjkMetricsFont]) never reaches it — without this
-/// loader a CJK heading paints the harness's 0.59em notdef boxes and any
-/// "it fits/wraps" assertion is measured 40% narrower than a device.
-Future<void> loadCjkTitleMetrics() async {
-  final loader = FontLoader('ChakraPetch')
-    ..addFont(
-      Future.value(
-        ByteData.view(
-          File('test/support/fonts/cjk_metrics.ttf').readAsBytesSync().buffer,
-        ),
-      ),
-    );
-  await loader.load();
 }
 
 Finder _fireButton(int count) => find.byKey(ValueKey('flare-fire-$count'));
