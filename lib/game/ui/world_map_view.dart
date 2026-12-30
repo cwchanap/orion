@@ -197,28 +197,24 @@ class _MapPlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The sliver asks the column for its intrinsic height; a bare
-    // CustomMultiChildLayout reports 0, which would let the panel and Deploy
-    // squeeze the plot to nothing at large text. The floor makes the
-    // intrinsic height 240 so the column scrolls instead.
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _plotFloorHeight),
-      child: CustomMultiChildLayout(
-        delegate: _MapPlotDelegate(),
-        children: [
-          LayoutId(
-            id: _contentId,
-            child: _MapPlotContent(
-              stages: stages,
-              progress: progress,
-              selectedStageId: selectedStageId,
-              cacheWidth: cacheWidth,
-              hasChallengeBadge: hasChallengeBadge,
-              onStageTap: onStageTap,
-            ),
+    // The sliver asks the column for its intrinsic height; the delegate
+    // reports the 240 px floor for that unbounded probe, so the column
+    // scrolls instead of squeezing the plot to nothing at large text.
+    return CustomMultiChildLayout(
+      delegate: _MapPlotDelegate(),
+      children: [
+        LayoutId(
+          id: _contentId,
+          child: _MapPlotContent(
+            stages: stages,
+            progress: progress,
+            selectedStageId: selectedStageId,
+            cacheWidth: cacheWidth,
+            hasChallengeBadge: hasChallengeBadge,
+            onStageTap: onStageTap,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -327,7 +323,7 @@ class _MapPlotContent extends StatelessWidget {
               child: CustomPaint(
                 key: const ValueKey('sector-route-layer'),
                 painter: SectorRoutePainter(
-                  routes: SectorMapLayout.routes(stages, progress),
+                  routes: SectorMapLayout.routes(stages),
                   nodes: layout.nodesById,
                 ),
               ),
@@ -665,13 +661,17 @@ class _ChallengeBadgeStar extends StatelessWidget {
     final label = context.l10n.mapChallengeBadgeEarned;
     return Semantics(
       label: label,
-      child: Tooltip(
-        message: label,
-        child: Icon(
-          Icons.stars_rounded,
-          size: 18,
-          color: uiTheme.systemViolet,
-          shadows: [Shadow(color: uiTheme.voidBlack, blurRadius: 6)],
+      // The Tooltip's own semantics would announce the same string a
+      // second time; the outer label is the single owner.
+      child: ExcludeSemantics(
+        child: Tooltip(
+          message: label,
+          child: Icon(
+            Icons.stars_rounded,
+            size: 18,
+            color: uiTheme.systemViolet,
+            shadows: [Shadow(color: uiTheme.voidBlack, blurRadius: 6)],
+          ),
         ),
       ),
     );

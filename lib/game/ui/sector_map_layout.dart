@@ -5,19 +5,10 @@ import '../campaign/campaign_progress.dart';
 import '../campaign/stage_definition.dart';
 
 final class SectorRoute {
-  const SectorRoute({
-    required this.from,
-    required this.to,
-    required this.isOptional,
-    required this.isActive,
-    required this.medal,
-  });
+  const SectorRoute({required this.from, required this.to});
 
   final StageDefinition from;
   final StageDefinition to;
-  final bool isOptional;
-  final bool isActive;
-  final StageMedal? medal;
 }
 
 /// One route node's geometry inside the map plot, in plot coordinates.
@@ -34,7 +25,6 @@ final class SectorMapNode {
     required this.badgeRect,
     required this.tapRect,
     required this.hitRect,
-    required this.isLocked,
   });
 
   final StageDefinition stage;
@@ -63,10 +53,6 @@ final class SectorMapNode {
   /// still select the node; hit rects of different nodes never overlap
   /// either at the sizes [SectorMapLayout] is tested for.
   final Rect hitRect;
-
-  /// Whether the stage is locked for [SectorMapLayout]'s progress; locked
-  /// nodes render smaller and dimmed.
-  final bool isLocked;
 }
 
 /// Pure geometry for the route map plot: where each stage's node sits and
@@ -193,7 +179,6 @@ final class SectorMapLayout {
       badgeRect: badgeRect,
       tapRect: tapRect,
       hitRect: tapRect.expandToInclude(badgeRect),
-      isLocked: isLocked,
     );
   }
 
@@ -219,22 +204,13 @@ final class SectorMapLayout {
   /// The painted connections between stages, derived from
   /// [StageDefinition.unlockDependencies]. A dependency whose endpoint is
   /// absent from [stages] is skipped rather than reported.
-  static List<SectorRoute> routes(
-    List<StageDefinition> stages,
-    CampaignProgress progress,
-  ) {
+  static List<SectorRoute> routes(List<StageDefinition> stages) {
     final byId = {for (final stage in stages) stage.id: stage};
     return [
       for (final to in stages)
         for (final dependency in to.unlockDependencies)
           if (byId[dependency] case final from?)
-            SectorRoute(
-              from: from,
-              to: to,
-              isOptional: !to.isMainPath,
-              isActive: progress.statusFor(to) != StageProgressStatus.locked,
-              medal: progress.resultFor(to.id)?.medal,
-            ),
+            SectorRoute(from: from, to: to),
     ];
   }
 }

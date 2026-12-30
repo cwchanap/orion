@@ -70,7 +70,7 @@ class OrionCampaign {
       blueprint: RunModuleId.auroraFocus,
       firstClearScrip: 300,
       replayScrip: 200,
-      mapPosition: (x: 0.54, y: 0.31),
+      mapPosition: (x: 0.54, y: 0.315),
       modifiers: const [StageModifier.regenPressurePulses],
     ),
     StageDefinition(
