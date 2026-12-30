@@ -228,25 +228,30 @@ Iterable<SemanticsNode> semanticsNodes(SemanticsNode root) sync* {
 }
 
 /// Tabs until the Deploy button holds focus, like a keyboard user
-/// reaches it; returns whether it ever did.
+/// reaches it; returns whether it ever did. A disabled Deploy is skipped
+/// by traversal, so this also proves unreachability when it returns
+/// false.
 Future<bool> focusDeployButton(WidgetTester tester) async {
-  final deployElement = tester.element(deployFinder());
   for (var i = 0; i < 60; i += 1) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    final primary = FocusManager.instance.primaryFocus?.context;
-    final focused =
-        primary != null &&
-        find
-            .ancestor(
-              of: find.byElementPredicate((e) => e == primary),
-              matching: find.byWidget(deployElement.widget),
-            )
-            .evaluate()
-            .isNotEmpty;
-    if (focused) return true;
+    if (deployHasFocus(tester)) return true;
   }
   return false;
+}
+
+/// Whether primary focus currently sits inside the Deploy button's
+/// subtree.
+bool deployHasFocus(WidgetTester tester) {
+  final primary = FocusManager.instance.primaryFocus?.context;
+  if (primary == null) return false;
+  return find
+      .ancestor(
+        of: find.byElementPredicate((element) => element == primary),
+        matching: deployFinder(),
+      )
+      .evaluate()
+      .isNotEmpty;
 }
 
 void main() {
@@ -586,18 +591,33 @@ void main() {
       );
 
       // Busy: loading flips the same OrionPrimaryButton element's
-      // enabled flag off; the held focus must not still fire.
+      // enabled flag off. InkWell's canRequestFocus follows enabled, and
+      // FocusNode unfocuses when it flips false — assert that framework
+      // state, prove traversal cannot reach the disabled control either,
+      // then Enter must dispatch nothing.
       await tester.pumpWidget(
         buildMap(progress: progress, isBusy: true, onDeploy: deployed.add),
       );
       await settleBusy(tester);
       expect(deployButton(tester).loading, isTrue);
+      expect(
+        deployHasFocus(tester),
+        isFalse,
+        reason: 'disabled Deploy must not hold focus',
+      );
+      expect(
+        await focusDeployButton(tester),
+        isFalse,
+        reason: 'Tab traversal must skip the busy Deploy',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(deployed, isEmpty, reason: 'busy Deploy fired on Enter');
 
-      // Locked: the save settles, then a locked selection draws the
-      // disabled button — Enter must still dispatch nothing.
+      // Locked: back to the enabled state, then a locked selection draws
+      // the disabled button under the forwarding gesture — a remount, so
+      // focus is gone for certain. Assert the drawn state, prove Tab
+      // still cannot reach it, and Enter dispatches nothing.
       await tester.pumpWidget(
         buildMap(progress: progress, onDeploy: deployed.add),
       );
@@ -605,6 +625,16 @@ void main() {
       await tester.tap(nodeFinder('singularity-core'));
       await tester.pumpAndSettle();
       expect(deployButton(tester).onPressed, isNull);
+      expect(
+        deployHasFocus(tester),
+        isFalse,
+        reason: 'locked Deploy must not hold focus',
+      );
+      expect(
+        await focusDeployButton(tester),
+        isFalse,
+        reason: 'Tab traversal must skip the locked Deploy',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(deployed, isEmpty, reason: 'locked Deploy fired on Enter');
@@ -1103,6 +1133,10 @@ void main() {
           AppLanguage.ja.locale,
           AppLanguage.zhHant.locale,
         ]) {
+          // pumpWidget reuses WorldMapView's State, so the previous
+          // iteration's salvage-rift selection would make the open-route
+          // tap below a no-op — unmount the fixture first.
+          await tester.pumpWidget(const SizedBox.shrink());
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
           // Dead Foundry cleared: Sunken Depot is open but not the
@@ -1180,9 +1214,26 @@ void main() {
           }
 
           // A real selection change — an open route first, then a
-          // locked one — must not move a single node either.
+          // locked one — must not move a single node either. Prove the
+          // open tap actually re-selects: Deploy must not already speak
+          // for Sunken Depot, and must speak for it afterwards.
+          final salvageDeployLabel = l10nFor(locale).mapDeploySemantics(
+            OrionCampaign.stageById('salvage-rift').name(l10nFor(locale)),
+          );
+          expect(
+            deployButton(tester).semanticsLabel,
+            isNot(salvageDeployLabel),
+            reason:
+                'precondition: salvage-rift already selected at $size $locale',
+          );
           await tester.tap(nodeFinder('salvage-rift'));
           await tester.pumpAndSettle();
+          expect(
+            deployButton(tester).semanticsLabel,
+            salvageDeployLabel,
+            reason:
+                'open-selection tap must select Sunken Depot at $size $locale',
+          );
           for (final stage in OrionCampaign.stages) {
             expect(
               rectOf(stage.id),
@@ -1471,7 +1522,6 @@ void main() {
               await tester.pumpAndSettle();
               mapScrollable(tester).position.jumpTo(0);
               await tester.pump();
-              expectPlotVisible('locked at $size scale $scale $locale');
               await tester.ensureVisible(nodeFinder('asteroid-foundry'));
               await tester.pumpAndSettle();
               await tester.tap(nodeFinder('asteroid-foundry'));
@@ -1493,6 +1543,13 @@ void main() {
               final lockedDeploy = deploySemantics(tester);
               expect(lockedDeploy.flagsCollection.isEnabled, Tristate.isFalse);
               expect(lockedDeploy.actions & SemanticsAction.tap.index, 0);
+              // The locked state's own floor: the reason subline makes
+              // Deploy taller, leaving the plot the least room. The node
+              // tap may have scrolled the column — reset to the top
+              // before measuring.
+              mapScrollable(tester).position.jumpTo(0);
+              await tester.pump();
+              expectPlotVisible('locked at $size scale $scale $locale');
               await tester.ensureVisible(deployFinder());
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);
