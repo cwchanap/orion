@@ -16,4 +16,12 @@ const List<String> battleImageFiles = [
   'enemies/scrap_plated_brute.png',
   'enemies/scrap_plated_walker.png',
   'enemies/walker.png',
+  'scenery/lantern_post.png',
+  'scenery/palisade.png',
+  'scenery/pine_medium.png',
+  'scenery/pine_small.png',
+  'scenery/pine_tall.png',
+  'scenery/rock_cluster.png',
+  'scenery/rock_large.png',
+  'scenery/supply_crates.png',
 ];
