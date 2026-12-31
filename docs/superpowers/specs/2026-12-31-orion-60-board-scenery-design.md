@@ -42,7 +42,7 @@ Scenery is not a tap target. Taps already resolve through the board's cells and 
 
 One list of pieces, kept as plain data next to the board drawing. Each entry has a piece, its feet position in flat board cells, and its size in cells. The projection from ORION-58 places it, and the same zoom and pan as the board apply.
 
-Because the list is in board cells, one check per route covers every screen size and zoom level. A piece with no room is off screen or under the chrome.
+The list and its rules are pure geometry, so they live in `rules/` beside the board layout, without Flame. Because the list is in board cells, one check per route covers every screen size and zoom level. A piece with no room is off screen or under the chrome.
 
 | Area | Contents |
 | --- | --- |
@@ -50,10 +50,10 @@ Because the list is in board cells, one check per route covers every screen size
 | West and east | Pines and rocks, with crates, a lantern post and a palisade on the east side, where every route ends |
 | Below the board | Short pines, rocks and a second set of camp props, tops below the last row |
 
-Rules that the list must meet on every route:
+Two rules hold on every route. Both compare what is drawn on the tilted board: the piece's whole upright image and its shadow, not just its feet.
 
-- No piece, with its shadow, reaches into the 8 × 12 grid as it is drawn.
-- No piece touches the lane west of the gate. Pieces that would are left out for that route.
+- No piece reaches into the 8 × 12 grid.
+- No piece touches the lane west of the gate or the bank on its north side. Pieces that would are left out for that route. Checking the feet alone is not enough: the lane is painted after the scenery, so it would cut through the top of a tall pine standing south of it.
 
 The mockup's list has 94 pieces and meets both rules on all 7 routes; each route leaves out 3 to 6 of them. It is the starting point. Sizes are tuned once the real art is in.
 
@@ -63,43 +63,47 @@ The mockup's list has 94 pieces and meets both rules on all 7 routes; each route
 
 ## 4. Light
 
-The gate and the Hearth each draw their own glow on the ground, as part of the component they already have. It is one soft radial gradient that brightens what is under it, and it lies flat, so it becomes an oval.
+The gate and the Hearth each draw their own glow on the ground, as part of the component they already have. The ground pass gets one new step for it, `renderGroundLight`, right after the lane and its banks. Drawing the glow with today's lane marks instead would put it on top of the danger tint and the selection on lane cells. The glow is one soft radial gradient that brightens what is under it, and it lies flat, so it becomes an oval.
 
 | | Colour | Radius | Motion |
 | --- | --- | --- | --- |
 | Hearth | Orange | 3.6 cells | Radius varies by about 5% |
 | Gate | Cyan | 2.3 cells | None |
 
-The glow comes after the lane and before the characters. It lights the snow, the lane and nearby trees, and it never washes out a character or a health bar. Both glows follow the route's own gate and Hearth.
+It lights the snow, the lane and nearby trees, and it never washes out a character or a health bar. Both glows follow the route's own gate and Hearth.
 
 ## 5. Snowfall
 
 About 60 small white flakes over the whole battlefield, fixed to the screen, so zoom does not change them. They are drawn last, under the HUD and the dock. Each flake's place is worked out from its number and the elapsed time, so there are no particles to create, track or clear.
 
-Snowfall and flicker use real time, not battle speed: 3× does not turn the snow into a storm. Both stop while the battle is paused, because the game already stops its clock then.
+**One clock.** Snowfall and flicker use real time, not battle speed: 3× does not turn the snow into a storm. A component cannot keep this time itself, because the game speeds up the clock of everything inside it. The gate and Hearth are also rebuilt when the board changes size, which would reset their flicker. So the game keeps one ambient time. It adds the unscaled frame time while the battle is not paused and Reduced Motion is off, and hands the result to the glow and the snowfall when they draw.
 
 ## 6. Reduced Motion
 
-The setting follows the device. The battle page passes it to the game when the battle starts and whenever it changes, the same way it passes the language. With it on, no snow falls and the Hearth's glow is steady. Scenery and light stay.
+The setting follows the device. The battle page passes it to the game when the battle starts and whenever it changes, the same way it passes the language. With it on, no snow is drawn and the Hearth's glow is steady at its normal radius, also when the setting changes in the middle of a battle. Scenery and light stay.
 
 ## 7. Modules
 
 | Module | Change |
 | --- | --- |
-| `components/board_scenery.dart` | New. The shared list, and the rule that drops pieces from a route's entrance lane. |
-| `components/board_scenery_component.dart` | New. Draws the pieces and their shadows. |
-| `components/snowfall_component.dart` | New. Draws the flakes. |
+| `rules/board_scenery.dart` | New, without Flame. The kinds of piece, the shared list, and the two rules from section 3. |
 | `assets/game_scenery_sprites.dart` | New. Loads the eight images, like `GameEnemySprites`. A missing image is skipped. |
-| `components/board_endpoint_component.dart` | Adds the ground glow and the Hearth's flicker. |
-| `orion_defense_game.dart` | Loads the art, draws scenery and snow at their two places, and holds the Reduced Motion flag. |
+| `components/board_scenery_painter.dart` | New. Draws the pieces and their shadows. |
+| `components/snowfall_painter.dart` | New. Draws the flakes for a given time. |
+| `components/board_passes.dart` | Adds the ground light step between the lane and the marks. |
+| `components/board_endpoint_component.dart` | Draws its glow in that step. Its foot shadow stays where it is. |
+| `orion_defense_game.dart` | Loads the art, keeps the ambient time and the Reduced Motion flag, and calls the two painters. |
 | `ui/orion_game_page.dart` | Passes the Reduced Motion flag. |
 | `pubspec.yaml` | Lists the scenery folder. |
 
-`BoardProjection`, `BoardCamera` and everything in `rules/` stay unchanged.
+The two painters are plain classes, not Flame components. The game draws its frame itself and never uses Flame's own drawing order, so a component would add mounting and a sped-up clock for nothing. Scenery is drawn between the snow and the vignette, under the board's zoom and pan. Snowfall is drawn last, without them.
+
+`BoardProjection` and `BoardCamera` stay unchanged.
 
 ## 8. Risks and accepted limits
 
 - **The art is not ready.** The code cannot be finished before ORION-59 merges, because there is nothing to load and the final sizes and positions depend on the real images.
 - **Light stops with the board while zoomed.** During a wave, the board's drawing already ends a little above the shorter dock when zoomed in. The glow ends at that same line, together with the lane and the characters. Removing the line means changing the zoom clip, which is not part of this ticket.
 - **Range rings can cross the trees.** A ring from a member near an edge is drawn over nearby scenery. This keeps the range readable.
+- **More tests are affected than the feature suggests.** The game waits for its images when it loads, so 13 image lists in 7 test files must include the scenery or those tests stall. They get one shared list. One existing test also limits how far the gate and Hearth may draw, and the glow goes further.
 - **Drawing cost.** The small screen shows the most pieces, about 90 small images from eight files. If a phone stutters, cache the scenery as one picture.
