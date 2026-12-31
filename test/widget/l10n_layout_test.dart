@@ -34,7 +34,7 @@ import '../support/command_deck_fixtures.dart';
 import '../support/orion_finders.dart';
 import '../support/real_fonts.dart';
 import '../widget_test.dart' as fixtures;
-import '../support/enemy_sprite_files.dart';
+import '../support/battle_image_files.dart';
 
 /// Every main screen in Japanese and Traditional Chinese at 390x844, plus the
 /// Camp roster, detail and dialog flow and Codex character detail flow at
@@ -1187,12 +1187,7 @@ void main() {
 /// the chibis and attack grids of the squad [_Screens.richStore] launches
 /// with, and the Camp and winter-clearing backdrops.
 const _gameImages = [
-  'reactor_rim_ui/boards/nebula.png',
-  'orion_path_tiles.png',
-  'orion_sprite_sheet.png',
-  'orion_tower_variety_sheet.png',
-  'orion_boss_sheet.png',
-  ...enemySpriteFiles,
+  ...battleImageFiles,
   'reactor_rim_ui/backdrops/tech-tree-rnd-bay.png',
   'reactor_rim_ui/backdrops/winter-clearing.png',
   'reactor_rim_ui/signatures/signature-sheet.png',

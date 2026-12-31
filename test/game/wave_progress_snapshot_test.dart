@@ -2,18 +2,13 @@ import 'dart:ui' show Size;
 
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orion/game/assets/game_board_skin.dart';
-import 'package:orion/game/assets/game_boss_sheet.dart';
-import 'package:orion/game/assets/game_path_tiles.dart';
-import 'package:orion/game/assets/game_sprite_sheet.dart';
-import 'package:orion/game/assets/game_tower_variety_sheet.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
 import 'package:orion/game/rules/board_layout.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
-import '../support/enemy_sprite_files.dart';
+import '../support/battle_image_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,12 +64,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       for (final name in [
-        GameBoardSkin.fileName,
-        GamePathTiles.fileName,
-        GameSpriteSheet.fileName,
-        GameTowerVarietySheet.fileName,
-        GameBossSheet.fileName,
-        ...enemySpriteFiles,
+        ...battleImageFiles,
         // onLoad also preloads the active squad's chibis and attack grids —
         // this game runs the default starter squad.
         for (final member in [Character.haruto, Character.mio]) ...[

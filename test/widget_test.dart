@@ -63,7 +63,7 @@ import 'support/orion_finders.dart';
 import 'support/command_deck_fixtures.dart';
 import 'support/reactor_rim_visual_capture.dart';
 import 'support/real_fonts.dart';
-import 'support/enemy_sprite_files.dart';
+import 'support/battle_image_files.dart';
 
 /// Common page shell for widget tests. Defaults to a no-op feedback service
 /// so ordinary tests never touch the native audio/haptics layer, and to an
@@ -380,12 +380,7 @@ void main() {
       await tester.runAsync(loadRealFonts);
       await tester.runAsync(() async {
         for (final name in [
-          'reactor_rim_ui/boards/nebula.png',
-          'orion_path_tiles.png',
-          'orion_sprite_sheet.png',
-          'orion_tower_variety_sheet.png',
-          'orion_boss_sheet.png',
-          ...enemySpriteFiles,
+          ...battleImageFiles,
           // onLoad also preloads the active squad's chibis and attack
           // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
@@ -442,12 +437,7 @@ void main() {
       // never complete under the fake-async test binding.
       await tester.runAsync(() async {
         for (final name in [
-          'reactor_rim_ui/boards/nebula.png',
-          'orion_path_tiles.png',
-          'orion_sprite_sheet.png',
-          'orion_tower_variety_sheet.png',
-          'orion_boss_sheet.png',
-          ...enemySpriteFiles,
+          ...battleImageFiles,
           // onLoad also preloads the active squad's chibis and attack
           // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
@@ -554,12 +544,7 @@ void main() {
       // complete under the fake-async test binding.
       await tester.runAsync(() async {
         for (final name in [
-          'reactor_rim_ui/boards/nebula.png',
-          'orion_path_tiles.png',
-          'orion_sprite_sheet.png',
-          'orion_tower_variety_sheet.png',
-          'orion_boss_sheet.png',
-          ...enemySpriteFiles,
+          ...battleImageFiles,
           // onLoad also preloads the active squad's chibis and attack
           // grids — the default page mounts the starter squad.
           'characters/haruto/chibi.png',
@@ -14165,17 +14150,6 @@ Future<OrionDefenseGame> pumpMountedMission(
   return mounted;
 }
 
-/// Sprite sheets the mounted game's onLoad resolves from Flame's global
-/// image cache.
-const _gameImageNames = [
-  'reactor_rim_ui/boards/nebula.png',
-  'orion_path_tiles.png',
-  'orion_sprite_sheet.png',
-  'orion_tower_variety_sheet.png',
-  'orion_boss_sheet.png',
-  ...enemySpriteFiles,
-];
-
 /// Names this helper has already decoded. The warm cache deliberately
 /// outlives these tests: they are the last tests in this file, and each
 /// test file runs in its own isolate, so no other test observes the cache
@@ -14196,7 +14170,7 @@ Future<void> _warmGameImages(
   Iterable<Character> squad = CampaignSave.starterSquad,
 }) async {
   final names = {
-    ..._gameImageNames,
+    ...battleImageFiles,
     for (final member in squad) ...[
       OrionArt.characterChibi(member).fileName,
       OrionArt.characterAttack(member).fileName,

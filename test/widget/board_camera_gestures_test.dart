@@ -23,7 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
 import '../support/real_fonts.dart';
-import '../support/enemy_sprite_files.dart';
+import '../support/battle_image_files.dart';
 
 Widget _host(
   ValueChanged<OrionDefenseGame> onGameCreated, {
@@ -64,12 +64,7 @@ Future<OrionDefenseGame> _mountStage(
   // under the fake-async binding and raw Flame taps dispatch for real.
   await tester.runAsync(() async {
     for (final name in [
-      'reactor_rim_ui/boards/nebula.png',
-      'orion_path_tiles.png',
-      'orion_sprite_sheet.png',
-      'orion_tower_variety_sheet.png',
-      'orion_boss_sheet.png',
-      ...enemySpriteFiles,
+      ...battleImageFiles,
       'characters/haruto/chibi.png',
       'characters/mio/chibi.png',
       'characters/haruto/attack.png',

@@ -26,7 +26,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/tower_inspector.dart';
 import 'package:orion/game/ui/world_map_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../support/enemy_sprite_files.dart';
+import '../support/battle_image_files.dart';
 
 Future<OrionDefenseGame> _startRadialMission(
   WidgetTester tester,
@@ -41,12 +41,7 @@ Future<OrionDefenseGame> _startRadialMission(
   await loadRealFonts();
   await tester.runAsync(() async {
     for (final name in [
-      'reactor_rim_ui/boards/nebula.png',
-      'orion_path_tiles.png',
-      'orion_sprite_sheet.png',
-      'orion_tower_variety_sheet.png',
-      'orion_boss_sheet.png',
-      ...enemySpriteFiles,
+      ...battleImageFiles,
       // onLoad also preloads the active squad's chibis and attack grids —
       // the default page mounts the starter squad.
       'characters/haruto/chibi.png',
@@ -154,12 +149,7 @@ void main() {
     await loadRealFonts();
     await tester.runAsync(() async {
       for (final name in [
-        'reactor_rim_ui/boards/nebula.png',
-        'orion_path_tiles.png',
-        'orion_sprite_sheet.png',
-        'orion_tower_variety_sheet.png',
-        'orion_boss_sheet.png',
-        ...enemySpriteFiles,
+        ...battleImageFiles,
         // onLoad also preloads the active squad's chibis and attack grids —
         // the default page mounts the starter squad.
         'characters/haruto/chibi.png',
@@ -226,12 +216,7 @@ void main() {
         await loadRealFonts();
         OrionArtDescriptor.resetSpriteCache();
         await tester.runAsync(() async {
-          for (final path in [
-            'orion_sprite_sheet.png',
-            'orion_tower_variety_sheet.png',
-            'orion_boss_sheet.png',
-            ...enemySpriteFiles,
-          ]) {
+          for (final path in battleImageFiles) {
             await Flame.images.load(path);
           }
           if (scene == 'map') {
