@@ -35,8 +35,8 @@ class SceneryPiece {
 ///
 /// The 94 positions were transcribed from the ORION-60 mockup captures at
 /// 390x844 and 320x568; the standalone mockup HTML list was not available.
-/// They are deliberately kept as plain data so Task 5 can tune them against
-/// the real art.
+/// Sizes were tuned against the real ORION-59 art, which fills its square
+/// box more than the mockup stand-ins did.
 class BoardScenery {
   const BoardScenery._();
 
@@ -86,17 +86,17 @@ class BoardScenery {
     SceneryPiece(SceneryKind.pineTall, -2.9, 1.15, 2.22),
     SceneryPiece(SceneryKind.pineTall, -1.4, 1.45, 2.22),
     SceneryPiece(SceneryKind.pineMedium, -4.5, 1.57, 1.85),
-    SceneryPiece(SceneryKind.rockLarge, -0.76, 2.93, 1.05),
+    SceneryPiece(SceneryKind.rockLarge, -0.76, 2.93, 0.9),
     SceneryPiece(SceneryKind.pineSmall, -2.0, 3.32, 1.45),
     SceneryPiece(SceneryKind.pineTall, -3.7, 3.7, 2.22),
-    SceneryPiece(SceneryKind.rockCluster, -2.7, 5.0, 0.8),
+    SceneryPiece(SceneryKind.rockCluster, -2.7, 5.0, 0.7),
     SceneryPiece(SceneryKind.pineSmall, -1.1, 4.72, 1.45),
     SceneryPiece(SceneryKind.pineMedium, -4.5, 5.26, 1.85),
     SceneryPiece(SceneryKind.pineSmall, -2.0, 6.32, 1.45),
     SceneryPiece(SceneryKind.pineTall, -3.41, 7.01, 2.22),
     SceneryPiece(SceneryKind.pineMedium, -1.05, 7.65, 1.85),
     SceneryPiece(SceneryKind.pineSmall, -4.5, 8.33, 1.45),
-    SceneryPiece(SceneryKind.rockLarge, -2.3, 8.73, 1.05),
+    SceneryPiece(SceneryKind.rockLarge, -2.3, 8.73, 0.9),
     SceneryPiece(SceneryKind.pineTall, -3.41, 10.01, 2.22),
     SceneryPiece(SceneryKind.pineMedium, -1.21, 10.18, 1.85),
     SceneryPiece(SceneryKind.pineSmall, -4.47, 10.85, 1.45),
@@ -115,29 +115,29 @@ class BoardScenery {
     SceneryPiece(SceneryKind.pineSmall, 8.9, 7.0, 1.45),
     SceneryPiece(SceneryKind.pineMedium, 12.5, 9.74, 1.85),
     SceneryPiece(SceneryKind.pineSmall, 11.2, 10.32, 1.45),
-    SceneryPiece(SceneryKind.rockCluster, 8.7, 11.15, 0.8),
+    SceneryPiece(SceneryKind.rockCluster, 8.7, 11.15, 0.7),
     SceneryPiece(SceneryKind.pineTall, 12.1, 12.61, 2.22),
     SceneryPiece(SceneryKind.pineSmall, 9.2, 14.33, 1.45),
     SceneryPiece(SceneryKind.pineMedium, 12.5, 15.14, 1.85),
     SceneryPiece(SceneryKind.pineMedium, 9.3, 17.06, 1.85),
     SceneryPiece(SceneryKind.pineSmall, 11.8, 17.23, 1.45),
     SceneryPiece(SceneryKind.pineTall, 10.8, 20.2, 2.22),
-    SceneryPiece(SceneryKind.rockLarge, 8.7, 3.75, 1.05),
-    SceneryPiece(SceneryKind.palisade, 9.95, 8.5, 1.5),
-    SceneryPiece(SceneryKind.lanternPost, 8.85, 9.5, 1.1),
+    SceneryPiece(SceneryKind.rockLarge, 8.7, 3.75, 0.9),
+    SceneryPiece(SceneryKind.palisade, 9.95, 8.5, 1.35),
+    SceneryPiece(SceneryKind.lanternPost, 8.85, 9.5, 1.0),
     SceneryPiece(SceneryKind.supplyCrates, 9.68, 10.2, 1.15),
     // Below the board.
-    SceneryPiece(SceneryKind.rockCluster, 3.89, 13.3, 0.8),
+    SceneryPiece(SceneryKind.rockCluster, 3.89, 13.3, 0.7),
     SceneryPiece(SceneryKind.supplyCrates, 6.4, 13.75, 1.15),
     SceneryPiece(SceneryKind.pineSmall, 0.36, 13.94, 1.45),
-    SceneryPiece(SceneryKind.rockLarge, 2.79, 14.45, 1.05),
+    SceneryPiece(SceneryKind.rockLarge, 2.79, 14.45, 0.9),
     SceneryPiece(SceneryKind.pineTall, -3.0, 14.4, 2.22),
     SceneryPiece(SceneryKind.pineMedium, -1.1, 14.4, 1.85),
-    SceneryPiece(SceneryKind.palisade, 5.09, 14.5, 1.5),
+    SceneryPiece(SceneryKind.palisade, 5.09, 14.5, 1.35),
     SceneryPiece(SceneryKind.pineMedium, 1.6, 14.56, 1.85),
     SceneryPiece(SceneryKind.pineMedium, -4.43, 14.73, 1.85),
     SceneryPiece(SceneryKind.pineTall, 7.79, 14.97, 2.22),
-    SceneryPiece(SceneryKind.rockCluster, 3.99, 16.22, 0.8),
+    SceneryPiece(SceneryKind.rockCluster, 3.99, 16.22, 0.7),
     SceneryPiece(SceneryKind.pineSmall, -2.0, 16.52, 1.45),
     SceneryPiece(SceneryKind.pineTall, -0.2, 16.92, 2.22),
     SceneryPiece(SceneryKind.pineSmall, 5.5, 16.92, 1.45),
@@ -148,7 +148,7 @@ class BoardScenery {
     SceneryPiece(SceneryKind.pineTall, -2.62, 19.59, 2.22),
     SceneryPiece(SceneryKind.pineMedium, 8.09, 19.76, 1.85),
     SceneryPiece(SceneryKind.pineTall, 4.38, 19.79, 2.22),
-    SceneryPiece(SceneryKind.lanternPost, 7.4, 13.5, 1.1),
+    SceneryPiece(SceneryKind.lanternPost, 7.4, 13.5, 1.0),
   ];
 
   /// The kept pieces for a route: the shared list minus any piece that would
