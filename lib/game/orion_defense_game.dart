@@ -21,6 +21,7 @@ import 'components/board_backdrop_component.dart';
 import 'components/board_component.dart';
 import 'components/board_endpoint_component.dart';
 import 'components/board_passes.dart';
+import 'components/board_scenery_painter.dart';
 import 'components/combat_feedback_component.dart';
 import 'components/drone_component.dart';
 import 'components/enemy_component.dart';
@@ -35,6 +36,7 @@ import 'rules/attack_animation.dart';
 import 'rules/board_camera.dart';
 import 'rules/board_layout.dart';
 import 'rules/board_projection.dart';
+import 'rules/board_scenery.dart';
 import 'rules/combat_effects.dart';
 import 'rules/enemy_logic.dart';
 import 'rules/enemy_overlay_placement.dart';
@@ -211,6 +213,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   GameBossSheet? _bossSheet;
   GameEnemySprites? _enemySprites;
   GameScenerySprites? _scenerySprites;
+  late final BoardSceneryPainter _sceneryPainter = BoardSceneryPainter(
+    spriteFor: (kind) => _scenerySprites?.sprite(kind),
+  );
+  List<SceneryPiece> _sceneryPieces = const [];
   Image? _boardImage;
   BoardBackdropComponent? _boardBackdrop;
   // Active-squad chibi sprites resolved at onLoad through the shared
@@ -367,6 +373,16 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
 
   /// The loaded ORION-59 scenery art, drawn on the ground before the lane.
   GameScenerySprites? get scenerySprites => _scenerySprites;
+
+  @visibleForTesting
+  void debugSetScenerySprites(GameScenerySprites? sprites) {
+    _scenerySprites = sprites;
+  }
+
+  @visibleForTesting
+  void debugSetSceneryPieces(List<SceneryPiece> pieces) {
+    _sceneryPieces = pieces;
+  }
 
   bool get isPaused => _isPaused;
   double get speedMultiplier => _speedMultiplier;
@@ -560,14 +576,24 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   @override
   void renderTree(Canvas canvas) {
     // Keep the backdrop full-bleed: the ground is drawn once, unclipped,
-    // under the fitted-relative camera delta (inside renderGround), then
-    // the fixed screen vignette. Every combat component stays in flat board
-    // coordinates and is drawn through the projection and the camera.
-    for (final component in children.whereType<BoardBackdropComponent>()) {
+    // under the fitted-relative camera delta (inside renderGround), then the
+    // scenery under the board's camera transform (unclipped, so trees run on
+    // under the chrome), then the fixed screen vignette. Every combat
+    // component stays in flat board coordinates and is drawn through the
+    // projection and the camera.
+    final backdrops = children.whereType<BoardBackdropComponent>().toList(
+      growable: false,
+    );
+    for (final component in backdrops) {
       component.renderGround(canvas, cameraTransform: _boardCameraTransform);
-      component.renderVignette(canvas);
     }
     final projection = _projection;
+    if (projection != null) {
+      _renderScenery(canvas, projection);
+    }
+    for (final component in backdrops) {
+      component.renderVignette(canvas);
+    }
     if (projection == null) return;
     canvas.save();
     // Zoomed combat rendering stays between the HUD and the dock, where it
@@ -586,6 +612,22 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       components: children,
       projection: projection,
       westEdge: -_boardTranslation.dx / _boardScale,
+    );
+    canvas.restore();
+  }
+
+  /// Scenery is drawn in board coordinates under the board's full camera
+  /// transform (the same mapping as renderBattle, unclipped), so it follows
+  /// zoom and pan with the ground and runs on under the chrome.
+  void _renderScenery(Canvas canvas, BoardProjection projection) {
+    if (_sceneryPieces.isEmpty) return;
+    canvas.save();
+    canvas.translate(_boardTranslation.dx, _boardTranslation.dy);
+    canvas.scale(_boardScale);
+    _sceneryPainter.paint(
+      canvas,
+      projection: projection,
+      pieces: _sceneryPieces,
     );
     canvas.restore();
   }
@@ -1206,6 +1248,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       origin: boardOrigin,
       pathCells: stage.pathCells,
     );
+    _sceneryPieces = BoardScenery.piecesFor(_projection!, stage.pathCells);
     _updateBoardTransform();
     // The skin fills the viewport; the grid sits above the command dock.
     final existingBackdrop = _boardBackdrop;
