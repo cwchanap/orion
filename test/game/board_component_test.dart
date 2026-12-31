@@ -9,6 +9,7 @@ import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/board_layout.dart';
+import 'package:orion/game/rules/board_projection.dart';
 
 Path _line(double length) => Path()
   ..moveTo(0, 0)
@@ -642,6 +643,12 @@ void main() {
         expect(painted(x, cell - rise / 2), isTrue, reason: 'bank at -$column');
       }
       expect(canvas.rects.length, lessThan(200));
+    });
+
+    test('the snow rim draws with the projection\'s shared width', () {
+      final component = board();
+      expect(component.snowEdgeStrokeWidth, BoardProjection.rimWidthAt(cell));
+      expect(component.snowEdgeStrokeWidth, closeTo(cell * 0.048, 1e-9));
     });
   });
 }

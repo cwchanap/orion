@@ -24,6 +24,10 @@ class BoardProjection {
   /// Snow above the lane, in cells.
   static const double _snowHeightCells = 0.42;
 
+  /// Width of the bright snow rim around the lane, in cells: shared by the
+  /// board drawing and the scenery layout rules.
+  static const double _rimWidthCells = 0.048;
+
   /// Room above the top row, in cells: the tallest boss reaches 1.18.
   static const double _headroomCells = 1.45;
 
@@ -34,6 +38,12 @@ class BoardProjection {
   final Set<GridPosition> _lane;
 
   double get snowHeight => _snowHeightCells * cellSize;
+
+  /// The rim's stroke width at [cellSize].
+  static double rimWidthAt(double cellSize) => _rimWidthCells * cellSize;
+
+  /// The rim's stroke width on this board.
+  double get rimWidth => rimWidthAt(cellSize);
 
   /// How far the snow sits above the lane once tilted, which is also how tall
   /// a bank is drawn.

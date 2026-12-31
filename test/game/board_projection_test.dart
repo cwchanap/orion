@@ -72,6 +72,10 @@ void main() {
     expect(emberRoad.bounds.bottom, closeTo(bottom, 1e-9));
   });
 
+  test('exposes the shared snow rim width', () {
+    expect(emberRoad.rimWidth, closeTo(cell * 0.048, 1e-9));
+  });
+
   for (final stage in OrionCampaign.stages) {
     test('${stage.id}: every cell resolves to itself from its anchor', () {
       final projection = projectionFor(stage.pathCells);
