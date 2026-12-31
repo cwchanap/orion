@@ -8,15 +8,16 @@ One PR. The implementation lands on the same draft PR as these two documents.
 
 ## Steps
 
-Each step ends with a green test run for the files it touches.
+Each step ends with a green test run for the files it touches and for the existing suites named in it.
 
 1. **Baseline.** Capture all 7 routes at 390 × 844 and 320 × 568 with the existing `ORION_CAPTURE_DIR` helper. Fetch the mockups from the ticket.
-2. **Art.** List the scenery folder in `pubspec.yaml`. Add the loader and a contract test for the eight images: present, bundled, 512 × 512 with transparency, feet on the agreed line.
-3. **Layout.** Bring the mockup's list over, tests first: on every route, no piece reaches the grid or touches the lane west of the gate, and the routes differ only by the pieces they leave out.
-4. **Scenery on the board.** Draw the pieces and shadows with the backdrop, under the board's zoom and pan and before the vignette. Tune sizes and positions with the real art.
-5. **Light.** Add the ground glow to the gate and the Hearth, with the flicker on the Hearth.
-6. **Snow and Reduced Motion.** Add the snowfall, then pass the Reduced Motion flag from the battle page to the game.
-7. **Captures and docs.** Extend the capture helper with a zoomed view and a Reduced Motion view. Compare with the mockups and adjust. Update the architecture and asset notes in `CLAUDE.md` and the README asset table.
+2. **Layout.** Bring the mockup's list into `rules/`, tests first: on every route, no drawn piece or shadow reaches the grid, the lane west of the gate or its bank, and the routes differ only by the pieces they leave out.
+3. **Shared test images.** Before the game loads anything new, move the 13 repeated battle image lists into one shared list in `test/support/`. Each test keeps adding its own squad. The files are `widget_test`, `scene_parity_regression_test`, `board_camera_gestures_test`, `reset_confirmation_reachability_test`, `build_phase_update_test`, `l10n_layout_test` and `wave_progress_snapshot_test`.
+4. **Art.** List the scenery folder in `pubspec.yaml`, add the loader, load it with the battle and add it to the shared list. Add a contract test like the enemy one: all eight images present and bundled, no other file in the folder, 512 × 512 with transparency, nothing visible on the image border, feet on the agreed line. Run the seven files from step 3.
+5. **Scenery on the board.** Draw the pieces and shadows between the snow and the vignette, under the board's zoom and pan. Tune sizes and positions with the real art, then run the layout test from step 2 again.
+6. **Light.** Add the ambient time and the Reduced Motion flag to the game, and pass the flag from the battle page. Add the ground light step and the two glows, with the flicker on the Hearth. Update the check in `orion_defense_game_test` that limits how far the gate and Hearth draw: it must allow each glow's oval and still check the art itself. `board_endpoint_component_test` should pass unchanged.
+7. **Snow.** Add the snowfall, driven by the same ambient time.
+8. **Captures and docs.** Extend the capture helper, which already has a zoomed boss view, with a zoomed view panned to a corner and a Reduced Motion view. Compare with the mockups and adjust; if a piece moves, run the layout test again. Update the architecture and asset notes in `CLAUDE.md` and the README asset table.
 
 ## Acceptance criteria
 
@@ -24,21 +25,22 @@ An agent runs all of these. The web build on one platform is enough, because not
 
 **Automated tests**
 
-- [ ] `flutter analyze` reports nothing new, and the full `flutter test` run passes.
+- [ ] `dart format --output=none --set-exit-if-changed .` is clean, `flutter analyze` reports nothing new, the full `flutter test` run passes, and `flutter build web --release` succeeds.
 - [ ] No rule or balance test changes.
-- [ ] The layout test passes on all 7 routes (step 3), and the art contract test passes on all eight images.
+- [ ] The layout test passes on all 7 routes with the final sizes and positions, and the art contract test passes on all eight images.
 - [ ] Scenery is drawn before the lane and the characters, and moves with the board when it zooms and pans.
-- [ ] Each glow is centred on its own route's gate or Hearth on all 7 routes.
-- [ ] Snow and flicker advance at the same rate at 1× and 3×, and stop while paused.
+- [ ] The ground pass runs in the order lane and banks, light, lane marks. Each glow is centred on its own route's gate or Hearth on all 7 routes.
+- [ ] Snow and flicker advance at the same rate at 1× and 3×, stop while paused, and do not restart when the board changes size.
 - [ ] With Reduced Motion on, two frames a second apart are identical on an idle board. Switching the setting during a battle takes effect without a restart.
 - [ ] With every scenery image missing, a wave can still be played and cleared.
-- [ ] The end-to-end smoke test in `integration_test/` passes in CI.
+- [ ] The end-to-end smoke test in `integration_test/` passes in CI. The CI emulator has animations turned off, so this covers Reduced Motion only. Moving snow and flicker are covered by the tests above and the browser run below.
 
 **End to end in the browser** (release web build, driven by Playwright MCP at 390 × 844 with touch)
 
 - [ ] On Ember Road: deploy one member by tapping and one by dragging, including one in the top row in front of the trees, then start and clear a wave.
 - [ ] Tapping a pine, a rock or a camp prop selects nothing and closes an open member menu, as bare snow does today.
 - [ ] Zoom in, pan to each corner, deploy on a cell, then press Fit. The member stands on the chosen cell, and the scenery stays in place around the board throughout.
+- [ ] At normal motion, snow falls and the Hearth's glow flickers, at the same pace at 1× and 3×.
 - [ ] With the browser set to reduced motion, no snow falls and the Hearth's glow is steady.
 - [ ] The browser console shows no errors.
 
