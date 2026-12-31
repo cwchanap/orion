@@ -1,0 +1,6 @@
+outs:
+- md5: 93b61a79470a5a451cc3e4fd43abb332.dir
+  size: 1682830
+  nfiles: 8
+  hash: md5
+  path: scenery
