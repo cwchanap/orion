@@ -5,9 +5,11 @@ import 'package:flame/components.dart' hide Timer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
+import 'package:orion/game/components/board_endpoint_component.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
+import 'package:orion/game/rules/board_camera.dart';
 import 'package:orion/game/rules/board_layout.dart';
 
 import '../support/real_fonts.dart';
@@ -26,6 +28,13 @@ void main() {
   Future<void> capture(OrionDefenseGame game, Size screen, String name) async {
     final dir = Platform.environment['ORION_CAPTURE_DIR'];
     if (dir == null || dir.isEmpty) return;
+    // The gate's and Hearth's halos bake asynchronously; wait for them so an
+    // unfinished halo never lands in a capture.
+    game.processLifecycleEvents();
+    await Future.wait([
+      for (final end in game.children.whereType<BoardEndpointComponent>())
+        end.ensureHalo(),
+    ]);
     const pixelRatio = 2.0;
     // Boss names are kept on screen by reading the canvas transform, so the
     // game draws at 1x as it does in the app and is enlarged afterwards.
@@ -204,6 +213,19 @@ void main() {
         game.startWave();
         settle(game, 8.5);
         await capture(game, screen, '$prefix-wave');
+        // Same fixed game time as the wave capture: only the camera moves.
+        for (final (label, cell) in [
+          ('entrance', stage.pathCells.first),
+          ('hearth', stage.pathCells.last),
+        ]) {
+          game.resetBoardCamera();
+          game.zoomBoardCameraAt(
+            oldFocalPoint: game.boardCellCenter(cell),
+            newFocalPoint: viewport.center,
+            scaleFactor: BoardCamera.maxZoom,
+          );
+          await capture(game, screen, '$prefix-$label');
+        }
       });
     }
   }
