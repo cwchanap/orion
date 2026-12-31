@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../assets/game_path_tiles.dart';
 import '../models/game_models.dart';
 import '../rules/board_layout.dart';
+import '../rules/board_projection.dart';
 import 'board_passes.dart';
 
 /// The board's ground: the lane cut into the snow, its banks, and the board's
@@ -302,10 +303,14 @@ class BoardComponent extends PositionComponent with BoardDrawing {
     ];
   }
 
+  /// The rim stroke width in this board's units, shared with the layout rules.
+  @visibleForTesting
+  double get snowEdgeStrokeWidth => BoardProjection.rimWidthAt(cellSize);
+
   /// The bright rim of the snow around a lane cell.
   void _renderSnowEdges(Canvas canvas, GridPosition cell) {
     final snow = cellRect(cell).translate(0, -bankRise);
-    _snowEdgePaint.strokeWidth = cellSize * 0.048;
+    _snowEdgePaint.strokeWidth = snowEdgeStrokeWidth;
     for (final (columnStep, rowStep, from, to) in [
       (0, -1, snow.topLeft, snow.topRight),
       (0, 1, snow.bottomLeft, snow.bottomRight),
