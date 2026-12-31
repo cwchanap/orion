@@ -11,6 +11,7 @@ import 'assets/game_board_skin.dart';
 import 'assets/game_boss_sheet.dart';
 import 'assets/game_enemy_sprites.dart';
 import 'assets/game_path_tiles.dart';
+import 'assets/game_scenery_sprites.dart';
 import 'assets/game_sprite_sheet.dart';
 import 'assets/game_tower_variety_sheet.dart';
 import 'campaign/campaign_progress.dart';
@@ -209,6 +210,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   GameTowerVarietySheet? _towerVarietySheet;
   GameBossSheet? _bossSheet;
   GameEnemySprites? _enemySprites;
+  GameScenerySprites? _scenerySprites;
   Image? _boardImage;
   BoardBackdropComponent? _boardBackdrop;
   // Active-squad chibi sprites resolved at onLoad through the shared
@@ -363,6 +365,9 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   @visibleForTesting
   int get emittedFeedbackCueCount => _emittedFeedbackCues;
 
+  /// The loaded ORION-59 scenery art, drawn on the ground before the lane.
+  GameScenerySprites? get scenerySprites => _scenerySprites;
+
   bool get isPaused => _isPaused;
   double get speedMultiplier => _speedMultiplier;
   bool get autoStartEnabled => _autoStartEnabled;
@@ -378,6 +383,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     _towerVarietySheet = await GameTowerVarietySheet.load(images);
     _bossSheet = await GameBossSheet.load(images);
     _enemySprites = await GameEnemySprites.load(images);
+    _scenerySprites = await GameScenerySprites.load(images);
     // Only the active squad's chibis and attack grids are battle art;
     // portraits stay lazy for the Camp/roster UI and off-squad members are
     // never touched.
