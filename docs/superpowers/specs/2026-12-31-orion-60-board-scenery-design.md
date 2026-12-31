@@ -2,7 +2,7 @@
 
 **Plane:** [ORION-60 · Orion: Add scenery, firelight and snowfall to the 2.5D battle board](https://app.plane.so/cwchanap/browse/ORION-60/).
 
-**Blocked by:** ORION-59, the [Art] scenery pack, still Todo. ORION-58, the tilted board, is done.
+**Blocked by:** ORION-59, the [Art] scenery pack, in draft PR #84. ORION-58, the tilted board, is done.
 
 **Baseline:** main `38cfd47`. **References** (on the ticket): `tilted-even-rows-v2` is the target look. `orion-60-scenery-mockup.html` and its three captures show this design on all 7 routes at 390 × 844 and 320 × 568, with drawn stand-ins for the art.
 
@@ -50,12 +50,12 @@ The list and its rules are pure geometry, so they live in `rules/` beside the bo
 | West and east | Pines and rocks, with crates, a lantern post and a palisade on the east side, where every route ends |
 | Below the board | Short pines, rocks and a second set of camp props, tops below the last row |
 
-Two rules hold on every route. Both compare what is drawn on the tilted board: the piece's whole upright image and its shadow, not just its feet.
+Two rules hold on every route. Both compare what is drawn on the tilted board: the piece's whole upright image and its shadow, not just its feet, against the snow's edge *including its painted rim*. The rim is a line centred on that edge, so half of its width lies outside the cells. The layout and the board drawing share one rim width.
 
-- No piece reaches into the 8 × 12 grid.
-- No piece touches the lane west of the gate or the bank on its north side. Pieces that would are left out for that route. Checking the feet alone is not enough: the lane is painted after the scenery, so it would cut through the top of a tall pine standing south of it.
+- No piece reaches into the 8 × 12 grid as drawn on the snow. This is not `BoardProjection.bounds`, which adds 1.45 cells of camera headroom above the board, where the treeline stands.
+- No piece touches the lane west of the gate, the bank on its north side or the rim on either edge. Pieces that would are left out for that route. Checking the feet alone is not enough: the lane is painted after the scenery, so it would cut through the top of a tall pine standing south of it.
 
-The mockup's list has 94 pieces and meets both rules on all 7 routes; each route leaves out 3 to 6 of them. It is the starting point. Sizes are tuned once the real art is in.
+The mockup's list has 94 pieces and meets both rules on all 7 routes; each route leaves out 3 to 6 of them. Dead Foundry's entrance is the tightest fit: the tall pine south of it clears the rim by less than a tenth of a cell. The list is the starting point. Sizes are tuned once the real art is in.
 
 **There is more room below than the ticket says.** The dock gets shorter during a wave, but the board does not move. At 390 × 844 that opens about 95 pt below the grid, against about 20 pt in build. At 320 × 568 the cells are much smaller, so the same kind of gap is about eight cells deep (estimated from the 390 dock). The list therefore goes on that far below the grid.
 
@@ -80,12 +80,24 @@ About 60 small white flakes over the whole battlefield, fixed to the screen, so 
 
 ## 6. Reduced Motion
 
-The setting follows the device. The battle page passes it to the game when the battle starts and whenever it changes, the same way it passes the language. With it on, no snow is drawn and the Hearth's glow is steady at its normal radius, also when the setting changes in the middle of a battle. Scenery and light stay.
+The setting follows the device, which reports it in two different ways:
+
+| Device | Flutter's "disable animations" | Flutter's "reduce motion" |
+| --- | --- | --- |
+| iOS, Reduce Motion | Off | On |
+| Android, animations removed | On | Off |
+| Web, reduced motion | On | On |
+
+Checking only the first, as the game does today, would leave the snow falling on an iPhone. So the battle page works out one answer, on when either is on, and hands it to the game when the battle starts and whenever either changes. The second does not reach the page through `MediaQuery`, so the page also listens for accessibility changes. The Settings sheet shows the same answer. The menus keep their current check; changing their motion on iOS is not part of this ticket.
+
+With it on, no snow is drawn and the Hearth's glow is steady at its normal radius, also when the setting changes in the middle of a battle. Scenery and light stay.
 
 ## 7. Modules
 
 | Module | Change |
 | --- | --- |
+| `rules/board_projection.dart` | Owns the snow rim's width, beside the snow height. The projection itself does not change. |
+| `components/board_component.dart` | Draws the rim with that shared width. |
 | `rules/board_scenery.dart` | New, without Flame. The kinds of piece, the shared list, and the two rules from section 3. |
 | `assets/game_scenery_sprites.dart` | New. Loads the eight images, like `GameEnemySprites`. A missing image is skipped. |
 | `components/board_scenery_painter.dart` | New. Draws the pieces and their shadows. |
@@ -93,12 +105,12 @@ The setting follows the device. The battle page passes it to the game when the b
 | `components/board_passes.dart` | Adds the ground light step between the lane and the marks. |
 | `components/board_endpoint_component.dart` | Draws its glow in that step. Its foot shadow stays where it is. |
 | `orion_defense_game.dart` | Loads the art, keeps the ambient time and the Reduced Motion flag, and calls the two painters. |
-| `ui/orion_game_page.dart` | Passes the Reduced Motion flag. |
+| `ui/orion_game_page.dart` | Works out the Reduced Motion flag from both device signals, and passes it to the game and the Settings sheet. |
 | `pubspec.yaml` | Lists the scenery folder. |
 
 The two painters are plain classes, not Flame components. The game draws its frame itself and never uses Flame's own drawing order, so a component would add mounting and a sped-up clock for nothing. Scenery is drawn between the snow and the vignette, under the board's zoom and pan. Snowfall is drawn last, without them.
 
-`BoardProjection` and `BoardCamera` stay unchanged.
+The camera angle, the projection's results and `BoardCamera` stay unchanged.
 
 ## 8. Risks and accepted limits
 
