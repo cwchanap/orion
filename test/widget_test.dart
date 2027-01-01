@@ -11132,7 +11132,12 @@ void main() {
       final namePainter = TextPainter(
         text: TextSpan(
           text: name,
-          style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
+          style: const TextStyle(
+            color: Color(0xFFFFFFFF),
+            fontFamily: 'ChakraPetch',
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -11751,6 +11756,8 @@ void main() {
             text: (boss.stats as BossDefinition).name(englishL10n),
             style: TextStyle(
               color: const Color(0xFFFFFFFF),
+              fontFamily: 'ChakraPetch',
+              fontWeight: FontWeight.w700,
               fontSize: 12 / scale,
             ),
           ),
