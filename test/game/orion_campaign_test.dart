@@ -616,6 +616,82 @@ void main() {
       }
     });
 
+    test(
+      'campaign stages carry the approved final-wave health multipliers',
+      () {
+        const expected = <String, double>{
+          'outpost-alpha': 1,
+          'nebula-relay': 4,
+          'salvage-rift': 4,
+          'asteroid-foundry': 3.5,
+          'aurora-gate': 6,
+          'void-bastion': 6,
+          'singularity-core': 7,
+        };
+
+        for (final stage in OrionCampaign.stages) {
+          expect(
+            stage.finalWaveHealthMultiplier,
+            expected[stage.id],
+            reason: '${stage.id} finalWaveHealthMultiplier',
+          );
+        }
+      },
+    );
+
+    test(
+      'route health climbs to its number and never past it, even after a win',
+      () {
+        for (final stage in OrionCampaign.stages) {
+          final finalMultiplier = stage.finalWaveHealthMultiplier;
+          final lastIndex = stage.waves.length - 1;
+          expect(
+            stage.healthMultiplierForWave(0),
+            1,
+            reason: '${stage.id} wave 1',
+          );
+          expect(
+            stage.healthMultiplierForWave(lastIndex),
+            finalMultiplier,
+            reason: '${stage.id} wave 8',
+          );
+          var previous = 0.0;
+          for (var wave = 0; wave <= stage.waves.length; wave += 1) {
+            final multiplier = stage.healthMultiplierForWave(wave);
+            expect(
+              multiplier,
+              lessThanOrEqualTo(finalMultiplier),
+              reason: '${stage.id} waveIndex $wave',
+            );
+            expect(
+              multiplier,
+              greaterThanOrEqualTo(previous),
+              reason: '${stage.id} waveIndex $wave',
+            );
+            previous = multiplier;
+          }
+          expect(
+            stage.healthMultiplierForWave(stage.waves.length),
+            finalMultiplier,
+            reason: '${stage.id} after win',
+          );
+        }
+      },
+    );
+
+    test('Ember Road stays at 1x in all eight waves', () {
+      final stage = OrionCampaign.stageById('outpost-alpha');
+
+      expect(stage.finalWaveHealthMultiplier, 1);
+      for (var wave = 0; wave < stage.waves.length; wave += 1) {
+        expect(
+          stage.healthMultiplierForWave(wave),
+          1,
+          reason: 'outpost-alpha waveIndex $wave',
+        );
+      }
+    });
+
     test('standalone test stages default to zero Scrip payouts', () {
       final stage = StageDefinition(
         id: 'scrip-less',

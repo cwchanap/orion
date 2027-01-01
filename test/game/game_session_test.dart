@@ -366,6 +366,50 @@ void main() {
       expect(session.snapshot().nextWavePreview?.enemyHealthMultiplier, 4);
     });
 
+    test('The Cold Heart health climbs in campaign but not Endless', () {
+      final stage = OrionCampaign.stageById('singularity-core');
+      final campaign = GameSession.initial(
+        squad: testDeploySquad,
+        stage: stage,
+      );
+      final endless = GameSession.initial(
+        squad: testDeploySquad,
+        stage: stage,
+        mode: RunMode.endless,
+      );
+
+      for (var wave = 0; wave < stage.waves.length - 1; wave += 1) {
+        completeWave(campaign);
+        selectPendingModuleIfNeeded(campaign);
+        completeWave(endless);
+        selectPendingModuleIfNeeded(endless);
+      }
+
+      expect(campaign.waveIndex, 7);
+      expect(campaign.enemyHealthMultiplier, 7);
+      expect(campaign.snapshot().nextWavePreview?.enemyHealthMultiplier, 7);
+      expect(endless.enemyHealthMultiplier, 1);
+      expect(endless.snapshot().nextWavePreview?.enemyHealthMultiplier, 1);
+
+      completeWave(campaign);
+      selectPendingModuleIfNeeded(campaign);
+      completeWave(endless);
+      selectPendingModuleIfNeeded(endless);
+
+      expect(campaign.phase, GamePhase.won);
+      expect(campaign.enemyHealthMultiplier, 7);
+      expect(endless.waveIndex, stage.waves.length);
+      expect(endless.snapshot().waveNumber, stage.waves.length + 1);
+      expect(
+        endless.enemyHealthMultiplier,
+        closeTo(GameBalance.endlessLoopHealthGrowth, 1e-9),
+      );
+      expect(
+        endless.snapshot().nextWavePreview?.enemyHealthMultiplier,
+        closeTo(GameBalance.endlessLoopHealthGrowth, 1e-9),
+      );
+    });
+
     test('custom final wave previews and pays zero despite authored bonus', () {
       final stage = StageDefinition(
         id: 'final-bonus-stage',
