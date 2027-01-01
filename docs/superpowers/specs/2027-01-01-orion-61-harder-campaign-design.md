@@ -43,8 +43,8 @@ The numbers do not rise evenly because the routes differ in length, enemy mix an
 
 ## 3. Architecture
 
-- **The number lives on the route.** It sits on `StageDefinition` beside the Scrip rewards, with 1× as the default, so test routes need no change. Campaign validation rejects a number below 1.
-- **The climb is one pure rule** that turns a route and a wave index into a multiplier. A route with a single wave stays at 1×, so the rule never divides by zero.
+- **The number lives on the route.** It sits on `StageDefinition` beside the Scrip rewards, with 1× as the default, so test routes need no change. Campaign validation accepts only a finite number of at least 1, written so that NaN and infinity fail too, as the map position check already does.
+- **The climb is one pure method on `StageDefinition`**, `healthMultiplierForWave(waveIndex)`, with no extra rule file. Progress through the route is clamped between the first and the last wave. This matters after a win, when the session's wave index already points past wave 8: The Cold Heart must still read 7×, not 7.86×. A route with one wave or none stays at 1×.
 - **`GameSession.enemyHealthMultiplier` stays the only source.** It already feeds both the spawned enemies and the next-wave preview. In a campaign run it asks the route. In Endless it keeps the existing loop growth.
 - **No UI work.** The scanner already shows "ENEMIES +N% HEALTH" whenever the multiplier is above 1, in all three languages. So far only Endless reached it. It will now show from wave 2 on six routes, up to +600% in the last wave of The Cold Heart. The line sits in a wrapping row, so longer numbers have room.
 
@@ -54,6 +54,8 @@ Measured with scripted players in the real game loop, mostly at 390 × 844.
 
 - **Starters only:** they still clear the first two main routes, then lose the last three.
 - **Six E to C members at level 4** win all five main routes at 360 × 640, the size CI uses. Health left: 20, 20, 16, 20 and 5.
+- **Side routes at 360 × 640:** the same level 4 six win Sunken Depot with 20 of 20 health and White Bastion with 9 of 15. White Bastion is the tightest route, so it gets a full-battle proof like the main routes.
+- **Bosses:** the level 4 six win Dead Foundry and The Cold Heart although the boss reaches the Hearth. On the other five routes they kill it. At level 20 the squad kills every boss.
 - **Levels:** on The Cold Heart, the same six finish with about 5 health at level 1, 7 at level 4, 15 at level 10 and 20 at level 15. That is the step from Clear to Silver to Gold.
 - **No grinding:** 20 whole campaigns were simulated from a fresh save, with random flares. Half used battle gold for levels and tier 3, half did neither. Every main route was won on the first attempt. Extra battles were needed only on the optional routes: Sunken Depot in 2 campaigns and White Bastion in 4, where it took up to 9 battles.
 - **Upper limit:** a steeper set (4×, 7×, 7× and 8× on the last four routes) left players stuck on White Bastion for 25 battles and more, so it was dropped.
