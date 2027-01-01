@@ -15,12 +15,16 @@ import 'package:orion/game/rules/run_module_unlocks.dart';
 import 'package:orion/game/l10n/l10n.dart';
 import 'package:orion/game/l10n/stage_text.dart';
 
-/// Headless real-game proofs for HPA-922 Task 4:
+/// Headless real-game proofs for HPA-922 Task 4 and ORION-61:
 ///
-/// 1. The two fresh-profile starters (Haruto + Mio at level 1) clear the
-///    actual `OrionCampaign.stageOne`.
-/// 2. A moderate-progression six-member E–C squad at persistent level 20
-///    clears every `OrionCampaign.mainStages` entry.
+/// 1. The two fresh-profile starters (Haruto + Mio at level 1) clear
+///    `OrionCampaign.stageOne`. ORION-61 also proves they lose the last
+///    three main routes; at 1× those three runs still win, so they fail
+///    until the per-route health climb lands.
+/// 2. A moderate-progression six-member E–C squad at persistent level 4
+///    and level 20 clears all seven campaign routes.
+/// 3. On The Cold Heart, level 20 earns a better medal than level 4; both
+///    are Gold at 1×, so this fails until the climb lands.
 ///
 /// Each proof runs the real game loop — all scripted waves, real spawns,
 /// real combat through `game.update(1/30)`, real module drafts, the real
@@ -51,23 +55,79 @@ void main() {
     },
   );
 
-  group('main path — level-20 E–C squad', () {
-    for (final stage in OrionCampaign.mainStages) {
-      test(
-        'clears ${stage.name(englishL10n)} (${stage.id}) through the wave-8 boss',
-        () {
-          _expectStageVictory(_playStage(_mainPathScript(stage)));
-        },
-      );
+  group('starters lose the last three main routes', () {
+    // Haruto and Mio cells from each route's squad script: (5, 5), the
+    // Ember Road starter cell, lies on the Aurora Gate and Cold Heart lane.
+    const starterCellsByStage = <String, List<(Character, GridPosition)>>{
+      'asteroid-foundry': [
+        (Character.haruto, GridPosition(0, 1)),
+        (Character.mio, GridPosition(3, 5)),
+      ],
+      'aurora-gate': [
+        (Character.haruto, GridPosition(6, 6)),
+        (Character.mio, GridPosition(1, 4)),
+      ],
+      'singularity-core': [
+        (Character.haruto, GridPosition(1, 3)),
+        (Character.mio, GridPosition(6, 8)),
+      ],
+    };
+    for (final entry in starterCellsByStage.entries) {
+      final stage = OrionCampaign.stageById(entry.key);
+      test('Haruto and Mio at level 1 lose ${stage.name(englishL10n)} '
+          '(${entry.key})', () {
+        final run = _playStage(_starterScript(stage, entry.value));
+        expect(run.game.snapshot.phase, GamePhase.lost);
+        expect(run.game.snapshot.wavesCleared, lessThan(stage.waves.length));
+        expect(run.feedback.leaks, greaterThan(0));
+        expect(run.evidence.spawned, greaterThan(0));
+        expect(run.completions, isEmpty);
+      });
     }
+  });
+
+  group('E–C squad wins all seven routes', () {
+    for (final stage in OrionCampaign.stages) {
+      for (final level in const [4, 20]) {
+        final requireBossKilled =
+            !(level == 4 &&
+                (stage.id == 'asteroid-foundry' ||
+                    stage.id == 'singularity-core'));
+        test(
+          'clears ${stage.name(englishL10n)} (${stage.id}) at level $level',
+          () {
+            _expectStageVictory(
+              _playStage(_squadScript(stage, level: level)),
+              requireBossKilled: requireBossKilled,
+            );
+          },
+        );
+      }
+    }
+  });
+
+  test('level 20 earns a better medal than level 4 on The Cold Heart', () {
+    final stage = OrionCampaign.stageById('singularity-core');
+    final level4 = _playStage(_squadScript(stage, level: 4));
+    final level20 = _playStage(_squadScript(stage, level: 20));
+    _expectStageVictory(level4, requireBossKilled: false);
+    _expectStageVictory(level20);
+    expect(
+      level20.completions.single.result.medal.rank,
+      greaterThan(level4.completions.single.result.medal.rank),
+      reason:
+          'level 20 must earn a better medal than level 4 with the same '
+          'squad, cells and upgrades',
+    );
   });
 }
 
-/// Shared victory evidence: real spawns and combat, a real boss killed,
-/// three squad-compatible drafts, no duplicate deployment, the stage
-/// callback with a medal matching final base health, and a real restart
-/// that accepts deployments and spawns again.
-void _expectStageVictory(_RunResult run) {
+/// Shared victory evidence: real spawns and combat, a real boss seen and
+/// (unless [requireBossKilled] is false) killed, three squad-compatible
+/// drafts, no duplicate deployment, the stage callback with a medal
+/// matching final base health, and a real restart that accepts deployments
+/// and spawns again.
+void _expectStageVictory(_RunResult run, {bool requireBossKilled = true}) {
   final squadStyles = run.script.squad.keys
       .map((member) => member.style)
       .toSet();
@@ -91,7 +151,9 @@ void _expectStageVictory(_RunResult run) {
     }
   }
   expect(run.evidence.bossSeen, isTrue);
-  expect(run.feedback.bossDefeatedCalls, greaterThan(0));
+  if (requireBossKilled) {
+    expect(run.feedback.bossDefeatedCalls, greaterThan(0));
+  }
   expect(run.completions, hasLength(1));
   expect(run.completions.single.stage.id, run.script.stage.id);
   // Medal rule restated from the spec rather than reusing the production
@@ -178,18 +240,17 @@ class _RunScript {
 }
 
 /// Fresh-profile starter script: Haruto + Mio at persistent level 1.
-/// Haruto on (5,5) covers the double S-bend; Mio on (4,8) back-stops the
-/// exit stretch. Splash tier first for mid-game swarms; net-DPS modules
-/// before raw gold.
-_RunScript _starterStageOneScript({bool deploy = true}) {
+/// Splash tier first for mid-game swarms; net-DPS modules before raw gold.
+_RunScript _starterScript(
+  StageDefinition stage,
+  List<(Character, GridPosition)> deployments, {
+  bool deploy = true,
+}) {
   return _RunScript(
-    stage: OrionCampaign.stageOne,
+    stage: stage,
     squad: const {Character.haruto: 1, Character.mio: 1},
     deploy: deploy,
-    deployments: const [
-      (Character.haruto, GridPosition(5, 5)),
-      (Character.mio, GridPosition(4, 8)),
-    ],
+    deployments: deployments,
     upgradePlan: const [
       (Character.mio, 2),
       (Character.haruto, 2),
@@ -203,22 +264,32 @@ _RunScript _starterStageOneScript({bool deploy = true}) {
       RunModuleId.rocketFusing,
       RunModuleId.emergencySalvage,
     ],
+    availableRunModules: _modulesAvailableFor(stage),
   );
 }
 
+/// Ember Road starter control: Haruto on (5,5) covers the double S-bend;
+/// Mio on (4,8) back-stops the exit stretch.
+_RunScript _starterStageOneScript({bool deploy = true}) {
+  return _starterScript(OrionCampaign.stageOne, const [
+    (Character.haruto, GridPosition(5, 5)),
+    (Character.mio, GridPosition(4, 8)),
+  ], deploy: deploy);
+}
+
 /// The moderate-progression fixture: the six lowest-rank roster members
-/// (ranks E–C) at persistent level 20.
-const Map<Character, int> _mainPathSquad = {
-  Character.haruto: 20,
-  Character.mio: 20,
-  Character.sayo: 20,
-  Character.tetsuo: 20,
-  Character.rin: 20,
-  Character.kaito: 20,
+/// (ranks E–C) at persistent [level].
+Map<Character, int> _eToCSquad(int level) => {
+  Character.haruto: level,
+  Character.mio: level,
+  Character.sayo: level,
+  Character.tetsuo: level,
+  Character.rin: level,
+  Character.kaito: level,
 };
 
 /// Carries' tier 2s first, then their signatures, then the supports.
-const _mainPathUpgradePlan = <(Character, int)>[
+const _squadUpgradePlan = <(Character, int)>[
   (Character.tetsuo, 2),
   (Character.sayo, 2),
   (Character.kaito, 2),
@@ -235,7 +306,7 @@ const _mainPathUpgradePlan = <(Character, int)>[
 
 /// Net-squad DPS first, coverage second, per-style boosts next, raw gold,
 /// then the entries this squad can never use (nanite, gravity).
-const _mainPathModulePriority = <RunModuleId>[
+const _squadModulePriority = <RunModuleId>[
   RunModuleId.heavyCaliber,
   RunModuleId.relayCalibration,
   RunModuleId.overclockRelay,
@@ -251,22 +322,42 @@ const _mainPathModulePriority = <RunModuleId>[
   RunModuleId.gravityEcho,
 ];
 
-/// The draft pool a main-path player reaching [stage] has legally earned:
-/// the base pool plus the blueprint of every earlier main stage.
+/// The draft pool a player reaching [stage] has legally earned: record
+/// clears for the stage's transitive `unlockDependencies` closure and
+/// resolve through the real [RunModuleUnlocks.availableFor] path.
 Iterable<RunModuleId> _modulesAvailableFor(StageDefinition stage) {
-  final order = stage.mainPathOrder ?? 0;
-  final earned = OrionCampaign.mainStages
-      .where((s) => (s.mainPathOrder ?? 0) < order)
-      .map((s) => s.blueprint)
-      .whereType<RunModuleId>();
-  return {...RunModuleUnlocks.baseModules, ...earned};
+  final clearedStageIds = <String>{};
+  void collectPrerequisites(String stageId) {
+    if (!clearedStageIds.add(stageId)) return;
+    for (final dependency in OrionCampaign.stageById(
+      stageId,
+    ).unlockDependencies) {
+      collectPrerequisites(dependency);
+    }
+  }
+
+  for (final dependency in stage.unlockDependencies) {
+    collectPrerequisites(dependency);
+  }
+  return RunModuleUnlocks.availableFor(
+    CampaignProgress(
+      bestResultsByStageId: {
+        // Only membership matters to isCleared; record a full-health clear.
+        for (final stageId in clearedStageIds)
+          stageId: const StageResult(
+            medal: StageMedal.gold,
+            bestBaseHealth: GameBalance.initialBaseHealth,
+          ),
+      },
+    ),
+  );
 }
 
-/// Per-stage deterministic deployment scripts for [_mainPathSquad]. Each
-/// cell was chosen from the stage's actual path: the drone bay and
-/// railgun take the prime multi-pass cells, ion chain and rocket anchor
-/// bends and exits, cryo slows feed the carries, laser covers the entry.
-_RunScript _mainPathScript(StageDefinition stage) {
+/// Per-stage deterministic deployment scripts for the E–C squad. Each cell
+/// was chosen from the stage's actual path: the drone bay and railgun take
+/// the prime multi-pass cells, ion chain and rocket anchor bends and exits,
+/// cryo slows feed the carries, laser covers the entry.
+_RunScript _squadScript(StageDefinition stage, {required int level}) {
   final deployments = switch (stage.id) {
     OrionCampaign.stageOneId => const <(Character, GridPosition)>[
       (Character.tetsuo, GridPosition(4, 3)),
@@ -284,6 +375,14 @@ _RunScript _mainPathScript(StageDefinition stage) {
       (Character.haruto, GridPosition(3, 3)),
       (Character.rin, GridPosition(1, 3)),
     ],
+    'salvage-rift' => const <(Character, GridPosition)>[
+      (Character.tetsuo, GridPosition(3, 4)),
+      (Character.sayo, GridPosition(4, 4)),
+      (Character.kaito, GridPosition(3, 5)),
+      (Character.mio, GridPosition(4, 5)),
+      (Character.rin, GridPosition(1, 6)),
+      (Character.haruto, GridPosition(2, 6)),
+    ],
     'asteroid-foundry' => const <(Character, GridPosition)>[
       (Character.tetsuo, GridPosition(2, 3)),
       (Character.sayo, GridPosition(2, 5)),
@@ -300,6 +399,14 @@ _RunScript _mainPathScript(StageDefinition stage) {
       (Character.rin, GridPosition(3, 6)),
       (Character.haruto, GridPosition(6, 6)),
     ],
+    'void-bastion' => const <(Character, GridPosition)>[
+      (Character.tetsuo, GridPosition(3, 5)),
+      (Character.sayo, GridPosition(4, 6)),
+      (Character.kaito, GridPosition(3, 6)),
+      (Character.mio, GridPosition(5, 6)),
+      (Character.rin, GridPosition(3, 7)),
+      (Character.haruto, GridPosition(5, 8)),
+    ],
     'singularity-core' => const <(Character, GridPosition)>[
       (Character.tetsuo, GridPosition(5, 3)),
       (Character.sayo, GridPosition(6, 6)),
@@ -308,14 +415,14 @@ _RunScript _mainPathScript(StageDefinition stage) {
       (Character.rin, GridPosition(4, 6)),
       (Character.haruto, GridPosition(1, 3)),
     ],
-    _ => throw ArgumentError.value(stage.id, 'stage', 'no main-path script'),
+    _ => throw ArgumentError.value(stage.id, 'stage', 'no squad script'),
   };
   return _RunScript(
     stage: stage,
-    squad: _mainPathSquad,
+    squad: _eToCSquad(level),
     deployments: deployments,
-    upgradePlan: _mainPathUpgradePlan,
-    modulePriority: _mainPathModulePriority,
+    upgradePlan: _squadUpgradePlan,
+    modulePriority: _squadModulePriority,
     availableRunModules: _modulesAvailableFor(stage),
   );
 }
