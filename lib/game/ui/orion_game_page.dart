@@ -24,6 +24,7 @@ import 'package:flutter/gestures.dart'
         ScaleGestureRecognizer,
         ScaleStartDetails,
         ScaleUpdateDetails;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -321,7 +322,7 @@ class _OrionGamePageState extends State<OrionGamePage>
   GameMusicController? _ownedGameMusicController;
   late final AppLifecycleListener _appLifecycleListener;
   bool _appForeground = true;
-  bool _reduceMotion = false;
+  final ValueNotifier<bool> _reduceMotion = ValueNotifier(false);
   VoidCallback? _gameSnapshotListener;
 
   /// The feedback this page created, if any. Non-null only when no
@@ -412,6 +413,7 @@ class _OrionGamePageState extends State<OrionGamePage>
     _listenToGame(null);
     _ownedGameMusicController?.dispose().ignore();
     _ownedGameFeedback?.dispose();
+    _reduceMotion.dispose();
     super.dispose();
   }
 
@@ -428,15 +430,24 @@ class _OrionGamePageState extends State<OrionGamePage>
       context,
     ).platformDispatcher.accessibilityFeatures;
     return (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
-        (MediaQuery.maybeReduceMotionOf(context) ?? false) ||
         accessibility.disableAnimations ||
         accessibility.reduceMotion;
   }
 
   void _syncReduceMotion() {
     final reduceMotion = _readSystemReduceMotion();
-    _reduceMotion = reduceMotion;
     _game?.reduceMotion = reduceMotion;
+    if (_reduceMotion.value == reduceMotion) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // The open Settings sheet is a sibling route; notifying it during this
+      // page's build would mark it dirty mid-build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reduceMotion.value = reduceMotion;
+      });
+      return;
+    }
+    _reduceMotion.value = reduceMotion;
   }
 
   @override
@@ -2410,40 +2421,45 @@ class _OrionGamePageState extends State<OrionGamePage>
     }
     final result = await _showSheet<FeedbackSettingsResult>(
       context: context,
-      builder: (context) => FeedbackSettingsSheet(
-        initialPreferences: _feedbackPreferences,
-        reduceMotion: _reduceMotion,
-        onLanguageChanged: widget.onLanguageChanged,
-        onReplayTutorial: () async {
-          // The sheet confirms only after this future completes, so the flags
-          // must be reset AND persisted here: a store problem throws back to
-          // the sheet, which leaves the action enabled and shows no
-          // confirmation. The writes are unconditional — an in-memory reset
-          // over a stale persisted record must still rewrite both.
-          var store = _firstMissionGuideStore;
-          store ??= await _defaultFirstMissionGuideStore(null);
-          if (store == null) {
-            throw StateError('First-mission guide store is unavailable.');
-          }
-          _firstMissionGuideStore = store;
-          // Chained behind every pending acknowledgement like the other
-          // seen-tip writes — an in-flight ack lands BEFORE the reset and
-          // can never repopulate the replayed set. The store makes the
-          // pair transactional: if the completion write fails after the
-          // clear, the prior record is restored verbatim, so a reported
-          // failure persists nothing.
-          final guideStore = store;
-          final reset = _seenTipsWrite.then((_) => guideStore.resetForReplay());
-          _seenTipsWrite = reset.catchError((_) {});
-          await reset;
-          if (mounted) {
-            setState(() {
-              _seenTips = const {};
-              _firstMissionGuideCompleted = false;
-              _firstMissionGuideNeedsInference = false;
-            });
-          }
-        },
+      builder: (context) => ValueListenableBuilder<bool>(
+        valueListenable: _reduceMotion,
+        builder: (context, reduceMotion, _) => FeedbackSettingsSheet(
+          initialPreferences: _feedbackPreferences,
+          reduceMotion: reduceMotion,
+          onLanguageChanged: widget.onLanguageChanged,
+          onReplayTutorial: () async {
+            // The sheet confirms only after this future completes, so the flags
+            // must be reset AND persisted here: a store problem throws back to
+            // the sheet, which leaves the action enabled and shows no
+            // confirmation. The writes are unconditional — an in-memory reset
+            // over a stale persisted record must still rewrite both.
+            var store = _firstMissionGuideStore;
+            store ??= await _defaultFirstMissionGuideStore(null);
+            if (store == null) {
+              throw StateError('First-mission guide store is unavailable.');
+            }
+            _firstMissionGuideStore = store;
+            // Chained behind every pending acknowledgement like the other
+            // seen-tip writes — an in-flight ack lands BEFORE the reset and
+            // can never repopulate the replayed set. The store makes the
+            // pair transactional: if the completion write fails after the
+            // clear, the prior record is restored verbatim, so a reported
+            // failure persists nothing.
+            final guideStore = store;
+            final reset = _seenTipsWrite.then(
+              (_) => guideStore.resetForReplay(),
+            );
+            _seenTipsWrite = reset.catchError((_) {});
+            await reset;
+            if (mounted) {
+              setState(() {
+                _seenTips = const {};
+                _firstMissionGuideCompleted = false;
+                _firstMissionGuideNeedsInference = false;
+              });
+            }
+          },
+        ),
       ),
     );
 
@@ -2573,7 +2589,7 @@ class _OrionGamePageState extends State<OrionGamePage>
       onReturnToMap: _returnFromMissionReport,
       gameFeedback: _gameFeedback,
       l10n: context.l10n,
-      reduceMotion: _reduceMotion,
+      reduceMotion: _reduceMotion.value,
     );
     widget.onGameCreated?.call(game);
 
