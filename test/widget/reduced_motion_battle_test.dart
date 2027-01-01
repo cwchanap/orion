@@ -2,6 +2,7 @@ import 'package:flame/flame.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orion/game/components/board_endpoint_component.dart';
+import 'package:orion/game/components/snowfall_painter.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
@@ -37,6 +38,19 @@ Future<void> _expectSettingsReducedMotion(
   await tester.ensureVisible(find.text('Done'));
   await tester.tap(find.text('Done'));
   await tester.pumpAndSettle();
+}
+
+/// The snowflake centres the game's last draw pass paints right now.
+List<Offset> _snowflakes(OrionDefenseGame game) {
+  final canvas = TestRecordingCanvas();
+  game.renderTree(canvas);
+  return [
+    for (final call in canvas.invocations)
+      if (call.invocation.memberName == #drawCircle &&
+          (call.invocation.positionalArguments[2] as Paint).color.toARGB32() ==
+              SnowfallPainter.flakeColor.toARGB32())
+        call.invocation.positionalArguments[0] as Offset,
+  ];
 }
 
 Future<OrionDefenseGame> _mountStage(
@@ -100,6 +114,7 @@ Future<void> _expectReducedMotionBattle(
         _expectSettingsReducedMotion(tester, 'Follows system • On'),
   );
   expect(game.reduceMotion, isTrue);
+  expect(_snowflakes(game), isEmpty, reason: 'no flakes while reduced');
   final hearth = game.children.whereType<BoardEndpointComponent>().singleWhere(
     (end) => end.endpoint == BoardEndpoint.hearth,
   );
@@ -111,6 +126,7 @@ Future<void> _expectReducedMotionBattle(
     expect(hearth.reduceMotion, isTrue);
     expect(hearth.ambientTime, 0);
     expect(hearth.glowRadius, closeTo(base, 1e-9));
+    expect(_snowflakes(game), isEmpty);
   }
 
   clear();
@@ -126,8 +142,37 @@ Future<void> _expectReducedMotionBattle(
     hearth.glowRadius,
     closeTo(base * BoardEndpointComponent.glowFlicker(resumed), 1e-9),
   );
+  final area = Size(game.size.x, game.size.y);
+  final flakes = _snowflakes(game);
+  expect(flakes, hasLength(60), reason: 'snow resumes with reduced off');
+  for (var i = 0; i < flakes.length; i += 1) {
+    expect(
+      flakes[i],
+      SnowfallPainter.snowflakePosition(i, game.ambientTime, area),
+    );
+  }
   await tester.pump(const Duration(milliseconds: 500));
   expect(game.ambientTime, greaterThan(resumed));
+  expect(_snowflakes(game), hasLength(60));
+  expect(_snowflakes(game), isNot(flakes));
+
+  // Turning reduced motion back on mid-battle removes every flake again and
+  // freezes the ambient clock; turning it off resumes both.
+  tester.binding.platformDispatcher.accessibilityFeaturesTestValue = onlySignal;
+  await tester.pump();
+  expect(game.reduceMotion, isTrue);
+  final frozen = game.ambientTime;
+  expect(_snowflakes(game), isEmpty);
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(game.ambientTime, closeTo(frozen, 1e-9));
+  expect(_snowflakes(game), isEmpty);
+
+  clear();
+  await tester.pump();
+  expect(game.reduceMotion, isFalse);
+  await tester.pump(const Duration(milliseconds: 300));
+  expect(game.ambientTime, greaterThan(frozen));
+  expect(_snowflakes(game), hasLength(60));
 }
 
 void main() {

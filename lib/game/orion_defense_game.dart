@@ -27,6 +27,7 @@ import 'components/drone_component.dart';
 import 'components/enemy_component.dart';
 import 'components/gravity_field_component.dart';
 import 'components/projectile_component.dart';
+import 'components/snowfall_painter.dart';
 import 'components/tower_component.dart';
 import 'feedback/game_feedback.dart';
 import 'l10n/enemy_text.dart';
@@ -221,6 +222,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   late final BoardSceneryPainter _sceneryPainter = BoardSceneryPainter(
     spriteFor: (kind) => _scenerySprites?.sprite(kind),
   );
+  final SnowfallPainter _snowfallPainter = SnowfallPainter();
   List<SceneryPiece> _sceneryPieces = const [];
   Image? _boardImage;
   BoardBackdropComponent? _boardBackdrop;
@@ -629,6 +631,14 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
       westEdge: -_boardTranslation.dx / _boardScale,
     );
     canvas.restore();
+    // Snow is screen-fixed and falls over the whole canvas, last of the
+    // game's own drawing, so zoom, pan and the board clip never touch it.
+    _snowfallPainter.paint(
+      canvas,
+      area: Size(_canvasSize.x, _canvasSize.y),
+      time: _ambientTime,
+      reduceMotion: reduceMotion,
+    );
   }
 
   /// Scenery is drawn in board coordinates under the board's full camera

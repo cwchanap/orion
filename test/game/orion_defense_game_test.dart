@@ -6,6 +6,7 @@ import 'dart:ui'
         Canvas,
         Image,
         PictureRecorder,
+        Paint,
         PointerDeviceKind,
         Rect,
         Offset,
@@ -24,6 +25,7 @@ import 'package:orion/game/components/board_backdrop_component.dart';
 import 'package:orion/game/components/combat_feedback_component.dart';
 import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/components/board_endpoint_component.dart';
+import 'package:orion/game/components/snowfall_painter.dart';
 import 'package:orion/game/components/drone_component.dart';
 import 'package:orion/game/components/enemy_component.dart';
 import 'package:orion/game/components/gravity_field_component.dart';
@@ -7899,6 +7901,109 @@ void main() {
       game.reduceMotion = true;
       game.update(1);
       expect(game.ambientTime, closeTo(1, 1e-9));
+    });
+
+    test(
+      'snowfall follows ambient time at any speed and honours reduced motion',
+      () {
+        const area = Size(390, 844);
+        List<Offset> snowflakes(OrionDefenseGame game) {
+          final canvas = TestRecordingCanvas();
+          game.renderTree(canvas);
+          return [
+            for (final call in canvas.invocations)
+              if (call.invocation.memberName == #drawCircle &&
+                  (call.invocation.positionalArguments[2] as Paint).color
+                          .toARGB32() ==
+                      SnowfallPainter.flakeColor.toARGB32())
+                call.invocation.positionalArguments[0] as Offset,
+          ];
+        }
+
+        final one = OrionDefenseGame(squad: testGameSquad);
+        final three = OrionDefenseGame(squad: testGameSquad)
+          ..setSpeedMultiplier(3);
+        one.onGameResize(Vector2(390, 844));
+        three.onGameResize(Vector2(390, 844));
+        one.update(0.5);
+        three.update(0.5);
+        expect(one.ambientTime, closeTo(0.5, 1e-9));
+        expect(three.ambientTime, closeTo(one.ambientTime, 1e-9));
+
+        final atHalf = snowflakes(one);
+        expect(atHalf, hasLength(60));
+        expect(
+          snowflakes(three),
+          atHalf,
+          reason: '1x and 3x see the same snow',
+        );
+        for (var i = 0; i < atHalf.length; i += 1) {
+          expect(
+            atHalf[i],
+            SnowfallPainter.snowflakePosition(i, one.ambientTime, area),
+          );
+        }
+
+        one.togglePause();
+        one.update(1);
+        expect(snowflakes(one), atHalf, reason: 'paused snow holds');
+        one.togglePause();
+        one.update(0.25);
+        final advanced = snowflakes(one);
+        expect(advanced, hasLength(60));
+        expect(advanced, isNot(atHalf));
+
+        one.reduceMotion = true;
+        one.update(1);
+        expect(
+          snowflakes(one),
+          isEmpty,
+          reason: 'no flakes under reduced motion',
+        );
+
+        one.reduceMotion = false;
+        one.update(0.25);
+        expect(snowflakes(one), hasLength(60), reason: 'flakes resume');
+      },
+    );
+
+    test('reduced motion holds two frames a second apart identical', () async {
+      Future<Uint8List> frame(OrionDefenseGame game) async {
+        final recorder = PictureRecorder();
+        game.renderTree(Canvas(recorder));
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(390, 844);
+        final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+        image.dispose();
+        picture.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      int differing(Uint8List a, Uint8List b) {
+        var count = 0;
+        for (var i = 0; i < a.length; i += 1) {
+          if (a[i] != b[i]) count += 1;
+        }
+        return count;
+      }
+
+      final still = OrionDefenseGame(squad: testGameSquad, reduceMotion: true);
+      still.onGameResize(Vector2(390, 844));
+      final stillFirst = await frame(still);
+      still.update(1);
+      final stillSecond = await frame(still);
+      expect(differing(stillFirst, stillSecond), 0);
+
+      final moving = OrionDefenseGame(squad: testGameSquad);
+      moving.onGameResize(Vector2(390, 844));
+      final movingFirst = await frame(moving);
+      moving.update(1);
+      final movingSecond = await frame(moving);
+      expect(
+        differing(movingFirst, movingSecond),
+        greaterThan(0),
+        reason: 'snow and light move without reduced motion',
+      );
     });
 
     test('each route glows from its own gate and Hearth', () {
