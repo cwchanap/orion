@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/components/board_endpoint_component.dart';
 import 'package:orion/game/components/board_passes.dart';
 import 'package:orion/game/components/enemy_component.dart';
@@ -35,11 +36,26 @@ class _Mark extends PositionComponent with BoardDrawing, _Logged {
   void renderLaneMarks(Canvas canvas) => record('$name lane', canvas);
 
   @override
+  void renderGroundLight(Canvas canvas) => record('$name light', canvas);
+
+  @override
   void renderSnowMarks(Canvas canvas) => record('$name snow', canvas);
 
   @override
   void renderAir(Canvas canvas, BoardProjection projection) =>
       record('$name air', canvas);
+}
+
+class _Board extends BoardComponent with _Logged {
+  _Board(double cellSize, this.log)
+    : super(cellSize: cellSize, pathCells: const [GridPosition(0, 0)]);
+
+  @override
+  final List<_Draw> log;
+
+  @override
+  void renderTerrain(Canvas canvas, {double westEdge = 0}) =>
+      record('board terrain', canvas);
 }
 
 class _Member extends PositionComponent with StandingArt, _Logged {
@@ -124,6 +140,8 @@ void main() {
       ],
     );
     expect(names(log), [
+      'field light',
+      'shot light',
       'field lane',
       'shot lane',
       'field snow',
@@ -137,13 +155,24 @@ void main() {
     ]);
   });
 
+  test('the ground pass runs lane and banks, then light, then lane marks', () {
+    final log = drawn((log) => [_Board(cell, log), _Mark('field', log)]);
+    expect(names(log), [
+      'board terrain',
+      'field light',
+      'field lane',
+      'field snow',
+      'field air',
+    ]);
+  });
+
   test('marks lie flat on the lane or on the snow above it', () {
     final log = drawn(
       (log) => [_Mark('field', log, position: Vector2(50, 90))],
     );
     final scale = tiltedBoard.groundTransform(0).scaleY;
-    final (_, lane, laneScale) = log[0];
-    final (_, snow, snowScale) = log[1];
+    final (_, lane, laneScale) = log.singleWhere((e) => e.$1 == 'field lane');
+    final (_, snow, snowScale) = log.singleWhere((e) => e.$1 == 'field snow');
     expect(laneScale, closeTo(scale, 1e-6));
     expect(snowScale, closeTo(scale, 1e-6));
     expect((lane - drawnAt(50, 90)).distance, lessThan(1e-4));
