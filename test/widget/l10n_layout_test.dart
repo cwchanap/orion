@@ -43,7 +43,9 @@ import '../support/battle_image_files.dart';
 /// squad-filtered roster, the expanded signature, the Profile dialog and the
 /// locked dialog. The Flare screens get their own flows at both sizes in
 /// every language: one committed single flare (a recruit, then a duplicate
-/// fired again) and the fire screen with both packs unaffordable.
+/// fired again) and the fire screen with both packs unaffordable. The open
+/// next-wave scanner is checked at 320x568 in all three languages with the
+/// campaign climb's largest +600% health callout.
 ///
 /// The screens are pumped through the real localization delegates and the
 /// real page, and a layout exception (an overflowing Row or Column, an
@@ -526,6 +528,54 @@ void main() {
     screens.expectNoProblems();
   }
 
+  /// The open next-wave scanner at the compact floor with the campaign climb's
+  /// largest callout: a real 7× multiplier renders "+600%" whole.
+  Future<void> runScannerHealthFlow(
+    WidgetTester tester,
+    _Screens screens,
+    Size size,
+  ) async {
+    await prepare(tester, size: size);
+    OrionDefenseGame? game;
+    await pumpHost(
+      tester,
+      screens.language,
+      screens,
+      store: screens.richStore(emberCleared: false),
+      onGameCreated: (value) => game = value,
+    );
+    await screens.startEmber(tester);
+    await tester.pump();
+    await tester.pump();
+
+    game!.stateNotifier.value = commandDeckSnapshot(
+      waveNumber: 8,
+      nextWavePreview: commandDeckPreview(
+        waveNumber: 8,
+        enemyHealthMultiplier: 7,
+      ),
+    );
+    await tester.pump();
+    await tester.tap(findOrionTooltip(screens.l10n.scannerExpand));
+
+    final expected = switch (screens.language) {
+      AppLanguage.en => 'ENEMIES +600% HEALTH',
+      AppLanguage.ja => '敵のHP +600%',
+      AppLanguage.zhHant => '敵人生命 +600%',
+    };
+    await screens.check(
+      tester,
+      'open scanner, +600% enemy health',
+      find.text(expected),
+      settle: false,
+    );
+    expect(find.text(expected), findsOneWidget);
+    if (screens.language != AppLanguage.en) {
+      expect(find.text('ENEMIES +600% HEALTH'), findsNothing);
+    }
+    screens.expectNoProblems();
+  }
+
   /// The route map's four states at [size]: the recommended route selected
   /// on open, a locked route's Deploy reason, the busy Deploy while a
   /// campaign write is in flight, and a fully cleared campaign. The busy
@@ -742,6 +792,12 @@ void main() {
           await runRouteMapFlow(tester, screens, size);
         });
       }
+
+      testWidgets('open scanner shows +600% enemy health at 320x568', (
+        tester,
+      ) async {
+        await runScannerHealthFlow(tester, screens, compactViewport);
+      });
 
       testWidgets('battle in build phase, in a wave and its defeat report', (
         tester,
@@ -1179,6 +1235,12 @@ void main() {
 
     testWidgets('codex tabs and details (320x568)', (tester) async {
       await runCodexDetailFlow(tester, screens, compactViewport);
+    });
+
+    testWidgets('open scanner shows +600% enemy health at 320x568', (
+      tester,
+    ) async {
+      await runScannerHealthFlow(tester, screens, compactViewport);
     });
   });
 }

@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_sprite_sheet.dart';
 import 'package:orion/game/assets/game_tower_variety_sheet.dart';
+import 'package:orion/game/campaign/orion_campaign.dart';
+import 'package:orion/game/l10n/l10n.dart';
+import 'package:orion/game/l10n/stage_modifier_text.dart';
 import 'package:orion/game/models/game_models.dart';
+import 'package:orion/game/rules/game_session.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/next_wave_scanner.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
@@ -83,6 +87,103 @@ WavePreview representativePreview() {
     clearBonus: 45,
     recommendedTowerTypes: const [TowerType.railgun, TowerType.cryo],
   );
+}
+
+/// A real session on the shipped [stageId] at [waveIndex], earlier waves
+/// completed and their module drafts resolved as a played battle reaches it.
+GameSession sessionAtWave(String stageId, int waveIndex) {
+  final session = GameSession.initial(
+    stage: OrionCampaign.stageById(stageId),
+    squad: {for (final member in _squad) member: 1},
+  );
+  for (var wave = 0; wave < waveIndex; wave += 1) {
+    expect(session.startWave(), isTrue);
+    session.finishActiveWave();
+    final offer = session.pendingRunModuleOffer;
+    if (offer != null) {
+      expect(
+        session.selectRunModule(
+          offerId: offer.offerId,
+          moduleId: offer.moduleIds.first,
+        ),
+        isTrue,
+      );
+    }
+  }
+  return session;
+}
+
+/// Opens the scanner on a preview from a real shipped session and captures it.
+Future<void> captureOpenScanner(
+  WidgetTester tester, {
+  required String stageId,
+  required int waveIndex,
+  required int waveNumber,
+  required double multiplier,
+  required Size size,
+  required String fileName,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  await loadRealFonts();
+  OrionArtDescriptor.resetSpriteCache();
+  await tester.runAsync(() async {
+    await Flame.images.load(GameSpriteSheet.fileName);
+    await Flame.images.load(GameTowerVarietySheet.fileName);
+    await Flame.images.load('orion_boss_sheet.png');
+  });
+
+  final session = sessionAtWave(stageId, waveIndex);
+  final preview = session.snapshot().nextWavePreview!;
+  expect(preview.waveNumber, waveNumber);
+  expect(session.enemyHealthMultiplier, multiplier);
+  expect(preview.enemyHealthMultiplier, multiplier);
+
+  final boundaryKey = GlobalKey();
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: boundaryKey,
+      child: scannerHost(
+        preview,
+        squad: session.squad,
+        modifierTitles: [
+          for (final row in modifierRows(englishL10n, session.stage.modifiers))
+            row.title,
+        ],
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(findOrionTooltip('Expand next-wave scanner'));
+  await tester.pumpAndSettle();
+  final sceneContext = tester.element(find.byType(WaveScannerScene));
+  await tester.runAsync(() async {
+    await warmSceneImages(sceneContext, [
+      'reactor_rim_ui/backdrops/command-center.png',
+    ]);
+    for (final member in session.squad) {
+      await precacheImage(
+        ResizeImage(
+          AssetImage(
+            'assets/images/${OrionArt.characterFace(member).fileName}',
+          ),
+          width: 112,
+        ),
+        sceneContext,
+      );
+    }
+  });
+  await tester.pump();
+
+  if (multiplier > 1) {
+    expect(find.text('ENEMIES +600% HEALTH'), findsOneWidget);
+  } else {
+    expect(find.textContaining('HEALTH'), findsNothing);
+  }
+
+  await tester.runAsync(() => captureReactorRimFixture(boundaryKey, fileName));
 }
 
 void main() {
@@ -828,4 +929,43 @@ void main() {
       handle.dispose();
     }
   });
+
+  // Captures the open scanner from real shipped sessions: The Cold Heart wave
+  // 8 shows the climb's +600% line, Ember Road wave 2 shows no health line.
+  // No-op unless ORION_CAPTURE_DIR is set.
+  for (final route in const [
+    (
+      stageId: 'singularity-core',
+      waveIndex: 7,
+      waveNumber: 8,
+      multiplier: 7.0,
+      slug: 'singularity-core-wave8',
+    ),
+    (
+      stageId: 'outpost-alpha',
+      waveIndex: 1,
+      waveNumber: 2,
+      multiplier: 1.0,
+      slug: 'outpost-alpha-wave2',
+    ),
+  ]) {
+    for (final size in const [Size(390, 844), Size(320, 568)]) {
+      final width = size.width.toInt();
+      final height = size.height.toInt();
+      testWidgets(
+        'capture open scanner for ${route.slug} at ${width}x$height',
+        (tester) async {
+          await captureOpenScanner(
+            tester,
+            stageId: route.stageId,
+            waveIndex: route.waveIndex,
+            waveNumber: route.waveNumber,
+            multiplier: route.multiplier,
+            size: size,
+            fileName: 'scanner-${route.slug}-${width}x$height.png',
+          );
+        },
+      );
+    }
+  }
 }
