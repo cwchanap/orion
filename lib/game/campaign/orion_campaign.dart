@@ -224,6 +224,12 @@ class OrionCampaign {
           !(mapPosition.y >= 0 && mapPosition.y <= 1)) {
         errors.add('${stage.id} map position must be within 0 to 1.');
       }
+      if (!(stage.finalWaveHealthMultiplier.isFinite &&
+          stage.finalWaveHealthMultiplier >= 1)) {
+        errors.add(
+          '${stage.id} finalWaveHealthMultiplier must be finite and at least 1.',
+        );
+      }
       final bossGroups = <int>[];
       for (var w = 0; w < stage.waves.length; w++) {
         for (final g in stage.waves[w].groups) {
