@@ -81,10 +81,15 @@ void main() {
         waves: [WaveDefinition(groups: groups, clearBonus: 0)],
       );
 
-  Future<OrionDefenseGame> start(StageDefinition stage, Size screen) async {
+  Future<OrionDefenseGame> start(
+    StageDefinition stage,
+    Size screen, {
+    bool reduceMotion = false,
+  }) async {
     final game = OrionDefenseGame(
       stage: stage,
       squad: const {Character.haruto: 1, Character.mio: 1},
+      reduceMotion: reduceMotion,
     );
     addTearDown(game.stateNotifier.dispose);
     game.onGameResize(Vector2(screen.width, screen.height));
@@ -228,5 +233,31 @@ void main() {
         }
       });
     }
+
+    test('Ember Road stays still with Reduced Motion $width wide', () async {
+      await loadRealFonts();
+      final stage = OrionCampaign.stages.first;
+      expect(stage.id, 'outpost-alpha');
+      final game = await start(
+        withWave(stage, [
+          for (final archetype in EnemyArchetype.values)
+            WaveGroup(
+              enemyCount: 1,
+              enemyStats: GameBalance.enemyArchetype(archetype),
+            ),
+        ]),
+        screen,
+        reduceMotion: true,
+      );
+      final camps = campsBeside(stage, 5);
+      deploy(game, Character.haruto, camps[1]);
+      settle(game, 0.1);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await capture(game, screen, 'reduced-outpost-alpha-$width-build');
+      deploy(game, Character.mio, camps[3]);
+      game.startWave();
+      settle(game, 8.5);
+      await capture(game, screen, 'reduced-outpost-alpha-$width-wave');
+    });
   }
 }
