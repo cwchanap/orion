@@ -114,6 +114,7 @@ All art is project-owned sprite-sheet PNGs in `assets/images/`, declared in `pub
 | `orion_boss_sheet.png` | Named bosses |
 | `assets/images/characters/<character>/` | Per-character portrait, face, chibi and 16-frame attack grid (`attack.png`) art |
 | `assets/images/enemies/<type>.png` | Nine Frostbitten enemy sprites on a shared 512 px canvas (HPA-1283, drawn on the battle board; see `docs/superpowers/validation/2026-12-18-hpa-1283-enemy-sprites.md`) |
+| `assets/images/scenery/<name>.png` | Eight 512×512 transparent scenery sprites (feet at y=488) used around the board, loaded by `GameScenerySprites` (ORION-59/60) |
 
 If a sheet's grid layout changes, update the matching loader constants in `lib/game/assets/` and its corresponding `*_test.dart`. Adding a character requires the per-directory Flutter manifest registration plus the four art files (portrait, face, chibi and the 16-frame attack grid).
 
