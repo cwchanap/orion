@@ -6,11 +6,14 @@ One PR. The implementation lands on the same draft PR as these two documents. Re
 
 ## Steps
 
-1. **Proofs first.** In the existing full-battle test (`stage_one_starters_win_test.dart`), add the two level 1 starters losing the last three main routes, and the E to C six at level 4 winning all five. The starters' losses must fail before the change. For the level 4 squad, check the win only: on the hardest routes its boss may reach the Hearth, so the existing "boss was killed" check does not apply. The level 20 proof keeps that check.
-2. **The rule.** Add the last-wave health number to `StageDefinition` and the pure climb from 1× to it. Unit tests: first wave, middle wave, last wave, a route without a number, and a route with one wave. Add the "at least 1" check to campaign validation.
-3. **Wire it in.** Let `GameSession.enemyHealthMultiplier` ask the route in a campaign run. Test that the preview and a spawned enemy both get the climbed value, and that Endless values are unchanged.
-4. **The numbers.** Set the six numbers from the spec in `orion_campaign.dart`. Run the proofs from step 1. If one fails, change that route's number and update the spec's table in the same commit.
-5. **Scanner and docs.** Extend the scanner test with +600% in all three languages at 320 wide, with no overflow. Add one line about the climb to the README's campaign section and to `CLAUDE.md`.
+1. **Proofs first**, in the existing full-battle test (`stage_one_starters_win_test.dart`, 360 × 640).
+   - *Starters lose:* Haruto and Mio at level 1 lose the last three main routes. Give each route its own cells: the ones these two already have in that route's main-path script are valid and were checked. The starter script for Ember Road uses (5, 5), which is on the lane of Aurora Gate and The Cold Heart. All three runs win at 1×, so these tests must fail until step 4. That shows the climb beats them, not a weak placement.
+   - *Side routes:* add scripts for Sunken Depot and White Bastion, and work out the earned blueprints from `unlockDependencies` instead of the main-path order. Cells that were checked, for Tetsuo, Sayo, Kaito, Mio, Rin and Haruto in that order: Sunken Depot (3,4) (4,4) (3,5) (4,5) (1,6) (2,6), and White Bastion (3,5) (4,6) (3,6) (5,6) (3,7) (5,8).
+   - *The squad wins:* the E to C six win all seven routes at level 4 and at level 20, through the shared `_expectStageVictory`, so spawns, drafts, medals and restart stay covered. It gets a `requireBossKilled` flag, on by default, that skips only the boss kill check. Only level 4 on Dead Foundry and The Cold Heart turns it off.
+2. **The rule.** Add `finalWaveHealthMultiplier` and `healthMultiplierForWave` to `StageDefinition`. Unit tests: first, middle and last wave, an index below 0, an index past the last wave (the state after a win), a route without a number, and a route with one wave. Add the "finite and at least 1" check to campaign validation, with tests for a value below 1, NaN and infinity.
+3. **Wire it in.** Let `GameSession.enemyHealthMultiplier` ask the route in a campaign run. Test that the preview and a spawned enemy both get the climbed value, that the value after winning The Cold Heart's last wave is still 7×, and that Endless values are unchanged.
+4. **The numbers.** Set the six numbers from the spec in `orion_campaign.dart` and pin all seven routes in `orion_campaign_test.dart`, next to the Scrip and blueprint pins. Run the proofs from step 1. If one fails, change that route's number, its pin and the spec's table in the same commit.
+5. **Scanner and docs.** Test the open scanner with +600% at 320 wide in all three languages. Put it in `l10n_layout_test.dart`, which has the real language setup and full-width Japanese and Chinese characters. The host in `next_wave_scanner_test.dart` has neither and would quietly show English three times. Check the exact text: `ENEMIES +600% HEALTH`, `敵のHP +600%` and `敵人生命 +600%`. Add one line about the climb to the README's campaign section and to `CLAUDE.md`.
 
 ## Acceptance criteria
 
@@ -20,8 +23,10 @@ An agent runs all of these. One platform is enough, because nothing here is plat
 
 - [ ] `dart format --output=none --set-exit-if-changed .` is clean, `flutter analyze` reports nothing new, the full `flutter test` run passes, and `flutter build web --release` succeeds.
 - [ ] Haruto and Mio at level 1 win Ember Road and lose Dead Foundry, Aurora Gate and The Cold Heart.
-- [ ] Six E to C members at level 4 win all five main routes, and the level 20 squad still wins them with every existing check.
-- [ ] Ember Road's multiplier is 1× in all eight waves. Each other route starts at 1× and ends at its number.
+- [ ] Six E to C members win all seven routes, side routes included, at level 4 and at level 20. Only level 4 on Dead Foundry and The Cold Heart may let the boss through.
+- [ ] All seven numbers are pinned. Ember Road's multiplier is 1× in all eight waves. Each other route starts at 1×, ends at its number and never goes past it, also after a win.
+- [ ] Campaign validation rejects a number below 1, NaN and infinity.
+- [ ] The open scanner at 320 wide shows the exact +600% text in English, Japanese and Traditional Chinese, with no overflow.
 - [ ] Endless multipliers, prices, gold and Scrip tests pass without edits.
 - [ ] The end-to-end smoke test in `integration_test/` passes in CI.
 
