@@ -177,6 +177,40 @@ Future<void> _expectReducedMotionBattle(
 }
 
 void main() {
+  testWidgets('a deferred sync re-reads accessibility flags after the frame', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const on = FakeAccessibilityFeatures(reduceMotion: true);
+    const off = FakeAccessibilityFeatures();
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.accessibilityFeaturesTestValue = on;
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+
+    // Inserting the page from this builder mounts it during the persistent-
+    // callback phase; the callback registered here then runs before the page's
+    // own deferred sync.
+    final insertPage = ValueNotifier(false);
+    addTearDown(insertPage.dispose);
+    await tester.pumpWidget(
+      ValueListenableBuilder<bool>(
+        valueListenable: insertPage,
+        builder: (context, inserted, _) {
+          if (!inserted) return const SizedBox.shrink();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            dispatcher.accessibilityFeaturesTestValue = off;
+          });
+          return _host((_) {});
+        },
+      ),
+    );
+    insertPage.value = true;
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    await _expectSettingsReducedMotion(tester, 'Follows system • Off');
+  });
+
   testWidgets('iOS reduce motion: page flag, steady Hearth glow, resume', (
     tester,
   ) async {

@@ -443,7 +443,7 @@ class _OrionGamePageState extends State<OrionGamePage>
       // The open Settings sheet is a sibling route; notifying it during this
       // page's build would mark it dirty mid-build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _reduceMotion.value = reduceMotion;
+        if (mounted) _syncReduceMotion();
       });
       return;
     }
@@ -2589,7 +2589,7 @@ class _OrionGamePageState extends State<OrionGamePage>
       onReturnToMap: _returnFromMissionReport,
       gameFeedback: _gameFeedback,
       l10n: context.l10n,
-      reduceMotion: _reduceMotion.value,
+      reduceMotion: _readSystemReduceMotion(),
     );
     widget.onGameCreated?.call(game);
 
