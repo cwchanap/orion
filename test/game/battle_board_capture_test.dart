@@ -142,6 +142,32 @@ void main() {
       await capture(game, screen, 'boss-$width-zoomed');
     });
 
+    test(
+      'a pale Ice-shelled Walker on Dead Foundry top row $width wide',
+      () async {
+        await loadRealFonts();
+        final stage = OrionCampaign.stages.firstWhere(
+          (s) => s.id == 'asteroid-foundry',
+        );
+        final game = await start(
+          withWave(stage, [
+            WaveGroup(
+              enemyCount: 1,
+              enemyStats: GameBalance.enemyArchetype(
+                EnemyArchetype.shieldedDrone,
+              ),
+            ),
+          ]),
+          screen,
+        );
+        deploy(game, Character.haruto, const GridPosition(3, 0));
+        game.startWave();
+        settle(game, 0.3);
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await capture(game, screen, 'toprow-$width');
+      },
+    );
+
     test('a crawler passes behind a member $width wide', () async {
       await loadRealFonts();
       final stage = OrionCampaign.stageOne;

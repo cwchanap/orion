@@ -116,6 +116,8 @@ class EnemyOverlayRenderer {
             text: label,
             style: TextStyle(
               color: const Color(0xFFFFFFFF),
+              fontFamily: 'ChakraPetch',
+              fontWeight: FontWeight.w700,
               fontSize: 12 / scale,
               // The in-game language, not the device's: Han glyphs take the
               // regional shapes of the locale they are set in.
