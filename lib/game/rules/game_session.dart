@@ -148,7 +148,7 @@ class GameSession {
 
   double get enemyHealthMultiplier => mode == RunMode.endless
       ? EndlessRules.healthMultiplier(_waveIndex, stage.waves.length)
-      : 1;
+      : stage.healthMultiplierForWave(_waveIndex);
 
   /// Whether [character] is currently deployed on the field.
   bool isCharacterDeployed(Character character) =>

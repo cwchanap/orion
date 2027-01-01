@@ -329,6 +329,43 @@ void main() {
       expect(preview.clearBonus, 0);
     });
 
+    test('enemy health multiplier and preview follow the route climb', () {
+      final stage = StageDefinition(
+        id: 'climbing-health-stage',
+        pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
+        waves: List<WaveDefinition>.generate(
+          8,
+          (_) => const WaveDefinition(groups: [], clearBonus: 0),
+        ),
+        finalWaveHealthMultiplier: 4,
+      );
+      final session = GameSession.initial(squad: testDeploySquad, stage: stage);
+
+      expect(session.enemyHealthMultiplier, 1);
+      expect(session.snapshot().nextWavePreview?.enemyHealthMultiplier, 1);
+
+      for (var wave = 0; wave < 3; wave += 1) {
+        completeWave(session);
+        selectPendingModuleIfNeeded(session);
+      }
+
+      expect(session.waveIndex, 3);
+      expect(session.enemyHealthMultiplier, closeTo(16 / 7, 1e-9));
+      expect(
+        session.snapshot().nextWavePreview?.enemyHealthMultiplier,
+        closeTo(16 / 7, 1e-9),
+      );
+
+      for (var wave = 0; wave < 4; wave += 1) {
+        completeWave(session);
+        selectPendingModuleIfNeeded(session);
+      }
+
+      expect(session.waveIndex, 7);
+      expect(session.enemyHealthMultiplier, 4);
+      expect(session.snapshot().nextWavePreview?.enemyHealthMultiplier, 4);
+    });
+
     test('custom final wave previews and pays zero despite authored bonus', () {
       final stage = StageDefinition(
         id: 'final-bonus-stage',

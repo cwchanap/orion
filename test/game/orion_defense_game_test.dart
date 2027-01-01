@@ -1887,6 +1887,51 @@ void main() {
       );
     });
 
+    test('previews and spawns a later wave at the route health climb', () {
+      final stage = StageDefinition(
+        id: 'climbing-health-stage',
+        pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
+        waves: [
+          for (var wave = 0; wave < 7; wave += 1)
+            const WaveDefinition(groups: [], clearBonus: 0),
+          const WaveDefinition(
+            groups: [
+              WaveGroup(
+                enemyCount: 1,
+                enemyStats: EnemyStats(
+                  health: 100,
+                  speed: 10,
+                  baseDamage: 1,
+                  goldReward: 0,
+                ),
+              ),
+            ],
+            clearBonus: 0,
+          ),
+        ],
+        finalWaveHealthMultiplier: 4,
+      );
+      final game = OrionDefenseGame(squad: testGameSquad, stage: stage);
+      game.onGameResize(Vector2(800, 1200));
+
+      for (var wave = 0; wave < 7; wave += 1) {
+        game.startWave();
+        game.update(0);
+        _selectPendingModuleIfNeeded(game);
+      }
+
+      expect(game.snapshot.phase, GamePhase.build);
+      expect(game.snapshot.waveNumber, 8);
+      final preview = game.snapshot.nextWavePreview;
+      expect(preview, isNotNull);
+      expect(preview!.enemyHealthMultiplier, 4);
+
+      game.startWave();
+      game.update(double.minPositive);
+      final enemy = game.children.whereType<EnemyComponent>().single;
+      expect(enemy.maxHealth, 400);
+    });
+
     group('endless mode', () {
       test('reports cleared wave counts past the script and never wins', () {
         final clearedCounts = <int>[];
