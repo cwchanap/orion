@@ -9,15 +9,16 @@ import 'package:flutter/widgets.dart';
 /// The caller wraps the representative scene in a named `RepaintBoundary`
 /// and passes its [GlobalKey] here. When `ORION_CAPTURE_DIR` is unset the
 /// helper is a no-op, so ordinary test runs stay side-effect free; when set,
-/// the boundary is rasterized at `pixelRatio: 1`, encoded as PNG, and written
+/// the boundary is rasterized at `pixelRatio`, encoded as PNG, and written
 /// to `<ORION_CAPTURE_DIR>/<fileName>` (directory created as needed).
 ///
 /// No pixel-comparison assertion and no golden dependency: the captured file
 /// is evidence for human review, not a test oracle.
 Future<void> captureReactorRimFixture(
   GlobalKey boundaryKey,
-  String fileName,
-) async {
+  String fileName, {
+  double pixelRatio = 1,
+}) async {
   final dirPath = Platform.environment['ORION_CAPTURE_DIR'];
   if (dirPath == null || dirPath.isEmpty) {
     return;
@@ -31,7 +32,7 @@ Future<void> captureReactorRimFixture(
     );
   }
 
-  final image = await renderObject.toImage(pixelRatio: 1);
+  final image = await renderObject.toImage(pixelRatio: pixelRatio);
   final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
   if (byteData == null) {
