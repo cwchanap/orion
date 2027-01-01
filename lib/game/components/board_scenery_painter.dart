@@ -16,6 +16,7 @@ class BoardSceneryPainter {
   final Sprite? Function(SceneryKind kind) spriteFor;
 
   final Paint _shadowPaint = Paint()..color = footShadowColor;
+  final Paint _artPaint = Paint()..filterQuality = FilterQuality.medium;
 
   void paint(
     Canvas canvas, {
@@ -40,7 +41,11 @@ class BoardSceneryPainter {
       return byFeet != 0 ? byFeet : a.$1.compareTo(b.$1);
     });
     for (final (_, piece, sprite) in drawable) {
-      sprite.renderRect(canvas, BoardScenery.uprightBox(piece, projection));
+      sprite.renderRect(
+        canvas,
+        BoardScenery.uprightBox(piece, projection),
+        overridePaint: _artPaint,
+      );
     }
   }
 }

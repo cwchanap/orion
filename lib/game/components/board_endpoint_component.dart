@@ -24,6 +24,7 @@ enum BoardEndpoint {
     footShadow: Size.zero,
     fallbackColor: Color(0xFF58C4F6),
     haloColor: Color(0xE646E6FF),
+    glowColor: Color(0xFF46E6FF),
     haloSigma: 12,
     glowRadius: 2.3,
   ),
@@ -39,6 +40,7 @@ enum BoardEndpoint {
     footShadow: Size(1, 1),
     fallbackColor: Color(0xFFFFD166),
     haloColor: Color(0xF2FFC857),
+    glowColor: Color(0xFFFF8A3D),
     haloSigma: 16,
     glowRadius: 3.6,
   );
@@ -53,6 +55,7 @@ enum BoardEndpoint {
     required this.footShadow,
     required this.fallbackColor,
     required this.haloColor,
+    required this.glowColor,
     required this.haloSigma,
     required this.glowRadius,
   });
@@ -77,6 +80,10 @@ enum BoardEndpoint {
   final Size footShadow;
   final Color fallbackColor;
   final Color haloColor;
+
+  /// Colour of the additive glow laid on the ground (orange at the Hearth,
+  /// cyan at the gate), separate from the upright art's [haloColor].
+  final Color glowColor;
 
   /// Halo blur on the design kit's 46.75-unit cell.
   final double haloSigma;
@@ -153,7 +160,7 @@ class BoardEndpointComponent extends PositionComponent
   void renderGroundLight(Canvas canvas) {
     final radius = glowRadius;
     if (radius <= 0) return;
-    final color = endpoint.haloColor;
+    final color = endpoint.glowColor;
     _glowPaint.shader = Gradient.radial(
       Offset.zero,
       radius,
