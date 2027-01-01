@@ -14,6 +14,7 @@ class StageDefinition {
     this.blueprint,
     this.firstClearScrip = 0,
     this.replayScrip = 0,
+    this.finalWaveHealthMultiplier = 1,
     this.mapPosition,
     List<StageModifier> modifiers = const [],
   }) : pathCells = List.unmodifiable(pathCells),
@@ -44,6 +45,24 @@ class StageDefinition {
   /// including the first; zero for lightweight test fixtures outside
   /// campaign validation.
   final int replayScrip;
+
+  /// Enemy health multiplier on this route's final wave; 1 (no climb) when
+  /// the route has no number.
+  final double finalWaveHealthMultiplier;
+
+  /// Enemy health multiplier for the zero-based [waveIndex]. It climbs in a
+  /// straight line from 1× in the first wave to [finalWaveHealthMultiplier]
+  /// in the last wave, clamped at both ends so an index past the last wave
+  /// (after a win) still reads the final value. A route with one wave or none
+  /// stays at 1×.
+  double healthMultiplierForWave(int waveIndex) {
+    final lastIndex = waves.length - 1;
+    if (lastIndex < 1) {
+      return 1;
+    }
+    final clamped = waveIndex.clamp(0, lastIndex);
+    return 1 + (finalWaveHealthMultiplier - 1) * (clamped / lastIndex);
+  }
 
   /// The stage's centre on the route map, as fractions of the plot (0–1,
   /// y growing downward). Optional so fixtures that never show the map can

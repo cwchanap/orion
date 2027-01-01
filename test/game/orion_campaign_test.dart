@@ -736,6 +736,105 @@ void main() {
       expect(OrionCampaign.validateStages(stages), isEmpty);
     });
 
+    test('health climb runs linearly from 1x in wave 1 to the final wave', () {
+      final stage = _stage(
+        id: 'climb',
+        mainPathOrder: 1,
+        finalWaveHealthMultiplier: 4,
+      );
+
+      expect(stage.waves, hasLength(8));
+      expect(stage.healthMultiplierForWave(0), 1);
+      expect(stage.healthMultiplierForWave(3), closeTo(16 / 7, 1e-9));
+      expect(stage.healthMultiplierForWave(7), 4);
+    });
+
+    test('health climb clamps below wave 1 and past the last wave', () {
+      final stage = _stage(
+        id: 'clamped',
+        mainPathOrder: 1,
+        finalWaveHealthMultiplier: 7,
+      );
+
+      expect(stage.healthMultiplierForWave(-1), 1);
+      expect(stage.healthMultiplierForWave(7), 7);
+      expect(stage.healthMultiplierForWave(8), 7);
+      expect(stage.healthMultiplierForWave(99), 7);
+    });
+
+    test('a route without a final health number stays at 1x', () {
+      final stage = _stage(id: 'no-climb', mainPathOrder: 1);
+
+      expect(stage.finalWaveHealthMultiplier, 1);
+      for (var wave = 0; wave < stage.waves.length; wave += 1) {
+        expect(stage.healthMultiplierForWave(wave), 1);
+      }
+    });
+
+    test('a route with one wave or none stays at 1x', () {
+      final oneWave = _stage(
+        id: 'one-wave',
+        mainPathOrder: 1,
+        waves: const [WaveDefinition(groups: [], clearBonus: 0)],
+        finalWaveHealthMultiplier: 7,
+      );
+      final noWaves = _stage(
+        id: 'no-waves',
+        mainPathOrder: 1,
+        waves: const [],
+        finalWaveHealthMultiplier: 7,
+      );
+
+      expect(oneWave.healthMultiplierForWave(0), 1);
+      expect(noWaves.healthMultiplierForWave(0), 1);
+    });
+
+    test(
+      'validation rejects a final health multiplier below 1, NaN or infinity',
+      () {
+        final invalidStages = [
+          _stage(
+            id: 'stage-1',
+            mainPathOrder: 1,
+            finalWaveHealthMultiplier: 0.9,
+          ),
+          _stage(
+            id: 'stage-2',
+            mainPathOrder: 2,
+            finalWaveHealthMultiplier: double.nan,
+          ),
+          _stage(
+            id: 'stage-3',
+            mainPathOrder: 3,
+            finalWaveHealthMultiplier: double.infinity,
+          ),
+          _stage(id: 'stage-4', mainPathOrder: 4),
+          _stage(id: 'stage-5', mainPathOrder: 5),
+          _stage(
+            id: 'side-a',
+            isMainPath: false,
+            reward: CampaignReward.bonusGold,
+          ),
+          _stage(
+            id: 'side-b',
+            isMainPath: false,
+            reward: CampaignReward.bonusHealth,
+          ),
+        ];
+
+        final errors = OrionCampaign.validateStages(invalidStages);
+
+        for (final id in ['stage-1', 'stage-2', 'stage-3']) {
+          expect(
+            errors,
+            contains(
+              '$id finalWaveHealthMultiplier must be finite and at least 1.',
+            ),
+          );
+        }
+      },
+    );
+
     test('validation rejects zero or negative Scrip payouts', () {
       final invalidStages = [
         _stage(id: 'stage-1', mainPathOrder: 1, firstClearScrip: 0),
@@ -839,6 +938,7 @@ StageDefinition _stage({
   List<WaveDefinition>? waves,
   int firstClearScrip = 900,
   int replayScrip = 100,
+  double finalWaveHealthMultiplier = 1,
   ({double x, double y})? mapPosition = const (x: 0.5, y: 0.5),
 }) {
   return StageDefinition(
@@ -850,6 +950,7 @@ StageDefinition _stage({
     reward: reward,
     firstClearScrip: firstClearScrip,
     replayScrip: replayScrip,
+    finalWaveHealthMultiplier: finalWaveHealthMultiplier,
     mapPosition: mapPosition,
   );
 }
