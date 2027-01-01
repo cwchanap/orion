@@ -763,7 +763,11 @@ void main() {
     });
 
     test('a route without a final health number stays at 1x', () {
-      final stage = _stage(id: 'no-climb', mainPathOrder: 1);
+      final stage = StageDefinition(
+        id: 'no-climb',
+        pathCells: const [GridPosition(0, 0), GridPosition(1, 0)],
+        waves: GameBalance.waves,
+      );
 
       expect(stage.finalWaveHealthMultiplier, 1);
       for (var wave = 0; wave < stage.waves.length; wave += 1) {
