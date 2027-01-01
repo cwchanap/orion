@@ -13,6 +13,10 @@ import 'enemy_component.dart';
 mixin BoardDrawing on Component {
   void renderLaneMarks(Canvas canvas) {}
 
+  /// Light lying flat on the ground, drawn after the lane and its banks and
+  /// before the marks.
+  void renderGroundLight(Canvas canvas) {}
+
   void renderSnowMarks(Canvas canvas) {}
 
   /// Shots and effects in mid-air, in tilted board coordinates.
@@ -89,6 +93,9 @@ void renderBattle(
         () =>
             board.renderTerrain(canvas, westEdge: westEdge - board.position.x),
       );
+    }
+    for (final component in drawn) {
+      inPlace(component, () => component.renderGroundLight(canvas));
     }
     for (final component in drawn) {
       inPlace(component, () => component.renderLaneMarks(canvas));

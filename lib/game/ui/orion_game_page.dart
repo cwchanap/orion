@@ -216,7 +216,8 @@ class OrionGamePage extends StatefulWidget {
 /// over a stored flag it could not see.
 typedef _FirstMissionGuideRead = ({bool? value, bool failed});
 
-class _OrionGamePageState extends State<OrionGamePage> {
+class _OrionGamePageState extends State<OrionGamePage>
+    with WidgetsBindingObserver {
   OrionDefenseGame? _game;
   int? _inspectedTowerId;
   final GlobalKey _gameWidgetKey = GlobalKey();
@@ -320,6 +321,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
   GameMusicController? _ownedGameMusicController;
   late final AppLifecycleListener _appLifecycleListener;
   bool _appForeground = true;
+  bool _reduceMotion = false;
   VoidCallback? _gameSnapshotListener;
 
   /// The feedback this page created, if any. Non-null only when no
@@ -364,6 +366,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
     _appForeground =
         lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
@@ -403,6 +406,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
   // teardown (widget unmount / app root disposal).
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _appLifecycleListener.dispose();
     _appForeground = false;
     _listenToGame(null);
@@ -415,6 +419,30 @@ class _OrionGamePageState extends State<OrionGamePage> {
     if (!mounted) return;
     _appForeground = state == AppLifecycleState.resumed;
     _syncMusic();
+  }
+
+  /// On when either device signal asks for reduced motion: Android/web's
+  /// "disable animations" or iOS's "reduce motion".
+  bool _readSystemReduceMotion() {
+    final accessibility = View.of(
+      context,
+    ).platformDispatcher.accessibilityFeatures;
+    return (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        (MediaQuery.maybeReduceMotionOf(context) ?? false) ||
+        accessibility.disableAnimations ||
+        accessibility.reduceMotion;
+  }
+
+  void _syncReduceMotion() {
+    final reduceMotion = _readSystemReduceMotion();
+    _reduceMotion = reduceMotion;
+    _game?.reduceMotion = reduceMotion;
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    if (!mounted) return;
+    _syncReduceMotion();
   }
 
   void _resetCameraGesture() {
@@ -478,6 +506,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
     // follows the language too.
     _l10n = context.l10n;
     _game?.l10n = _l10n;
+    _syncReduceMotion();
     if (_didPrecacheCommandDeckAssets) return;
     _didPrecacheCommandDeckAssets = true;
     for (final fileName in const [
@@ -2383,7 +2412,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       context: context,
       builder: (context) => FeedbackSettingsSheet(
         initialPreferences: _feedbackPreferences,
-        reduceMotion: MediaQuery.disableAnimationsOf(context),
+        reduceMotion: _reduceMotion,
         onLanguageChanged: widget.onLanguageChanged,
         onReplayTutorial: () async {
           // The sheet confirms only after this future completes, so the flags
@@ -2544,6 +2573,7 @@ class _OrionGamePageState extends State<OrionGamePage> {
       onReturnToMap: _returnFromMissionReport,
       gameFeedback: _gameFeedback,
       l10n: context.l10n,
+      reduceMotion: _reduceMotion,
     );
     widget.onGameCreated?.call(game);
 

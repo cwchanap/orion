@@ -25,6 +25,7 @@ enum BoardEndpoint {
     fallbackColor: Color(0xFF58C4F6),
     haloColor: Color(0xE646E6FF),
     haloSigma: 12,
+    glowRadius: 2.3,
   ),
 
   /// The Orion Hearth. Anyone who reaches it is behind it.
@@ -39,6 +40,7 @@ enum BoardEndpoint {
     fallbackColor: Color(0xFFFFD166),
     haloColor: Color(0xF2FFC857),
     haloSigma: 16,
+    glowRadius: 3.6,
   );
 
   const BoardEndpoint({
@@ -52,6 +54,7 @@ enum BoardEndpoint {
     required this.fallbackColor,
     required this.haloColor,
     required this.haloSigma,
+    required this.glowRadius,
   });
 
   final GameSprite sprite;
@@ -77,6 +80,9 @@ enum BoardEndpoint {
 
   /// Halo blur on the design kit's 46.75-unit cell.
   final double haloSigma;
+
+  /// Radius of the glow it lays on the ground, in cells.
+  final double glowRadius;
 }
 
 /// The gate or the Hearth, standing on the centre of its lane cell.
@@ -94,10 +100,38 @@ class BoardEndpointComponent extends PositionComponent
   final double cellSize;
   final GameSpriteSheet? spriteSheet;
 
+  /// Unscaled real seconds the battle has run without pause, for the Hearth's
+  /// flicker. The game writes it before drawing.
+  double ambientTime = 0;
+
+  /// Holds the Hearth's glow at its normal radius when the device asks for
+  /// reduced motion.
+  bool reduceMotion = false;
+
   static const double _kitCellSize = 46.75;
 
   late final Paint _fallbackPaint = Paint()..color = endpoint.fallbackColor;
   final Paint _footShadowPaint = Paint()..color = footShadowColor;
+  final Paint _glowPaint = Paint()
+    ..blendMode = BlendMode.plus
+    ..isAntiAlias = true;
+
+  /// The Hearth's radius flicker: a pure ±5% function of ambient time.
+  static double glowFlicker(double ambientTime) =>
+      1 +
+      0.05 *
+          (0.7 * math.sin(ambientTime * 3.1) +
+              0.3 * math.sin(ambientTime * 7.3 + 1.1));
+
+  /// Current ground glow radius in board units, with the Hearth's flicker
+  /// applied unless reduced motion is on.
+  @visibleForTesting
+  double get glowRadius {
+    final flicker = endpoint == BoardEndpoint.hearth && !reduceMotion
+        ? glowFlicker(ambientTime)
+        : 1.0;
+    return endpoint.glowRadius * cellSize * flicker;
+  }
 
   @override
   double get depth => position.y + endpoint.depthOffset * cellSize;
@@ -113,6 +147,24 @@ class BoardEndpointComponent extends PositionComponent
       side,
       side,
     );
+  }
+
+  @override
+  void renderGroundLight(Canvas canvas) {
+    final radius = glowRadius;
+    if (radius <= 0) return;
+    final color = endpoint.haloColor;
+    _glowPaint.shader = Gradient.radial(
+      Offset.zero,
+      radius,
+      [
+        color.withValues(alpha: 0.3),
+        color.withValues(alpha: 0.12),
+        color.withValues(alpha: 0),
+      ],
+      const [0, 0.55, 1],
+    );
+    canvas.drawCircle(Offset.zero, radius, _glowPaint);
   }
 
   @override

@@ -87,6 +87,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     this.onEndlessWaveCleared,
     this.onReturnToMap,
     this.gameFeedback = const NoOpGameFeedback(),
+    this.reduceMotion = false,
     AppLocalizations? l10n,
   }) : l10n = l10n ?? englishL10n,
        stage = stage ?? OrionCampaign.stageOne,
@@ -202,6 +203,10 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   });
   static const double autoStartCountdownSeconds = 3;
 
+  /// Whether the device asks for reduced motion; stops the ambient clock and
+  /// the Hearth's flicker.
+  bool reduceMotion;
+  double _ambientTime = 0;
   bool _isPaused = false;
   double _speedMultiplier = defaultSpeedMultiplier;
   bool _autoStartEnabled = false;
@@ -383,6 +388,11 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   void debugSetSceneryPieces(List<SceneryPiece> pieces) {
     _sceneryPieces = pieces;
   }
+
+  /// Unscaled real seconds the battle has run, for scenery, light and snow.
+  /// It keeps running across resizes and restarts and stops while paused or
+  /// Reduced Motion is on.
+  double get ambientTime => _ambientTime;
 
   bool get isPaused => _isPaused;
   double get speedMultiplier => _speedMultiplier;
@@ -607,6 +617,11 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
     }
     canvas.translate(_boardTranslation.dx, _boardTranslation.dy);
     canvas.scale(_boardScale);
+    for (final endpoint in _endpoints) {
+      endpoint
+        ..ambientTime = _ambientTime
+        ..reduceMotion = reduceMotion;
+    }
     renderBattle(
       canvas,
       components: children,
@@ -1173,6 +1188,9 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
         });
       }
       return;
+    }
+    if (!reduceMotion) {
+      _ambientTime += dt;
     }
     final scaledDt = dt * _speedMultiplier;
 

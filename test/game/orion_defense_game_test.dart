@@ -1085,7 +1085,7 @@ void main() {
         );
 
         // The gate and the Hearth show their shipped art on their cells, and
-        // nothing of them reaches further than the halo.
+        // nothing of them reaches further than the halo or the ground glow.
         for (final end in ends) {
           end.removeFromParent();
         }
@@ -1094,11 +1094,11 @@ void main() {
         final markerPixels = diffPixels(bareFrame, emptyFrame);
         final markerInk = <BoardEndpoint, Set<int>>{};
         final outside = {...markerPixels};
+        final scale = rowPitch / (40 * math.cos(36 * math.pi / 180));
         for (final end in ends) {
           final cell = end.endpoint == BoardEndpoint.gate
               ? BoardLayout.pathCells.first
               : BoardLayout.pathCells.last;
-          final scale = rowPitch / (40 * math.cos(36 * math.pi / 180));
           final centre = emptyGame.boardCellCenter(cell);
           final art = Rect.fromLTRB(
             centre.dx + end.artRect.left * scale,
@@ -1114,8 +1114,19 @@ void main() {
             greaterThan(40),
             reason: end.endpoint.name,
           );
+          // The ground glow is a flat circle that the tilt squashes into an
+          // oval around the cell's centre.
+          final glowX =
+              end.endpoint.glowRadius * rowPitch / math.cos(36 * math.pi / 180);
+          final glowY = end.endpoint.glowRadius * rowPitch;
+          bool inGlow(Offset point) {
+            final dx = (point.dx - centre.dx) / glowX;
+            final dy = (point.dy - centre.dy) / glowY;
+            return dx * dx + dy * dy <= 1;
+          }
+
           outside.removeWhere(
-            (pixel) => art.inflate(14).contains(pointOf(pixel)),
+            (pixel) => art.contains(pointOf(pixel)) || inGlow(pointOf(pixel)),
           );
         }
         expect(outside, isEmpty);
@@ -7844,6 +7855,88 @@ void main() {
             reason:
                 'each mounted tower must render exactly once per frame '
                 '(frame $frameIndex)',
+          );
+        }
+      }
+    });
+  });
+
+  group('ambient time and ground light', () {
+    test('ambient time ignores speed, stops when paused, survives resize', () {
+      final game = OrionDefenseGame(squad: testGameSquad);
+      game.onGameResize(Vector2(390, 844));
+      expect(game.ambientTime, 0);
+
+      game.update(0.5);
+      expect(game.ambientTime, closeTo(0.5, 1e-9));
+
+      game.setSpeedMultiplier(3);
+      game.update(0.25);
+      expect(game.ambientTime, closeTo(0.75, 1e-9));
+
+      game.togglePause();
+      game.update(0.5);
+      expect(game.ambientTime, closeTo(0.75, 1e-9));
+
+      game.togglePause();
+      game.onGameResize(Vector2(320, 568));
+      expect(game.ambientTime, closeTo(0.75, 1e-9));
+      game.update(0.25);
+      expect(game.ambientTime, closeTo(1.0, 1e-9));
+    });
+
+    test('reduced motion holds ambient time until it is turned off', () {
+      final game = OrionDefenseGame(squad: testGameSquad, reduceMotion: true);
+      game.onGameResize(Vector2(390, 844));
+      expect(game.reduceMotion, isTrue);
+      game.update(1);
+      expect(game.ambientTime, 0);
+
+      game.reduceMotion = false;
+      game.update(1);
+      expect(game.ambientTime, closeTo(1, 1e-9));
+
+      game.reduceMotion = true;
+      game.update(1);
+      expect(game.ambientTime, closeTo(1, 1e-9));
+    });
+
+    test('each route glows from its own gate and Hearth', () {
+      for (final stage in OrionCampaign.stages) {
+        final game = OrionDefenseGame(stage: stage, squad: testGameSquad);
+        game.onGameResize(Vector2(390, 844));
+        final board = game.children.whereType<BoardComponent>().single;
+        final endpoints = game.children
+            .whereType<BoardEndpointComponent>()
+            .toList();
+        expect(endpoints, hasLength(2), reason: stage.id);
+        for (final endpoint in endpoints) {
+          final cell = endpoint.endpoint == BoardEndpoint.gate
+              ? stage.pathCells.first
+              : stage.pathCells.last;
+          final expected = Offset(
+            board.position.x + (cell.column + 0.5) * board.cellSize,
+            board.position.y + (cell.row + 0.5) * board.cellSize,
+          );
+          expect(
+            endpoint.position.x,
+            closeTo(expected.dx, 1e-6),
+            reason: '${stage.id} ${endpoint.endpoint.name}',
+          );
+          expect(
+            endpoint.position.y,
+            closeTo(expected.dy, 1e-6),
+            reason: '${stage.id} ${endpoint.endpoint.name}',
+          );
+          final canvas = TestRecordingCanvas();
+          endpoint.renderGroundLight(canvas);
+          final circle = canvas.invocations.singleWhere(
+            (invocation) => invocation.invocation.memberName == #drawCircle,
+          );
+          expect(
+            circle.invocation.positionalArguments[0],
+            Offset.zero,
+            reason: '${stage.id} ${endpoint.endpoint.name}',
           );
         }
       }
