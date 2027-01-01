@@ -1093,8 +1093,43 @@ void main() {
         }
         emptyGame.processLifecycleEvents();
         final bareFrame = await frame(emptyGame);
+
+        Future<ByteData> withEndpoints(
+          List<BoardEndpointComponent> added,
+        ) async {
+          for (final component in added) {
+            emptyGame.add(component);
+          }
+          emptyGame.processLifecycleEvents();
+          final data = await frame(emptyGame);
+          for (final component in added) {
+            component.removeFromParent();
+          }
+          emptyGame.processLifecycleEvents();
+          return data;
+        }
+
+        // Same loaded board and ground light, with only the upright art
+        // absent (glow-only) or replaced by the fallback circles.
+        final glowOnlyFrame = await withEndpoints([
+          for (final end in ends)
+            _GlowOnlyEndpoint(
+              endpoint: end.endpoint,
+              cellSize: end.cellSize,
+              position: end.position.clone(),
+            ),
+        ]);
+        final fallbackCircleFrame = await withEndpoints([
+          for (final end in ends)
+            BoardEndpointComponent(
+              endpoint: end.endpoint,
+              cellSize: end.cellSize,
+              position: end.position.clone(),
+            ),
+        ]);
+
         final markerPixels = diffPixels(bareFrame, emptyFrame);
-        final markerInk = <BoardEndpoint, Set<int>>{};
+        final artInk = <BoardEndpoint, Set<int>>{};
         final outside = {...markerPixels};
         final scale = rowPitch / (40 * math.cos(36 * math.pi / 180));
         for (final end in ends) {
@@ -1108,14 +1143,44 @@ void main() {
             centre.dx + end.artRect.right * scale,
             centre.dy + end.artRect.bottom * scale,
           );
-          markerInk[end.endpoint] = markerPixels
-              .where((pixel) => art.contains(pointOf(pixel)))
-              .toSet();
+          // Art-only ink: inside the art rect and different from both the
+          // glow-only frame and the fallback-circle frame, so neither the
+          // ground glow nor a fallback circle can stand in for the shipped
+          // art.
+          Set<int> artOnlyInk(ByteData candidate) => {
+            for (final pixel in diffPixels(glowOnlyFrame, candidate))
+              if (art.contains(pointOf(pixel)) &&
+                  !samePixel(fallbackCircleFrame, candidate, pixel))
+                pixel,
+          };
+          final ink = artOnlyInk(emptyFrame);
+          artInk[end.endpoint] = ink;
+          expect(ink.length, greaterThan(40), reason: end.endpoint.name);
+
+          // The glow alone touches plenty of pixels inside the art rect: an
+          // unisolated mask could count it as art.
+          final glowInArt = diffPixels(
+            bareFrame,
+            glowOnlyFrame,
+          ).where((pixel) => art.contains(pointOf(pixel))).length;
           expect(
-            markerInk[end.endpoint]!.length,
+            glowInArt,
             greaterThan(40),
-            reason: end.endpoint.name,
+            reason: '${end.endpoint.name}: glow-only overlaps the art rect',
           );
+          // A frame with no shipped upright art (glow only, or fallback
+          // circles) cannot meet the art-ink threshold.
+          expect(
+            artOnlyInk(glowOnlyFrame).length,
+            lessThanOrEqualTo(40),
+            reason: '${end.endpoint.name}: glow alone is not art ink',
+          );
+          expect(
+            artOnlyInk(fallbackCircleFrame).length,
+            lessThanOrEqualTo(40),
+            reason: '${end.endpoint.name}: fallback circle is not art ink',
+          );
+
           // The ground glow is a flat circle that the tilt squashes into an
           // oval around the cell's centre.
           final glowX =
@@ -1145,7 +1210,7 @@ void main() {
             expect(tower.placedTower.position, cell);
             expect(tower.chibiSprite, isNotNull);
             final memberFrame = await frame(game);
-            final ink = markerInk[end]!;
+            final ink = artInk[end]!;
             final hidden = ink
                 .where((pixel) => !samePixel(emptyFrame, memberFrame, pixel))
                 .length;
@@ -8733,4 +8798,17 @@ void _tapPoint(OrionDefenseGame game, Offset point) {
 class _ShoutingL10n extends AppLocalizationsEn {
   @override
   String get toastSelectMember => 'SELECT A MEMBER';
+}
+
+/// A board endpoint that keeps its ground light but draws no upright art,
+/// halo or fallback circle.
+class _GlowOnlyEndpoint extends BoardEndpointComponent {
+  _GlowOnlyEndpoint({
+    required super.endpoint,
+    required super.cellSize,
+    super.position,
+  });
+
+  @override
+  void renderUpright(Canvas canvas) {}
 }
