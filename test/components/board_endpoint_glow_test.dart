@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/components/board_endpoint_component.dart';
 
 const _cellSize = 40.0;
-const _background = Color(0xFF202830);
+// A representative snow-blue ground: the glow must read warm/cool over it.
+const _snowBackground = Color(0xFF7C94C6);
 
 BoardEndpointComponent _endpoint(BoardEndpoint endpoint) =>
     BoardEndpointComponent(endpoint: endpoint, cellSize: _cellSize);
@@ -16,7 +17,7 @@ Future<ByteData> _render(
 }) async {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder)
-    ..drawColor(_background, BlendMode.src)
+    ..drawColor(_snowBackground, BlendMode.src)
     ..translate(size / 2, size / 2);
   component.renderGroundLight(canvas);
   final picture = recorder.endRecording();
@@ -78,8 +79,9 @@ void main() {
     }
   });
 
-  test('the glow brightens the ground and stops at its radius', () async {
-    const background = [0x20, 0x28, 0x30];
+  test('the glow brightens snow warm for the Hearth and cool for the gate, '
+      'stopping at its radius', () async {
+    const background = [0x7C, 0x94, 0xC6];
     const half = 360 ~/ 2;
     for (final endpoint in BoardEndpoint.values) {
       final data = await _render(_endpoint(endpoint));
@@ -91,19 +93,38 @@ void main() {
       final centre = pixelAt(half, half);
       final far = pixelAt(half, half - 170);
       expect(far, [...background, 255], reason: endpoint.name);
+      final delta = [for (var c = 0; c < 3; c += 1) centre[c] - background[c]];
+      // Additive light never darkens a channel and must strictly brighten at
+      // least one (a no-op draw cannot pass).
       expect(
-        centre.take(3).toList() != background &&
-            [
-              for (var c = 0; c < 3; c += 1) centre[c] >= background[c],
-            ].every((brighter) => brighter),
+        delta.every((increase) => increase >= -1) &&
+            delta.any((increase) => increase > 0),
         isTrue,
-        reason: '${endpoint.name}: $centre',
+        reason: '${endpoint.name}: ${centre.take(3).toList()}',
       );
-      expect(
-        centre[0] > centre[2],
-        endpoint == BoardEndpoint.hearth,
-        reason: '${endpoint.name} warm or cold: $centre',
-      );
+      if (endpoint == BoardEndpoint.hearth) {
+        expect(
+          delta[0],
+          greaterThan(delta[1]),
+          reason: 'Hearth glow adds more red than green: $delta',
+        );
+        expect(
+          centre[0],
+          greaterThan(centre[1]),
+          reason: 'lit snow reads warm (red over green): $centre',
+        );
+      } else {
+        expect(
+          delta[2],
+          greaterThan(delta[0]),
+          reason: 'gate glow stays cool (blue over red): $delta',
+        );
+        expect(
+          delta[1],
+          greaterThan(delta[0]),
+          reason: 'gate glow stays cool (green over red): $delta',
+        );
+      }
     }
   });
 }
