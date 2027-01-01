@@ -126,6 +126,137 @@ void main() {
     expect(BoardProjection.rimWidthAt(cell), closeTo(cell * 0.048, 1e-9));
   });
 
+  test('the shared list uses the mockup layout', () {
+    final backRow = BoardScenery.pieces
+        .where((piece) => piece.kind == SceneryKind.pineTall && piece.y < -1)
+        .toList();
+    expect(backRow, hasLength(15));
+    expect(
+      backRow.map((piece) => piece.x).toList(),
+      orderedEquals([
+        -4.6,
+        -3.3,
+        -2.1,
+        -0.9,
+        0.3,
+        1.6,
+        2.8,
+        4.1,
+        5.3,
+        6.6,
+        7.8,
+        9.1,
+        10.3,
+        11.5,
+        12.7,
+      ]),
+    );
+    expect(
+      backRow.map((piece) => piece.y).toList(),
+      orderedEquals([
+        -2.3,
+        -1.9,
+        -2.4,
+        -2.0,
+        -2.3,
+        -1.9,
+        -2.4,
+        -2.0,
+        -2.3,
+        -1.9,
+        -2.4,
+        -2.0,
+        -2.3,
+        -1.9,
+        -2.4,
+      ]),
+    );
+    expect(
+      backRow.map((piece) => piece.size).toList(),
+      orderedEquals([
+        2.5,
+        2.3,
+        2.6,
+        2.3,
+        2.5,
+        2.2,
+        2.6,
+        2.3,
+        2.5,
+        2.2,
+        2.6,
+        2.3,
+        2.5,
+        2.3,
+        2.5,
+      ]),
+    );
+
+    void expectPiece(SceneryKind kind, double x, double y, double size) {
+      final matches = BoardScenery.pieces.where(
+        (piece) =>
+            piece.kind == kind &&
+            piece.x == x &&
+            piece.y == y &&
+            piece.size == size,
+      );
+      expect(matches, hasLength(1), reason: '${kind.name} ($x, $y, $size)');
+    }
+
+    expectPiece(SceneryKind.pineMedium, 12.5, 1.8, 1.9);
+    expectPiece(SceneryKind.pineTall, 11.7, 3.7, 2.2);
+    expectPiece(SceneryKind.pineMedium, 10.4, 12.2, 1.9);
+    expectPiece(SceneryKind.pineMedium, 7.9, 15, 1.8);
+    expect(
+      BoardScenery.pieces.where((piece) => piece.x == 7.79 && piece.y == 14.97),
+      isEmpty,
+      reason: 'the tall transcription pine hid the foreground lantern',
+    );
+  });
+
+  test('shadow footprints follow each art base', () {
+    final projection = projectionFor(OrionCampaign.stageOne.pathCells);
+    const expected = {
+      SceneryKind.pineTall: (0.0, 0.27),
+      SceneryKind.pineMedium: (0.0, 0.27),
+      SceneryKind.pineSmall: (0.0, 0.27),
+      SceneryKind.rockCluster: (0.0, 0.42),
+      SceneryKind.rockLarge: (0.0, 0.42),
+      SceneryKind.lanternPost: (-0.16, 0.14),
+      SceneryKind.palisade: (0.0, 0.44),
+      SceneryKind.supplyCrates: (0.03, 0.40),
+    };
+
+    for (final kind in SceneryKind.values) {
+      const pieceSize = 2.0;
+      final piece = SceneryPiece(kind, 1.5, 4.5, pieceSize);
+      final rect = BoardScenery.shadowRect(piece, projection);
+      final feet = BoardScenery.feetOnBoard(piece, projection);
+      final (xOffset, halfWidth) = expected[kind]!;
+      final scale = pieceSize * projection.cellSize;
+      expect(
+        rect.center.dx,
+        closeTo(feet.dx + xOffset * scale, 1e-9),
+        reason: '${kind.name} shadow x',
+      );
+      expect(
+        rect.center.dy,
+        closeTo(feet.dy, 1e-9),
+        reason: '${kind.name} shadow y',
+      );
+      expect(
+        rect.width,
+        closeTo(halfWidth * 2 * scale, 1e-9),
+        reason: '${kind.name} shadow width',
+      );
+      expect(
+        rect.height,
+        closeTo(0.09 * 2 * scale, 1e-9),
+        reason: '${kind.name} shadow height',
+      );
+    }
+  });
+
   for (final stage in OrionCampaign.stages) {
     test('${stage.id}: kept pieces clear the painted grid and west lane', () {
       final projection = projectionFor(stage.pathCells);
@@ -195,7 +326,7 @@ void main() {
     final bankIntruder = const SceneryPiece(
       SceneryKind.pineSmall,
       -1.5,
-      0.84,
+      0.9,
       1.45,
     );
     final bankBox = BoardScenery.uprightBox(bankIntruder, projection);
@@ -216,7 +347,7 @@ void main() {
     final rimIntruder = const SceneryPiece(
       SceneryKind.pineSmall,
       -1.5,
-      0.62,
+      0.82,
       1.45,
     );
     final rimBox = BoardScenery.uprightBox(rimIntruder, projection);

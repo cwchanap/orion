@@ -165,8 +165,8 @@ class BoardEndpointComponent extends PositionComponent
       Offset.zero,
       radius,
       [
-        color.withValues(alpha: 0.3),
-        color.withValues(alpha: 0.12),
+        color.withValues(alpha: 0.6),
+        color.withValues(alpha: 0.25),
         color.withValues(alpha: 0),
       ],
       const [0, 0.55, 1],

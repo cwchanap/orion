@@ -47,7 +47,7 @@ Future<Sprite> _spriteFromRows(List<List<int>> rows) async {
 /// Top half opaque [color], bottom half transparent: the opaque half shows
 /// the image rect, the transparent half lets the shadow underneath show.
 Future<Sprite> _halfOpaque(int color) {
-  final transparent = color & 0x00FFFFFF;
+  const transparent = 0x00000000;
   return _spriteFromRows([
     for (var y = 0; y < 8; y += 1)
       [for (var x = 0; x < 8; x += 1) y < 4 ? color : transparent],
@@ -106,7 +106,6 @@ void main() {
   test('each kind renders its sprite into its uprightBox and shadow', () async {
     final sprite = await _halfOpaque(magenta);
     final box = BoardScenery.uprightBox(piece, _projection);
-    final shadow = BoardScenery.shadowRect(piece, _projection);
     final alpha = footShadowColor.a;
     final expectedShadow = Color.fromARGB(
       0xFF,
@@ -117,6 +116,7 @@ void main() {
 
     for (final kind in SceneryKind.values) {
       final kindPiece = SceneryPiece(kind, piece.x, piece.y, piece.size);
+      final shadow = BoardScenery.shadowRect(kindPiece, _projection);
       final painter = BoardSceneryPainter(
         spriteFor: (lookup) => lookup == kind ? sprite : null,
       );

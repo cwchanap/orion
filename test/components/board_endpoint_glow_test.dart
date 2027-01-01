@@ -14,10 +14,11 @@ BoardEndpointComponent _endpoint(BoardEndpoint endpoint) =>
 Future<ByteData> _render(
   BoardEndpointComponent component, {
   int size = 360,
+  Color background = _snowBackground,
 }) async {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder)
-    ..drawColor(_snowBackground, BlendMode.src)
+    ..drawColor(background, BlendMode.src)
     ..translate(size / 2, size / 2);
   component.renderGroundLight(canvas);
   final picture = recorder.endRecording();
@@ -76,6 +77,36 @@ void main() {
     for (final time in const [0.0, 0.4, 1.1, 2.3, 4.7]) {
       hearth.ambientTime = time;
       expect(hearth.glowRadius, closeTo(base, 1e-9));
+    }
+  });
+
+  test('the mockup light is strong enough over dark ground', () async {
+    const black = Color(0xFF000000);
+    const half = 360 ~/ 2;
+    for (final endpoint in BoardEndpoint.values) {
+      final component = _endpoint(endpoint);
+      final data = await _render(component, background: black);
+      List<int> pixelAt(int x, int y) {
+        final index = (y * 360 + x) * 4;
+        return [for (var c = 0; c < 4; c += 1) data.getUint8(index + c)];
+      }
+
+      final channel = endpoint == BoardEndpoint.hearth ? 0 : 1;
+      final centre = pixelAt(half, half)[channel];
+      final halfway = pixelAt(
+        half - (component.glowRadius / 2).round(),
+        half,
+      )[channel];
+      expect(
+        centre,
+        greaterThan(120),
+        reason: '${endpoint.name} centre channel: $centre',
+      );
+      expect(
+        halfway,
+        greaterThan(55),
+        reason: '${endpoint.name} halfway channel: $halfway',
+      );
     }
   });
 
