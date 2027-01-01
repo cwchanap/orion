@@ -6,6 +6,7 @@ import 'package:orion/game/components/snowfall_painter.dart';
 import 'package:orion/game/feedback/game_feedback.dart';
 import 'package:orion/game/onboarding/first_mission_guide_store.dart';
 import 'package:orion/game/orion_defense_game.dart';
+import 'package:orion/game/ui/feedback_settings_sheet.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_game_page.dart';
 import 'package:orion/game/ui/orion_theme_data.dart';
@@ -192,5 +193,43 @@ void main() {
       tester,
       onlySignal: const FakeAccessibilityFeatures(disableAnimations: true),
     );
+  });
+
+  testWidgets('an open Settings sheet follows each signal live', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const off = FakeAccessibilityFeatures();
+    const iosOn = FakeAccessibilityFeatures(reduceMotion: true);
+    const androidOn = FakeAccessibilityFeatures(disableAnimations: true);
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue = off;
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+
+    await _mountStage(tester);
+    // The stage view has no Settings entry: return to the patrol map after
+    // creating the battle, then open Settings once and leave it open.
+    await tester.tap(find.byKey(const ValueKey('world-map-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(findOrionTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FeedbackSettingsSheet), findsOneWidget);
+    expect(find.text('Follows system • Off'), findsOneWidget);
+
+    for (final on in const [iosOn, androidOn]) {
+      tester.binding.platformDispatcher.accessibilityFeaturesTestValue = on;
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(FeedbackSettingsSheet), findsOneWidget);
+      expect(find.text('Follows system • On'), findsOneWidget);
+
+      tester.binding.platformDispatcher.accessibilityFeaturesTestValue = off;
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(FeedbackSettingsSheet), findsOneWidget);
+      expect(find.text('Follows system • Off'), findsOneWidget);
+    }
   });
 }
