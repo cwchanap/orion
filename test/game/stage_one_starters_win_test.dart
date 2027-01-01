@@ -19,12 +19,13 @@ import 'package:orion/game/l10n/stage_text.dart';
 ///
 /// 1. The two fresh-profile starters (Haruto + Mio at level 1) clear
 ///    `OrionCampaign.stageOne`. ORION-61 also proves they lose the last
-///    three main routes; at 1× those three runs still win, so they fail
-///    until the per-route health climb lands.
+///    three main routes; these proofs pass with the per-route health climb
+///    in place and would fail on a flat 1× build, where those three runs
+///    still win.
 /// 2. A moderate-progression six-member E–C squad at persistent level 4
 ///    and level 20 clears all seven campaign routes.
-/// 3. On The Cold Heart, level 20 earns a better medal than level 4; both
-///    are Gold at 1×, so this fails until the climb lands.
+/// 3. On The Cold Heart, level 20 earns a better medal than level 4. This
+///    proof passes with the climb; on a flat 1× build both runs are Gold.
 ///
 /// Each proof runs the real game loop — all scripted waves, real spawns,
 /// real combat through `game.update(1/30)`, real module drafts, the real
