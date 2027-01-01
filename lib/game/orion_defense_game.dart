@@ -379,6 +379,7 @@ class OrionDefenseGame extends FlameGame with TapCallbacks, HasTimeScale {
   int get emittedFeedbackCueCount => _emittedFeedbackCues;
 
   /// The loaded ORION-59 scenery art, drawn on the ground before the lane.
+  @visibleForTesting
   GameScenerySprites? get scenerySprites => _scenerySprites;
 
   @visibleForTesting
