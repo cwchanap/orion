@@ -37,6 +37,7 @@ The **Patrol Map** has **seven routes**: five main-route patrols and two optiona
 - **Progression** is local: clearing a route unlocks later routes, and cleared routes stay replayable.
 - **Medals** — Clear, Silver, and Gold — are awarded based on the Hearth health you preserve at victory. Your best medal per route is saved; every payout, including replays, follows the medal your current clear earns.
 - **Side routes** grant permanent rewards (bonus Gold or bonus Hearth health) when cleared.
+- **Rising danger** — on every route except Ember Road, enemy health climbs wave by wave from 1× in wave 1 to that route's final-wave multiplier (up to 7× on The Cold Heart); Endless keeps its own per-loop growth.
 - **Endless** — any cleared route can be run endlessly with per-loop enemy growth, tracking your best wave count per route.
 - **Codex** — an in-game, searchable reference browses every combat style, signature, and Frostbitten archetype so you can plan counters without leaving the game.
 
