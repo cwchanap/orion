@@ -33,10 +33,8 @@ class SceneryPiece {
 
 /// The shared scenery layout and its two clearance rules, in board cells.
 ///
-/// The 94 positions were transcribed from the ORION-60 mockup captures at
-/// 390x844 and 320x568; the standalone mockup HTML list was not available.
-/// Sizes were tuned against the real ORION-59 art, which fills its square
-/// box more than the mockup stand-ins did.
+/// The 94 positions come unchanged from the ORION-60 mockup HTML's
+/// `const LAYOUT`, with its kind names mapped to the ORION-59 pack.
 class BoardScenery {
   const BoardScenery._();
 
@@ -44,111 +42,107 @@ class BoardScenery {
   /// top.
   static const double artFeetFraction = 488 / 512;
 
-  /// The shadow's radius, as a fraction of the piece's size, in flat cells.
-  static const double shadowRadiusFactor = 0.25;
-
   /// Every piece of scenery, shared by all routes. Routes differ only by the
   /// pieces they leave out.
   static const List<SceneryPiece> pieces = [
-    // Behind the board: far row of tall pines.
-    SceneryPiece(SceneryKind.pineTall, -4.5, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, -3.37, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, -2.24, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, -1.11, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 0.02, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 1.15, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 2.28, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 3.41, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 4.54, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 5.67, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 6.8, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 7.93, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 9.06, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 10.19, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 11.32, -2.6, 2.22),
-    SceneryPiece(SceneryKind.pineTall, 12.45, -2.6, 2.22),
-    // Behind the board: nearer row of pines.
-    SceneryPiece(SceneryKind.pineMedium, -4.0, -1.05, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, -2.75, -0.71, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, -1.55, -0.95, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, -0.3, -0.68, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, 0.9, -0.85, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, 2.2, -0.61, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, 3.4, -0.75, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 4.7, -0.54, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 5.9, -0.85, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 7.1, -0.75, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 8.4, -0.78, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 9.75, -0.71, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 11.0, -0.78, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, 12.2, -0.84, 1.45),
-    // West of the board.
-    SceneryPiece(SceneryKind.pineTall, -2.9, 1.15, 2.22),
-    SceneryPiece(SceneryKind.pineTall, -1.4, 1.45, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, -4.5, 1.57, 1.85),
-    SceneryPiece(SceneryKind.rockLarge, -0.76, 2.93, 0.9),
-    SceneryPiece(SceneryKind.pineSmall, -2.0, 3.32, 1.45),
-    SceneryPiece(SceneryKind.pineTall, -3.7, 3.7, 2.22),
-    SceneryPiece(SceneryKind.rockCluster, -2.7, 5.0, 0.7),
-    SceneryPiece(SceneryKind.pineSmall, -1.1, 4.72, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, -4.5, 5.26, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, -2.0, 6.32, 1.45),
-    SceneryPiece(SceneryKind.pineTall, -3.41, 7.01, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, -1.05, 7.65, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, -4.5, 8.33, 1.45),
-    SceneryPiece(SceneryKind.rockLarge, -2.3, 8.73, 0.9),
-    SceneryPiece(SceneryKind.pineTall, -3.41, 10.01, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, -1.21, 10.18, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, -4.47, 10.85, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, -4.4, 11.3, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, -2.1, 11.95, 1.45),
-    // East of the board.
-    SceneryPiece(SceneryKind.pineTall, 10.8, 1.18, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, 9.1, 1.45, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, 9.9, 3.13, 1.45),
-    SceneryPiece(SceneryKind.pineSmall, 12.3, 1.55, 1.45),
-    SceneryPiece(SceneryKind.pineSmall, 11.5, 2.9, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, 12.5, 5.53, 1.85),
-    SceneryPiece(SceneryKind.pineTall, 9.25, 5.56, 2.22),
-    SceneryPiece(SceneryKind.pineSmall, 10.7, 5.83, 1.45),
-    SceneryPiece(SceneryKind.pineTall, 11.7, 7.69, 2.22),
-    SceneryPiece(SceneryKind.pineSmall, 8.9, 7.0, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, 12.5, 9.74, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, 11.2, 10.32, 1.45),
-    SceneryPiece(SceneryKind.rockCluster, 8.7, 11.15, 0.7),
-    SceneryPiece(SceneryKind.pineTall, 12.1, 12.61, 2.22),
-    SceneryPiece(SceneryKind.pineSmall, 9.2, 14.33, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, 12.5, 15.14, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 9.3, 17.06, 1.85),
-    SceneryPiece(SceneryKind.pineSmall, 11.8, 17.23, 1.45),
-    SceneryPiece(SceneryKind.pineTall, 10.8, 20.2, 2.22),
-    SceneryPiece(SceneryKind.rockLarge, 8.7, 3.75, 0.9),
-    SceneryPiece(SceneryKind.palisade, 9.95, 8.5, 1.35),
-    SceneryPiece(SceneryKind.lanternPost, 8.85, 9.5, 1.0),
-    SceneryPiece(SceneryKind.supplyCrates, 9.68, 10.2, 1.15),
-    // Below the board.
-    SceneryPiece(SceneryKind.rockCluster, 3.89, 13.3, 0.7),
-    SceneryPiece(SceneryKind.supplyCrates, 6.4, 13.75, 1.15),
-    SceneryPiece(SceneryKind.pineSmall, 0.36, 13.94, 1.45),
-    SceneryPiece(SceneryKind.rockLarge, 2.79, 14.45, 0.9),
-    SceneryPiece(SceneryKind.pineTall, -3.0, 14.4, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, -1.1, 14.4, 1.85),
-    SceneryPiece(SceneryKind.palisade, 5.09, 14.5, 1.35),
-    SceneryPiece(SceneryKind.pineMedium, 1.6, 14.56, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, -4.43, 14.73, 1.85),
-    SceneryPiece(SceneryKind.pineTall, 7.79, 14.97, 2.22),
-    SceneryPiece(SceneryKind.rockCluster, 3.99, 16.22, 0.7),
-    SceneryPiece(SceneryKind.pineSmall, -2.0, 16.52, 1.45),
-    SceneryPiece(SceneryKind.pineTall, -0.2, 16.92, 2.22),
-    SceneryPiece(SceneryKind.pineSmall, 5.5, 16.92, 1.45),
-    SceneryPiece(SceneryKind.pineMedium, -3.82, 16.96, 1.85),
-    SceneryPiece(SceneryKind.pineMedium, 2.39, 16.96, 1.85),
-    SceneryPiece(SceneryKind.pineTall, 6.99, 17.23, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, 0.89, 19.55, 1.85),
-    SceneryPiece(SceneryKind.pineTall, -2.62, 19.59, 2.22),
-    SceneryPiece(SceneryKind.pineMedium, 8.09, 19.76, 1.85),
-    SceneryPiece(SceneryKind.pineTall, 4.38, 19.79, 2.22),
-    SceneryPiece(SceneryKind.lanternPost, 7.4, 13.5, 1.0),
+    // Treeline behind the board: a tall back row and a lower front row.
+    SceneryPiece(SceneryKind.pineTall, -4.6, -2.3, 2.5),
+    SceneryPiece(SceneryKind.pineTall, -3.3, -1.9, 2.3),
+    SceneryPiece(SceneryKind.pineTall, -2.1, -2.4, 2.6),
+    SceneryPiece(SceneryKind.pineTall, -0.9, -2.0, 2.3),
+    SceneryPiece(SceneryKind.pineTall, 0.3, -2.3, 2.5),
+    SceneryPiece(SceneryKind.pineTall, 1.6, -1.9, 2.2),
+    SceneryPiece(SceneryKind.pineTall, 2.8, -2.4, 2.6),
+    SceneryPiece(SceneryKind.pineTall, 4.1, -2.0, 2.3),
+    SceneryPiece(SceneryKind.pineTall, 5.3, -2.3, 2.5),
+    SceneryPiece(SceneryKind.pineTall, 6.6, -1.9, 2.2),
+    SceneryPiece(SceneryKind.pineTall, 7.8, -2.4, 2.6),
+    SceneryPiece(SceneryKind.pineTall, 9.1, -2.0, 2.3),
+    SceneryPiece(SceneryKind.pineTall, 10.3, -2.3, 2.5),
+    SceneryPiece(SceneryKind.pineTall, 11.5, -1.9, 2.3),
+    SceneryPiece(SceneryKind.pineTall, 12.7, -2.4, 2.5),
+    SceneryPiece(SceneryKind.pineMedium, -4.0, -0.8, 1.9),
+    SceneryPiece(SceneryKind.pineMedium, -1.5, -0.75, 1.9),
+    SceneryPiece(SceneryKind.pineMedium, 0.9, -0.8, 1.8),
+    SceneryPiece(SceneryKind.pineMedium, 3.4, -0.7, 1.7),
+    SceneryPiece(SceneryKind.pineMedium, 5.9, -0.8, 1.8),
+    SceneryPiece(SceneryKind.pineMedium, 8.4, -0.75, 1.9),
+    SceneryPiece(SceneryKind.pineMedium, 10.9, -0.8, 1.9),
+    SceneryPiece(SceneryKind.pineSmall, -2.8, -0.6, 1.5),
+    SceneryPiece(SceneryKind.pineSmall, -0.3, -0.65, 1.4),
+    SceneryPiece(SceneryKind.pineSmall, 2.2, -0.6, 1.4),
+    SceneryPiece(SceneryKind.pineSmall, 4.7, -0.6, 1.4),
+    SceneryPiece(SceneryKind.pineSmall, 7.2, -0.65, 1.4),
+    SceneryPiece(SceneryKind.pineSmall, 9.7, -0.6, 1.5),
+    SceneryPiece(SceneryKind.pineSmall, 12.2, -0.65, 1.5),
+    // West side. Pieces on a route's entrance lane are left out.
+    SceneryPiece(SceneryKind.pineMedium, -1.15, 1.5, 1.9),
+    SceneryPiece(SceneryKind.pineTall, -2.9, 1.2, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, -4.5, 1.8, 1.9),
+    SceneryPiece(SceneryKind.rockLarge, -0.75, 2.9, 1.1),
+    SceneryPiece(SceneryKind.pineSmall, -2.0, 3.4, 1.5),
+    SceneryPiece(SceneryKind.pineTall, -3.7, 3.7, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, -1.1, 4.9, 1.9),
+    SceneryPiece(SceneryKind.rockCluster, -2.7, 5.0, 0.9),
+    SceneryPiece(SceneryKind.pineMedium, -4.6, 5.5, 1.9),
+    SceneryPiece(SceneryKind.pineSmall, -2.0, 6.4, 1.5),
+    SceneryPiece(SceneryKind.pineTall, -3.4, 7.0, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, -1.05, 7.7, 1.8),
+    SceneryPiece(SceneryKind.pineSmall, -4.7, 8.4, 1.5),
+    SceneryPiece(SceneryKind.rockLarge, -2.3, 8.7, 1.1),
+    SceneryPiece(SceneryKind.pineTall, -3.4, 10.0, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, -1.2, 10.2, 1.9),
+    SceneryPiece(SceneryKind.pineMedium, -4.8, 11.2, 1.9),
+    SceneryPiece(SceneryKind.pineSmall, -2.1, 12.0, 1.5),
+    // East side, with the camp near the Hearth.
+    SceneryPiece(SceneryKind.pineMedium, 9.1, 1.5, 1.9),
+    SceneryPiece(SceneryKind.pineTall, 10.8, 1.2, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, 12.5, 1.8, 1.9),
+    SceneryPiece(SceneryKind.pineSmall, 9.9, 3.2, 1.5),
+    SceneryPiece(SceneryKind.rockLarge, 8.8, 3.6, 1.1),
+    SceneryPiece(SceneryKind.pineTall, 11.7, 3.7, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, 9.2, 5.6, 1.9),
+    SceneryPiece(SceneryKind.pineMedium, 12.6, 5.6, 1.9),
+    SceneryPiece(SceneryKind.pineSmall, 10.7, 5.9, 1.5),
+    SceneryPiece(SceneryKind.pineSmall, 8.95, 7.4, 1.4),
+    SceneryPiece(SceneryKind.pineTall, 11.7, 7.7, 2.2),
+    SceneryPiece(SceneryKind.palisade, 10.0, 8.4, 1.6),
+    SceneryPiece(SceneryKind.lanternPost, 8.85, 9.2, 1.3),
+    SceneryPiece(SceneryKind.pineMedium, 12.7, 9.8, 1.9),
+    SceneryPiece(SceneryKind.supplyCrates, 9.7, 10.1, 1.2),
+    SceneryPiece(SceneryKind.pineSmall, 11.2, 10.4, 1.5),
+    SceneryPiece(SceneryKind.rockCluster, 8.7, 11.2, 0.9),
+    SceneryPiece(SceneryKind.pineMedium, 10.4, 12.2, 1.9),
+    SceneryPiece(SceneryKind.pineTall, 12.2, 12.6, 2.2),
+    // Foreground, below the last row.
+    SceneryPiece(SceneryKind.rockCluster, 3.9, 13.3, 0.9),
+    SceneryPiece(SceneryKind.lanternPost, 7.45, 13.55, 1.2),
+    SceneryPiece(SceneryKind.supplyCrates, 6.4, 13.7, 1.15),
+    SceneryPiece(SceneryKind.pineSmall, 0.35, 14.0, 1.5),
+    SceneryPiece(SceneryKind.pineMedium, 1.6, 14.6, 1.8),
+    SceneryPiece(SceneryKind.rockLarge, 2.8, 14.4, 1.1),
+    SceneryPiece(SceneryKind.palisade, 5.1, 14.5, 1.4),
+    SceneryPiece(SceneryKind.pineMedium, -1.1, 14.3, 1.9),
+    SceneryPiece(SceneryKind.pineTall, -3.0, 14.4, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, -4.7, 14.8, 1.8),
+    SceneryPiece(SceneryKind.pineMedium, 7.9, 15.0, 1.8),
+    SceneryPiece(SceneryKind.pineSmall, 9.2, 14.4, 1.5),
+    SceneryPiece(SceneryKind.pineTall, 10.9, 15.0, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, 12.7, 15.2, 1.9),
+    SceneryPiece(SceneryKind.pineTall, -0.2, 16.9, 2.3),
+    SceneryPiece(SceneryKind.pineSmall, -2.0, 16.6, 1.5),
+    SceneryPiece(SceneryKind.pineMedium, -3.8, 17.0, 1.9),
+    SceneryPiece(SceneryKind.pineMedium, 2.4, 17.0, 1.9),
+    SceneryPiece(SceneryKind.rockCluster, 4.0, 16.2, 0.9),
+    SceneryPiece(SceneryKind.pineSmall, 5.5, 17.0, 1.5),
+    SceneryPiece(SceneryKind.pineTall, 7.0, 17.2, 2.3),
+    SceneryPiece(SceneryKind.pineMedium, 9.3, 17.1, 1.9),
+    SceneryPiece(SceneryKind.pineSmall, 11.8, 17.3, 1.5),
+    SceneryPiece(SceneryKind.pineMedium, 0.9, 19.6, 1.9),
+    SceneryPiece(SceneryKind.pineTall, -2.6, 19.6, 2.2),
+    SceneryPiece(SceneryKind.pineTall, 4.4, 19.8, 2.2),
+    SceneryPiece(SceneryKind.pineMedium, 8.1, 19.8, 1.9),
+    SceneryPiece(SceneryKind.pineTall, 10.8, 19.8, 2.2),
   ];
 
   /// The kept pieces for a route: the shared list minus any piece that would
@@ -206,22 +200,34 @@ class BoardScenery {
   }
 
   /// The soft oval shadow's footprint on the tilted board, in board
-  /// coordinates.
-  ///
-  /// It is a flat circle of radius [shadowRadiusFactor] times the piece's size
-  /// in the snow ground frame, squashed by the projection. Draw it with
+  /// coordinates. The offsets and widths follow the visible base of each
+  /// piece's art, as shares of its square side; every shadow is 0.18 side
+  /// tall, matching the mockup's flat ovals. Draw it with
   /// `canvas.drawOval(shadowRect, paint)` so the painter and the rules share
   /// one footprint.
   static Rect shadowRect(SceneryPiece piece, BoardProjection projection) {
     final feet = feetOnBoard(piece, projection);
-    final radius = piece.size * projection.cellSize * shadowRadiusFactor;
-    final rowScale = projection.groundTransform(0).scaleY;
+    final scale = piece.size * projection.cellSize;
+    final (xOffset, halfWidth) = _shadowFootprints[piece.kind]!;
     return Rect.fromCenter(
-      center: feet,
-      width: radius * 2,
-      height: radius * 2 * rowScale,
+      center: feet + Offset(xOffset * scale, 0),
+      width: halfWidth * 2 * scale,
+      height: 0.09 * 2 * scale,
     );
   }
+
+  /// Shadow centre x offset and half-width by kind, as shares of the piece's
+  /// square side.
+  static const Map<SceneryKind, (double, double)> _shadowFootprints = {
+    SceneryKind.pineTall: (0, 0.27),
+    SceneryKind.pineMedium: (0, 0.27),
+    SceneryKind.pineSmall: (0, 0.27),
+    SceneryKind.rockCluster: (0, 0.42),
+    SceneryKind.rockLarge: (0, 0.42),
+    SceneryKind.lanternPost: (-0.16, 0.14),
+    SceneryKind.palisade: (0, 0.44),
+    SceneryKind.supplyCrates: (0.03, 0.40),
+  };
 
   /// The protected 8x12 grid as drawn on the snow, including the half of the
   /// painted rim that lies outside the snow's edge.
