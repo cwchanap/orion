@@ -3,12 +3,13 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flame/cache.dart' show Images;
-import 'package:flame/components.dart' show Vector2;
+import 'package:flame/components.dart' show Sprite, Vector2;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/assets/game_scenery_sprites.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
 import 'package:orion/game/components/board_backdrop_component.dart';
+import 'package:orion/game/components/board_component.dart';
 import 'package:orion/game/components/board_endpoint_component.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/orion_defense_game.dart';
@@ -111,6 +112,54 @@ Future<void> _replaceBackdrop(OrionDefenseGame game, Image? image) async {
   game.processLifecycleEvents();
 }
 
+Future<void> _replaceBoard(OrionDefenseGame game, BoardComponent board) async {
+  for (final component in game.children.whereType<BoardComponent>().toList()) {
+    component.removeFromParent();
+  }
+  game.update(0);
+  game.processLifecycleEvents();
+  game.add(board);
+  game.update(0);
+  game.processLifecycleEvents();
+}
+
+Rect _screenUprightBox(
+  OrionDefenseGame game,
+  BoardProjection projection,
+  SceneryPiece piece,
+) {
+  final frame = _screenFrame(game, projection, piece);
+  final box = BoardScenery.uprightBox(piece, projection);
+  final boxOffset = box.topLeft - BoardScenery.feetOnBoard(piece, projection);
+  return Rect.fromLTWH(
+    frame.feet.dx + boxOffset.dx * frame.scale,
+    frame.feet.dy + boxOffset.dy * frame.scale,
+    box.width * frame.scale,
+    box.height * frame.scale,
+  );
+}
+
+int _spriteAlphaAt(
+  Sprite sprite,
+  ByteData imageData,
+  Rect screenBox,
+  Offset point,
+) {
+  if (!screenBox.contains(point)) return 0;
+  final x =
+      (sprite.src.left +
+              (point.dx - screenBox.left) / screenBox.width * sprite.src.width)
+          .floor();
+  final y =
+      (sprite.src.top +
+              (point.dy - screenBox.top) / screenBox.height * sprite.src.height)
+          .floor();
+  if (x < 0 || x >= sprite.image.width || y < 0 || y >= sprite.image.height) {
+    return 0;
+  }
+  return imageData.getUint8((y * sprite.image.width + x) * 4 + 3);
+}
+
 ({Offset feet, double scale}) _screenFrame(
   OrionDefenseGame game,
   BoardProjection projection,
@@ -187,7 +236,7 @@ void main() {
       final lanePiece = SceneryPiece(
         SceneryKind.rockLarge,
         laneCell.column + 0.5,
-        laneCell.row + 0.5,
+        laneCell.row + 1.25,
         2.5,
       );
       game.debugSetSceneryPieces([lanePiece]);
@@ -200,16 +249,61 @@ void main() {
         reason: 'the injected piece still draws outside the lane',
       );
       final laneCentre = game.boardCellCenter(laneCell);
-      for (final dx in const [-2.0, 0.0, 2.0]) {
-        for (final dy in const [-2.0, 0.0, 2.0]) {
-          final pixel = _pixelIndex(laneCentre + Offset(dx, dy));
-          expect(
-            _maxDiff(laneCovered, laneBare, pixel),
-            lessThanOrEqualTo(2),
-            reason:
-                'the lane covers the piece at ${laneCentre + Offset(dx, dy)}',
-          );
-        }
+      final laneSamples = [
+        for (final dx in const [-2.0, 0.0, 2.0])
+          for (final dy in const [-2.0, 0.0, 2.0]) laneCentre + Offset(dx, dy),
+      ];
+      for (final point in laneSamples) {
+        expect(
+          _maxDiff(laneCovered, laneBare, _pixelIndex(point)),
+          lessThanOrEqualTo(2),
+          reason: 'the lane covers the piece at $point',
+        );
+      }
+
+      // The sampled lane pixels must be rock body, not only its soft shadow:
+      // without the lane, at least one opaque sprite pixel changes there.
+      final board = game.children.whereType<BoardComponent>().single;
+      await _replaceBoard(
+        game,
+        _LanelessBoardComponent(
+          cellSize: board.cellSize,
+          pathCells: board.pathCells,
+          bankRise: board.bankRise,
+          pathTiles: board.pathTiles,
+          position: board.position.clone(),
+          priority: board.priority,
+        ),
+      );
+      game.debugSetSceneryPieces([lanePiece]);
+      final lanelessRock = await _frame(game);
+      game.debugSetSceneryPieces(const []);
+      final lanelessBare = await _frame(game);
+      await _replaceBoard(game, board);
+
+      final rockSprite = sprites.sprite(SceneryKind.rockLarge)!;
+      final rockImageData = await rockSprite.image.toByteData(
+        format: ImageByteFormat.rawRgba,
+      );
+      final rockBox = _screenUprightBox(game, projection, lanePiece);
+      final exposedBodySamples = [
+        for (final point in laneSamples)
+          if (_spriteAlphaAt(rockSprite, rockImageData!, rockBox, point) >=
+                  200 &&
+              _maxDiff(lanelessRock, lanelessBare, _pixelIndex(point)) > 20)
+            point,
+      ];
+      expect(
+        exposedBodySamples,
+        isNotEmpty,
+        reason: 'the rock body must cross the sampled lane pixels',
+      );
+      for (final point in exposedBodySamples) {
+        expect(
+          _maxDiff(laneCovered, laneBare, _pixelIndex(point)),
+          lessThanOrEqualTo(2),
+          reason: 'the lane hides the rock body at $point',
+        );
       }
 
       // Before characters: a deployed member hides the piece behind it.
@@ -297,15 +391,7 @@ void main() {
         (p) => p.kind == SceneryKind.rockCluster && p.y > 13 && p.y < 14,
       );
       final fit = _screenFrame(game, projection, piece);
-      final box = BoardScenery.uprightBox(piece, projection);
-      final boxOffset =
-          box.topLeft - BoardScenery.feetOnBoard(piece, projection);
-      final fitBox = Rect.fromLTWH(
-        fit.feet.dx + boxOffset.dx * fit.scale,
-        fit.feet.dy + boxOffset.dy * fit.scale,
-        box.width * fit.scale,
-        box.height * fit.scale,
-      );
+      final fitBox = _screenUprightBox(game, projection, piece);
       Offset? chosen;
       var chosenDiff = 0;
       for (var y = fitBox.top.floor(); y <= fitBox.bottom.floor(); y += 1) {
@@ -433,6 +519,20 @@ void main() {
     final wonFrame = await _frame(game);
     expect(wonFrame.getUint8(groundPixel * 4 + 3), 0xFF);
   });
+}
+
+class _LanelessBoardComponent extends BoardComponent {
+  _LanelessBoardComponent({
+    required super.cellSize,
+    required super.pathCells,
+    super.bankRise,
+    super.pathTiles,
+    super.position,
+    super.priority,
+  });
+
+  @override
+  void renderTerrain(Canvas canvas, {double westEdge = 0}) {}
 }
 
 class _FailingImages extends Images {
