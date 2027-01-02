@@ -22,26 +22,26 @@ An agent runs all of these. One platform is enough, because nothing here is plat
 
 **Automated tests**
 
-- [ ] `dart format --output=none --set-exit-if-changed .` is clean, `flutter analyze` reports nothing new, the full `flutter test` run passes, and `flutter build web --release` succeeds.
-- [ ] Haruto and Mio at level 1 win Ember Road and lose Dead Foundry, Aurora Gate and The Cold Heart.
-- [ ] Six E to C members win all seven routes, side routes included, at level 4 and at level 20. Only level 4 on Dead Foundry and The Cold Heart may let the boss through.
-- [ ] On The Cold Heart, level 20 earns a better medal than level 4 with the same squad, cells and upgrades.
-- [ ] On The Cold Heart, wave 8 is 7× in the campaign and 1× in Endless, and Endless wave 9 is 1.6×, in both the getter and the preview.
-- [ ] All seven numbers are pinned. Ember Road's multiplier is 1× in all eight waves. Each other route starts at 1×, ends at its number and never goes past it, also after a win.
-- [ ] Campaign validation rejects a number below 1, NaN and infinity.
-- [ ] The open scanner at 320 wide shows the exact +600% text in English, Japanese and Traditional Chinese, with no overflow.
-- [ ] Endless multipliers, prices, gold and Scrip tests pass without edits.
-- [ ] The end-to-end smoke test in `integration_test/` passes in CI.
+- [x] `dart format --output=none --set-exit-if-changed .` is clean, `flutter analyze` reports nothing new, the full `flutter test` run passes, and `flutter build web --release` succeeds.
+- [x] Haruto and Mio at level 1 win Ember Road and lose Dead Foundry, Aurora Gate and The Cold Heart.
+- [x] Six E to C members win all seven routes, side routes included, at level 4 and at level 20. Only level 4 on Dead Foundry and The Cold Heart may let the boss through.
+- [x] On The Cold Heart, level 20 earns a better medal than level 4 with the same squad, cells and upgrades.
+- [x] On The Cold Heart, wave 8 is 7× in the campaign and 1× in Endless, and Endless wave 9 is 1.6×, in both the getter and the preview.
+- [x] All seven numbers are pinned. Ember Road's multiplier is 1× in all eight waves. Each other route starts at 1×, ends at its number and never goes past it, also after a win.
+- [x] Campaign validation rejects a number below 1, NaN and infinity.
+- [x] The open scanner at 320 wide shows the exact +600% text in English, Japanese and Traditional Chinese, with no overflow.
+- [x] Endless multipliers, prices, gold and Scrip tests pass without edits.
+- [x] The end-to-end smoke test in `integration_test/` passes in CI.
 
 **End to end in the browser** (release web build, driven by Playwright MCP at 390 × 844 with touch, starting from a prepared save that has Frozen Rail Yard unlocked)
 
-- [ ] On Ember Road, the open scanner shows no enemy health line in wave 1 or wave 2.
-- [ ] On Frozen Rail Yard, the line is absent in wave 1. After clearing wave 1, the scanner shows +43% for wave 2.
-- [ ] The browser console shows no errors.
+- [x] On Ember Road, the open scanner shows no enemy health line in wave 1 or wave 2.
+- [x] On Frozen Rail Yard, the line is absent in wave 1. After clearing wave 1, the scanner shows +43% for wave 2.
+- [x] The browser console shows no errors.
 
 **Visual check** (screenshots, since this change has no new design and so no mockup)
 
-- [ ] The open scanner for wave 8 of The Cold Heart at 390 × 844 and 320 × 568 shows "+600%" in full, with nothing cut off or overlapping.
-- [ ] The open scanner for wave 2 of Ember Road at both sizes shows no enemy health line.
-- [ ] All four pictures come from the widget test captures, so no full campaign has to be played.
-- [ ] The screenshots are on the PR and the Plane ticket.
+- [x] The open scanner for wave 8 of The Cold Heart at 390 × 844 and 320 × 568 shows "+600%" in full, with nothing cut off or overlapping.
+- [x] The open scanner for wave 2 of Ember Road at both sizes shows no enemy health line.
+- [x] All four pictures come from the widget test captures, so no full campaign has to be played.
+- [x] The screenshots are on the PR and the Plane ticket.

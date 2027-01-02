@@ -82,6 +82,8 @@ void main() {
         expect(run.game.snapshot.wavesCleared, lessThan(stage.waves.length));
         expect(run.feedback.leaks, greaterThan(0));
         expect(run.evidence.spawned, greaterThan(0));
+        expect(run.evidence.projectilesSeen, isTrue);
+        expect(run.feedback.kills, greaterThan(0));
         expect(run.completions, isEmpty);
       });
     }

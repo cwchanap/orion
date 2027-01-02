@@ -12,6 +12,7 @@ import 'package:orion/game/ui/orion_theme_data.dart';
 import 'package:orion/game/ui/next_wave_scanner.dart';
 import 'package:orion/game/ui/orion_atlas_sprite.dart';
 import 'package:orion/game/ui/orion_surface.dart';
+import 'package:orion/game/util/format.dart';
 
 import '../support/orion_finders.dart';
 import '../support/command_deck_fixtures.dart';
@@ -178,7 +179,10 @@ Future<void> captureOpenScanner(
   await tester.pump();
 
   if (multiplier > 1) {
-    expect(find.text('ENEMIES +600% HEALTH'), findsOneWidget);
+    expect(
+      find.text(englishL10n.scannerEnemyHealth(percent(multiplier - 1))),
+      findsOneWidget,
+    );
   } else {
     expect(find.textContaining('HEALTH'), findsNothing);
   }
