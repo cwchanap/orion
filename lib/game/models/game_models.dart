@@ -1530,7 +1530,11 @@ class GameBalance {
       groups: groups,
       traits: traits,
       clearBonus: effectiveClearBonus,
-      recommendedTowerTypes: _recommendedTowerTypes(wave, unlockedTowerTypes),
+      recommendedTowerTypes: _recommendedTowerTypes(
+        wave,
+        traits,
+        unlockedTowerTypes,
+      ),
       enemyHealthMultiplier: enemyHealthMultiplier,
     );
   }
@@ -1587,6 +1591,7 @@ class GameBalance {
 
   static List<TowerType> _recommendedTowerTypes(
     WaveDefinition wave,
+    Set<EnemyTrait> traits,
     List<TowerType> unlockedTowerTypes,
   ) {
     final recommendations = <TowerType>[];
@@ -1595,18 +1600,20 @@ class GameBalance {
     // fixed trait order, so a trait carried only by a later group is not
     // crowded out by earlier groups' answers. A tower already recommended
     // for another trait counts as this trait's answer when it counters it.
-    for (final trait in _orderedTraitsForWave(wave)) {
-      final answered = recommendations.any(
-        (towerType) => _counterTowersForTrait(trait).contains(towerType),
-      );
+    for (final trait in traits) {
+      final counters = counterTowersForTrait(trait);
+      final answered = recommendations.any(counters.contains);
       if (answered) {
         continue;
       }
-      for (final towerType in _counterTowersForTrait(trait)) {
+      for (final towerType in counters) {
         if (!unlockedTowerTypes.contains(towerType)) {
           continue;
         }
         recommendations.add(towerType);
+        if (recommendations.length == 3) {
+          return List.unmodifiable(recommendations);
+        }
         break;
       }
     }
@@ -1618,7 +1625,7 @@ class GameBalance {
           if (!group.enemyStats.hasTrait(trait)) {
             continue;
           }
-          for (final towerType in _counterTowersForTrait(trait)) {
+          for (final towerType in counterTowersForTrait(trait)) {
             if (!unlockedTowerTypes.contains(towerType)) {
               continue;
             }
@@ -1636,7 +1643,7 @@ class GameBalance {
     return List.unmodifiable(recommendations);
   }
 
-  static List<TowerType> _counterTowersForTrait(EnemyTrait trait) {
+  static List<TowerType> counterTowersForTrait(EnemyTrait trait) {
     return switch (trait) {
       EnemyTrait.shielded => const [TowerType.ionChain],
       EnemyTrait.armored ||

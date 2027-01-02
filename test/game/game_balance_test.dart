@@ -1368,21 +1368,6 @@ void main() {
   });
 
   group('Scanner recommendations for mixed waves', () {
-    /// Pinned copy of the trait→answer table inside GameBalance (private
-    /// there): the sweep checks that every trait the squad can answer gets
-    /// an answer in the advice, so it needs the same mapping.
-    const answersForTrait = <EnemyTrait, Set<TowerType>>{
-      EnemyTrait.armored: {TowerType.rocket, TowerType.railgun},
-      EnemyTrait.shielded: {TowerType.ionChain},
-      EnemyTrait.swarm: {
-        TowerType.rocket,
-        TowerType.cryo,
-        TowerType.gravityWell,
-      },
-      EnemyTrait.regen: {TowerType.laser, TowerType.ionChain, TowerType.nanite},
-      EnemyTrait.heavy: {TowerType.rocket, TowerType.railgun},
-    };
-
     /// The catalog enemy carrying only [trait], so a trait mix becomes one
     /// single-trait group per trait.
     const archetypeForTrait = <EnemyTrait, EnemyArchetype>{
@@ -1480,7 +1465,7 @@ void main() {
         reason: '$label lists ${recommended.length} styles',
       );
       for (final trait in preview.traits) {
-        final answers = answersForTrait[trait]!;
+        final answers = GameBalance.counterTowersForTrait(trait);
         if (!unlockedTowerTypes.any(answers.contains)) {
           continue;
         }
