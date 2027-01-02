@@ -603,9 +603,15 @@ void main() {
     expect(find.text('BOSS'), findsOneWidget);
     expect(find.text('SCRAP-PLATED'), findsOneWidget);
     expect(find.text('x1'), findsOneWidget);
-    expect(find.text('x10'), findsOneWidget);
-    for (final label in ['BOSS', 'SCRAP-PLATED', 'x1', 'x10']) {
-      final rect = tester.getRect(find.text(label));
+    expect(find.text('x7'), findsNWidgets(2));
+    for (final finder in [
+      find.text('BOSS'),
+      find.text('SCRAP-PLATED'),
+      find.text('x1'),
+      find.text('x7').first,
+      find.text('x7').at(1),
+    ]) {
+      final rect = tester.getRect(finder);
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(360));
     }
@@ -650,7 +656,7 @@ void main() {
             rect.bottom <= viewport.bottom;
       }
 
-      final group = find.descendant(of: intel, matching: find.text('x10'));
+      final group = find.descendant(of: intel, matching: find.text('x7')).first;
       final boss = find.descendant(of: intel, matching: find.text('BOSS'));
       final visibleTraits = preview.traits
           .map(
@@ -1247,22 +1253,30 @@ void main() {
       );
       // At 3x the leading-trait picker front-loads the trait that fits
       // ('BRUTE'); 'SCRAP-PLATED' stays reachable one scroll away.
-      for (final label in ['BOSS', 'x10', 'BRUTE']) {
-        expect(find.text(label), findsOneWidget);
-        _expectWithinViewport(tester, find.text(label), const Size(360, 640));
-        final bounds = tester.getRect(find.text(label));
+      expect(find.text('x7'), findsNWidgets(2));
+      for (final finder in [
+        find.text('BOSS'),
+        find.text('x7').first,
+        find.text('BRUTE'),
+      ]) {
+        expect(finder, findsOneWidget);
+        _expectWithinViewport(tester, finder, const Size(360, 640));
+        final bounds = tester.getRect(finder);
         final viewport = tester.getRect(scrollable);
         expect(bounds.top, greaterThanOrEqualTo(viewport.top));
         expect(bounds.bottom, lessThanOrEqualTo(viewport.bottom));
         expect(bounds.left, greaterThanOrEqualTo(viewport.left));
         expect(bounds.right, lessThanOrEqualTo(viewport.right));
       }
-      for (final label in ['x1', 'SCRAP-PLATED']) {
-        final text = find.text(label);
-        expect(text, findsOneWidget);
-        await tester.ensureVisible(text);
+      for (final finder in [
+        find.text('x7').at(1),
+        find.text('x1'),
+        find.text('SCRAP-PLATED'),
+      ]) {
+        expect(finder, findsOneWidget);
+        await tester.ensureVisible(finder);
         await tester.pumpAndSettle();
-        final bounds = tester.getRect(text);
+        final bounds = tester.getRect(finder);
         final viewport = tester.getRect(scrollable);
         expect(bounds.top, greaterThanOrEqualTo(viewport.top));
         expect(bounds.bottom, lessThanOrEqualTo(viewport.bottom));
