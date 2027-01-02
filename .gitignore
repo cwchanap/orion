@@ -71,3 +71,4 @@ app.*.map.json
 /docs/superpowers/validation/**/*.[aA][vV][iI][fF]
 /docs/superpowers/validation/**/*.[hH][eE][iI][cC]
 /docs/superpowers/validation/**/*.[hH][eE][iI][fF]
+.codegraph/
