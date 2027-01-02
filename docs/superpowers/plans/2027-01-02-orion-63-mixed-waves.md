@@ -6,7 +6,7 @@ One PR. The implementation lands on the same draft PR as these two documents. Re
 
 ## Steps
 
-1. **Catalog test first.** In `orion_campaign_test.dart`, walk the six later routes: waves 1 and 2 have exactly one group, and waves 3 to 8 have at least two groups of different enemy types, not counting the boss. Every later group has a start delay above zero. In the same step, add a test to `orion_defense_game_test.dart` that runs Frozen Rail Yard's wave 3 through the real game loop: enemies appear one at a time, and the first ice-shelled one comes at least 0.85 seconds after the last basic one. Both fail until step 2.
+1. **Catalog test first.** In `orion_campaign_test.dart`, walk the six later routes: waves 1 and 2 have exactly one group, and waves 3 to 8 have at least two groups of different enemy types, not counting the boss. Each later group's start delay equals the longer of its own and the previous group's spawn interval, and the boss's delay stays 2.5 seconds. Check the exact values: a rule that only copies the previous interval is too short at 10 of the 38 boundaries. In the same step, add a test to `orion_defense_game_test.dart` that runs Frozen Rail Yard's wave 3 through the real game loop in small updates. The fifth basic enemy is due at 3.40 seconds and the first ice-shelled one at 4.30: just before 4.30 there are five enemies, just after it six. Both tests fail until step 2.
 2. **The tables.** In `orion_campaign.dart`, let the wave helper take a list of groups per wave, and enter the two tables from the spec. The helper also sets the gap between groups from spec section 3. Ember Road, clear bonuses, spawn intervals and the boss delay stay as they are.
 3. **Old counts in four tests.**
    - `stage_modifier_rules_test.dart`: the swarm bonus on Sunken Depot is 331 gold instead of 253, in the check and in the test's name.
@@ -24,7 +24,7 @@ An agent runs all of these. One platform is enough, because nothing here is plat
 **Automated tests**
 
 - [ ] `dart format --output=none --set-exit-if-changed .` is clean, `flutter analyze` reports nothing new, the full `flutter test` run passes, and `flutter build web --release` succeeds.
-- [ ] On the six later routes, waves 1 and 2 have one group and waves 3 to 8 have at least two enemy types before any boss. No two groups start in the same frame. Ember Road's existing wave tests pass without edits.
+- [ ] On the six later routes, waves 1 and 2 have one group and waves 3 to 8 have at least two enemy types before any boss. Every start delay between groups has the exact value from the spec. Ember Road's existing wave tests pass without edits.
 - [ ] Haruto and Mio at level 1 win Ember Road and lose Dead Foundry, Aurora Gate and The Cold Heart.
 - [ ] Six E to C members win all seven routes at level 4 and at level 20. Only level 4 on The Cold Heart may let the boss through.
 - [ ] On The Cold Heart, level 20 still earns a better medal than level 4.

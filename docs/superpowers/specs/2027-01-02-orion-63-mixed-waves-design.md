@@ -49,12 +49,14 @@ Names are the enemy ids without "Drone". The order is the spawn order. Waves 1 a
 
 **Same total toughness.** Health plus ice shell, summed over a route without its boss, stays within 2% of today. The ticket calls this "base health". Health alone moves by up to 5.5%, because ice-shelled enemies replace some others.
 
-**Slightly more gold.** Kill gold rises by 0 to 6%. Sunken Depot gains 13% (939 to 1,059), because its route bonus pays extra for swarm enemies and there are more of them. This is accepted: it is an optional route, and ORION-65 rebalances at the end.
+**Slightly more gold.** Kill gold without the boss rises by 0 to 6%. Sunken Depot gains 14% (884 to 1,004, its swarm bonus included), because that bonus pays extra for swarm enemies and there are more of them. This is accepted: it is an optional route, and ORION-65 rebalances at the end.
 
 ## 3. Architecture
 
 - **Data only for the waves.** The private helper that builds the campaign tables takes a list of groups per wave instead of one group, and still adds the boss as the last group of wave 8. Ember Road has used mixed waves since the start, so the spawner, scanner, briefing totals, Codex and Endless need no change.
-- **A gap between groups.** Without one, the spawner puts the first enemy of a group on the board in the same frame, and on the same spot, as the last enemy of the group before it. So the same helper makes every later group wait the longer of the two groups' spawn intervals (0.85 to 1.2 seconds). Large, slow enemies keep their usual distance even behind a swarm. The boss keeps its 2.5 seconds. Ember Road has the same overlap today and keeps it, because its waves are out of scope. Changing the spawner instead would have changed Ember Road's timing too.
+- **A gap between groups.** Without one, the last enemy of a group and the first enemy of the next are due at the same moment and appear on the same spot. So the same helper makes every later group wait the longer of the two groups' spawn intervals (0.85 to 1.2 seconds). Large, slow enemies keep their usual distance even behind a swarm. The boss keeps its 2.5 seconds.
+- **The gap is in game time, not in frames.** The spawner catches up after a long frame: it adds every enemy that is due, and they can then appear together. At 3× speed, a stall of a third of a second is enough. That is how it works within a group today, and it stays.
+- **Ember Road stays as it is.** It has the same overlap between groups today and keeps it, because its waves are out of scope. Changing the spawner instead would have changed Ember Road's timing too.
 - **Campaign validation does not change.** "Two groups from wave 3" is a design choice for the shipped routes, not a rule every test route must follow. A catalog test checks it.
 
 ## 4. Scanner advice for mixed waves
