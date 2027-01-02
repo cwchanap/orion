@@ -1413,8 +1413,9 @@ void main() {
 
     /// Each mix as a wave with one single-trait group per trait, spawning
     /// in reverse trait order so regrowth precedes ice shells — the advice
-    /// must not depend on spawn order. The last wave is the same ordering
-    /// with swarm and heavy crowding the three advice slots.
+    /// must not depend on spawn order. The last wave keeps regrowth before
+    /// ice shells with uneven group sizes, swarm and heavy crowding the
+    /// three advice slots.
     final traitMixWaves = <(String, WaveDefinition)>[
       for (final traits in traitMixes)
         (

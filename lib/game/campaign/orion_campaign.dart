@@ -664,7 +664,8 @@ List<WaveDefinition> _waves(
 }
 
 // A later group waits the longer of its own and the previous group's spawn
-// interval, so consecutive groups never spawn at the same moment.
+// interval, so consecutive groups are never due at the same moment — a long
+// frame can still spawn them together as the spawner catches up.
 List<WaveGroup> _spacedGroups(List<WaveGroup> groups) {
   return [
     for (var index = 0; index < groups.length; index += 1)
