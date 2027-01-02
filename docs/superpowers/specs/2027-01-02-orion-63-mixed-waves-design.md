@@ -80,10 +80,10 @@ Measured for this plan on the baseline, with the tables and the new advice rule 
 | The Cold Heart | 5 of 20, boss gets through | 8 of 20, boss gets through |
 
 - In the full test suite, four existing tests fail. All four only hold old counts.
-- At 390 × 844, every group of the six routes fits on the dock's Incoming line without scrolling. At 320 × 568 the same is true for waves 1 to 7. In wave 8 the last groups need a swipe, as on Ember Road today. The line starts with "BOSS", and the scanner shows the boss on its own card.
+- In English at 390 × 844, every group of the six routes fits on the dock's Incoming line without scrolling. At 320 × 568 the same is true for waves 1 to 7. In wave 8 the last groups need a swipe, as on Ember Road today. The line starts with "BOSS", and the scanner shows the boss on its own card.
 
 ## 6. Trade-offs
 
 - **The scripted runs get slightly easier, not harder.** The gain here is variety. Tuning each ticket on its own would mean tuning the same routes four times.
-- **Groups do not overlap.** They come one after the other, but faster enemies catch up with slower ones on the lane, so types still mix there.
+- **Groups do not overlap.** They come one after the other. Types mix on the lane only when the second group is faster than the first, for example swarm behind heavy.
 - **Frozen Rail Yard ends with ice-shelled enemies on purpose.** Its boss will restore ice shells in ORION-64.
