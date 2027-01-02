@@ -6,13 +6,15 @@ One PR. The implementation lands on the same draft PR as these two documents. Re
 
 ## Steps
 
-1. **Catalog test first.** In `orion_campaign_test.dart`, walk the six later routes: waves 1 and 2 have exactly one group, and waves 3 to 8 have at least two groups of different enemy types, not counting the boss. It fails until step 2.
-2. **The tables.** In `orion_campaign.dart`, let the wave helper take a list of groups per wave, and enter the two tables from the spec. Ember Road, clear bonuses, spawn intervals and the boss delay stay as they are.
+1. **Catalog test first.** In `orion_campaign_test.dart`, walk the six later routes: waves 1 and 2 have exactly one group, and waves 3 to 8 have at least two groups of different enemy types, not counting the boss. Every later group has a start delay above zero. In the same step, add a test to `orion_defense_game_test.dart` that runs Frozen Rail Yard's wave 3 through the real game loop: enemies appear one at a time, and the first ice-shelled one comes at least 0.85 seconds after the last basic one. Both fail until step 2.
+2. **The tables.** In `orion_campaign.dart`, let the wave helper take a list of groups per wave, and enter the two tables from the spec. The helper also sets the gap between groups from spec section 3. Ember Road, clear bonuses, spawn intervals and the boss delay stay as they are.
 3. **Old counts in four tests.**
    - `stage_modifier_rules_test.dart`: the swarm bonus on Sunken Depot is 331 gold instead of 253, in the check and in the test's name.
-   - `mission_chrome_test.dart`: three tests look for "x10" in Dead Foundry's boss wave. It now has two groups of 7, so "x7" appears twice. Take the count from the preview and expect both groups.
+   - `mission_chrome_test.dart`: three tests look for "x10" in Dead Foundry's boss wave. It now has two groups of 7, so "x7" appears twice.
+     - Normal text (360 wide): both "x7" and the boss's "x1" are inside the screen.
+     - 3× text (320 and 360 wide): only the first "x7" has to be visible before scrolling. In the 360 wide test, the second "x7" can be scrolled into view, like "x1" and "SCRAP-PLATED" today.
 4. **Tighter battle proof.** In `stage_one_starters_win_test.dart`, the level 4 squad now kills the boss on Dead Foundry. Only level 4 on The Cold Heart may still let the boss through. Nothing else in that file changes. If a proof fails, change that route's table and the spec in the same commit.
-5. **Scanner advice.** In `game_balance_test.dart`, add a test over every campaign wave and every set of one to six combat styles: if the squad has an answer to a trait in the wave, the advice includes one, and it never lists more than three. It fails on the old rule. Then change the recommendation function in `GameBalance` as the spec describes. The existing recommendation tests pass without edits.
+5. **Scanner advice.** In `game_balance_test.dart`, add a test over every campaign wave and every mix of the five traits, each with every set of combat styles: if the squad has an answer to a trait in the wave, the advice includes one, and it never lists more than three. Include a wave where regrowth spawns before ice shells. It fails on the old rule. Then change the recommendation function in `GameBalance` as the spec describes. The existing recommendation tests pass without edits.
 6. **Screenshots.** In `next_wave_scanner_test.dart`, add Frozen Rail Yard wave 3 to the existing captures of the open scanner, at 390 × 844 and 320 × 568.
 
 ## Acceptance criteria
@@ -22,11 +24,11 @@ An agent runs all of these. One platform is enough, because nothing here is plat
 **Automated tests**
 
 - [ ] `dart format --output=none --set-exit-if-changed .` is clean, `flutter analyze` reports nothing new, the full `flutter test` run passes, and `flutter build web --release` succeeds.
-- [ ] On the six later routes, waves 1 and 2 have one group and waves 3 to 8 have at least two enemy types before any boss. Ember Road's existing wave tests pass without edits.
+- [ ] On the six later routes, waves 1 and 2 have one group and waves 3 to 8 have at least two enemy types before any boss. No two groups start in the same frame. Ember Road's existing wave tests pass without edits.
 - [ ] Haruto and Mio at level 1 win Ember Road and lose Dead Foundry, Aurora Gate and The Cold Heart.
 - [ ] Six E to C members win all seven routes at level 4 and at level 20. Only level 4 on The Cold Heart may let the boss through.
 - [ ] On The Cold Heart, level 20 still earns a better medal than level 4.
-- [ ] For every campaign wave and every set of up to six styles, the scanner's advice answers each trait the squad can answer, with at most three styles.
+- [ ] For every campaign wave, every mix of traits and every set of styles, the scanner's advice answers each trait the squad can answer, with at most three styles.
 - [ ] The end-to-end smoke test in `integration_test/` passes in CI.
 
 **End to end in the browser** (release web build, driven by Playwright MCP with touch, starting from a prepared save that has Frozen Rail Yard unlocked and a squad that can hold it)

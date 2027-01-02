@@ -54,6 +54,7 @@ Names are the enemy ids without "Drone". The order is the spawn order. Waves 1 a
 ## 3. Architecture
 
 - **Data only for the waves.** The private helper that builds the campaign tables takes a list of groups per wave instead of one group, and still adds the boss as the last group of wave 8. Ember Road has used mixed waves since the start, so the spawner, scanner, briefing totals, Codex and Endless need no change.
+- **A gap between groups.** Without one, the spawner puts the first enemy of a group on the board in the same frame, and on the same spot, as the last enemy of the group before it. So the same helper makes every later group wait the longer of the two groups' spawn intervals (0.85 to 1.2 seconds). Large, slow enemies keep their usual distance even behind a swarm. The boss keeps its 2.5 seconds. Ember Road has the same overlap today and keeps it, because its waves are out of scope. Changing the spawner instead would have changed Ember Road's timing too.
 - **Campaign validation does not change.** "Two groups from wave 3" is a design choice for the shipped routes, not a rule every test route must follow. A catalog test checks it.
 
 ## 4. Scanner advice for mixed waves
@@ -62,13 +63,15 @@ The ticket says the scanner needs no work. That holds for its layout, but its ad
 
 Example: Sunken Depot wave 5 sends 2 regrowing enemies, then 18 swarm enemies. A squad with Direct Fire, Chain Lightning, Corrosion and Fire Blast is told to use the first three, which all answer regrowth. Mio, the answer to the swarm, is not mentioned.
 
-**Decision:** first pick one answer for each enemy trait that has none yet, then fill the remaining places as today. The limit stays at three. It is one pure function in `GameBalance`, with no change to the UI.
+**Decision:** first go through the wave's traits and pick one answer for each trait that has none yet. Then fill the remaining places as today. The limit stays at three. It is one pure function in `GameBalance`, with no change to the UI.
 
-Checked over all 56 campaign waves and every set of up to six styles: today's rule leaves a trait unanswered on 10 waves for some squads, two of them on Ember Road. The new rule leaves none.
+**The order matters.** The first pass uses the wave's trait set, which the preview already builds in the fixed `EnemyTrait` order, and not the order of the groups. Ice shells have a single answer, Chain Lightning, and it also answers regrowth. If regrowth came first, Direct Fire could take the place that Chain Lightning needs, and four traits would no longer fit in three places.
+
+With the new tables and today's rule, some squads of up to six styles get no answer to a trait on 10 of the 56 campaign waves, two of them on Ember Road. The new rule leaves no gap there, nor for any other mix of traits and styles (all 31 × 255 combinations checked).
 
 ## 5. What the tables do
 
-Measured for this plan on the baseline, with the tables and the new advice rule in a throwaway copy. The battle proofs run the real game loop at 360 × 640 with no skills.
+Measured for this plan on the baseline, with the tables, the gap and the new advice rule in a throwaway copy. The battle proofs run the real game loop at 360 × 640 with no skills.
 
 - Every proof from ORION-61 still holds: the level 1 starters win Ember Road and lose the last three main routes, and the six-member squad wins all seven routes at level 4 and at level 20.
 - Health left at level 4, where it changes:
@@ -77,13 +80,14 @@ Measured for this plan on the baseline, with the tables and the new advice rule 
 | --- | --- | --- |
 | Dead Foundry | 16 of 20, boss gets through | 20 of 20, boss killed |
 | White Bastion | 9 of 15 | 13 of 15 |
-| The Cold Heart | 5 of 20, boss gets through | 8 of 20, boss gets through |
+| The Cold Heart | 5 of 20, boss gets through | 9 of 20, boss gets through |
 
-- In the full test suite, four existing tests fail. All four only hold old counts.
+- **White Bastion is sensitive to timing.** With other gaps between 0 and 1.5 seconds, the level 4 squad still won every time, but with 7 to 13 health, and the boss often got through. Later tickets that touch timing should expect this proof to move.
+- Four existing tests fail because they hold old counts. With those updated, the full test suite passes.
 - In English at 390 × 844, every group of the six routes fits on the dock's Incoming line without scrolling. At 320 × 568 the same is true for waves 1 to 7. In wave 8 the last groups need a swipe, as on Ember Road today. The line starts with "BOSS", and the scanner shows the boss on its own card.
 
 ## 6. Trade-offs
 
 - **The scripted runs get slightly easier, not harder.** The gain here is variety. Tuning each ticket on its own would mean tuning the same routes four times.
-- **Groups do not overlap.** They come one after the other. Types mix on the lane only when the second group is faster than the first, for example swarm behind heavy.
+- **Groups do not overlap.** One group finishes spawning before the next one starts. Types mix on the lane only when the second group is faster than the first, for example swarm behind heavy.
 - **Frozen Rail Yard ends with ice-shelled enemies on purpose.** Its boss will restore ice shells in ORION-64.
