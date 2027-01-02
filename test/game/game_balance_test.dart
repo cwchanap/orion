@@ -1367,6 +1367,168 @@ void main() {
     });
   });
 
+  group('Scanner recommendations for mixed waves', () {
+    /// Pinned copy of the trait→answer table inside GameBalance (private
+    /// there): the sweep checks that every trait the squad can answer gets
+    /// an answer in the advice, so it needs the same mapping.
+    const answersForTrait = <EnemyTrait, Set<TowerType>>{
+      EnemyTrait.armored: {TowerType.rocket, TowerType.railgun},
+      EnemyTrait.shielded: {TowerType.ionChain},
+      EnemyTrait.swarm: {
+        TowerType.rocket,
+        TowerType.cryo,
+        TowerType.gravityWell,
+      },
+      EnemyTrait.regen: {TowerType.laser, TowerType.ionChain, TowerType.nanite},
+      EnemyTrait.heavy: {TowerType.rocket, TowerType.railgun},
+    };
+
+    /// The catalog enemy carrying only [trait], so a trait mix becomes one
+    /// single-trait group per trait.
+    const archetypeForTrait = <EnemyTrait, EnemyArchetype>{
+      EnemyTrait.armored: EnemyArchetype.armoredDrone,
+      EnemyTrait.shielded: EnemyArchetype.shieldedDrone,
+      EnemyTrait.swarm: EnemyArchetype.swarmDrone,
+      EnemyTrait.regen: EnemyArchetype.regenDrone,
+      EnemyTrait.heavy: EnemyArchetype.heavyDrone,
+    };
+
+    /// Every non-empty squad style set — 2^8 − 1 = 255 combinations.
+    final towerSets = <List<TowerType>>[
+      for (var mask = 1; mask < (1 << TowerType.values.length); mask += 1)
+        [
+          for (var bit = 0; bit < TowerType.values.length; bit += 1)
+            if (mask & (1 << bit) != 0) TowerType.values[bit],
+        ],
+    ];
+
+    /// Every non-empty enemy-trait mix — 2^5 − 1 = 31 combinations.
+    final traitMixes = <List<EnemyTrait>>[
+      for (var mask = 1; mask < (1 << EnemyTrait.values.length); mask += 1)
+        [
+          for (var bit = 0; bit < EnemyTrait.values.length; bit += 1)
+            if (mask & (1 << bit) != 0) EnemyTrait.values[bit],
+        ],
+    ];
+
+    /// Each mix as a wave with one single-trait group per trait, spawning
+    /// in reverse trait order so regrowth precedes ice shells — the advice
+    /// must not depend on spawn order. The last wave is the same ordering
+    /// with swarm and heavy crowding the three advice slots.
+    final traitMixWaves = <(String, WaveDefinition)>[
+      for (final traits in traitMixes)
+        (
+          'mix ${traits.map((trait) => trait.name).join('+')}',
+          WaveDefinition(
+            groups: [
+              for (final trait in traits.reversed)
+                WaveGroup(
+                  enemyCount: 1,
+                  enemyStats: GameBalance.enemyArchetype(
+                    archetypeForTrait[trait]!,
+                  ),
+                ),
+            ],
+            clearBonus: 0,
+          ),
+        ),
+      (
+        'regrowth before ice shells',
+        WaveDefinition(
+          groups: [
+            WaveGroup(
+              enemyCount: 2,
+              enemyStats: GameBalance.enemyArchetype(EnemyArchetype.regenDrone),
+            ),
+            WaveGroup(
+              enemyCount: 2,
+              enemyStats: GameBalance.enemyArchetype(
+                EnemyArchetype.shieldedDrone,
+              ),
+            ),
+            WaveGroup(
+              enemyCount: 6,
+              enemyStats: GameBalance.enemyArchetype(EnemyArchetype.swarmDrone),
+            ),
+            WaveGroup(
+              enemyCount: 1,
+              enemyStats: GameBalance.enemyArchetype(EnemyArchetype.heavyDrone),
+            ),
+          ],
+          clearBonus: 0,
+        ),
+      ),
+    ];
+
+    void expectAdviceCoversTraits({
+      required String label,
+      required WaveDefinition wave,
+      required List<TowerType> unlockedTowerTypes,
+    }) {
+      final preview = GameBalance.wavePreview(
+        wave: wave,
+        waveNumber: 1,
+        missionWaveTotal: null,
+        unlockedTowerTypes: unlockedTowerTypes,
+        effectiveClearBonus: wave.clearBonus,
+      );
+      final recommended = preview.recommendedTowerTypes;
+      expect(
+        recommended.length,
+        lessThanOrEqualTo(3),
+        reason: '$label lists ${recommended.length} styles',
+      );
+      for (final trait in preview.traits) {
+        final answers = answersForTrait[trait]!;
+        if (!unlockedTowerTypes.any(answers.contains)) {
+          continue;
+        }
+        expect(
+          recommended.any(answers.contains),
+          isTrue,
+          reason:
+              '$label: the squad can answer ${trait.name} '
+              '(${unlockedTowerTypes.map((t) => t.name).join(', ')}) '
+              'but the advice is '
+              '${recommended.map((t) => t.name).join(', ')}',
+        );
+      }
+    }
+
+    test('every campaign wave gets advice answering each trait the squad can '
+        'answer', () {
+      for (final stage in OrionCampaign.stages) {
+        for (
+          var waveIndex = 0;
+          waveIndex < stage.waves.length;
+          waveIndex += 1
+        ) {
+          final wave = stage.waves[waveIndex];
+          for (final unlockedTowerTypes in towerSets) {
+            expectAdviceCoversTraits(
+              label: '${stage.id} wave ${waveIndex + 1}',
+              wave: wave,
+              unlockedTowerTypes: unlockedTowerTypes,
+            );
+          }
+        }
+      }
+    });
+
+    test('every enemy-trait mix gets advice answering each trait the squad can '
+        'answer', () {
+      for (final (label, wave) in traitMixWaves) {
+        for (final unlockedTowerTypes in towerSets) {
+          expectAdviceCoversTraits(
+            label: label,
+            wave: wave,
+            unlockedTowerTypes: unlockedTowerTypes,
+          );
+        }
+      }
+    });
+  });
+
   group('Shipped campaign catalog labels', () {
     /// Every preview label a shipped wave may produce: the nine catalog
     /// archetype labels plus the seven boss names. Anything else — in

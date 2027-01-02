@@ -1590,21 +1590,45 @@ class GameBalance {
     List<TowerType> unlockedTowerTypes,
   ) {
     final recommendations = <TowerType>[];
-    for (final group in wave.groups) {
-      for (final trait in EnemyTrait.values) {
-        if (!group.enemyStats.hasTrait(trait)) {
+
+    // First pass: one unlocked answer for each trait in the wave, in the
+    // fixed trait order, so a trait carried only by a later group is not
+    // crowded out by earlier groups' answers. A tower already recommended
+    // for another trait counts as this trait's answer when it counters it.
+    for (final trait in _orderedTraitsForWave(wave)) {
+      final answered = recommendations.any(
+        (towerType) => _counterTowersForTrait(trait).contains(towerType),
+      );
+      if (answered) {
+        continue;
+      }
+      for (final towerType in _counterTowersForTrait(trait)) {
+        if (!unlockedTowerTypes.contains(towerType)) {
           continue;
         }
-        for (final towerType in _counterTowersForTrait(trait)) {
-          if (!unlockedTowerTypes.contains(towerType)) {
+        recommendations.add(towerType);
+        break;
+      }
+    }
+
+    // Then fill the remaining places in group order, first available counter.
+    if (recommendations.length < 3) {
+      for (final group in wave.groups) {
+        for (final trait in EnemyTrait.values) {
+          if (!group.enemyStats.hasTrait(trait)) {
             continue;
           }
-          if (recommendations.contains(towerType)) {
-            continue;
-          }
-          recommendations.add(towerType);
-          if (recommendations.length == 3) {
-            return List.unmodifiable(recommendations);
+          for (final towerType in _counterTowersForTrait(trait)) {
+            if (!unlockedTowerTypes.contains(towerType)) {
+              continue;
+            }
+            if (recommendations.contains(towerType)) {
+              continue;
+            }
+            recommendations.add(towerType);
+            if (recommendations.length == 3) {
+              return List.unmodifiable(recommendations);
+            }
           }
         }
       }
