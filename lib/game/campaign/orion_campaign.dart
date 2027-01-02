@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:orion/game/campaign/stage_definition.dart';
 import 'package:orion/game/models/game_models.dart';
 import 'package:orion/game/rules/board_layout.dart';
@@ -487,95 +489,198 @@ const _voidBastionPath = [
 ];
 
 final _nebulaRelayWaves = _waves([
-  _group(10, EnemyArchetype.basicDrone),
-  _group(6, EnemyArchetype.shieldedDrone),
-  _group(8, EnemyArchetype.basicDrone),
-  _group(8, EnemyArchetype.shieldedDrone),
-  _group(18, EnemyArchetype.swarmDrone),
-  _group(10, EnemyArchetype.shieldedDrone),
-  _group(8, EnemyArchetype.regenDrone),
-  _group(6, EnemyArchetype.regenHeavyDrone),
+  [_group(10, EnemyArchetype.basicDrone)],
+  [_group(6, EnemyArchetype.shieldedDrone)],
+  [
+    _group(5, EnemyArchetype.basicDrone),
+    _group(2, EnemyArchetype.shieldedDrone),
+  ],
+  [
+    _group(5, EnemyArchetype.shieldedDrone),
+    _group(6, EnemyArchetype.basicDrone),
+  ],
+  [
+    _group(12, EnemyArchetype.swarmDrone),
+    _group(2, EnemyArchetype.shieldedDrone),
+  ],
+  [
+    _group(6, EnemyArchetype.shieldedDrone),
+    _group(4, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(3, EnemyArchetype.shieldedDrone),
+    _group(4, EnemyArchetype.regenDrone),
+    _group(4, EnemyArchetype.swarmDrone),
+  ],
+  [
+    _group(6, EnemyArchetype.shieldedDrone),
+    _group(3, EnemyArchetype.regenHeavyDrone),
+  ],
 ], finaleBoss: GameBalance.shieldMatriarch);
 
 final _asteroidFoundryWaves = _waves([
-  _group(8, EnemyArchetype.basicDrone),
-  _group(6, EnemyArchetype.armoredDrone),
-  _group(8, EnemyArchetype.armoredDrone),
-  _group(6, EnemyArchetype.shieldedDrone),
-  _group(6, EnemyArchetype.heavyDrone),
-  _group(10, EnemyArchetype.armoredDrone),
-  _group(8, EnemyArchetype.armoredHeavyDrone),
-  _group(10, EnemyArchetype.armoredHeavyDrone),
+  [_group(8, EnemyArchetype.basicDrone)],
+  [_group(6, EnemyArchetype.armoredDrone)],
+  [
+    _group(5, EnemyArchetype.armoredDrone),
+    _group(5, EnemyArchetype.basicDrone),
+  ],
+  [
+    _group(3, EnemyArchetype.armoredDrone),
+    _group(3, EnemyArchetype.shieldedDrone),
+  ],
+  [_group(5, EnemyArchetype.heavyDrone), _group(6, EnemyArchetype.swarmDrone)],
+  [
+    _group(6, EnemyArchetype.armoredDrone),
+    _group(4, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(5, EnemyArchetype.armoredHeavyDrone),
+    _group(6, EnemyArchetype.shieldedDrone),
+  ],
+  [
+    _group(7, EnemyArchetype.armoredHeavyDrone),
+    _group(7, EnemyArchetype.armoredDrone),
+  ],
 ], finaleBoss: GameBalance.armoredExcavator);
 
 final _auroraGateWaves = _waves([
-  _group(8, EnemyArchetype.basicDrone),
-  _group(4, EnemyArchetype.shieldedDrone),
-  _group(6, EnemyArchetype.regenDrone),
-  _group(6, EnemyArchetype.armoredDrone),
-  _group(10, EnemyArchetype.shieldedDrone),
-  _group(8, EnemyArchetype.regenDrone),
-  _group(8, EnemyArchetype.armoredHeavyDrone),
-  _group(6, EnemyArchetype.regenHeavyDrone),
+  [_group(8, EnemyArchetype.basicDrone)],
+  [_group(4, EnemyArchetype.shieldedDrone)],
+  [
+    _group(3, EnemyArchetype.shieldedDrone),
+    _group(3, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(3, EnemyArchetype.armoredDrone),
+    _group(3, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(6, EnemyArchetype.shieldedDrone),
+    _group(4, EnemyArchetype.regenDrone),
+  ],
+  [_group(5, EnemyArchetype.regenDrone), _group(10, EnemyArchetype.swarmDrone)],
+  [
+    _group(6, EnemyArchetype.armoredHeavyDrone),
+    _group(4, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(5, EnemyArchetype.shieldedDrone),
+    _group(4, EnemyArchetype.regenHeavyDrone),
+  ],
 ], finaleBoss: GameBalance.regenWarden);
 
 final _singularityCoreWaves = _waves([
-  _group(10, EnemyArchetype.basicDrone),
-  _group(6, EnemyArchetype.armoredDrone),
-  _group(6, EnemyArchetype.shieldedDrone),
-  _group(8, EnemyArchetype.regenDrone),
-  _group(20, EnemyArchetype.swarmDrone),
-  _group(8, EnemyArchetype.armoredHeavyDrone),
-  _group(10, EnemyArchetype.shieldedDrone),
-  _group(6, EnemyArchetype.regenHeavyDrone),
+  [_group(10, EnemyArchetype.basicDrone)],
+  [_group(6, EnemyArchetype.armoredDrone)],
+  [
+    _group(3, EnemyArchetype.armoredDrone),
+    _group(3, EnemyArchetype.shieldedDrone),
+  ],
+  [
+    _group(4, EnemyArchetype.armoredDrone),
+    _group(4, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(2, EnemyArchetype.shieldedDrone),
+    _group(14, EnemyArchetype.swarmDrone),
+  ],
+  [
+    _group(5, EnemyArchetype.armoredHeavyDrone),
+    _group(6, EnemyArchetype.regenDrone),
+  ],
+  [
+    _group(3, EnemyArchetype.heavyDrone),
+    _group(5, EnemyArchetype.shieldedDrone),
+  ],
+  [
+    _group(2, EnemyArchetype.armoredHeavyDrone),
+    _group(5, EnemyArchetype.shieldedDrone),
+    _group(2, EnemyArchetype.regenHeavyDrone),
+  ],
 ], finaleBoss: GameBalance.singularityCore);
 
 final _salvageRiftWaves = _waves([
-  _group(14, EnemyArchetype.swarmDrone),
-  _group(18, EnemyArchetype.swarmDrone),
-  _group(8, EnemyArchetype.basicDrone),
-  _group(6, EnemyArchetype.shieldedDrone),
-  _group(24, EnemyArchetype.swarmDrone),
-  _group(8, EnemyArchetype.regenDrone),
-  _group(10, EnemyArchetype.swarmDrone),
-  _group(6, EnemyArchetype.heavyDrone),
+  [_group(14, EnemyArchetype.swarmDrone)],
+  [_group(18, EnemyArchetype.swarmDrone)],
+  [_group(4, EnemyArchetype.basicDrone), _group(6, EnemyArchetype.swarmDrone)],
+  [
+    _group(4, EnemyArchetype.shieldedDrone),
+    _group(8, EnemyArchetype.swarmDrone),
+  ],
+  [_group(2, EnemyArchetype.regenDrone), _group(18, EnemyArchetype.swarmDrone)],
+  [_group(5, EnemyArchetype.regenDrone), _group(10, EnemyArchetype.swarmDrone)],
+  [_group(1, EnemyArchetype.heavyDrone), _group(6, EnemyArchetype.swarmDrone)],
+  [_group(4, EnemyArchetype.heavyDrone), _group(12, EnemyArchetype.swarmDrone)],
 ], finaleBoss: GameBalance.swarmQueen);
 
 final _voidBastionWaves = _waves([
-  _group(6, EnemyArchetype.armoredDrone),
-  _group(8, EnemyArchetype.shieldedDrone),
-  _group(6, EnemyArchetype.heavyDrone),
-  _group(8, EnemyArchetype.regenDrone),
-  _group(8, EnemyArchetype.armoredHeavyDrone),
-  _group(6, EnemyArchetype.regenHeavyDrone),
-  _group(10, EnemyArchetype.armoredHeavyDrone),
-  _group(8, EnemyArchetype.regenHeavyDrone),
+  [_group(6, EnemyArchetype.armoredDrone)],
+  [_group(8, EnemyArchetype.shieldedDrone)],
+  [
+    _group(4, EnemyArchetype.heavyDrone),
+    _group(4, EnemyArchetype.armoredDrone),
+  ],
+  [_group(2, EnemyArchetype.heavyDrone), _group(4, EnemyArchetype.regenDrone)],
+  [
+    _group(5, EnemyArchetype.armoredHeavyDrone),
+    _group(6, EnemyArchetype.shieldedDrone),
+  ],
+  [
+    _group(5, EnemyArchetype.armoredDrone),
+    _group(4, EnemyArchetype.regenHeavyDrone),
+  ],
+  [
+    _group(7, EnemyArchetype.armoredHeavyDrone),
+    _group(3, EnemyArchetype.regenHeavyDrone),
+  ],
+  [
+    _group(3, EnemyArchetype.armoredHeavyDrone),
+    _group(5, EnemyArchetype.regenHeavyDrone),
+  ],
 ], finaleBoss: GameBalance.siegeCarrier);
 
 List<WaveDefinition> _waves(
-  List<WaveGroup> singleGroups, {
+  List<List<WaveGroup>> waves, {
   BossDefinition? finaleBoss,
   double bossInitialDelay = 2.5,
 }) {
   const clearBonuses = [30, 40, 50, 65, 80, 95, 115, 0];
   return List.unmodifiable([
-    for (var index = 0; index < singleGroups.length; index += 1)
+    for (var index = 0; index < waves.length; index += 1)
       WaveDefinition(
-        groups: List.unmodifiable(
-          index == singleGroups.length - 1 && finaleBoss != null
-              ? [
-                  singleGroups[index],
-                  WaveGroup(
-                    enemyCount: 1,
-                    enemyStats: finaleBoss,
-                    initialDelay: bossInitialDelay,
-                  ),
-                ]
-              : [singleGroups[index]],
-        ),
+        groups: List.unmodifiable([
+          ..._spacedGroups(waves[index]),
+          if (index == waves.length - 1 && finaleBoss != null)
+            WaveGroup(
+              enemyCount: 1,
+              enemyStats: finaleBoss,
+              initialDelay: bossInitialDelay,
+            ),
+        ]),
         clearBonus: clearBonuses[index],
       ),
   ]);
+}
+
+// A later group waits the longer of its own and the previous group's spawn
+// interval, so consecutive groups are never due at the same moment — a long
+// frame can still spawn them together as the spawner catches up.
+List<WaveGroup> _spacedGroups(List<WaveGroup> groups) {
+  return [
+    for (var index = 0; index < groups.length; index += 1)
+      index == 0
+          ? groups[index]
+          : WaveGroup(
+              enemyCount: groups[index].enemyCount,
+              enemyStats: groups[index].enemyStats,
+              spawnInterval: groups[index].spawnInterval,
+              initialDelay: math.max(
+                groups[index].spawnInterval,
+                groups[index - 1].spawnInterval,
+              ),
+            ),
+  ];
 }
 
 WaveGroup _group(int count, EnemyArchetype archetype) {

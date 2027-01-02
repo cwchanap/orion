@@ -105,7 +105,7 @@ void main() {
     );
   });
 
-  test('Salvage Rift current kill economy increases by 253 gold', () {
+  test('Salvage Rift current kill economy increases by 331 gold', () {
     final stage = OrionCampaign.stageById('salvage-rift');
     var delta = 0;
     for (final wave in stage.waves) {
@@ -117,7 +117,7 @@ void main() {
         delta += (adjusted - group.enemyStats.goldReward) * group.enemyCount;
       }
     }
-    expect(delta, 253);
+    expect(delta, 331);
   });
 
   test('enemy profile composes speed armor and shield policy', () {

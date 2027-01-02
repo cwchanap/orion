@@ -1932,6 +1932,103 @@ void main() {
       expect(enemy.maxHealth, 400);
     });
 
+    test('wave 3 on Frozen Rail Yard spawns five walkers then two '
+        'ice-shelled walkers on the group gap', () {
+      final game = OrionDefenseGame(
+        squad: testGameSquad,
+        stage: OrionCampaign.stageById('nebula-relay'),
+      );
+      game.onGameResize(Vector2(360, 640));
+
+      // Reach wave 3 through the real loop: clear waves 1 and 2 by
+      // resolving every spawned enemy, then answer the draft wave 2
+      // opens on the way out.
+      for (var wave = 0; wave < 2; wave += 1) {
+        game.startWave();
+        var guard = 0;
+        while (game.snapshot.phase == GamePhase.wave) {
+          game.update(1 / 60);
+          game.processLifecycleEvents();
+          for (final enemy
+              in game.children.whereType<EnemyComponent>().toList()) {
+            enemy.applyDamage(1000000);
+          }
+          guard += 1;
+          expect(
+            guard,
+            lessThan(20000),
+            reason: 'wave ${wave + 1} did not finish',
+          );
+        }
+        _selectPendingModuleIfNeeded(game);
+      }
+      expect(game.snapshot.phase, GamePhase.build);
+      expect(game.snapshot.waveNumber, 3);
+
+      game.startWave();
+      expect(game.snapshot.phase, GamePhase.wave);
+
+      const tick = 1 / 60;
+      var ticks = 0;
+      var lastSeenEnemyId = 0;
+      final aliveCounts = <int>[];
+      final spawnArchetypes = <EnemyArchetype>[];
+
+      // All seven of wave 3's enemies spawn inside 5.6 seconds; nothing
+      // reaches the Hearth or dies this early, so the live count only
+      // grows.
+      while (ticks * tick < 5.6 && game.snapshot.phase == GamePhase.wave) {
+        game.update(tick);
+        game.processLifecycleEvents();
+        ticks += 1;
+        final enemies = game.children.whereType<EnemyComponent>().toList()
+          ..sort((a, b) => a.enemyId.compareTo(b.enemyId));
+        aliveCounts.add(enemies.length);
+        for (final enemy in enemies) {
+          if (enemy.enemyId <= lastSeenEnemyId) continue;
+          lastSeenEnemyId = enemy.enemyId;
+          spawnArchetypes.add(GameBalance.drawnArchetypeFor(enemy.stats));
+        }
+      }
+
+      expect(game.snapshot.phase, GamePhase.wave);
+      expect(spawnArchetypes, const [
+        EnemyArchetype.basicDrone,
+        EnemyArchetype.basicDrone,
+        EnemyArchetype.basicDrone,
+        EnemyArchetype.basicDrone,
+        EnemyArchetype.basicDrone,
+        EnemyArchetype.shieldedDrone,
+        EnemyArchetype.shieldedDrone,
+      ]);
+
+      int firstTickAtLeast(int count) =>
+          aliveCounts.indexWhere((alive) => alive >= count);
+      // The fifth walker is due at 3.40s and the first ice-shelled one
+      // at 4.30s: the gap is the longer of the two groups' spawn
+      // intervals (0.90 over 0.85), not a copy of the previous one.
+      final fifthTick = firstTickAtLeast(5);
+      final sixthTick = firstTickAtLeast(6);
+      expect(
+        (fifthTick + 1) * tick,
+        closeTo(3.40, 0.02),
+        reason: 'fifth walker due at 3.40s',
+      );
+      expect(aliveCounts[fifthTick - 1], 4);
+      expect(aliveCounts[fifthTick], 5);
+      expect(
+        (sixthTick + 1) * tick,
+        closeTo(4.30, 0.02),
+        reason: 'first ice-shelled walker due at 4.30s',
+      );
+      expect(
+        aliveCounts[sixthTick - 1],
+        5,
+        reason: 'just before 4.30s five enemies are on the board',
+      );
+      expect(aliveCounts[sixthTick], 6);
+    });
+
     group('endless mode', () {
       test('reports cleared wave counts past the script and never wins', () {
         final clearedCounts = <int>[];

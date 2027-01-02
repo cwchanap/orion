@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orion/game/campaign/orion_campaign.dart';
 import 'package:orion/game/campaign/stage_definition.dart';
@@ -304,6 +306,88 @@ void main() {
           expected[stage.id],
           reason: '${stage.id} boss sprite mismatch',
         );
+      }
+    });
+
+    test('waves 3 to 8 on the six later routes mix enemy types with exact '
+        'group gaps', () {
+      const laterRouteIds = [
+        'nebula-relay',
+        'salvage-rift',
+        'asteroid-foundry',
+        'aurora-gate',
+        'void-bastion',
+        'singularity-core',
+      ];
+
+      for (final id in laterRouteIds) {
+        final stage = OrionCampaign.stageById(id);
+        for (
+          var waveIndex = 0;
+          waveIndex < stage.waves.length;
+          waveIndex += 1
+        ) {
+          final wave = stage.waves[waveIndex];
+          final waveLabel = '$id wave ${waveIndex + 1}';
+
+          if (waveIndex < 2) {
+            expect(
+              wave.groups,
+              hasLength(1),
+              reason: '$waveLabel introduces the route with one group',
+            );
+          } else {
+            final enemyGroups = wave.groups
+                .where((group) => group.enemyStats is! BossDefinition)
+                .toList();
+            expect(
+              enemyGroups.length,
+              greaterThanOrEqualTo(2),
+              reason: '$waveLabel must field at least two enemy groups',
+            );
+            expect(
+              enemyGroups
+                  .map(
+                    (group) => GameBalance.drawnArchetypeFor(group.enemyStats),
+                  )
+                  .toSet()
+                  .length,
+              greaterThanOrEqualTo(2),
+              reason: '$waveLabel must mix at least two enemy types',
+            );
+          }
+
+          for (
+            var groupIndex = 0;
+            groupIndex < wave.groups.length;
+            groupIndex += 1
+          ) {
+            final group = wave.groups[groupIndex];
+            final groupLabel = '$waveLabel group ${groupIndex + 1}';
+            if (groupIndex == 0) {
+              expect(
+                group.initialDelay,
+                0,
+                reason: '$groupLabel opens its wave without a delay',
+              );
+            } else if (group.enemyStats is BossDefinition) {
+              expect(
+                group.initialDelay,
+                2.5,
+                reason: '$groupLabel keeps the 2.5 second boss delay',
+              );
+            } else {
+              final previous = wave.groups[groupIndex - 1];
+              expect(
+                group.initialDelay,
+                math.max(group.spawnInterval, previous.spawnInterval),
+                reason:
+                    '$groupLabel waits the longer of its own and the '
+                    "previous group's spawn interval",
+              );
+            }
+          }
+        }
       }
     });
 

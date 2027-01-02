@@ -93,9 +93,7 @@ void main() {
     for (final stage in OrionCampaign.stages) {
       for (final level in const [4, 20]) {
         final requireBossKilled =
-            !(level == 4 &&
-                (stage.id == 'asteroid-foundry' ||
-                    stage.id == 'singularity-core'));
+            !(level == 4 && stage.id == 'singularity-core');
         test(
           'clears ${stage.name(englishL10n)} (${stage.id}) at level $level',
           () {

@@ -935,7 +935,8 @@ void main() {
   });
 
   // Captures the open scanner from real shipped sessions: The Cold Heart wave
-  // 8 shows the climb's +600% line, Ember Road wave 2 shows no health line.
+  // 8 shows the climb's +600% line, Frozen Rail Yard wave 3 shows a mixed
+  // convoy at the climb's +86% line, Ember Road wave 2 shows no health line.
   // No-op unless ORION_CAPTURE_DIR is set.
   for (final route in const [
     (
@@ -944,6 +945,13 @@ void main() {
       waveNumber: 8,
       multiplier: 7.0,
       slug: 'singularity-core-wave8',
+    ),
+    (
+      stageId: 'nebula-relay',
+      waveIndex: 2,
+      waveNumber: 3,
+      multiplier: 13 / 7,
+      slug: 'nebula-relay-wave3',
     ),
     (
       stageId: 'outpost-alpha',
